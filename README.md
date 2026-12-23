@@ -4,9 +4,10 @@ A clean Android keyboard that stays out of your way, written from scratch.
 
 - **Four rows of keys and three suggestions.** No toolbar.
 - **Everything runs on your phone.** Tapling has no internet permission, so what you type cannot leave the device.
+- **One tap to switch languages.** With more than one turned on, a globe key next to the space bar changes the letters and the suggestions, even in the middle of a word.
 - **Light and dark**, following the system or fixed.
 
-Tapling is at its first milestone: a solid basic keyboard for English that suggests words but never changes them. Auto-correction, more gestures and glide typing come next.
+Tapling is at its first milestone: a solid basic keyboard for English and German that suggests words but never changes them. Auto-correction, more gestures and glide typing come next.
 
 ## Install a preview
 
@@ -48,6 +49,8 @@ tools/smoke_test.py <apk> <folder>  # types on a running emulator and saves scre
 
 The word list `app/src/main/assets/words_en.txt` is made from [SCOWL](http://wordlist.aspell.net/) by `tools/build_words.py`.
 
+The German one, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). To add a language, give it a word list and an entry in `Language.kt`.
+
 ## License
 
-Tapling is free software under the [GNU General Public License v3.0](LICENSE). SCOWL has [its own permissive terms](app/src/main/assets/licenses/scowl.txt).
+Tapling is free software under the [GNU General Public License v3.0](LICENSE). SCOWL has [its own permissive terms](app/src/main/assets/licenses/scowl.txt). The German word list has [its own sources and terms](app/src/main/assets/licenses/german.txt).

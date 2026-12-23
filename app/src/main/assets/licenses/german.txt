@@ -1,0 +1,30 @@
+The German word list words_de.txt was made for Tapling by tools/build_words_de.py, from these sources:
+
+
+igerman98 - dictionaries for German language, version 20161207
+Copyright (C) 1999-2016 Björn Jacke <bjoern@j3e.de>
+https://www.j3e.de/ispell/igerman98/
+
+Decides which words are in the list and how they are spelled. Used under the GNU General Public License version 3, the
+license of Tapling itself.
+
+
+wordfreq 3.1.1
+Copyright (C) 2022 Robyn Speer
+https://github.com/rspeer/wordfreq
+
+Says how common each word is. Its data is available under the Creative Commons Attribution-ShareAlike 4.0 license
+(https://creativecommons.org/licenses/by-sa/4.0/). For Tapling it was changed: words igerman98 does not know were left
+out, and capitals and the letter ß were added.
+
+wordfreq is built from Google Books Ngrams (http://books.google.com/ngrams), the Leeds Internet Corpus, Wikipedia,
+ParaCrawl (https://paracrawl.eu), OPUS OpenSubtitles 2018 (http://www.opensubtitles.org/), Twitter and the SUBTLEX word
+lists by Marc Brysbaert et al. SUBTLEX is freely available data:
+http://crr.ugent.be/programs-data/subtitle-frequencies
+
+
+fortunes-de 0.36
+Copyright (C) 1999-2012 Andreas Tille <tille@debian.org>
+
+Shows which words are mostly written with a capital. Used under the GNU General Public License, version 2 or later. None
+of its text is in the list.
