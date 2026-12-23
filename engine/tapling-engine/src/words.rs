@@ -42,8 +42,8 @@ pub(crate) struct Entry {
 pub struct Words {
     nodes: Vec<Node>,
     entries: Vec<Entry>,
-    /// The other words that people often write a word for, by its key.
-    confused: HashMap<String, Vec<String>>,
+    /// The words that a word is written for by mistake, by its key, and whether that is a common slip.
+    confused: HashMap<String, Vec<(String, bool)>>,
     pub(crate) spelling: Spelling,
 }
 
@@ -61,8 +61,8 @@ pub(crate) fn cost_of(zipf: f32) -> f32 {
 
 impl Words {
     /// Reads lines of a word, a tab, and its Zipf frequency. Words to leave alone but never offer have another tab
-    /// and "hidden". Words that are often written for each other are on a line that starts with "=" and a tab. Lines
-    /// that don't have this form are skipped.
+    /// and "hidden". Lines that start with "=" and a tab have words that are written for each other, or with ">"
+    /// the ones on the right that the one on the left is often written for. Everything else is skipped.
     pub fn parse(text: &str) -> Self {
         let entries = text.lines().filter_map(|line| {
             let mut fields = line.split('\t');
@@ -75,10 +75,14 @@ impl Words {
         });
         let mut words = Self::new(entries.collect());
         for group in text.lines().filter_map(|line| line.strip_prefix("=\t")) {
-            let group: Vec<String> = group.split_whitespace().map(text::key).collect();
-            for word in &group {
-                let others = group.iter().filter(|other| *other != word).cloned();
-                words.confused.entry(word.clone()).or_default().extend(others);
+            let (written, meant, is_common) = match group.split_once('>') {
+                Some((written, meant)) => (written, meant, true),
+                None => (group, group, false),
+            };
+            for word in written.split_whitespace().map(text::key) {
+                let others = meant.split_whitespace().map(text::key).filter(|other| *other != word);
+                let others: Vec<_> = others.map(|other| (other, is_common)).collect();
+                words.confused.entry(word).or_default().extend(others);
             }
         }
         words
@@ -161,9 +165,10 @@ impl Words {
         Some(&self.entries[index as usize])
     }
 
-    /// The words that people often write `key` for.
-    pub(crate) fn confused(&self, key: &str) -> impl Iterator<Item = &Entry> {
-        self.confused.get(key).into_iter().flatten().filter_map(|other| self.find(other))
+    /// The words that people write `key` for by mistake, and whether that is a common slip.
+    pub(crate) fn confused(&self, key: &str) -> impl Iterator<Item = (&Entry, bool)> {
+        let others = self.confused.get(key).into_iter().flatten();
+        others.filter_map(|(other, is_common)| Some((self.find(other)?, *is_common)))
     }
 
     pub(crate) fn find(&self, key: &str) -> Option<&Entry> {
@@ -198,10 +203,11 @@ mod tests {
 
     #[test]
     fn knows_which_words_are_confused() {
-        let words = Words::parse("your\t6\nyou're\t6\n=\tyour you're missing\n");
+        let words = Words::parse("your\t6\nyou're\t6\n=\tyour you're missing\n=\tyour > you're\n");
         assert_eq!(words.len(), 2);
-        let others: Vec<&str> = words.confused("you're").map(|entry| entry.text.as_str()).collect();
-        assert_eq!(others, ["your"]);
+        let others = |key| words.confused(key).map(|(entry, slip)| (entry.text.as_str(), slip)).collect::<Vec<_>>();
+        assert_eq!(others("you're"), [("your", false)]);
+        assert_eq!(others("your"), [("you're", false), ("you're", true)]);
         assert_eq!(words.confused("missing").count(), 2);
         assert_eq!(words.confused("you").count(), 0);
     }

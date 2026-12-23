@@ -9,7 +9,8 @@ foreign words that only wordfreq has are listed too, unless codespell (pip insta
 typos.
 Each output line is a word, a tab, and its Zipf frequency: the base-10 logarithm of its uses per billion words.
 Words that are not offered, only left alone when typed, have another tab and "hidden". Lines that start with "=" and a
-tab have words that are often written for each other.
+tab have words that are written for each other, or with ">" the ones on the right that the one on the left is often
+written for.
 """
 import math
 import re
@@ -133,7 +134,7 @@ def main(source, output):
         hidden = "\thidden" if is_rude or key in unlisted else ""
         lines.append(f"{word}\t{frequency(key, frequencies):.2f}{hidden}\n")
     groups = [line for line in CONFUSED_WORDS.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
-    unknown = [word for group in groups for word in group.split() if word not in words]
+    unknown = [word for group in groups for word in group.split() if word not in words and word != ">"]
     assert not unknown, f"not in the word list: {unknown}"
     Path(output).write_text("".join(lines + [f"=\t{group}\n" for group in groups]), encoding="utf-8")
     print(f"{len(lines)} words")

@@ -1,5 +1,6 @@
 # Words that people write for each other although they know both. Each line is a group. The sentence decides which one
-# was meant. Used by build_words.py.
+# was meant. The lines with ">" are the slips people make most: the word on the left is often written for each one on the
+# right. Used by build_words.py.
 their there they're
 your you're
 its it's
@@ -29,3 +30,15 @@ principal principle
 weak week
 hole whole
 threw through
+your > you're
+then > than
+to > too
+their > there they're
+there > their they're
+its > it's
+loose > lose
+were > we're where
+where > were
+quiet > quite
+whose > who's
+of > off
