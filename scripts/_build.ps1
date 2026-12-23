@@ -55,19 +55,23 @@ function Update-FromGitHub {
 }
 
 # --- Java ---------------------------------------------------------------------------------------------------------
-function Find-Jdk {
+# The tests need Java 21: older versions take some emoji apart.
+function Test-Jdk($folder) {
   $javac = if ($OnWindows) { "bin\javac.exe" } else { "bin/javac" }
-  if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME $javac))) { return $env:JAVA_HOME }
+  $about = Join-Path $folder "release"
+  if (-not (Test-Path (Join-Path $folder $javac)) -or -not (Test-Path $about)) { return $false }
+  "$(Get-Content -Raw -LiteralPath $about)" -match 'JAVA_VERSION="(\d+)' -and [int]$Matches[1] -ge 21
+}
+
+function Find-Jdk {
+  if ($env:JAVA_HOME -and (Test-Jdk $env:JAVA_HOME)) { return $env:JAVA_HOME }
   if (-not $OnWindows) { return $null }
-  foreach ($folder in "Eclipse Adoptium", "Microsoft", "Java") {
-    $jdk = Get-ChildItem (Join-Path $env:ProgramFiles $folder) -Directory -Filter "jdk-*" -ErrorAction SilentlyContinue |
-      Where-Object { $_.Name -match "^jdk-(\d+)" -and [int]$Matches[1] -ge 17 -and (Test-Path (Join-Path $_.FullName $javac)) } |
-      Sort-Object Name -Descending | Select-Object -First 1
-    if ($jdk) { return $jdk.FullName }
+  $folders = foreach ($vendor in "Eclipse Adoptium", "Microsoft", "Java") {
+    Get-ChildItem (Join-Path $env:ProgramFiles $vendor) -Directory -Filter "jdk-*" -ErrorAction SilentlyContinue |
+      Sort-Object Name -Descending | ForEach-Object { $_.FullName }
   }
   $studio = Join-Path $env:ProgramFiles "Android\Android Studio\jbr"
-  if (Test-Path (Join-Path $studio $javac)) { return $studio }
-  return $null
+  @($folders) + $studio | Where-Object { $_ -and (Test-Jdk $_) } | Select-Object -First 1
 }
 
 function Initialize-Java {
@@ -86,7 +90,7 @@ function Initialize-Java {
   $ErrorActionPreference = "Continue"
   $version = "$(& javac -version 2>&1)"
   $ErrorActionPreference = "Stop"
-  if ($version -notmatch "javac (\d+)" -or [int]$Matches[1] -lt 17) { throw "JDK 17 or newer is needed, this is '$version'." }
+  if ($version -notmatch "javac (\d+)" -or [int]$Matches[1] -lt 21) { throw "JDK 21 or newer is needed (https://adoptium.net), this is '$version'." }
   Write-Host $version
 }
 
