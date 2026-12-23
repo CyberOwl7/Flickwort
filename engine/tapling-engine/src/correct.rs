@@ -12,8 +12,10 @@ const SURE: f32 = 0.9;
 const SURE_OF_OTHER_WORD: f32 = 0.95;
 /// How sure it must be to change a word after the next one has been typed.
 const SURE_IN_HINDSIGHT: f32 = 0.96;
-/// The cost of writing a word for another one that it is often confused with.
+/// The cost of writing a word for another one that it can be confused with.
 const CONFUSED: f32 = 4.0;
+/// The same for the slips that people make most, like "your" for "you're".
+const COMMON_SLIP: f32 = 1.5;
 /// How likely what was typed must be after the next word, to take back a correction.
 const SURE_OF_TYPED: f32 = 0.6;
 /// The cost of typing a word that is not in the list, on top of its letters: names, slang, other languages.
@@ -190,8 +192,8 @@ impl Judge<'_> {
             whole.push(Meaning { text, key: typed.key.clone(), cost: literal + cost, entry });
         }
         if self.context.is_some() {
-            for entry in self.words.confused(&typed.key) {
-                let cost = literal + CONFUSED + self.cost(before, entry);
+            for (entry, is_common) in self.words.confused(&typed.key) {
+                let cost = literal + if is_common { COMMON_SLIP } else { CONFUSED } + self.cost(before, entry);
                 match whole.iter_mut().find(|meaning| meaning.key == entry.key) {
                     Some(meaning) => meaning.cost = meaning.cost.min(cost),
                     None => whole.push(Meaning {

@@ -80,9 +80,11 @@ fn the_sentence_decides_between_words() {
 #[test]
 fn the_next_word_settles_the_one_before() {
     assert_eq!(reconsider("I will see you their soon"), "there");
-    assert_eq!(reconsider("I think your right"), "you're");
+    // not certain enough, it could go on with "your going away party"
+    assert_eq!(reconsider("I hope your going"), "your");
+    assert_eq!(reconsider("He is taller then me"), "than");
     assert_eq!(reconsider("I like your house"), "your");
-    assert_eq!(correct("The cat and its"), "it's");
+    assert_eq!(correct("The cat and its"), "its");
     assert_eq!(reconsider("The cat and its owner"), "its");
     assert_eq!(reconsider("They sold their house"), "their");
     assert_eq!(reconsider("It is over there now"), "there");
@@ -91,8 +93,9 @@ fn the_next_word_settles_the_one_before() {
 #[test]
 fn types_what_the_smoke_test_expects() {
     assert_eq!(correct("I see teh"), "the");
-    assert_eq!(correct("I see teh teh see you their"), "their");
-    assert_eq!(reconsider("I see teh teh see you their soon"), "there");
+    assert_eq!(correct("I see teh teh see you their"), "there");
+    assert_eq!(correct("I see teh teh see you there went too"), "too");
+    assert_eq!(reconsider("I see teh teh see you there went too the"), "to");
 }
 
 #[test]

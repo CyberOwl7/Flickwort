@@ -95961,3 +95961,15 @@ Zzz	2.21
 =	weak week
 =	hole whole
 =	threw through
+=	your > you're
+=	then > than
+=	to > too
+=	their > there they're
+=	there > their they're
+=	its > it's
+=	loose > lose
+=	were > we're where
+=	where > were
+=	quiet > quite
+=	whose > who's
+=	of > off
