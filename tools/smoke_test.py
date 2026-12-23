@@ -195,7 +195,9 @@ def explain_failure(folder):
     for node in on_screen():
         if node.get("text") or node.get("content-desc"):
             print(node.get("package"), node.get("class"), repr(node.get("text") or node.get("content-desc")))
-    print("--- failure.png, base64\n" + base64.b64encode((folder / "failure.png").read_bytes()).decode())
+    # the one before shows what led to the failure
+    for path in sorted(folder.glob("*.png"), key=lambda path: path.stat().st_mtime)[-2:]:
+        print(f"--- {path.name}, base64\n" + base64.b64encode(path.read_bytes()).decode())
 
 
 def main(apk, folder):

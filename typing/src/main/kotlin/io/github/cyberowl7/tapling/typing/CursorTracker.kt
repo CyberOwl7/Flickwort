@@ -5,33 +5,50 @@ package io.github.cyberowl7.tapling.typing
  * Tells cursor moves made by the user or the app apart from those that typing causes.
  *
  * Apps report the cursor late. While typing fast, reports about earlier letters arrive after later ones were sent.
+ *
+ * @param now a clock in milliseconds
  */
-class CursorTracker {
-    private var expected = UNKNOWN
+class CursorTracker(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
+    private class Position(val at: Int, val sinceMs: Long)
+
+    /** Where typing has put the cursor, since the last report. The last one is where it should end up. */
+    private val expected = ArrayDeque<Position>()
 
     /** The field was opened with the cursor at [position], or -1 if the app doesn't say. */
     fun start(position: Int) {
-        expected = position
+        expected.clear()
+        if (position >= 0) expected += Position(position, now())
     }
 
     /** Typing moved the cursor by [change] characters. */
     fun moveBy(change: Int) {
-        if (expected != UNKNOWN) expected = (expected + change).coerceAtLeast(0)
+        val last = expected.lastOrNull() ?: return
+        expected += Position((last.at + change).coerceAtLeast(0), now())
+        if (expected.size > MOST) expected.removeFirst()
     }
 
     /** Handles a report from the app. Returns true if something other than typing moved the cursor. */
     fun onReport(oldStart: Int, oldEnd: Int, start: Int, end: Int): Boolean {
+        // apps can skip positions, and later the user may well move the cursor to one of those
+        while (expected.size > 1 && now() - expected.first().sinceMs > LATEST_MS) expected.removeFirst()
         if (start == end) {
-            if (start == expected) return false
-            val isOnTheWay = expected != UNKNOWN && oldStart == oldEnd &&
-                (start.toLong() - oldStart) * (expected.toLong() - start) > 0
-            if (isOnTheWay) return false
+            val index = expected.indexOfFirst { it.at == start }
+            if (index >= 0) {
+                // still counts, because the app can report the same position again
+                repeat(index) { expected.removeFirst() }
+                return false
+            }
+            // apps can also report steps in between, such as half of a word that was replaced
+            val last = expected.lastOrNull()?.at?.toLong()
+            if (last != null && oldStart == oldEnd && (start.toLong() - oldStart) * (last - start) > 0) return false
         }
-        expected = end
+        start(end)
         return true
     }
 
     private companion object {
-        const val UNKNOWN = -1
+        /** How many late reports to be ready for. */
+        const val MOST = 100
+        const val LATEST_MS = 1500
     }
 }
