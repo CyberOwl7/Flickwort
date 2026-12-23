@@ -26,7 +26,18 @@ Preview builds are signed with a key that is public in this repository, so only 
 | `typing` | What key presses do to the text. Kotlin without Android, so its tests run anywhere |
 | `engine` | Turns taps into ranked words. Rust, called through a thin JNI layer |
 
-You need JDK 21, Rust with the targets `aarch64-linux-android`, `armv7-linux-androideabi` and `x86_64-linux-android`, and the Android SDK with the NDK version from `app/build.gradle.kts`.
+The scripts in `scripts/` do the usual jobs with one click, on their own or from [RepoDeck](https://github.com/CyberOwl7/repodeck). Double-click the `.cmd` files on Windows. On Linux and macOS run the `.sh` files, which need PowerShell 7.
+
+| Script | What it does |
+| --- | --- |
+| `Build Tapling` | Gets the latest commits and builds the APK into `apk/` |
+| `Test Tapling` | Runs the tests of the word engine and the app |
+| `Rebuild Tapling (all)` | Deletes all build outputs, builds the APK and runs the tests |
+| `Send APK to phone` | Installs the APK over USB or shares it over Wi-Fi, and builds it first if needed |
+
+They need [Rust](https://rustup.rs), JDK 17 or newer and the Android SDK. The scripts get Rust's Android targets and the NDK, and on Windows also Java and the SDK if they are missing.
+
+To run the steps yourself you need Rust with the targets `aarch64-linux-android`, `armv7-linux-androideabi` and `x86_64-linux-android`, JDK 17 or newer, and the Android SDK with the NDK version from `app/build.gradle.kts`.
 
 ```
 ./gradlew assemblePreview           # app/build/outputs/apk/preview

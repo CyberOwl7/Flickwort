@@ -4,7 +4,6 @@ plugins {
 }
 
 kotlin {
-    jvmToolchain(21)
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
         allWarningsAsErrors = true
@@ -12,6 +11,7 @@ kotlin {
 }
 
 java {
+    sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
 }
 
