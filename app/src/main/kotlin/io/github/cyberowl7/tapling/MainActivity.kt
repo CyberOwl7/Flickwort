@@ -252,12 +252,12 @@ private fun SwitchRow(
     onChange: (Boolean) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().toggleable(checked, enabled, Role.Switch, onChange),
+        Modifier.fillMaxWidth().toggleable(checked, enabled, Role.Switch, onValueChange = onChange),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = style)
-        Switch(checked, onCheckedChange = null, Modifier.padding(vertical = 8.dp), enabled = enabled)
+        Switch(checked, onCheckedChange = null, modifier = Modifier.padding(vertical = 8.dp), enabled = enabled)
     }
 }
 
