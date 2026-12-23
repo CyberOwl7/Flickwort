@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Decides which word was meant, and whether that is certain enough to change what was typed.
+
+use crate::context::{Before, Context};
+use crate::decode::{self, Tap};
+use crate::words::{Entry, Words};
+use crate::{Keyboard, Suggestions, Touch, text};
+
+/// How sure the engine must be to change a string that is not a word.
+const SURE: f32 = 0.9;
+/// How sure it must be to change one word into another.
+const SURE_OF_OTHER_WORD: f32 = 0.98;
+/// How sure it must be to change a word after the next one has been typed.
+const SURE_IN_HINDSIGHT: f32 = 0.98;
+/// The cost of typing a word that is not in the list, on top of its letters: names, slang, other languages.
+const UNLISTED: f32 = 5.0;
+/// Extra evidence it takes to change a word with capitals that the sentence does not explain. It may be a name.
+const CAPITALS: f32 = 5.0;
+/// What an unfinished word costs, on top of the letters it lacks, compared to words that fit as they are.
+const UNFINISHED: f32 = 1.5;
+/// The shortest text that can be two words without a space.
+const SHORTEST_SPLIT: usize = 4;
+
+/// Everything the engine knows, for judging one word.
+pub(crate) struct Judge<'a> {
+    pub words: &'a Words,
+    pub learned: &'a Words,
+    pub context: Option<&'a Context>,
+    pub keyboard: &'a Keyboard,
+}
+
+/// A possible meaning of the taps.
+struct Meaning {
+    text: String,
+    key: String,
+    cost: f32,
+    entry: Option<Known>,
+}
+
+#[derive(Clone, Copy)]
+struct Known {
+    hidden: bool,
+    any_case: bool,
+}
+
+/// How the user typed the word.
+struct Typed {
+    text: String,
+    key: String,
+    /// All letters are capitals, and there are several.
+    is_upper: bool,
+    starts_upper: bool,
+    /// Has digits, or capitals after small letters, as in "iPhone".
+    is_unusual: bool,
+}
+
+impl Typed {
+    fn new(touches: &[Touch]) -> Self {
+        let text: String = touches.iter().map(|touch| touch.typed).collect();
+        let letters = || text.chars().filter(|c| c.is_alphabetic());
+        let is_upper = letters().count() > 1 && letters().all(char::is_uppercase);
+        Typed {
+            key: text::key(&text),
+            is_upper,
+            starts_upper: letters().next().is_some_and(char::is_uppercase),
+            is_unusual: !is_upper && letters().skip(1).any(char::is_uppercase)
+                || text.chars().any(|c| !c.is_alphabetic() && !text::is_apostrophe(c)),
+            text,
+        }
+    }
+
+    /// Writes `word` with the capitals that were typed.
+    fn match_case(&self, word: &str) -> String {
+        if self.is_upper {
+            word.to_uppercase()
+        } else if self.starts_upper {
+            let mut letters = word.chars();
+            letters.next().map_or(String::new(), |first| first.to_uppercase().chain(letters).collect())
+        } else {
+            word.to_owned()
+        }
+    }
+}
+
+impl Judge<'_> {
+    /// The cost of `entry` as the next word.
+    fn cost(&self, before: &Before, entry: &Entry) -> f32 {
+        self.context.map_or(entry.cost, |context| context.cost(before, &entry.key, entry.cost))
+    }
+
+    fn find(&self, key: &str) -> Option<&Entry> {
+        self.learned.find(key).or_else(|| self.words.find(key))
+    }
+
+    /// The listed form of a word, or of what a listed word belongs to, as in "Anna's".
+    fn is_listed(&self, key: &str) -> bool {
+        self.find(key).is_some() || key.strip_suffix("'s").is_some_and(|owner| self.find(owner).is_some())
+    }
+
+    fn before(&self, text: &str) -> Before {
+        self.context.map(|context| context.before(text)).unwrap_or_default()
+    }
+
+    pub fn suggest(&self, touches: &[Touch], before_text: &str, limit: usize) -> Suggestions {
+        if touches.is_empty() {
+            return Suggestions::default();
+        }
+        let typed = Typed::new(touches);
+        let taps: Vec<Tap> = touches.iter().map(|touch| Tap::new(self.keyboard, touch)).collect();
+        let before = self.before(before_text);
+        let (whole, longer) = self.meanings(&typed, &taps, &before);
+
+        let correction = self.correction(&typed, &whole, before_text, None);
+        let mut offered: Vec<(f32, &Meaning)> = whole.iter().map(|meaning| (meaning.cost, meaning)).collect();
+        offered.extend(longer.iter().map(|meaning| (meaning.cost + UNFINISHED, meaning)));
+        offered.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut words: Vec<String> = correction.iter().cloned().collect();
+        for (_, meaning) in offered {
+            let is_known = meaning.entry.is_some_and(|entry| !entry.hidden);
+            let text = typed.match_case(&meaning.text);
+            if words.len() < limit && is_known && text != typed.text && !words.contains(&text) {
+                words.push(text);
+            }
+        }
+        words.truncate(limit);
+        Suggestions { words, correction }
+    }
+
+    /// Judges a word again, now that `after` has been typed behind it. Returns what it should be instead.
+    pub fn reconsider(&self, touches: &[Touch], before_text: &str, after: &str) -> Option<String> {
+        let context = self.context?;
+        if touches.is_empty() {
+            return None;
+        }
+        let typed = Typed::new(touches);
+        let taps: Vec<Tap> = touches.iter().map(|touch| Tap::new(self.keyboard, touch)).collect();
+        let (mut whole, _) = self.meanings(&typed, &taps, &self.before(before_text));
+        let after = self.find(&text::key(after))?;
+        for meaning in &mut whole {
+            let sentence = format!("{before_text}{} ", meaning.text);
+            meaning.cost += context.cost(&context.before(&sentence), &after.key, after.cost);
+        }
+        self.correction(&typed, &whole, before_text, Some(SURE_IN_HINDSIGHT))
+    }
+
+    /// Everything the taps can mean: whole words, including what was literally typed, and unfinished ones.
+    fn meanings(&self, typed: &Typed, taps: &[Tap], before: &Before) -> (Vec<Meaning>, Vec<Meaning>) {
+        let mut whole: Vec<Meaning> = Vec::new();
+        let mut longer: Vec<Meaning> = Vec::new();
+        for words in [self.learned, self.words] {
+            let matches = decode::decode(words, taps);
+            for (from, to) in [(matches.whole, &mut whole), (matches.longer, &mut longer)] {
+                for found in from {
+                    if to.iter().any(|other| other.key == found.entry.key) {
+                        continue; // learned words come first
+                    }
+                    let known = Known { hidden: found.entry.hidden, any_case: found.entry.any_case };
+                    to.push(Meaning {
+                        text: found.entry.text.clone(),
+                        key: found.entry.key.clone(),
+                        cost: found.taps + self.cost(before, found.entry),
+                        entry: Some(known),
+                    });
+                }
+            }
+        }
+        if !whole.iter().any(|meaning| meaning.key == typed.key) {
+            let taps: f32 = taps.iter().map(|tap| tap.cost).sum();
+            let owner = typed.key.strip_suffix("'s").and_then(|owner| self.find(owner));
+            let (text, cost, entry) = match owner {
+                Some(owner) => {
+                    let known = Known { hidden: owner.hidden, any_case: owner.any_case };
+                    (format!("{}'s", owner.text), self.cost(before, owner) + 3.0, Some(known))
+                }
+                None => (typed.text.clone(), UNLISTED + self.words.spelling.cost(&typed.key), None),
+            };
+            whole.push(Meaning { text, key: typed.key.clone(), cost: taps + cost, entry });
+        }
+        if taps.len() >= SHORTEST_SPLIT {
+            for split in decode::split(self.words, taps) {
+                let [first, second] = split.words;
+                let text = format!("{} {}", first.text, second.text);
+                let between = self.context.map(|context| context.before(&first.text)).unwrap_or_default();
+                whole.push(Meaning {
+                    key: format!("{} {}", first.key, second.key),
+                    text,
+                    cost: split.taps + self.cost(before, first) + self.cost(&between, second),
+                    entry: Some(Known { hidden: false, any_case: false }),
+                });
+            }
+        }
+        (whole, longer)
+    }
+
+    /// What to change the typed word into, if that is certain enough.
+    fn correction(&self, typed: &Typed, whole: &[Meaning], before: &str, sure: Option<f32>) -> Option<String> {
+        if typed.is_unusual {
+            return None;
+        }
+        if typed.key.chars().count() == 1 {
+            // people do write single letters, and the only word they often get wrong is "I"
+            return (typed.text == "i" && self.find("i")?.text == "I").then(|| "I".to_owned());
+        }
+        let is_typed = |meaning: &Meaning| meaning.key == typed.key;
+        // a capital says nothing where the sentence starts, because the keyboard puts it there
+        let explains_capital = starts_sentence(before);
+        let penalty = if typed.is_upper || typed.starts_upper && !explains_capital { CAPITALS } else { 0.0 };
+        let cost = |meaning: &Meaning| if is_typed(meaning) { meaning.cost } else { meaning.cost + penalty };
+        let best = whole.iter().min_by(|a, b| cost(a).total_cmp(&cost(b)))?;
+        let known = best.entry?;
+        if known.hidden {
+            return None;
+        }
+        let text = typed.match_case(&best.text);
+        if text == typed.text || is_typed(best) && known.any_case {
+            return None;
+        }
+        let sure = sure.unwrap_or(if is_typed(best) || !self.is_listed(&typed.key) { SURE } else { SURE_OF_OTHER_WORD });
+        let all: f32 = whole.iter().map(|meaning| (cost(best) - cost(meaning)).exp()).sum();
+        (1.0 / all >= sure).then_some(text)
+    }
+}
+
+/// Whether the next word after `text` is the first one of a sentence.
+fn starts_sentence(text: &str) -> bool {
+    let trimmed = text.trim_end_matches([' ', '"', '“', '(', '\'']);
+    trimmed.is_empty() || trimmed.ends_with(['.', '!', '?', '\n', '…', ':'])
+}
