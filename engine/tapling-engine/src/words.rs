@@ -3,6 +3,8 @@
 //!
 //! All costs in the engine are negative natural logarithms of probabilities, so that they can be added up.
 
+use std::collections::HashMap;
+
 use crate::spelling::Spelling;
 use crate::text;
 
@@ -40,6 +42,8 @@ pub(crate) struct Entry {
 pub struct Words {
     nodes: Vec<Node>,
     entries: Vec<Entry>,
+    /// The other words that people often write a word for, by its key.
+    confused: HashMap<String, Vec<String>>,
     pub(crate) spelling: Spelling,
 }
 
@@ -57,7 +61,8 @@ pub(crate) fn cost_of(zipf: f32) -> f32 {
 
 impl Words {
     /// Reads lines of a word, a tab, and its Zipf frequency. Words to leave alone but never offer have another tab
-    /// and "hidden". Lines that don't have this form are skipped.
+    /// and "hidden". Words that are often written for each other are on a line that starts with "=" and a tab. Lines
+    /// that don't have this form are skipped.
     pub fn parse(text: &str) -> Self {
         let entries = text.lines().filter_map(|line| {
             let mut fields = line.split('\t');
@@ -68,7 +73,15 @@ impl Words {
             let hidden = fields.next().is_some_and(|field| field.trim() == "hidden");
             Some(Entry { key: text::key(word), text: word.to_owned(), cost: cost_of(zipf), hidden, any_case: false })
         });
-        Self::new(entries.collect())
+        let mut words = Self::new(entries.collect());
+        for group in text.lines().filter_map(|line| line.strip_prefix("=\t")) {
+            let group: Vec<String> = group.split_whitespace().map(text::key).collect();
+            for word in &group {
+                let others = group.iter().filter(|other| *other != word).cloned();
+                words.confused.entry(word.clone()).or_default().extend(others);
+            }
+        }
+        words
     }
 
     pub(crate) fn new(mut entries: Vec<Entry>) -> Self {
@@ -110,7 +123,7 @@ impl Words {
             nodes[index].best = own.min(below);
         }
         let spelling = Spelling::of(&letters);
-        Words { nodes, entries, spelling }
+        Words { nodes, entries, confused: HashMap::new(), spelling }
     }
 
     pub fn len(&self) -> usize {
@@ -148,6 +161,11 @@ impl Words {
         Some(&self.entries[index as usize])
     }
 
+    /// The words that people often write `key` for.
+    pub(crate) fn confused(&self, key: &str) -> impl Iterator<Item = &Entry> {
+        self.confused.get(key).into_iter().flatten().filter_map(|other| self.find(other))
+    }
+
     pub(crate) fn find(&self, key: &str) -> Option<&Entry> {
         let node = key.chars().try_fold(ROOT, |node, letter| self.child(node, letter))?;
         self.word(node)
@@ -176,6 +194,16 @@ mod tests {
         assert_eq!((polish.text.as_str(), polish.any_case), ("polish", true));
         assert!(!words.find("rare").unwrap().any_case);
         assert!(words.find("bad").unwrap().hidden);
+    }
+
+    #[test]
+    fn knows_which_words_are_confused() {
+        let words = Words::parse("your\t6\nyou're\t6\n=\tyour you're missing\n");
+        assert_eq!(words.len(), 2);
+        let others: Vec<&str> = words.confused("you're").map(|entry| entry.text.as_str()).collect();
+        assert_eq!(others, ["your"]);
+        assert_eq!(words.confused("missing").count(), 2);
+        assert_eq!(words.confused("you").count(), 0);
     }
 
     #[test]

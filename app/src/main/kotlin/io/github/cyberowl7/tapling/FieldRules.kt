@@ -12,12 +12,21 @@ data class FieldRules(
     val leftOfSpace: Char = ',',
     /** Whether to suggest words. Never true for passwords. */
     val suggests: Boolean = false,
+    /** Whether words may be corrected. Not where people write names or look things up. */
+    val corrects: Boolean = false,
     val isPassword: Boolean = false,
     /** The app handles key presses itself, like a terminal or a game. */
     val wantsKeyPresses: Boolean = false,
     val isMultiLine: Boolean = false,
 ) {
     companion object {
+        private val UNCORRECTED = setOf(
+            InputType.TYPE_TEXT_VARIATION_PERSON_NAME,
+            InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_FILTER,
+            InputType.TYPE_TEXT_VARIATION_PHONETIC,
+        )
+
         /** Reads the rules from an [EditorInfo.inputType]. */
         fun of(inputType: Int): FieldRules {
             val variation = inputType and InputType.TYPE_MASK_VARIATION
@@ -42,10 +51,12 @@ data class FieldRules(
             val isAddress = variation == InputType.TYPE_TEXT_VARIATION_URI
             val suggestsItself = inputType and InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE != 0
             val wantsNone = inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0
+            val suggests = !isPassword && !isEmail && !isAddress && !suggestsItself && !wantsNone
             return FieldRules(
                 page = Page.LETTERS,
                 leftOfSpace = if (isEmail) '@' else if (isAddress) '/' else ',',
-                suggests = !isPassword && !isEmail && !isAddress && !suggestsItself && !wantsNone,
+                suggests = suggests,
+                corrects = suggests && variation !in UNCORRECTED,
                 isPassword = isPassword,
                 isMultiLine = inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0,
             )

@@ -229,7 +229,44 @@ fn fixes_most_typos_and_breaks_little() {
     for (name, typist) in [("careful", CAREFUL), ("normal", NORMAL), ("hasty", HASTY)] {
         let score = replay(&engine, &typist, &messages, &misspellings);
         score.print(name);
+        assert!(score.fixed_share() >= 0.8, "{name}: too few typos are fixed");
+        assert!(score.wrong_share() < 0.03, "{name}: too many changes are wrong");
+        assert!(score.broken * 500 <= score.words, "{name}: too many right words are changed");
     }
+}
+
+#[test]
+fn tells_confused_words_apart_by_the_sentence() {
+    let engine = english();
+    let groups = include_str!("../../../tools/confused_en.txt").lines().filter(|line| !line.starts_with('#'));
+    let groups: Vec<Vec<&str>> = groups.map(|line| line.split(' ').collect()).collect();
+    let messages = lines("TAPLING_MESSAGES", include_str!("data/messages.txt"));
+    let (mut right, mut broken, mut confused, mut fixed, mut wrong) = (0, 0, 0, 0, 0);
+    for message in messages.lines() {
+        let words: Vec<&str> = message.split(' ').collect();
+        for (index, &meant) in words.iter().enumerate() {
+            let before: String = words[..index].iter().map(|word| format!("{word} ")).collect();
+            let result = |typed: &str| {
+                let touches = keyboard::taps(typed);
+                let late = words.get(index + 1).and_then(|after| engine.reconsider(&touches, &before, after));
+                late.or_else(|| engine.suggest(&touches, &before, 3).correction).unwrap_or(typed.to_owned())
+            };
+            for group in groups.iter().filter(|group| group.contains(&meant)) {
+                right += 1;
+                broken += usize::from(result(meant) != meant);
+                for typed in group.iter().filter(|&&other| other != meant) {
+                    let result = result(typed);
+                    confused += 1;
+                    fixed += usize::from(result == meant);
+                    wrong += usize::from(result != meant && result != *typed);
+                }
+            }
+        }
+    }
+    println!("confused words: {fixed} of {confused} fixed, {wrong} made worse; {broken} of {right} right ones broken");
+    assert!(fixed * 2 >= confused);
+    assert!(wrong * 100 <= confused);
+    assert!(broken * 100 <= right);
 }
 
 #[test]
@@ -250,6 +287,8 @@ fn fixes_misspellings_without_a_sentence() {
         }
     }
     score.print("misspellings");
+    assert!(score.fixed_share() >= 0.8);
+    assert!(score.wrong_share() < 0.03);
 }
 
 #[test]
@@ -265,6 +304,7 @@ fn leaves_unusual_words_alone() {
         })
         .collect();
     println!("{} of {} unusual words changed: {changed:?}", changed.len(), words.len());
+    assert!(changed.len() * 10 <= words.len());
 }
 
 #[test]
@@ -280,5 +320,12 @@ fn answers_in_time() {
         }
     }
     times.sort();
-    println!("median {:?}, 95% under {:?}, longest {:?}", times[times.len() / 2], times[times.len() * 95 / 100], times[times.len() - 1]);
+    println!(
+        "median {:?}, 95% under {:?}, longest {:?}",
+        times[times.len() / 2],
+        times[times.len() * 95 / 100],
+        times[times.len() - 1]
+    );
+    // generous, because tests also run unoptimized: the target on a phone is 50 ms
+    assert!(times[times.len() * 95 / 100].as_millis() < 50);
 }

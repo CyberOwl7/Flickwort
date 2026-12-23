@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
                             theme = it
                             preferences.theme = it
                         }
+                        CorrectionSettings(preferences, WordMemory.of(this@MainActivity))
                         VibrateSwitch(preferences)
                         Tips()
                         About()
@@ -244,7 +245,7 @@ private fun VibrateSwitch(preferences: Preferences) {
 }
 
 @Composable
-private fun SwitchRow(
+fun SwitchRow(
     text: String,
     checked: Boolean,
     enabled: Boolean = true,
@@ -265,7 +266,7 @@ private fun SwitchRow(
 private fun Tips() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.tips), style = MaterialTheme.typography.titleMedium)
-        for (tip in listOf(R.string.tip_numbers, R.string.tip_comma, R.string.tip_space, R.string.tip_shift)) {
+        for (tip in listOf(R.string.tip_numbers, R.string.tip_comma, R.string.tip_space, R.string.tip_shift, R.string.tip_undo)) {
             Text(stringResource(tip))
         }
     }
@@ -289,7 +290,7 @@ private fun About() {
     }
     if (showsLicenses) {
         val licenses = remember {
-            listOf("scowl", "german").map { name ->
+            listOf("scowl", "frequencies", "context", "german").map { name ->
                 context.assets.open("licenses/$name.txt").use { it.reader().readText() }
             }
         }

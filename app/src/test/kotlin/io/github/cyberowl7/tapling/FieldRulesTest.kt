@@ -15,6 +15,7 @@ class FieldRulesTest {
     @Test fun `suggests words in ordinary text`() {
         val rules = FieldRules.of(text or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
         assertTrue(rules.suggests)
+        assertTrue(rules.corrects)
         assertTrue(rules.isMultiLine)
         assertFalse(rules.isPassword)
     }
@@ -30,6 +31,7 @@ class FieldRulesTest {
             val rules = FieldRules.of(inputType)
             assertTrue(rules.isPassword)
             assertFalse(rules.suggests)
+            assertFalse(rules.corrects)
         }
     }
 
@@ -38,6 +40,22 @@ class FieldRulesTest {
         assertEquals('/', FieldRules.of(text or InputType.TYPE_TEXT_VARIATION_URI).leftOfSpace)
         assertFalse(FieldRules.of(text or InputType.TYPE_TEXT_VARIATION_URI).suggests)
         assertFalse(FieldRules.of(text or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS).suggests)
+    }
+
+    @Test fun `suggests but does not correct where people write names or search`() {
+        val names = listOf(
+            InputType.TYPE_TEXT_VARIATION_PERSON_NAME,
+            InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_FILTER,
+        )
+        for (variation in names) {
+            val rules = FieldRules.of(text or variation)
+            assertTrue(rules.suggests)
+            assertFalse(rules.corrects)
+        }
+        assertFalse(FieldRules.of(text or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS).corrects)
+        assertFalse(FieldRules.of(text or InputType.TYPE_TEXT_VARIATION_URI).corrects)
+        assertFalse(FieldRules.of(text or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS).corrects)
     }
 
     @Test fun `opens the right page`() {

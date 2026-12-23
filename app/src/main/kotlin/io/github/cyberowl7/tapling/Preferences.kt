@@ -22,6 +22,11 @@ class Preferences(context: Context) {
         get() = stored.getBoolean("vibrate", true)
         set(value) = stored.edit { putBoolean("vibrate", value) }
 
+    /** Whether a finished word is replaced when Tapling is certain that another one was meant. */
+    var corrects: Boolean
+        get() = stored.getBoolean("corrects", true)
+        set(value) = stored.edit { putBoolean("corrects", value) }
+
     /** The languages the user types in, never empty. Until they choose, English and the languages of the phone. */
     var languages: List<Language>
         get() {

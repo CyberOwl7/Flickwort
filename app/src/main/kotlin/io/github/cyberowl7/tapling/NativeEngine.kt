@@ -3,15 +3,17 @@ package io.github.cyberowl7.tapling
 
 import io.github.cyberowl7.tapling.typing.Key
 import io.github.cyberowl7.tapling.typing.SuggestionEngine
+import io.github.cyberowl7.tapling.typing.Suggestions
 import io.github.cyberowl7.tapling.typing.Touch
 
 /**
  * The Rust engine. Must be used by one thread at a time.
  *
- * @param words lines of a word, a tab, and its size level, as in `words_en.txt`
+ * @param words lines of a word, a tab, and its frequency, as in `words_en.txt`
+ * @param context how often words follow each other, as in `context_en.bin`, or null to look only at the word itself
  */
-class NativeEngine(words: String) : SuggestionEngine, AutoCloseable {
-    private var handle = create(words)
+class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoCloseable {
+    private var handle = create(words, context)
 
     override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) {
         check(handle != 0L)
@@ -26,18 +28,32 @@ class NativeEngine(words: String) : SuggestionEngine, AutoCloseable {
         )
     }
 
-    override fun suggest(touches: List<Touch>, before: String, limit: Int): List<String> {
+    /** Replaces the user's own words, which are never corrected. */
+    fun setLearned(words: List<String>) {
         check(handle != 0L)
-        return suggest(
-            handle,
-            touches.joinToString("") { it.typed.toString() },
-            FloatArray(touches.size) { touches[it].x },
-            FloatArray(touches.size) { touches[it].y },
-            LongArray(touches.size) { touches[it].timeMs },
-            before,
-            limit,
-        ).asList()
+        setLearned(handle, words.joinToString("\n"))
     }
+
+    override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions {
+        check(handle != 0L)
+        val found = suggest(handle, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
+        return Suggestions(found.drop(1).filterNotNull(), correction = found[0])
+    }
+
+    override fun reconsider(touches: List<Touch>, before: String, after: String): String? {
+        check(handle != 0L)
+        return reconsider(handle, typed(touches), xs(touches), ys(touches), times(touches), before, after)
+    }
+
+    override fun knows(word: String): Boolean {
+        check(handle != 0L)
+        return knows(handle, word)
+    }
+
+    private fun typed(touches: List<Touch>) = touches.joinToString("") { it.typed.toString() }
+    private fun xs(touches: List<Touch>) = FloatArray(touches.size) { touches[it].x }
+    private fun ys(touches: List<Touch>) = FloatArray(touches.size) { touches[it].y }
+    private fun times(touches: List<Touch>) = LongArray(touches.size) { touches[it].timeMs }
 
     override fun close() {
         if (handle != 0L) destroy(handle)
@@ -50,7 +66,7 @@ class NativeEngine(words: String) : SuggestionEngine, AutoCloseable {
         }
 
         @JvmStatic
-        external fun create(words: String): Long
+        external fun create(words: String, context: ByteArray?): Long
 
         @JvmStatic
         external fun destroy(handle: Long)
@@ -59,8 +75,20 @@ class NativeEngine(words: String) : SuggestionEngine, AutoCloseable {
         external fun setKeyboard(handle: Long, letters: String, xs: FloatArray, ys: FloatArray, keyWidth: Float, keyHeight: Float)
 
         @JvmStatic
+        external fun setLearned(handle: Long, words: String)
+
+        /** Returns the correction, or null if there is none, and then the words to offer. */
+        @JvmStatic
         external fun suggest(
             handle: Long, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String, limit: Int,
-        ): Array<String>
+        ): Array<String?>
+
+        @JvmStatic
+        external fun reconsider(
+            handle: Long, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String, after: String,
+        ): String?
+
+        @JvmStatic
+        external fun knows(handle: Long, word: String): Boolean
     }
 }

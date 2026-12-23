@@ -87,10 +87,15 @@ impl Engine {
         self.judge().suggest(touches, before, limit)
     }
 
-    /// Judges a finished word again after the next one, `after`, has been typed. Returns what the word should be, or
-    /// `None` if what was typed is fine.
+    /// Judges a finished word again after the next one, `after`, has been typed. Returns what the word should be, which
+    /// can be what was typed, or `None` if that is not certain.
     pub fn reconsider(&self, touches: &[Touch], before: &str, after: &str) -> Option<String> {
         self.judge().reconsider(touches, before, after)
+    }
+
+    /// Whether `word` is in the word list or one of the user's own.
+    pub fn knows(&self, word: &str) -> bool {
+        self.judge().is_listed(&text::key(word))
     }
 
     fn judge(&self) -> Judge<'_> {
