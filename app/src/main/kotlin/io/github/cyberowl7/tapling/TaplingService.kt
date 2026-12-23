@@ -18,11 +18,13 @@ import android.view.inputmethod.InputMethodManager
 import io.github.cyberowl7.tapling.typing.Key
 import io.github.cyberowl7.tapling.typing.KeyAction
 import io.github.cyberowl7.tapling.typing.KeyboardLayout
+import io.github.cyberowl7.tapling.typing.Language
 import io.github.cyberowl7.tapling.typing.Page
 import io.github.cyberowl7.tapling.typing.Shift
 import io.github.cyberowl7.tapling.typing.Touch
 import io.github.cyberowl7.tapling.typing.TypingSession
-import kotlin.concurrent.thread
+import io.github.cyberowl7.tapling.typing.toCapital
+import java.util.concurrent.Executors
 
 /** The keyboard, as Android sees it. */
 class TaplingService : InputMethodService(), KeyboardView.Listener {
@@ -30,7 +32,14 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     private val mainThread = Handler(Looper.getMainLooper())
     private val shift = Shift()
 
-    private var engine: NativeEngine? = null
+    private var languages = listOf(Language.ENGLISH)
+    private var language = Language.ENGLISH
+
+    /** The engines of all [languages] that are ready, so that switching takes no time. */
+    private val engines = HashMap<Language, NativeEngine>()
+    private val requested = HashSet<Language>()
+    private val loader = Executors.newSingleThreadExecutor()
+    private val engine get() = engines[language]
     private var isDestroyed = false
     private var keyboard: KeyboardView? = null
     private var letters: KeyboardLayout? = null
@@ -42,33 +51,54 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
 
     override fun onCreate() {
         super.onCreate()
-        thread(name = "load words") {
-            val loaded = try {
-                NativeEngine(assets.open("words_en.txt").use { it.reader().readText() })
-            } catch (error: Exception) {
-                Log.e(TAG, "typing without suggestions", error)
-                return@thread
-            } catch (error: UnsatisfiedLinkError) {
-                Log.e(TAG, "typing without suggestions", error)
-                return@thread
-            }
-            mainThread.post { useEngine(loaded) }
+        applyLanguages()
+    }
+
+    /** Follows the language settings: loads the words that are needed, shows the right keys and goes on typing. */
+    private fun applyLanguages() {
+        val oldLanguage = language
+        languages = preferences.languages
+        language = preferences.language
+        // the current one first, because it is needed right away
+        (listOf(language) + languages).filter(requested::add).forEach(::load)
+        keyboard?.setLanguage(language, switches = languages.size > 1)
+        if (language != oldLanguage) session?.switchTo(engine, letters)
+        // only now, because the session has used the old engine until here
+        (requested - languages.toSet()).forEach { unused ->
+            requested -= unused
+            engines.remove(unused)?.close()
         }
     }
 
-    private fun useEngine(loaded: NativeEngine) {
-        if (isDestroyed) return loaded.close()
-        engine = loaded
+    private fun load(language: Language) = loader.execute {
+        val loaded = try {
+            NativeEngine(assets.open("words_${language.code}.txt").use { it.reader().readText() })
+        } catch (error: Exception) {
+            Log.e(TAG, "typing without suggestions", error)
+            return@execute
+        } catch (error: UnsatisfiedLinkError) {
+            Log.e(TAG, "typing without suggestions", error)
+            return@execute
+        }
+        mainThread.post { useEngine(language, loaded) }
+    }
+
+    private fun useEngine(language: Language, loaded: NativeEngine) {
+        // the language can have been turned off, or off and on again, since loading began
+        if (isDestroyed || language !in requested || language in engines) return loaded.close()
+        engines[language] = loaded
+        if (language != this.language) return
         letters?.let(::onLayout)
-        // a word that is being typed right now goes on without suggestions
-        if (session?.isInWord == false) currentInputEditorInfo?.let(::startSession)
+        session?.switchTo(loaded, letters)
+        refresh()
     }
 
     override fun onDestroy() {
         isDestroyed = true
         session = null
-        engine?.close()
-        engine = null
+        loader.shutdown()
+        engines.values.forEach { it.close() }
+        engines.clear()
         super.onDestroy()
     }
 
@@ -90,6 +120,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) window.window?.setDecorFitsSystemWindows(false)
         keyboard = view
         applyPreferences(view)
+        view.setLanguage(language, switches = languages.size > 1)
         return view
     }
 
@@ -131,6 +162,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         super.onStartInputView(info, restarting)
         val view = keyboard ?: return
         applyPreferences(view)
+        applyLanguages()
         view.showsPopups = !rules.isPassword
         view.enterIcon = enterAction.icon
         // an app can restart typing at any moment, which should not take the user back to the letters
@@ -183,7 +215,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     override fun onLayout(layout: KeyboardLayout) {
         if (layout.page != Page.LETTERS) return
         letters = layout
-        engine?.setKeyboard(layout.keys, layout.columnWidth, layout.rowHeight)
+        engines[layout.language]?.setKeyboard(layout.keys, layout.columnWidth, layout.rowHeight)
     }
 
     override fun onTap(key: Key, x: Float, y: Float, timeMs: Long) {
@@ -191,6 +223,11 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         when (val action = key.action) {
             is KeyAction.Type -> type(session, action.char, x, y, timeMs)
             is KeyAction.GoTo -> keyboard?.show(action.page)
+            KeyAction.NextLanguage -> {
+                preferences.language = languages[(languages.indexOf(language) + 1) % languages.size]
+                keyboard?.show(Page.LETTERS)
+                applyLanguages()
+            }
             KeyAction.Shift -> {
                 shift.tap(timeMs)
                 keyboard?.shift = shift.state
@@ -207,7 +244,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun type(session: TypingSession, char: Char, x: Float, y: Float, timeMs: Long) {
-        session.type(Touch(x, y, timeMs, if (shift.isOn) char.uppercaseChar() else char))
+        session.type(Touch(x, y, timeMs, if (shift.isOn) char.toCapital() else char))
         shift.onTyped()
     }
 
