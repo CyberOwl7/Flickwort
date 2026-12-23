@@ -12,8 +12,8 @@ Tapling is at its first milestone: a solid basic keyboard for English that sugge
 
 Tapling needs Android 10 or later.
 
-1. Open the latest run of the [Build workflow](https://github.com/CyberOwl7/Tapling/actions/workflows/build.yml) and download `tapling-preview`.
-2. Unzip it, copy the APK to your phone and open it.
+1. On your phone, download `tapling-preview.apk` from the [latest preview](https://github.com/CyberOwl7/Tapling/releases/tag/preview).
+2. Open it, and allow your browser to install apps if Android asks.
 3. Open Tapling, turn it on and switch to it.
 
 Preview builds are signed with a key that is public in this repository, so only install ones you got from here or built yourself. They install next to a later release, not over it.
