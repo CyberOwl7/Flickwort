@@ -2,7 +2,10 @@
 package io.github.cyberowl7.tapling
 
 import android.content.Intent
+import android.database.ContentObserver
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
@@ -58,6 +61,13 @@ class MainActivity : ComponentActivity() {
     private var setup by mutableStateOf(Setup.ENABLE)
     private val inputMethods by lazy { getSystemService(InputMethodManager::class.java) }
 
+    /** The keyboard picker can close a moment before the choice is stored. */
+    private val choiceObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            setup = findSetup()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -89,6 +99,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val choice = Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD)
+        contentResolver.registerContentObserver(choice, false, choiceObserver)
+        setup = findSetup()
+    }
+
+    override fun onStop() {
+        contentResolver.unregisterContentObserver(choiceObserver)
+        super.onStop()
     }
 
     /** Also called when the keyboard picker or Android's settings are closed. */

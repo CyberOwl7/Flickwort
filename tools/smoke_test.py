@@ -95,10 +95,14 @@ class Keyboard:
         time.sleep(1)
 
 
-def text_field():
+def on_screen():
     shell("uiautomator dump /sdcard/ui.xml")
     root = ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml", binary=True))
-    return next((node for node in root.iter("node") if "EditText" in node.get("class")), None)
+    return list(root.iter("node"))
+
+
+def text_field():
+    return next((node for node in on_screen() if "EditText" in node.get("class")), None)
 
 
 def expect(expected):
@@ -111,6 +115,16 @@ def keyboard_shown():
     return "mInputShown=true" in shell("dumpsys input_method")
 
 
+def open_keyboard():
+    """Taps the text field, which moves when the screen changes."""
+    if not keyboard_shown():
+        field = wait_for("the text field", text_field)
+        left, top, right, bottom = map(int, re.findall(r"\d+", field.get("bounds")))
+        shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+        wait_for("the keyboard", keyboard_shown)
+    time.sleep(3)
+
+
 def crashes():
     lines = shell("logcat -d -b crash").splitlines()
     frozen = [line for line in shell("logcat -d -b system").splitlines() if f"ANR in {PACKAGE}" in line]
@@ -121,10 +135,8 @@ def explain_failure(folder):
     """Prints what was on the screen, because the build log is all that is left of a failed run."""
     print("--- crashes\n" + "\n".join(crashes()))
     print("--- focus\n" + shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"))
-    shell("uiautomator dump /sdcard/ui.xml")
-    root = ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml", binary=True))
     print("--- on the screen")
-    for node in root.iter("node"):
+    for node in on_screen():
         if node.get("text") or node.get("content-desc"):
             print(node.get("package"), node.get("class"), repr(node.get("text") or node.get("content-desc")))
     print("--- failure.png, base64\n" + base64.b64encode((folder / "failure.png").read_bytes()).decode())
@@ -151,13 +163,9 @@ def main(apk, folder):
         shell(f"ime enable {IME}")
         shell(f"ime set {IME}")
         shell("settings put secure show_ime_with_hard_keyboard 1")
-        shell(f"am start -W -n {ACTIVITY}")
-        time.sleep(3)
-        field = wait_for("the text field", text_field)
-        left, top, right, bottom = map(int, re.findall(r"\d+", field.get("bounds")))
-        shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
-        wait_for("the keyboard", keyboard_shown)
-        time.sleep(3)
+        # the open setup screen notices that Tapling is chosen
+        wait_for("the end of the setup", lambda: any(n.get("text") == "Tapling is your keyboard" for n in on_screen()))
+        open_keyboard()
         screenshot("2-light")
 
         keyboard = Keyboard()
@@ -192,14 +200,13 @@ def main(apk, folder):
 
         shell("cmd uimode night yes")
         time.sleep(5)
-        shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
-        wait_for("the keyboard", keyboard_shown)
-        time.sleep(2)
+        open_keyboard()
         screenshot("5-dark")
 
         shell("settings put system accelerometer_rotation 0")
         shell("settings put system user_rotation 1")
         time.sleep(4)
+        open_keyboard()
         screenshot("6-landscape")
         shell("settings put system user_rotation 0")
 
