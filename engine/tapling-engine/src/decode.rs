@@ -1,22 +1,86 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Finds the words that explain a series of taps best.
+//!
+//! The search walks down the word list one tap at a time and keeps the best partial words. Besides hitting a key
+//! next to the right one, people leave letters out, type some twice, swap them, or don't know the spelling. Each of
+//! these has a cost: the negative logarithm of about how often it happens.
 
-use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
-use crate::words::{COST_PER_MISSING_LETTER, ROOT, Words};
-use crate::{Candidate, Keyboard, Touch};
+use crate::words::{COST_PER_MISSING_LETTER, Entry, ROOT, Words};
+use crate::{Keyboard, Touch};
 
-/// How far taps usually land from the center of the key they were meant for, in key sizes.
-const TAP_SPREAD: f32 = 0.5;
-/// Letters further away from the tap than this, in key sizes, are not considered.
-const REACH: f32 = 1.45;
-/// Extra cost of a letter that is not the one the keyboard typed.
-const OTHER_LETTER: f32 = 1.2;
-/// Cost of leaving out an apostrophe, as in "dont".
-const MISSING_APOSTROPHE: f32 = 0.5;
+/// How far taps land from the center of the key they were meant for, as a share of the key's size. With this, about
+/// 1 in 25 taps hits another key, as measured for Gboard in https://arxiv.org/abs/2410.02264.
+const SPREAD_X: f32 = 0.25;
+const SPREAD_Y: f32 = 0.24;
+/// Letters further away from the tap than this, in key sizes, were not meant for it.
+const REACH: f32 = 1.6;
+/// Typing any other letter, by mistake or because of not knowing better.
+const WRONG_LETTER: f32 = 9.5;
+/// Mixing up letters that often sound the same.
+const SIMILAR_LETTER: f32 = 6.5;
+/// Typing the plain letter for one with a mark, like "a" for "ä".
+const PLAIN_LETTER: f32 = 1.0;
+const MISSING_LETTER: f32 = 7.0;
+/// Typing only one of two equal letters.
+const MISSING_DOUBLE: f32 = 4.5;
+/// Leaving out an apostrophe, as in "dont".
+const MISSING_APOSTROPHE: f32 = 1.0;
+const EXTRA_LETTER: f32 = 8.0;
+/// Hitting a key next to the previous or the next one as well.
+const EXTRA_NEIGHBOR: f32 = 6.5;
+/// Typing a letter twice.
+const EXTRA_DOUBLE: f32 = 5.0;
+const SWAPPED_LETTERS: f32 = 6.0;
+/// Mistakes are rarer in the first letter.
+const FIRST_LETTER: f32 = 1.5;
+/// Leaving out the space between two words.
+const MISSING_SPACE: f32 = 7.0;
+/// The lowest cost of hitting a letter instead of the space bar.
+const LETTER_FOR_SPACE: f32 = 4.0;
+
 /// How many partial words to keep after each tap.
-const BEAM: usize = 400;
+const BEAM: usize = 250;
+/// Partial words that cost this much more than the best one are given up.
+const WORST: f32 = 18.0;
+/// How many whole words and how many longer ones to return.
+const MOST_WHOLE: usize = 60;
+const MOST_LONGER: usize = 24;
+
+const SIMILAR: [(char, char); 14] = [
+    ('a', 'e'),
+    ('a', 'o'),
+    ('a', 'u'),
+    ('c', 'k'),
+    ('c', 's'),
+    ('d', 't'),
+    ('e', 'i'),
+    ('e', 'u'),
+    ('f', 'v'),
+    ('i', 'y'),
+    ('m', 'n'),
+    ('o', 'u'),
+    ('s', 'z'),
+    ('e', 'y'),
+];
+
+/// A word that explains the taps.
+#[derive(Clone, Copy)]
+pub(crate) struct Match<'a> {
+    pub entry: &'a Entry,
+    /// What the taps cost if this word was meant.
+    pub taps: f32,
+}
+
+/// The words for a series of taps, in no useful order.
+#[derive(Default)]
+pub(crate) struct Matches<'a> {
+    /// Words that all the taps were meant for.
+    pub whole: Vec<Match<'a>>,
+    /// Words that need more letters.
+    pub longer: Vec<Match<'a>>,
+}
 
 /// A word that is partly or completely matched. The best one is the greatest, as [`BinaryHeap`] needs it.
 #[derive(Clone, Copy)]
@@ -31,110 +95,250 @@ struct State {
 }
 
 impl Ord for State {
-    fn cmp(&self, other: &Self) -> Ordering {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         // the node makes the order of equally good words stable
         other.total.total_cmp(&self.total).then(other.node.cmp(&self.node)).then(self.complete.cmp(&other.complete))
     }
 }
 
 impl PartialOrd for State {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl PartialEq for State {
     fn eq(&self, other: &Self) -> bool {
-        self.cmp(other) == Ordering::Equal
+        self.cmp(other).is_eq()
     }
 }
 
 impl Eq for State {}
 
-pub(crate) fn decode(words: &Words, keyboard: &Keyboard, touches: &[Touch], limit: usize) -> Vec<Candidate> {
-    if touches.is_empty() || limit == 0 {
-        return Vec::new();
-    }
-    let mut states = vec![State { total: 0.0, taps: 0.0, node: ROOT, complete: false }];
-    for touch in touches {
-        let letters = letter_costs(keyboard, touch);
-        let mut next = Vec::with_capacity(states.len() * 2);
-        for state in &states {
-            advance(words, state, &letters, &mut next);
-        }
-        next.sort_unstable_by(|a, b| b.cmp(a));
-        next.truncate(BEAM);
-        if next.is_empty() {
-            return Vec::new();
-        }
-        states = next;
-    }
-    complete(words, states, limit)
+/// What a tap can mean.
+pub(crate) struct Tap {
+    /// The letter the keyboard typed, in lowercase.
+    pub typed: char,
+    /// The cost of having meant the letter that was typed.
+    pub cost: f32,
+    /// The costs of the letters around it.
+    near: Vec<(char, f32)>,
+    /// The cost of having meant the space bar, for the lowest row of letters.
+    space: Option<f32>,
 }
 
-/// Adds every way to go on from `state` with one tap that means one of `letters`.
-fn advance(words: &Words, state: &State, letters: &[(char, f32)], next: &mut Vec<State>) {
-    for (child, letter) in words.children(state.node) {
-        if let Some((_, cost)) = letters.iter().find(|(candidate, _)| *candidate == letter) {
-            let taps = state.taps + cost;
-            next.push(State { total: taps + words.best(child), taps, node: child, complete: false });
-        } else if letter == '\'' {
-            let skipped = State { taps: state.taps + MISSING_APOSTROPHE, node: child, ..*state };
-            advance(words, &skipped, letters, next);
+impl Tap {
+    pub fn new(keyboard: &Keyboard, touch: &Touch) -> Self {
+        let typed = touch.typed.to_lowercase().next().unwrap_or(touch.typed);
+        let mut tap = Tap { typed, cost: 0.0, near: Vec::new(), space: None };
+        let Some(&(_, own_x, own_y)) = keyboard.keys.iter().find(|key| key.0 == typed) else { return tap };
+        let distance = |x: f32, y: f32| ((touch.x - x) / keyboard.key_width, (touch.y - y) / keyboard.key_height);
+        let cost = |(dx, dy): (f32, f32)| ((dx / SPREAD_X).powi(2) + (dy / SPREAD_Y).powi(2)) / 2.0;
+        let (dx, dy) = distance(own_x, own_y);
+        if !(dx.hypot(dy) <= REACH) {
+            // from another page or a long press: the position says nothing about the letters around it
+            return tap;
         }
-    }
-}
-
-/// The letters a tap can mean, and what each of them costs.
-fn letter_costs(keyboard: &Keyboard, touch: &Touch) -> Vec<(char, f32)> {
-    let typed = touch.typed.to_lowercase().next().unwrap_or(touch.typed);
-    let on_letter_key = keyboard.keys.iter().any(|key| key.0 == typed);
-    if !on_letter_key || keyboard.key_width <= 0.0 || keyboard.key_height <= 0.0 {
-        // from another page or a long press: the position says nothing about the letters around it
-        return vec![(typed, 0.0)];
-    }
-    keyboard
-        .keys
-        .iter()
-        .filter_map(|&(letter, x, y)| {
-            let dx = (touch.x - x) / keyboard.key_width;
-            let dy = (touch.y - y) / keyboard.key_height;
-            let squared = dx * dx + dy * dy;
-            let cost = squared / (2.0 * TAP_SPREAD * TAP_SPREAD);
-            if letter == typed {
-                Some((letter, cost))
-            } else if squared <= REACH * REACH {
-                Some((letter, cost + OTHER_LETTER))
-            } else {
-                None
+        tap.cost = cost((dx, dy));
+        for &(letter, x, y) in &keyboard.keys {
+            let (dx, dy) = distance(x, y);
+            if letter != typed && dx.hypot(dy) <= REACH {
+                tap.near.push((letter, cost((dx, dy))));
             }
-        })
-        .collect()
+        }
+        let lowest = keyboard.keys.iter().map(|key| key.2).fold(f32::MIN, f32::max);
+        if own_y == lowest {
+            let below = (lowest + keyboard.key_height - touch.y) / keyboard.key_height;
+            tap.space = Some(cost((0.0, below)).max(LETTER_FOR_SPACE));
+        }
+        tap
+    }
+
+    /// The cost of having meant `letter`.
+    fn cost_of(&self, letter: char) -> f32 {
+        if letter == self.typed {
+            return self.cost;
+        }
+        let near = self.near.iter().find(|near| near.0 == letter).map_or(WRONG_LETTER, |near| near.1);
+        let similar = |a, b| (a, b) == (letter, self.typed) || (b, a) == (letter, self.typed);
+        let other = if plain(letter) == self.typed {
+            PLAIN_LETTER
+        } else if SIMILAR.iter().any(|&(a, b)| similar(a, b)) {
+            SIMILAR_LETTER
+        } else {
+            WRONG_LETTER
+        };
+        near.min(other)
+    }
+
+    fn is_near(&self, letter: char) -> bool {
+        self.near.iter().any(|near| near.0 == letter && near.1 < WRONG_LETTER)
+    }
 }
 
-/// Follows the best partial words to their ends, best first, until there are `limit` words.
-fn complete(words: &Words, states: Vec<State>, limit: usize) -> Vec<Candidate> {
-    let mut queue = BinaryHeap::from(states);
-    let mut found: Vec<Candidate> = Vec::with_capacity(limit);
+/// The letter without its mark, or what is typed for it on a keyboard that lacks it.
+fn plain(letter: char) -> char {
+    match letter {
+        'ä' | 'à' | 'á' | 'â' | 'å' => 'a',
+        'ç' => 'c',
+        'é' | 'è' | 'ê' | 'ë' => 'e',
+        'í' | 'î' | 'ï' => 'i',
+        'ñ' => 'n',
+        'ö' | 'ó' | 'ô' => 'o',
+        'ß' => 's',
+        'ü' | 'ú' | 'û' => 'u',
+        _ => letter,
+    }
+}
+
+pub(crate) fn decode<'a>(words: &'a Words, taps: &[Tap]) -> Matches<'a> {
+    if taps.is_empty() || words.is_empty() {
+        return Matches::default();
+    }
+    // layers[i] holds the partial words that explain the first i taps
+    let mut layers: Vec<Vec<State>> = vec![Vec::new(); taps.len() + 2];
+    layers[0].push(State { total: 0.0, taps: 0.0, node: ROOT, complete: false });
+    for index in 0..taps.len() {
+        let states = prune(std::mem::take(&mut layers[index]), words, index);
+        for state in &states {
+            advance(words, state, index, taps, &mut layers);
+        }
+    }
+    let states = prune(std::mem::take(&mut layers[taps.len()]), words, taps.len());
+    let mut whole: Vec<Match> = states
+        .iter()
+        .filter_map(|state| words.word(state.node).map(|entry| Match { entry, taps: state.taps }))
+        .collect();
+    whole.sort_by(|a, b| (a.taps + a.entry.cost).total_cmp(&(b.taps + b.entry.cost)));
+    whole.truncate(MOST_WHOLE);
+    Matches { whole, longer: longer(words, states) }
+}
+
+/// Adds the letters that were left out here, then keeps the best states, each word start only once.
+fn prune(mut states: Vec<State>, words: &Words, index: usize) -> Vec<State> {
+    let keep_best = |states: &mut Vec<State>| {
+        states.sort_unstable_by(|a, b| a.node.cmp(&b.node).then(a.taps.total_cmp(&b.taps)));
+        states.dedup_by_key(|state| state.node);
+        let best = states.iter().map(|state| state.total).fold(f32::INFINITY, f32::min);
+        states.retain(|state| state.total <= best + WORST);
+        if states.len() > BEAM {
+            states.select_nth_unstable_by(BEAM, |a, b| b.cmp(a));
+            states.truncate(BEAM);
+        }
+    };
+    keep_best(&mut states);
+    let mut added = Vec::new();
+    for state in &states {
+        for (child, letter) in words.children(state.node) {
+            let cost = if letter == '\'' {
+                MISSING_APOSTROPHE
+            } else if state.node != ROOT && words.letter(state.node) == letter {
+                MISSING_DOUBLE
+            } else if index == 0 {
+                MISSING_LETTER + FIRST_LETTER
+            } else {
+                MISSING_LETTER
+            };
+            let taps = state.taps + cost;
+            added.push(State { total: taps + words.best(child), taps, node: child, complete: false });
+        }
+    }
+    states.append(&mut added);
+    keep_best(&mut states);
+    states
+}
+
+/// Adds every way to go on from `state` with the tap at `index`.
+fn advance(words: &Words, state: &State, index: usize, taps: &[Tap], layers: &mut [Vec<State>]) {
+    let tap = &taps[index];
+    let first = if index == 0 { FIRST_LETTER } else { 0.0 };
+    for (child, letter) in words.children(state.node) {
+        let cost = tap.cost_of(letter);
+        let cost = if letter == tap.typed { cost } else { cost + first };
+        let taps_cost = state.taps + cost;
+        layers[index + 1].push(State {
+            total: taps_cost + words.best(child),
+            taps: taps_cost,
+            node: child,
+            complete: false,
+        });
+        if let Some(next) = taps.get(index + 1)
+            && letter == next.typed
+            && letter != tap.typed
+            && let Some(grandchild) = words.child(child, tap.typed)
+        {
+            let taps_cost = state.taps + SWAPPED_LETTERS + first;
+            let total = taps_cost + words.best(grandchild);
+            layers[index + 2].push(State { total, taps: taps_cost, node: grandchild, complete: false });
+        }
+    }
+    let beside = |other: Option<&Tap>| other.is_some_and(|other| tap.is_near(other.typed));
+    let previous = index.checked_sub(1).map(|index| &taps[index]);
+    let cost = if previous.is_some_and(|previous| previous.typed == tap.typed) {
+        EXTRA_DOUBLE
+    } else if beside(previous) || beside(taps.get(index + 1)) {
+        EXTRA_NEIGHBOR + first
+    } else {
+        EXTRA_LETTER + first
+    };
+    layers[index + 1].push(State { total: state.total + cost, taps: state.taps + cost, ..*state });
+}
+
+/// Follows the best partial words to longer ones, best first.
+fn longer(words: &Words, states: Vec<State>) -> Vec<Match<'_>> {
+    let mut queue = BinaryHeap::with_capacity(states.len() * 2);
+    let mut found: Vec<Match> = Vec::with_capacity(MOST_LONGER);
+    let follow = |state: &State, queue: &mut BinaryHeap<State>| {
+        let taps = state.taps + COST_PER_MISSING_LETTER;
+        for (child, _) in words.children(state.node) {
+            queue.push(State { total: taps + words.best(child), taps, node: child, complete: false });
+        }
+    };
+    for state in &states {
+        follow(state, &mut queue);
+    }
     while let Some(state) = queue.pop() {
         if state.complete {
-            if let Some((word, _)) = words.word(state.node)
-                && found.iter().all(|candidate| candidate.word != word)
-            {
-                found.push(Candidate { word: word.to_owned(), cost: state.total });
-                if found.len() == limit {
+            let entry = words.word(state.node).expect("only words are complete");
+            if found.iter().all(|other| other.entry.key != entry.key) {
+                found.push(Match { entry, taps: state.taps });
+                if found.len() == MOST_LONGER {
                     break;
                 }
             }
             continue;
         }
-        if let Some((_, cost)) = words.word(state.node) {
-            queue.push(State { total: state.taps + cost, complete: true, ..state });
+        if let Some(entry) = words.word(state.node) {
+            queue.push(State { total: state.taps + entry.cost, complete: true, ..state });
         }
-        let taps = state.taps + COST_PER_MISSING_LETTER;
-        for (child, _) in words.children(state.node) {
-            queue.push(State { total: taps + words.best(child), taps, node: child, complete: false });
-        }
+        follow(&state, &mut queue);
     }
     found
+}
+
+/// Two words that were typed without the space between them.
+pub(crate) struct Split<'a> {
+    pub words: [&'a Entry; 2],
+    pub taps: f32,
+}
+
+/// Finds the pairs of words that the taps spell exactly if a space is added or put in place of a letter above it.
+pub(crate) fn split<'a>(words: &'a Words, taps: &[Tap]) -> Vec<Split<'a>> {
+    let find = |taps: &[Tap]| {
+        let key: String = taps.iter().map(|tap| tap.typed).collect();
+        words.find(&key).filter(|entry| !entry.hidden && (taps.len() > 1 || matches!(key.as_str(), "a" | "i")))
+    };
+    let cost = |taps: &[Tap]| taps.iter().map(|tap| tap.cost).sum::<f32>();
+    let mut splits = Vec::new();
+    for middle in 1..taps.len() {
+        let (left, right) = taps.split_at(middle);
+        let Some(first) = find(left) else { continue };
+        if let Some(second) = find(right) {
+            splits.push(Split { words: [first, second], taps: cost(taps) + MISSING_SPACE });
+        }
+        if let (Some(space), Some(second)) = (right[0].space, find(&right[1..])) {
+            splits.push(Split { words: [first, second], taps: cost(left) + space + cost(&right[1..]) });
+        }
+    }
+    splits
 }
