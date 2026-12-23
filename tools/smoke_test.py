@@ -34,7 +34,7 @@ def wait_for(what, condition, timeout=30):
     end = time.time() + timeout
     while time.time() < end:
         result = condition()
-        if result:
+        if result is not None and result is not False:  # an XML node without children counts as false
             return result
         time.sleep(1)
     raise AssertionError(f"timed out waiting for {what}")
@@ -158,8 +158,17 @@ def turn_on_german():
 def open_keyboard():
     """Taps the text field, which moves when the screen changes."""
     if not keyboard_shown():
-        tap_node(wait_for("the text field", text_field))
-        wait_for("the keyboard", keyboard_shown)
+        for attempt in range(3):
+            field = wait_for("the text field", text_field)
+            tap_node(field)
+            try:
+                wait_for("the keyboard", keyboard_shown, timeout=15)
+                break
+            except AssertionError:
+                # Android drops taps while the emulator is still busy starting up; the field then has no focus either
+                if attempt == 2 or text_field().get("focused") == "true":
+                    raise
+                print(f"the tap on the text field at {field.get('bounds')} was lost, trying again")
     time.sleep(3)
 
 
