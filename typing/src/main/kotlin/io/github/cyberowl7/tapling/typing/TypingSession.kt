@@ -8,7 +8,7 @@ import java.text.BreakIterator
  *
  * @param suggests whether to collect letters into a word and suggest others for it. Must be false for passwords.
  */
-class TypingSession(private val target: TextTarget, private val engine: SuggestionEngine?, private val suggests: Boolean) {
+class TypingSession(private val target: TextTarget, private var engine: SuggestionEngine?, private val suggests: Boolean) {
     private val word = ArrayList<Touch>()
 
     /** Whether the last thing typed was a space that Tapling added by itself, after a picked suggestion. */
@@ -101,6 +101,20 @@ class TypingSession(private val target: TextTarget, private val engine: Suggesti
         refresh()
     }
 
+    /**
+     * Goes on with the [engine] of another language, even in the middle of a word.
+     *
+     * @param letters its letter keys, which may be in other places than the ones that were tapped so far
+     */
+    fun switchTo(engine: SuggestionEngine?, letters: KeyboardLayout?) {
+        this.engine = engine
+        word.replaceAll { touch ->
+            val key = letters?.keys?.find { it.letter?.toCapital() == touch.typed.toCapital() }
+            if (key == null) touch else touch.copy(x = key.centerX, y = key.centerY)
+        }
+        refresh()
+    }
+
     private fun endWord() {
         if (word.isEmpty()) return
         word.clear()
@@ -110,6 +124,7 @@ class TypingSession(private val target: TextTarget, private val engine: Suggesti
     private fun typedWord() = word.joinToString("") { it.typed.toString() }
 
     private fun refresh() {
+        val engine = engine
         if (word.isEmpty() || engine == null) {
             suggestions = emptyList()
             return
@@ -137,7 +152,7 @@ class TypingSession(private val target: TextTarget, private val engine: Suggesti
         internal fun matchCase(suggestion: String, typed: String): String {
             val letters = typed.filter { it.isLetter() }
             return when {
-                letters.length > 1 && letters.all { it.isUpperCase() } -> suggestion.uppercase()
+                letters.length > 1 && letters.all { it.isUpperCase() } -> suggestion.map { it.toCapital() }.joinToString("")
                 letters.firstOrNull()?.isUpperCase() == true -> suggestion.replaceFirstChar { it.uppercase() }
                 else -> suggestion
             }

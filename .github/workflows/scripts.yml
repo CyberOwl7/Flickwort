@@ -1,0 +1,59 @@
+name: Scripts
+
+# Runs the one-click scripts the way people do, when they or the build change.
+on:
+  push:
+    paths:
+      - scripts/**
+      - '**.gradle.kts'
+      - gradle/**
+      - engine/Cargo.lock
+      - .gitattributes
+      - .github/workflows/scripts.yml
+  workflow_dispatch:
+
+concurrency:
+  group: scripts-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: One-click scripts on Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - run: call "scripts\Build Tapling.cmd"
+      - run: call "scripts\Test Tapling.cmd"
+      - name: Send the APK over Wi-Fi
+        shell: pwsh
+        run: |
+          $send = Start-Process cmd -ArgumentList '/c "scripts\Send APK to phone.cmd"' -NoNewWindow -PassThru
+          curl.exe -fsSL --retry 30 --retry-delay 2 --retry-connrefused -o sent.apk http://localhost:8080/
+          if ($LASTEXITCODE -ne 0) { throw "couldn't download the APK" }
+          if ((Get-FileHash sent.apk).Hash -ne (Get-FileHash (Get-Item apk\*.apk)).Hash) { throw "got a different file" }
+          if (-not $send.WaitForExit(30000)) { throw "the script went on after the download" }
+      - run: call "scripts\Rebuild Tapling (all).cmd"
+
+  linux:
+    name: One-click scripts on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - run: '"scripts/Build Tapling.sh"'
+      - run: '"scripts/Test Tapling.sh"'

@@ -93,14 +93,22 @@ abstract class BuildEngine @Inject constructor(private val exec: ExecOperations)
 
     @TaskAction
     fun build() {
-        val host = if (System.getProperty("os.name").startsWith("Mac")) "darwin-x86_64" else "linux-x86_64"
-        val tools = ndk.get().dir("toolchains/llvm/prebuilt/$host/bin").asFile
-        for ((abi, target, clang) in TARGETS) {
+        val system = System.getProperty("os.name")
+        val (host, clang) = when {
+            system.startsWith("Windows") -> "windows-x86_64" to "clang.exe"
+            system.startsWith("Mac") -> "darwin-x86_64" to "clang"
+            else -> "linux-x86_64" to "clang"
+        }
+        val linker = ndk.get().file("toolchains/llvm/prebuilt/$host/bin/$clang").asFile.path
+        for ((abi, target, clangTarget) in TARGETS) {
+            val flags = listOf(
+                "-Clink-arg=--target=$clangTarget${minSdk.get()}",
+                "-Clink-arg=-Wl,-z,max-page-size=16384", // Android 15 can use memory pages of 16 KB
+            )
             exec.exec {
                 workingDir = workspace.get().asFile
-                environment("CARGO_TARGET_${target.uppercase().replace('-', '_')}_LINKER", "$tools/$clang${minSdk.get()}-clang")
-                // Android 15 can use memory pages of 16 KB
-                environment("CARGO_ENCODED_RUSTFLAGS", "-Clink-arg=-Wl,-z,max-page-size=16384")
+                environment("CARGO_TARGET_${target.uppercase().replace('-', '_')}_LINKER", linker)
+                environment("CARGO_ENCODED_RUSTFLAGS", flags.joinToString("\u001f"))
                 commandLine("cargo", "build", "--locked", "--release", "--package", "tapling-jni", "--target", target)
             }
             workspace.file("target/$target/release/libtapling.so").get().asFile
