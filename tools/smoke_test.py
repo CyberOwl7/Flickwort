@@ -4,6 +4,7 @@
 
 usage: smoke_test.py <apk> <screenshot folder>
 """
+import base64
 import re
 import subprocess
 import sys
@@ -110,6 +111,25 @@ def keyboard_shown():
     return "mInputShown=true" in shell("dumpsys input_method")
 
 
+def crashes():
+    lines = shell("logcat -d -b crash").splitlines()
+    frozen = [line for line in shell("logcat -d -b system").splitlines() if f"ANR in {PACKAGE}" in line]
+    return lines + frozen if frozen or any(PACKAGE in line for line in lines) else []
+
+
+def explain_failure(folder):
+    """Prints what was on the screen, because the build log is all that is left of a failed run."""
+    print("--- crashes\n" + "\n".join(crashes()))
+    print("--- focus\n" + shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"))
+    shell("uiautomator dump /sdcard/ui.xml")
+    root = ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml", binary=True))
+    print("--- on the screen")
+    for node in root.iter("node"):
+        if node.get("text") or node.get("content-desc"):
+            print(node.get("package"), node.get("class"), repr(node.get("text") or node.get("content-desc")))
+    print("--- failure.png, base64\n" + base64.b64encode((folder / "failure.png").read_bytes()).decode())
+
+
 def main(apk, folder):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -122,7 +142,9 @@ def main(apk, folder):
         permissions = shell(f"dumpsys package {PACKAGE}")
         assert "android.permission.INTERNET" not in permissions, "Tapling must not ask for internet access"
 
-        shell(f"am start -W -n {ACTIVITY}")
+        # a slow emulator can show "System UI isn't responding" over the app; Tapling's own errors are checked below
+        shell("settings put global hide_error_dialogs 1")
+        print(shell(f"am start -W -n {ACTIVITY}"))
         time.sleep(3)
         screenshot("1-setup")
 
@@ -181,11 +203,10 @@ def main(apk, folder):
         screenshot("6-landscape")
         shell("settings put system user_rotation 0")
 
-        crashes = [line for line in shell("logcat -d -b crash").splitlines() if PACKAGE in line]
-        assert not crashes, "\n".join(crashes)
+        assert not crashes(), "Tapling crashed or froze"
     except BaseException:
         screenshot("failure")
-        (folder / "logcat.txt").write_text(shell("logcat -d"))
+        explain_failure(folder)
         raise
 
 
