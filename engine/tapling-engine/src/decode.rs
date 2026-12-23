@@ -19,24 +19,24 @@ const REACH: f32 = 1.6;
 /// Typing any other letter, by mistake or because of not knowing better.
 const WRONG_LETTER: f32 = 9.5;
 /// Mixing up letters that often sound the same.
-const SIMILAR_LETTER: f32 = 6.5;
+const SIMILAR_LETTER: f32 = 8.5;
 /// Typing the plain letter for one with a mark, like "a" for "ä".
 const PLAIN_LETTER: f32 = 1.0;
-const MISSING_LETTER: f32 = 7.0;
+const MISSING_LETTER: f32 = 5.0;
 /// Typing only one of two equal letters.
 const MISSING_DOUBLE: f32 = 4.5;
 /// Leaving out an apostrophe, as in "dont".
-const MISSING_APOSTROPHE: f32 = 1.0;
-const EXTRA_LETTER: f32 = 8.0;
+const MISSING_APOSTROPHE: f32 = 0.5;
+const EXTRA_LETTER: f32 = 10.0;
 /// Hitting a key next to the previous or the next one as well.
-const EXTRA_NEIGHBOR: f32 = 6.5;
+const EXTRA_NEIGHBOR: f32 = 7.5;
 /// Typing a letter twice.
 const EXTRA_DOUBLE: f32 = 5.0;
 const SWAPPED_LETTERS: f32 = 6.0;
 /// Mistakes are rarer in the first letter.
-const FIRST_LETTER: f32 = 1.5;
+const FIRST_LETTER: f32 = 1.0;
 /// Leaving out the space between two words.
-const MISSING_SPACE: f32 = 7.0;
+const MISSING_SPACE: f32 = 9.0;
 /// The lowest cost of hitting a letter instead of the space bar.
 const LETTER_FOR_SPACE: f32 = 4.0;
 
@@ -135,7 +135,8 @@ impl Tap {
         let distance = |x: f32, y: f32| ((touch.x - x) / keyboard.key_width, (touch.y - y) / keyboard.key_height);
         let cost = |(dx, dy): (f32, f32)| ((dx / SPREAD_X).powi(2) + (dy / SPREAD_Y).powi(2)) / 2.0;
         let (dx, dy) = distance(own_x, own_y);
-        if !(dx.hypot(dy) <= REACH) {
+        let is_near = dx.hypot(dy) <= REACH; // false for taps that are not a number
+        if !is_near {
             // from another page or a long press: the position says nothing about the letters around it
             return tap;
         }

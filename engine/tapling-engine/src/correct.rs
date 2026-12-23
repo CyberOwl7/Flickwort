@@ -9,13 +9,17 @@ use crate::{Keyboard, Suggestions, Touch, text};
 /// How sure the engine must be to change a string that is not a word.
 const SURE: f32 = 0.9;
 /// How sure it must be to change one word into another.
-const SURE_OF_OTHER_WORD: f32 = 0.98;
+const SURE_OF_OTHER_WORD: f32 = 0.95;
 /// How sure it must be to change a word after the next one has been typed.
-const SURE_IN_HINDSIGHT: f32 = 0.98;
+const SURE_IN_HINDSIGHT: f32 = 0.96;
+/// The cost of writing a word for another one that it is often confused with.
+const CONFUSED: f32 = 4.0;
+/// How likely what was typed must be after the next word, to take back a correction.
+const SURE_OF_TYPED: f32 = 0.6;
 /// The cost of typing a word that is not in the list, on top of its letters: names, slang, other languages.
-const UNLISTED: f32 = 5.0;
+const UNLISTED: f32 = 6.0;
 /// Extra evidence it takes to change a word with capitals that the sentence does not explain. It may be a name.
-const CAPITALS: f32 = 5.0;
+const CAPITALS: f32 = 8.0;
 /// What an unfinished word costs, on top of the letters it lacks, compared to words that fit as they are.
 const UNFINISHED: f32 = 1.5;
 /// The shortest text that can be two words without a space.
@@ -50,8 +54,10 @@ struct Typed {
     /// All letters are capitals, and there are several.
     is_upper: bool,
     starts_upper: bool,
-    /// Has digits, or capitals after small letters, as in "iPhone".
-    is_unusual: bool,
+    /// Has something other than letters and apostrophes, such as digits.
+    is_code: bool,
+    /// Has capitals after small letters, as in "iPhone".
+    is_mixed: bool,
 }
 
 impl Typed {
@@ -63,8 +69,8 @@ impl Typed {
             key: text::key(&text),
             is_upper,
             starts_upper: letters().next().is_some_and(char::is_uppercase),
-            is_unusual: !is_upper && letters().skip(1).any(char::is_uppercase)
-                || text.chars().any(|c| !c.is_alphabetic() && !text::is_apostrophe(c)),
+            is_code: text.chars().any(|c| !c.is_alphabetic() && !text::is_apostrophe(c)),
+            is_mixed: !is_upper && letters().skip(1).any(char::is_uppercase),
             text,
         }
     }
@@ -72,7 +78,8 @@ impl Typed {
     /// Writes `word` with the capitals that were typed.
     fn match_case(&self, word: &str) -> String {
         if self.is_upper {
-            word.to_uppercase()
+            // the capital "ß" is newer than the rules that Rust follows
+            word.replace('ß', "ẞ").to_uppercase()
         } else if self.starts_upper {
             let mut letters = word.chars();
             letters.next().map_or(String::new(), |first| first.to_uppercase().chain(letters).collect())
@@ -93,7 +100,7 @@ impl Judge<'_> {
     }
 
     /// The listed form of a word, or of what a listed word belongs to, as in "Anna's".
-    fn is_listed(&self, key: &str) -> bool {
+    pub fn is_listed(&self, key: &str) -> bool {
         self.find(key).is_some() || key.strip_suffix("'s").is_some_and(|owner| self.find(owner).is_some())
     }
 
@@ -102,10 +109,10 @@ impl Judge<'_> {
     }
 
     pub fn suggest(&self, touches: &[Touch], before_text: &str, limit: usize) -> Suggestions {
-        if touches.is_empty() {
+        let typed = Typed::new(touches);
+        if touches.is_empty() || typed.is_code {
             return Suggestions::default();
         }
-        let typed = Typed::new(touches);
         let taps: Vec<Tap> = touches.iter().map(|touch| Tap::new(self.keyboard, touch)).collect();
         let before = self.before(before_text);
         let (whole, longer) = self.meanings(&typed, &taps, &before);
@@ -126,7 +133,8 @@ impl Judge<'_> {
         Suggestions { words, correction }
     }
 
-    /// Judges a word again, now that `after` has been typed behind it. Returns what it should be instead.
+    /// Judges a word again, now that `after` has been typed behind it. Returns what it should be, which can be what was
+    /// typed, or `None` if that is not certain.
     pub fn reconsider(&self, touches: &[Touch], before_text: &str, after: &str) -> Option<String> {
         let context = self.context?;
         if touches.is_empty() {
@@ -140,7 +148,12 @@ impl Judge<'_> {
             let sentence = format!("{before_text}{} ", meaning.text);
             meaning.cost += context.cost(&context.before(&sentence), &after.key, after.cost);
         }
-        self.correction(&typed, &whole, before_text, Some(SURE_IN_HINDSIGHT))
+        let correction = self.correction(&typed, &whole, before_text, Some(SURE_IN_HINDSIGHT));
+        correction.or_else(|| {
+            let best = whole.iter().min_by(|a, b| a.cost.total_cmp(&b.cost))?;
+            (best.key == typed.key && share(&whole, best.cost, |other| other.cost) >= SURE_OF_TYPED)
+                .then_some(typed.text)
+        })
     }
 
     /// Everything the taps can mean: whole words, including what was literally typed, and unfinished ones.
@@ -164,8 +177,8 @@ impl Judge<'_> {
                 }
             }
         }
+        let literal: f32 = taps.iter().map(|tap| tap.cost).sum();
         if !whole.iter().any(|meaning| meaning.key == typed.key) {
-            let taps: f32 = taps.iter().map(|tap| tap.cost).sum();
             let owner = typed.key.strip_suffix("'s").and_then(|owner| self.find(owner));
             let (text, cost, entry) = match owner {
                 Some(owner) => {
@@ -174,7 +187,21 @@ impl Judge<'_> {
                 }
                 None => (typed.text.clone(), UNLISTED + self.words.spelling.cost(&typed.key), None),
             };
-            whole.push(Meaning { text, key: typed.key.clone(), cost: taps + cost, entry });
+            whole.push(Meaning { text, key: typed.key.clone(), cost: literal + cost, entry });
+        }
+        if self.context.is_some() {
+            for entry in self.words.confused(&typed.key) {
+                let cost = literal + CONFUSED + self.cost(before, entry);
+                match whole.iter_mut().find(|meaning| meaning.key == entry.key) {
+                    Some(meaning) => meaning.cost = meaning.cost.min(cost),
+                    None => whole.push(Meaning {
+                        text: entry.text.clone(),
+                        key: entry.key.clone(),
+                        cost,
+                        entry: Some(Known { hidden: entry.hidden, any_case: entry.any_case }),
+                    }),
+                }
+            }
         }
         if taps.len() >= SHORTEST_SPLIT {
             for split in decode::split(self.words, taps) {
@@ -194,7 +221,7 @@ impl Judge<'_> {
 
     /// What to change the typed word into, if that is certain enough.
     fn correction(&self, typed: &Typed, whole: &[Meaning], before: &str, sure: Option<f32>) -> Option<String> {
-        if typed.is_unusual {
+        if typed.is_code || typed.is_mixed {
             return None;
         }
         if typed.key.chars().count() == 1 {
@@ -204,21 +231,30 @@ impl Judge<'_> {
         let is_typed = |meaning: &Meaning| meaning.key == typed.key;
         // a capital says nothing where the sentence starts, because the keyboard puts it there
         let explains_capital = starts_sentence(before);
-        let penalty = if typed.is_upper || typed.starts_upper && !explains_capital { CAPITALS } else { 0.0 };
+        let may_be_name = typed.is_upper || typed.starts_upper && !explains_capital;
+        let penalty = if may_be_name { CAPITALS } else { 0.0 };
         let cost = |meaning: &Meaning| if is_typed(meaning) { meaning.cost } else { meaning.cost + penalty };
         let best = whole.iter().min_by(|a, b| cost(a).total_cmp(&cost(b)))?;
         let known = best.entry?;
-        if known.hidden {
+        if known.hidden || may_be_name && best.key.contains(' ') {
             return None;
         }
         let text = typed.match_case(&best.text);
         if text == typed.text || is_typed(best) && known.any_case {
             return None;
         }
-        let sure = sure.unwrap_or(if is_typed(best) || !self.is_listed(&typed.key) { SURE } else { SURE_OF_OTHER_WORD });
-        let all: f32 = whole.iter().map(|meaning| (cost(best) - cost(meaning)).exp()).sum();
-        (1.0 / all >= sure).then_some(text)
+        if !is_typed(best) && self.learned.find(&typed.key).is_some() {
+            return None; // the user wants it that way
+        }
+        let sure =
+            sure.unwrap_or(if is_typed(best) || !self.is_listed(&typed.key) { SURE } else { SURE_OF_OTHER_WORD });
+        (share(whole, cost(best), cost) >= sure).then_some(text)
     }
+}
+
+/// How likely the meaning with the cost `best` is, compared to all of them.
+fn share(whole: &[Meaning], best: f32, cost: impl Fn(&Meaning) -> f32) -> f32 {
+    1.0 / whole.iter().map(|meaning| (best - cost(meaning)).exp()).sum::<f32>()
 }
 
 /// Whether the next word after `text` is the first one of a sentence.

@@ -155,6 +155,15 @@ def turn_on_german():
     time.sleep(1)
 
 
+def show_learned_words():
+    """Opens the list on Tapling's settings screen, which must have the word that the test put back."""
+    def find(text):
+        return lambda: next((n for n in on_screen() if n.get("text") == text), None)
+
+    tap_node(wait_for("the learned words button", find("Learned words")))
+    wait_for("the learned word", find("teh"))
+
+
 def open_keyboard():
     """Taps the text field, which moves when the screen changes."""
     if not keyboard_shown():
@@ -245,8 +254,30 @@ def main(apk, folder):
         keyboard.type("me")
         expect("I saw hello. O1\n@ me")
 
+        shell("input keycombination CTRL_LEFT A")
+        keyboard.tap("backspace")
+        keyboard.type("i see teh")
+        screenshot("5-correction")
+        expect("I see teh")  # nothing changes until the word is finished
+        keyboard.type(" ")
+        expect("I see the ")
+        keyboard.tap("backspace")
+        time.sleep(1)
+        expect("I see teh ")
+        keyboard.type("teh ")
+        expect("I see teh teh ")  # learned from the undo
+        keyboard.type("see you their ")
+        expect("I see teh teh see you their ")
+        keyboard.type("soon ")
+        expect("I see teh teh see you there soon ")
+        print(shell(f"dumpsys meminfo {PACKAGE} | grep -E 'TOTAL (PSS|RSS)|Native Heap|Java Heap'"))
+
         turn_on_german()
-        screenshot("5-languages")
+        screenshot("6-languages")
+        show_learned_words()
+        screenshot("7-learned-words")
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(1)
         open_keyboard()
         shell("input keycombination CTRL_LEFT A")
         keyboard = Keyboard()
@@ -257,7 +288,7 @@ def main(apk, folder):
         keyboard.type("zu süß ")
         expect("Hey zu süß ")
         keyboard.type("deutschla")
-        screenshot("6-german")
+        screenshot("8-german")
         keyboard.switch_to("English")
         expect("Hey zu süß deutschla")  # switching never touches the word
         keyboard.switch_to("Deutsch")
@@ -271,13 +302,13 @@ def main(apk, folder):
         shell("cmd uimode night yes")
         time.sleep(5)
         open_keyboard()
-        screenshot("7-dark")
+        screenshot("9-dark")
 
         shell("settings put system accelerometer_rotation 0")
         shell("settings put system user_rotation 1")
         time.sleep(4)
         open_keyboard()
-        screenshot("8-landscape")
+        screenshot("10-landscape")
         shell("settings put system user_rotation 0")
 
         assert not crashes(), "Tapling crashed or froze"

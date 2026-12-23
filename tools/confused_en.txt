@@ -1,0 +1,31 @@
+# Words that people write for each other although they know both. Each line is a group. The sentence decides which one
+# was meant. Used by build_words.py.
+their there they're
+your you're
+its it's
+then than
+to too
+loose lose
+were where we're
+whose who's
+of off
+know no
+here hear
+quite quiet
+weather whether
+accept except
+affect effect
+buy by bye
+past passed
+lead led
+new knew
+right write
+are our
+advice advise
+breath breathe
+desert dessert
+peace piece
+principal principle
+weak week
+hole whole
+threw through

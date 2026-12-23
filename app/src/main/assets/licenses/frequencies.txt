@@ -1,0 +1,22 @@
+How common English words are, in words_en.txt, comes from:
+
+
+wordfreq 3.1.1
+Copyright (C) 2022 Robyn Speer
+https://github.com/rspeer/wordfreq
+
+Its data is available under the Creative Commons Attribution-ShareAlike 4.0 license
+(https://creativecommons.org/licenses/by-sa/4.0/). For Tapling it was changed: rare words and probable typos were left
+out, capitals and apostrophes were added, and a few frequencies were corrected.
+
+wordfreq is built from Google Books Ngrams (http://books.google.com/ngrams), the Leeds Internet Corpus, Wikipedia,
+ParaCrawl (https://paracrawl.eu), OPUS OpenSubtitles 2018 (http://www.opensubtitles.org/), Twitter and the SUBTLEX word
+lists by Marc Brysbaert et al. SUBTLEX is freely available data:
+http://crr.ugent.be/programs-data/subtitle-frequencies
+
+
+codespell 2.4.3
+https://github.com/codespell-project/codespell
+
+Its list of typos, under the Creative Commons Attribution-ShareAlike 3.0 license
+(https://creativecommons.org/licenses/by-sa/3.0/), told which words to leave out. None of it is in Tapling.

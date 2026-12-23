@@ -8,7 +8,8 @@ SCOWL says which words there are, and wordfreq (pip install wordfreq==3.1.1) how
 foreign words that only wordfreq has are listed too, unless codespell (pip install codespell==2.4.3) knows them as
 typos.
 Each output line is a word, a tab, and its Zipf frequency: the base-10 logarithm of its uses per billion words.
-Words that are not offered, only left alone when typed, have another tab and "hidden".
+Words that are not offered, only left alone when typed, have another tab and "hidden". Lines that start with "=" and a
+tab have words that are often written for each other.
 """
 import math
 import re
@@ -28,6 +29,7 @@ EXTRA = {"I'm": 10, "I'll": 10, "I've": 10, "I'd": 10, "it's": 10, "that's": 10,
          "there's": 10, "he's": 10, "she's": 10, "who's": 20, "here's": 20, "where's": 20, "how's": 20,
          "OK": 10, "okay": 10, "Tapling": 60}
 EXTRA_WORDS = Path(__file__).with_name("extra_words_en.txt")
+CONFUSED_WORDS = Path(__file__).with_name("confused_en.txt")
 # mostly typed for "can't" and so on, which wordfreq counts as the word without the apostrophe
 FREQUENCIES = {"cant": 1.5, "wont": 1.5, "hes": 1.5, "shes": 1.5, "whats": 1.5, "wheres": 1.5, "hows": 1.5, "lets": 3.2,
                "ill": 4.2, "id": 4.0, "tapling": 2.0}
@@ -130,7 +132,10 @@ def main(source, output):
         is_rude = key.startswith(NEVER_OFFER) and key.removesuffix("'s") not in ALLOWED
         hidden = "\thidden" if is_rude or key in unlisted else ""
         lines.append(f"{word}\t{frequency(key, frequencies):.2f}{hidden}\n")
-    Path(output).write_text("".join(lines), encoding="utf-8")
+    groups = [line for line in CONFUSED_WORDS.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
+    unknown = [word for group in groups for word in group.split() if word not in words]
+    assert not unknown, f"not in the word list: {unknown}"
+    Path(output).write_text("".join(lines + [f"=\t{group}\n" for group in groups]), encoding="utf-8")
     print(f"{len(lines)} words")
 
 
