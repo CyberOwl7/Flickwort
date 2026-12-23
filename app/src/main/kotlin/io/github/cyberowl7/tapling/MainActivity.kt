@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package io.github.cyberowl7.tapling
+
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+
+/** Setting up Tapling, and its few settings. */
+class MainActivity : ComponentActivity() {
+    private enum class Setup { ENABLE, CHOOSE, DONE }
+
+    private var setup by mutableStateOf(Setup.ENABLE)
+    private val inputMethods by lazy { getSystemService(InputMethodManager::class.java) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setup = findSetup()
+        val preferences = Preferences(this)
+        setContent {
+            var theme by remember { mutableStateOf(preferences.theme) }
+            TaplingTheme(theme.isDark(LocalConfiguration.current)) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier
+                            .safeDrawingPadding()
+                            .imePadding()
+                            .verticalScroll(rememberScrollState())
+                            .padding(24.dp)
+                            .widthIn(max = 560.dp),
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                    ) {
+                        SetupCard()
+                        TryIt()
+                        ThemeChoice(theme) {
+                            theme = it
+                            preferences.theme = it
+                        }
+                        VibrateSwitch(preferences)
+                        Tips()
+                        About()
+                    }
+                }
+            }
+        }
+    }
+
+    /** Also called when the keyboard picker or Android's settings are closed. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) setup = findSetup()
+    }
+
+    private fun findSetup(): Setup {
+        val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+        return when {
+            inputMethods.enabledInputMethodList.none { it.packageName == packageName } -> Setup.ENABLE
+            current?.substringBefore('/') != packageName -> Setup.CHOOSE
+            else -> Setup.DONE
+        }
+    }
+
+    @Composable
+    private fun SetupCard() {
+        val titleStyle = MaterialTheme.typography.headlineMedium
+        if (setup == Setup.DONE) {
+            Text(stringResource(R.string.setup_done), style = titleStyle)
+            return
+        }
+        Text(stringResource(R.string.setup_title), style = titleStyle)
+        Card {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (setup == Setup.ENABLE) {
+                    Text(stringResource(R.string.setup_enable_detail))
+                    Button(onClick = { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }) {
+                        Text(stringResource(R.string.setup_enable))
+                    }
+                } else {
+                    Text(stringResource(R.string.setup_choose_detail))
+                    Button(onClick = { inputMethods.showInputMethodPicker() }) {
+                        Text(stringResource(R.string.setup_choose))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaplingTheme(isDark: Boolean, content: @Composable () -> Unit) {
+    val palette = if (isDark) Palette.DARK else Palette.LIGHT
+    val colors = if (isDark) darkColorScheme() else lightColorScheme()
+    MaterialTheme(
+        colors.copy(
+            primary = Color(palette.accent),
+            onPrimary = Color(palette.onAccent),
+            secondaryContainer = Color(palette.functionKey),
+            onSecondaryContainer = Color(palette.text),
+            background = Color(palette.background),
+            surface = Color(palette.background),
+            onSurface = Color(palette.text),
+            onSurfaceVariant = Color(palette.faint),
+            surfaceContainerHighest = Color(palette.key),
+        ),
+        content = content,
+    )
+}
+
+@Composable
+private fun TryIt() {
+    var text by rememberSaveable { mutableStateOf("") }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        label = { Text(stringResource(R.string.try_label)) },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        minLines = 2,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun ThemeChoice(selected: Theme, onSelect: (Theme) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleMedium)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            Theme.entries.forEachIndexed { index, theme ->
+                SegmentedButton(
+                    selected = theme == selected,
+                    onClick = { onSelect(theme) },
+                    shape = SegmentedButtonDefaults.itemShape(index, Theme.entries.size),
+                ) {
+                    Text(
+                        stringResource(
+                            when (theme) {
+                                Theme.SYSTEM -> R.string.theme_system
+                                Theme.LIGHT -> R.string.theme_light
+                                Theme.DARK -> R.string.theme_dark
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VibrateSwitch(preferences: Preferences) {
+    var vibrate by remember { mutableStateOf(preferences.vibrate) }
+    fun set(value: Boolean) {
+        vibrate = value
+        preferences.vibrate = value
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable { set(!vibrate) },
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.vibrate), style = MaterialTheme.typography.titleMedium)
+        Switch(checked = vibrate, onCheckedChange = ::set)
+    }
+}
+
+@Composable
+private fun Tips() {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.tips), style = MaterialTheme.typography.titleMedium)
+        for (tip in listOf(R.string.tip_numbers, R.string.tip_comma, R.string.tip_space, R.string.tip_shift)) {
+            Text(stringResource(tip))
+        }
+    }
+}
+
+@Composable
+private fun About() {
+    val context = LocalContext.current
+    var showsLicense by rememberSaveable { mutableStateOf(false) }
+    Column {
+        Text(stringResource(R.string.about), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), Modifier.padding(top = 8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = {
+                val source = "https://github.com/CyberOwl7/Tapling".toUri()
+                // there may be no browser
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, source)) }
+            }) { Text(stringResource(R.string.source_code)) }
+            TextButton(onClick = { showsLicense = true }) { Text(stringResource(R.string.word_list_license)) }
+        }
+    }
+    if (showsLicense) {
+        val license = remember { context.assets.open("licenses/scowl.txt").use { it.reader().readText() } }
+        AlertDialog(
+            onDismissRequest = { showsLicense = false },
+            confirmButton = {
+                TextButton(onClick = { showsLicense = false }) { Text(stringResource(R.string.close)) }
+            },
+            title = { Text(stringResource(R.string.word_list_license)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(license, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+        )
+    }
+}
