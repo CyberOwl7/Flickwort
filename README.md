@@ -36,9 +36,9 @@ The scripts in `scripts/` do the usual jobs with one click, on their own or from
 | `Rebuild Tapling (all)` | Deletes all build outputs, builds the APK and runs the tests |
 | `Send APK to phone` | Installs the APK over USB or shares it over Wi-Fi, and builds it first if needed |
 
-They need [Rust](https://rustup.rs), JDK 17 or newer and the Android SDK. The scripts get Rust's Android targets and the NDK, and on Windows also Java and the SDK if they are missing.
+They need [Rust](https://rustup.rs), JDK 21 or newer and the Android SDK. The scripts get Rust's Android targets and the NDK, and on Windows also Java and the SDK if they are missing.
 
-To run the steps yourself you need Rust with the targets `aarch64-linux-android`, `armv7-linux-androideabi` and `x86_64-linux-android`, JDK 17 or newer, and the Android SDK with the NDK version from `app/build.gradle.kts`.
+To run the steps yourself you need Rust with the targets `aarch64-linux-android`, `armv7-linux-androideabi` and `x86_64-linux-android`, JDK 21 or newer, and the Android SDK with the NDK version from `app/build.gradle.kts`.
 
 ```
 ./gradlew assemblePreview           # app/build/outputs/apk/preview
