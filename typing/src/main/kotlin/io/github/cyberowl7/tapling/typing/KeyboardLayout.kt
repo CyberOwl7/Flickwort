@@ -11,6 +11,7 @@ sealed interface KeyAction {
     data object Backspace : KeyAction
     data object Space : KeyAction
     data object Enter : KeyAction
+    data object NextLanguage : KeyAction
 }
 
 /** A key and its place on the keyboard, in the unit that [KeyboardLayout] was made with. */
@@ -30,11 +31,27 @@ data class Key(
     val letter get() = (action as? KeyAction.Type)?.char?.takeIf { it.isLetter() }
 }
 
-/** The four rows of keys of one [page], filling [width] times [height]. */
-class KeyboardLayout(val page: Page, val width: Float, val height: Float, leftOfSpace: Char = ',') {
+/**
+ * The four rows of keys of one [page], filling [width] times [height].
+ *
+ * @param hasLanguageKey whether there is a key to switch to the next language, for people who type in more than one
+ */
+class KeyboardLayout(
+    val page: Page,
+    val width: Float,
+    val height: Float,
+    leftOfSpace: Char = ',',
+    val language: Language = Language.ENGLISH,
+    hasLanguageKey: Boolean = false,
+) {
     val rowHeight = height / ROWS
-    val columnWidth = width / if (page in PADS) PAD_COLUMNS else COLUMNS
-    private val rows: List<List<Key>> = specs(page, leftOfSpace).mapIndexed(::placeRow)
+    private val columns = when (page) {
+        in PADS -> PAD_COLUMNS
+        Page.LETTERS -> language.rows.maxOf { it.length }
+        else -> SYMBOL_COLUMNS
+    }
+    val columnWidth = width / columns
+    private val rows: List<List<Key>> = specs(leftOfSpace, hasLanguageKey).mapIndexed(::placeRow)
     val keys: List<Key> = rows.flatten()
 
     /** Returns the key for a tap at [x], [y]. There are no gaps: every point belongs to the closest key in its row. */
@@ -52,50 +69,52 @@ class KeyboardLayout(val page: Page, val width: Float, val height: Float, leftOf
         }
     }
 
-    private class Spec(val action: KeyAction, val columns: Float = 1f, val held: Char? = null)
-
-    companion object {
-        const val ROWS = 4
-        private const val COLUMNS = 10
-        private const val PAD_COLUMNS = 4
-        private val PADS = setOf(Page.NUMBER, Page.PHONE, Page.DATE_TIME)
-
-        private fun specs(page: Page, leftOfSpace: Char): List<List<Spec>> = when (page) {
+    private fun specs(leftOfSpace: Char, hasLanguageKey: Boolean): List<List<Spec>> {
+        fun bottomRow(other: Page) = listOfNotNull(
+            Spec(KeyAction.GoTo(other), 1.5f),
+            Spec(KeyAction.Type(leftOfSpace)),
+            if (hasLanguageKey) Spec(KeyAction.NextLanguage) else null,
+            Spec(KeyAction.Space, columns - if (hasLanguageKey) 6f else 5f),
+            Spec(KeyAction.Type('.')),
+            Spec(KeyAction.Enter, 1.5f),
+        )
+        return when (page) {
             Page.LETTERS -> listOf(
-                "qwertyuiop".mapIndexed { index, char -> Spec(KeyAction.Type(char), held = "1234567890"[index]) },
-                types("asdfghjkl"),
-                between(KeyAction.Shift, "zxcvbnm"),
-                bottomRow(Page.SYMBOLS, leftOfSpace),
+                language.rows[0].mapIndexed { index, char -> Spec(KeyAction.Type(char), held = "1234567890".getOrNull(index)) },
+                types(language.rows[1]),
+                between(KeyAction.Shift, language.rows[2]),
+                bottomRow(Page.SYMBOLS),
             )
             Page.SYMBOLS -> listOf(
                 types("1234567890"),
                 types("@#$%&-+()/"),
                 between(KeyAction.GoTo(Page.MORE_SYMBOLS), "*\"':;!?"),
-                bottomRow(Page.LETTERS, leftOfSpace),
+                bottomRow(Page.LETTERS),
             )
             Page.MORE_SYMBOLS -> listOf(
                 types("~`|•√π÷×§∆"),
                 types("€£¥¢^°={}_"),
                 between(KeyAction.GoTo(Page.SYMBOLS), "\\©®™[]…"),
-                bottomRow(Page.LETTERS, leftOfSpace),
+                bottomRow(Page.LETTERS),
             )
             Page.NUMBER -> pad("123-", "456+", "789", ",0.")
             Page.PHONE -> pad("123-", "456+", "789", "*0#")
             Page.DATE_TIME -> pad("123/", "456:", "789", "-0.")
         }
+    }
+
+    private class Spec(val action: KeyAction, val columns: Float = 1f, val held: Char? = null)
+
+    companion object {
+        const val ROWS = 4
+        private const val SYMBOL_COLUMNS = 10
+        private const val PAD_COLUMNS = 4
+        private val PADS = setOf(Page.NUMBER, Page.PHONE, Page.DATE_TIME)
 
         private fun types(chars: String) = chars.map { Spec(KeyAction.Type(it)) }
 
         private fun between(first: KeyAction, chars: String) =
             listOf(Spec(first, 1.5f)) + types(chars) + Spec(KeyAction.Backspace, 1.5f)
-
-        private fun bottomRow(other: Page, leftOfSpace: Char) = listOf(
-            Spec(KeyAction.GoTo(other), 1.5f),
-            Spec(KeyAction.Type(leftOfSpace)),
-            Spec(KeyAction.Space, 5f),
-            Spec(KeyAction.Type('.')),
-            Spec(KeyAction.Enter, 1.5f),
-        )
 
         private fun pad(first: String, second: String, third: String, fourth: String) = listOf(
             types(first),

@@ -4,9 +4,10 @@ A clean Android keyboard that stays out of your way, written from scratch.
 
 - **Four rows of keys and three suggestions.** No toolbar.
 - **Everything runs on your phone.** Tapling has no internet permission, so what you type cannot leave the device.
+- **One tap to switch languages.** With more than one turned on, a globe key next to the space bar changes the letters and the suggestions, even in the middle of a word.
 - **Light and dark**, following the system or fixed.
 
-Tapling is at its first milestone: a solid basic keyboard for English that suggests words but never changes them. Auto-correction, more gestures and glide typing come next.
+Tapling is at its first milestone: a solid basic keyboard for English and German that suggests words but never changes them. Auto-correction, more gestures and glide typing come next.
 
 ## Install a preview
 
@@ -26,7 +27,18 @@ Preview builds are signed with a key that is public in this repository, so only 
 | `typing` | What key presses do to the text. Kotlin without Android, so its tests run anywhere |
 | `engine` | Turns taps into ranked words. Rust, called through a thin JNI layer |
 
-You need JDK 21, Rust with the targets `aarch64-linux-android`, `armv7-linux-androideabi` and `x86_64-linux-android`, and the Android SDK with the NDK version from `app/build.gradle.kts`.
+The scripts in `scripts/` do the usual jobs with one click, on their own or from [RepoDeck](https://github.com/CyberOwl7/repodeck). Double-click the `.cmd` files on Windows. On Linux and macOS run the `.sh` files, which need PowerShell 7.
+
+| Script | What it does |
+| --- | --- |
+| `Build Tapling` | Gets the latest commits and builds the APK into `apk/` |
+| `Test Tapling` | Runs the tests of the word engine and the app |
+| `Rebuild Tapling (all)` | Deletes all build outputs, builds the APK and runs the tests |
+| `Send APK to phone` | Installs the APK over USB or shares it over Wi-Fi, and builds it first if needed |
+
+They need [Rust](https://rustup.rs), JDK 21 or newer and the Android SDK. The scripts get Rust's Android targets and the NDK, and on Windows also Java and the SDK if they are missing.
+
+To run the steps yourself you need Rust with the targets `aarch64-linux-android`, `armv7-linux-androideabi` and `x86_64-linux-android`, JDK 21 or newer, and the Android SDK with the NDK version from `app/build.gradle.kts`.
 
 ```
 ./gradlew assemblePreview           # app/build/outputs/apk/preview
@@ -37,6 +49,8 @@ tools/smoke_test.py <apk> <folder>  # types on a running emulator and saves scre
 
 The word list `app/src/main/assets/words_en.txt` is made from [SCOWL](http://wordlist.aspell.net/) by `tools/build_words.py`.
 
+The German one, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). To add a language, give it a word list and an entry in `Language.kt`.
+
 ## License
 
-Tapling is free software under the [GNU General Public License v3.0](LICENSE). SCOWL has [its own permissive terms](app/src/main/assets/licenses/scowl.txt).
+Tapling is free software under the [GNU General Public License v3.0](LICENSE). SCOWL has [its own permissive terms](app/src/main/assets/licenses/scowl.txt). The German word list has [its own sources and terms](app/src/main/assets/licenses/german.txt).
