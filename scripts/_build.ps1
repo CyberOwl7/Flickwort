@@ -1,0 +1,260 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Shared by the scripts in this folder: sets up the tools, builds the APK and runs the tests, on Windows (Windows
+# PowerShell 5.1 or PowerShell 7) and on Linux and macOS (PowerShell 7).
+#
+#   _build.ps1 build [preview|debug]   APK into apk/, optimized unless it says debug
+#   _build.ps1 test                    tests of the word engine (cargo) and of the app (Gradle)
+#   _build.ps1 rebuild                 deletes every build output and cache, builds the APK, runs the tests
+#   _build.ps1 setup                   only checks the tools, and on Windows gets the missing ones
+#
+# "build" and "rebuild" first get the latest commits of the checked-out branch. CI=1 skips that.
+
+param(
+  [Parameter(Position = 0)][string]$Command = "build",
+  [Parameter(Position = 1)][string]$Variant = "preview"
+)
+
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+$Root = Split-Path $PSScriptRoot -Parent
+Set-Location -LiteralPath $Root
+$OnWindows = $env:OS -eq "Windows_NT"
+$Gradlew = Join-Path $Root $(if ($OnWindows) { "gradlew.bat" } else { "gradlew" })
+
+function Step($message) { Write-Host "`n==> $message" -ForegroundColor Cyan }
+function Warn($message) { Write-Host $message -ForegroundColor Yellow }
+function Has($program) { [bool](Get-Command $program -ErrorAction SilentlyContinue) }
+
+# Runs a program, and stops with $why when it fails.
+function Invoke-Native($why, $program) {
+  & $program @args
+  if ($LASTEXITCODE -ne 0) { throw $why }
+}
+
+# --- The latest commits -------------------------------------------------------------------------------------------
+# Only ever a fast-forward: with local commits or changes in the way, git says so and the local copy is built.
+function Update-FromGitHub {
+  if ($env:CI -or $env:TAPLING_PULLED -or -not (Has git) -or -not (Test-Path .git)) { return }
+  $ErrorActionPreference = "Continue" # git writes its progress to stderr
+  $branch = & git symbolic-ref --short -q HEAD
+  if (-not $branch) { return }
+  Step "Getting the latest $branch from GitHub"
+  $before = & git rev-parse HEAD
+  & git pull --ff-only origin $branch
+  if ($LASTEXITCODE -ne 0) {
+    Warn "Couldn't get the latest $branch, git's message above says why. Building the copy on this computer."
+    return
+  }
+  if ((& git rev-parse HEAD) -eq $before) { return }
+  # start again, because this script may have changed too
+  $env:TAPLING_PULLED = "1"
+  $options = @("-NoProfile")
+  if ($OnWindows) { $options += "-ExecutionPolicy", "Bypass" }
+  & (Get-Process -Id $PID).Path @options -File $PSCommandPath $Command $Variant
+  exit $LASTEXITCODE
+}
+
+# --- Java ---------------------------------------------------------------------------------------------------------
+function Find-Jdk {
+  $javac = if ($OnWindows) { "bin\javac.exe" } else { "bin/javac" }
+  if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME $javac))) { return $env:JAVA_HOME }
+  if (-not $OnWindows) { return $null }
+  foreach ($folder in "Eclipse Adoptium", "Microsoft", "Java") {
+    $jdk = Get-ChildItem (Join-Path $env:ProgramFiles $folder) -Directory -Filter "jdk-*" -ErrorAction SilentlyContinue |
+      Where-Object { $_.Name -match "^jdk-(\d+)" -and [int]$Matches[1] -ge 17 -and (Test-Path (Join-Path $_.FullName $javac)) } |
+      Sort-Object Name -Descending | Select-Object -First 1
+    if ($jdk) { return $jdk.FullName }
+  }
+  $studio = Join-Path $env:ProgramFiles "Android\Android Studio\jbr"
+  if (Test-Path (Join-Path $studio $javac)) { return $studio }
+  return $null
+}
+
+function Initialize-Java {
+  Step "Checking Java"
+  $jdk = Find-Jdk
+  if (-not $jdk -and $OnWindows -and (Has winget)) {
+    Write-Host "Getting Temurin JDK 21 with winget..."
+    & winget install --id EclipseAdoptium.Temurin.21.JDK -e --accept-package-agreements --accept-source-agreements | Out-Host
+    $jdk = Find-Jdk
+  }
+  if ($jdk) {
+    $env:JAVA_HOME = $jdk
+    $env:PATH = (Join-Path $jdk "bin") + [IO.Path]::PathSeparator + $env:PATH
+  }
+  if (-not (Has javac)) { throw "No Java development kit found. Get JDK 21 from https://adoptium.net, then run this again." }
+  $ErrorActionPreference = "Continue"
+  $version = "$(& javac -version 2>&1)"
+  $ErrorActionPreference = "Stop"
+  if ($version -notmatch "javac (\d+)" -or [int]$Matches[1] -lt 17) { throw "JDK 17 or newer is needed, this is '$version'." }
+  Write-Host $version
+}
+
+# --- Rust ---------------------------------------------------------------------------------------------------------
+function Initialize-Rust([bool]$forPhones) {
+  Step "Checking Rust"
+  # a program started from the desktop may not have cargo on its PATH
+  $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path ([Environment]::GetFolderPath("UserProfile")) ".cargo" }
+  if (-not (Has cargo)) { $env:PATH = (Join-Path $cargoHome "bin") + [IO.Path]::PathSeparator + $env:PATH }
+  if (-not (Has cargo)) { throw "Rust was not found. Get it from https://rustup.rs, then run this again." }
+  Invoke-Native "cargo doesn't work, see above." cargo --version
+  if (-not $forPhones) { return }
+  if (-not (Has rustup)) { Warn "No rustup here, so Rust's Android targets can't be checked."; return }
+  $targets = "aarch64-linux-android", "armv7-linux-androideabi", "x86_64-linux-android"
+  $present = @(& rustup target list --installed)
+  $missing = @($targets | Where-Object { $present -notcontains $_ })
+  if ($missing.Count -gt 0) { Invoke-Native "Couldn't get Rust's Android targets, see above." rustup target add @missing }
+}
+
+# --- Android SDK --------------------------------------------------------------------------------------------------
+function Get-NdkVersion {
+  (Select-String -LiteralPath (Join-Path $Root "app/build.gradle.kts") -Pattern 'ndkVersion = "(.+)"').Matches[0].Groups[1].Value
+}
+
+function Get-SdkFolder {
+  if ($env:ANDROID_HOME) { return $env:ANDROID_HOME }
+  if ($OnWindows) { return Join-Path $env:LOCALAPPDATA "Android\Sdk" }
+  foreach ($folder in "Android/Sdk", "Library/Android/sdk") {
+    $sdk = Join-Path ([Environment]::GetFolderPath("UserProfile")) $folder
+    if (Test-Path $sdk) { return $sdk }
+  }
+  throw "No Android SDK found. Get Android Studio, or the command-line tools and set ANDROID_HOME."
+}
+
+# Gradle gets the other packages by itself once the license is accepted.
+function Test-Sdk($sdk, $ndk) {
+  (Test-Path (Join-Path $sdk "licenses/android-sdk-license")) -and
+    (Test-Path (Join-Path $sdk "platform-tools")) -and
+    (Test-Path (Join-Path $sdk "ndk/$ndk/source.properties"))
+}
+
+function Install-SdkPackages($manager, $sdk, $packages) {
+  $ErrorActionPreference = "Continue" # it writes notices to stderr, and Test-Sdk checks the result
+  $yes = 1..80 | ForEach-Object { "y" }
+  if ($OnWindows) {
+    # cmd.exe splits names at ";" unless they are quoted, which PowerShell doesn't do
+    $file = Join-Path $env:TEMP "tapling-sdkmanager.cmd"
+    $names = ($packages | ForEach-Object { "`"$_`"" }) -join " "
+    Set-Content -LiteralPath $file -Encoding ASCII -Value @(
+      "@echo off",
+      "call `"$manager`" `"--sdk_root=$sdk`" --licenses >nul",
+      "call `"$manager`" `"--sdk_root=$sdk`" $names"
+    )
+    $yes | & $file 2>&1 | Out-Host
+    Remove-Item -LiteralPath $file
+  } else {
+    $yes | & $manager "--sdk_root=$sdk" --licenses 2>&1 | Out-Null
+    $yes | & $manager "--sdk_root=$sdk" @packages 2>&1 | Out-Host
+  }
+}
+
+function Initialize-Sdk {
+  $sdk = Get-SdkFolder
+  $ndk = Get-NdkVersion
+  Step "Checking the Android SDK in $sdk"
+  $env:ANDROID_HOME = $sdk
+  if (-not (Test-Sdk $sdk $ndk)) {
+    Write-Host "Getting NDK $ndk and accepting the Android licenses. The first time this is a big download..."
+    $name = if ($OnWindows) { "sdkmanager.bat" } else { "sdkmanager" }
+    $managers = @((Join-Path $sdk "cmdline-tools/latest/bin/$name"))
+    if ($OnWindows) {
+      # Google's newest command-line tools come without sdkmanager, so keep a copy of the ones that have it
+      $own = Join-Path $env:LOCALAPPDATA "Tapling\cmdline-tools"
+      $managers += Join-Path $own "cmdline-tools\bin\sdkmanager.bat"
+      if (-not ($managers | Where-Object { Test-Path $_ })) {
+        $zip = Join-Path $env:TEMP "tapling-cmdline-tools.zip"
+        Invoke-WebRequest -UseBasicParsing "https://dl.google.com/android/repository/commandlinetools-win-11076708_latest.zip" -OutFile $zip
+        Expand-Archive -LiteralPath $zip -DestinationPath $own -Force
+        Remove-Item -LiteralPath $zip
+      }
+    }
+    foreach ($manager in $managers) {
+      if ((Test-Path $manager) -and -not (Test-Sdk $sdk $ndk)) {
+        Install-SdkPackages $manager $sdk @("platform-tools", "ndk;$ndk")
+      }
+    }
+    if (-not (Test-Sdk $sdk $ndk)) {
+      throw "Couldn't set up the Android SDK. In Android Studio, open Settings > Languages & Frameworks > Android SDK > SDK Tools, check 'Show Package Details' and get NDK $ndk and Android SDK Platform-Tools. Then run this again."
+    }
+  }
+  Write-Host "NDK $ndk"
+}
+
+function Initialize-Tools {
+  Initialize-Java
+  Initialize-Rust $true
+  Initialize-Sdk
+}
+
+# --- Commands -----------------------------------------------------------------------------------------------------
+function Build-Apk($variant) {
+  Step "Building the $variant APK"
+  $task = ":app:assemble" + $variant.Substring(0, 1).ToUpperInvariant() + $variant.Substring(1)
+  Invoke-Native "The build failed, see above." $Gradlew $task
+  $folder = Join-Path $Root "app/build/outputs/apk/$variant"
+  $version = (Get-Content -Raw -LiteralPath (Join-Path $folder "output-metadata.json") | ConvertFrom-Json).elements[0].versionName
+  if ($version -notlike "*-$variant") { $version += "-$variant" }
+  $apk = Join-Path $Root "apk/Tapling-$version.apk"
+  New-Item -ItemType Directory -Force (Join-Path $Root "apk") | Out-Null
+  Copy-Item -LiteralPath (Join-Path $folder "app-$variant.apk") -Destination $apk -Force
+  (Get-Item -LiteralPath $apk).LastWriteTime = Get-Date # when it was built, also if Gradle had nothing to do
+  $script:Apk = $apk # not returned: capturing the output would take the console away from Gradle
+}
+
+function Invoke-Tests {
+  Step "Testing the word engine"
+  Push-Location engine
+  try { Invoke-Native "The word engine's tests failed, see above." cargo test --locked } finally { Pop-Location }
+  Step "Testing the app"
+  Invoke-Native "The app's tests failed, see above." $Gradlew :typing:test :app:testDebugUnitTest
+  Write-Host "`nAll tests passed." -ForegroundColor Green
+}
+
+function Remove-BuildOutputs {
+  Step "Deleting build outputs and caches"
+  if (Has java) {
+    $ErrorActionPreference = "Continue"
+    & $Gradlew --stop | Out-Null # it keeps files open
+    $ErrorActionPreference = "Stop"
+  }
+  foreach ($folder in "apk", "build", "app/build", "typing/build", "engine/target", ".gradle", ".kotlin") {
+    if (-not (Test-Path $folder)) { continue }
+    Write-Host "  $folder"
+    try { Remove-Item -LiteralPath $folder -Recurse -Force }
+    catch { throw "Couldn't delete ${folder}. Close Android Studio and anything else that uses it, then run this again. $($_.Exception.Message)" }
+  }
+}
+
+try {
+  $Variant = $Variant.ToLowerInvariant()
+  if ($Variant -eq "release") { $Variant = "preview" } # there are no signed releases yet
+  if ($Variant -notin "preview", "debug") { throw "Unknown kind of build '$Variant'. Use preview or debug." }
+  switch ($Command) {
+    "build" {
+      Update-FromGitHub
+      Initialize-Tools
+      Build-Apk $Variant
+      Write-Host "`nBuilt: $Apk" -ForegroundColor Green
+    }
+    "test" {
+      Initialize-Java
+      Initialize-Rust $false
+      Initialize-Sdk
+      Invoke-Tests
+    }
+    "rebuild" {
+      Update-FromGitHub
+      Initialize-Tools
+      Remove-BuildOutputs
+      Build-Apk $Variant
+      Invoke-Tests
+      Write-Host "`nBuilt: $Apk" -ForegroundColor Green
+    }
+    "setup" { Initialize-Tools }
+    default { throw "Unknown command '$Command'. Use build, test, rebuild or setup." }
+  }
+} catch {
+  Write-Host "`n$($_.Exception.Message)" -ForegroundColor Red
+  exit 1
+}
+exit 0
