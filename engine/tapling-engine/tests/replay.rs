@@ -331,6 +331,6 @@ fn answers_in_time() {
         times[times.len() * 95 / 100],
         times[times.len() - 1]
     );
-    // generous, because tests also run unoptimized: the target on a phone is 50 ms
+    // the target on a phone, which is slower than a computer, but other tests run at the same time here
     assert!(times[times.len() * 95 / 100].as_millis() < 50);
 }
