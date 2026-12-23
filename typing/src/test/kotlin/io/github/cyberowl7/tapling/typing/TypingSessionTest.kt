@@ -6,12 +6,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** A text field with the cursor at the end. */
+/**
+ * A text field with the cursor at the end. Like those of Jetpack Compose, it makes the edits of a batch at the end, and
+ * until then it only knows the text from before.
+ */
 private class FakeField(var text: String = "", private val sharesText: Boolean = true) : TextTarget {
     var composing = ""
     var selected = 0
     var backspacePresses = 0
     val all get() = text + composing
+    private var beforeBatch: String? = null
 
     private fun replaceSelection() {
         text = text.dropLast(selected)
@@ -34,7 +38,7 @@ private class FakeField(var text: String = "", private val sharesText: Boolean =
         composing = ""
     }
 
-    override fun textBefore(length: Int) = if (sharesText) all.takeLast(length) else ""
+    override fun textBefore(length: Int) = if (sharesText) (beforeBatch ?: all.dropLast(selected)).takeLast(length) else ""
     override fun hasSelection() = selected > 0
     override fun deleteBefore(length: Int) {
         check(composing.isEmpty())
@@ -45,7 +49,11 @@ private class FakeField(var text: String = "", private val sharesText: Boolean =
         backspacePresses++
     }
 
-    override fun batch(edits: () -> Unit) = edits()
+    override fun batch(edits: () -> Unit) {
+        beforeBatch = all.dropLast(selected)
+        edits()
+        beforeBatch = null
+    }
 }
 
 /** Knows [words], offers the first ones, and makes [corrections] and changes in [hindsight], by "word next". */
