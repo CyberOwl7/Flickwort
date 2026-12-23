@@ -50,7 +50,7 @@ impl Context {
     /// Reads a file made by `tools/build_context.py`. Returns `None` if it is something else.
     pub fn read(data: Vec<u8>) -> Option<Self> {
         let numbers = data.strip_prefix(MAGIC)?.get(..LENGTHS * 4)?;
-        let mut lengths = numbers.chunks_exact(4).map(|bytes| u32::from_le_bytes(bytes.try_into().unwrap()) as usize);
+        let mut lengths = numbers.as_chunks::<4>().0.iter().map(|&bytes| u32::from_le_bytes(bytes) as usize);
         let (words, text, pairs) = (lengths.next()?, lengths.next()?, lengths.next()?);
         let (contexts, triples) = (lengths.next()?, lengths.next()?);
 
