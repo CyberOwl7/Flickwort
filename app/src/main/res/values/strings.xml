@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Tapling</string>
+
+    <!-- setup -->
+    <string name="setup_title">Set up Tapling</string>
+    <string name="setup_enable">Turn on Tapling</string>
+    <string name="setup_enable_detail">Android warns about every keyboard you add. Tapling has no internet access, so what you type stays on this phone.</string>
+    <string name="setup_choose">Switch to Tapling</string>
+    <string name="setup_choose_detail">You can switch back any time by holding the space bar.</string>
+    <string name="setup_done">Tapling is your keyboard</string>
+    <string name="try_label">Try it here</string>
+
+    <!-- settings -->
+    <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="vibrate">Vibrate on key press</string>
+    <string name="tips">Tips</string>
+    <string name="tip_numbers">Hold a key in the top row for its number.</string>
+    <string name="tip_comma">Hold the comma key to open this screen.</string>
+    <string name="tip_space">Hold the space bar to switch keyboards.</string>
+    <string name="tip_shift">Tap shift twice for capitals only.</string>
+    <string name="about">About</string>
+    <string name="about_version">Version %s, free software under the GNU GPL 3.0</string>
+    <string name="source_code">Source code</string>
+    <string name="word_list_license">Word list license</string>
+    <string name="close">Close</string>
+
+    <!-- read aloud by screen readers -->
+    <string name="keyboard">Tapling keyboard</string>
+
+    <string name="subtype_english">English</string>
+</resources>
