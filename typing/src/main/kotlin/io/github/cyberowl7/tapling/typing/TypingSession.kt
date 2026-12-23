@@ -31,6 +31,9 @@ class TypingSession(
 ) {
     private val word = ArrayList<Touch>()
 
+    /** The text before the word being typed. Read before the word is written, see [TextTarget.textBefore]. */
+    private var before = ""
+
     /** The word before the one being typed, if only a space is between them and Tapling may still change it. */
     private var previous: FinishedWord? = null
 
@@ -66,6 +69,7 @@ class TypingSession(
         val hadAddedSpace = addedSpace
         startKey()
         if (suggests && belongsToWord) {
+            if (word.isEmpty()) before = target.textBefore(CONTEXT_LENGTH)
             // a selection is replaced by the composing text
             word += touch
             target.compose(typedWord())
@@ -138,7 +142,7 @@ class TypingSession(
     fun pick(suggestion: String) = target.batch {
         startKey()
         val typed = typedWord()
-        if (correction != null && suggestion == typed) learner?.learn(plainForm(typed, textBeforeWord(typed)))
+        if (correction != null && suggestion == typed) learner?.learn(plainForm(typed, before))
         word.clear()
         previous = null // the user has decided
         target.commit("$suggestion ")
@@ -187,11 +191,10 @@ class TypingSession(
     private fun finishWord(separator: String) {
         val typed = typedWord()
         val shown = correction ?: typed
-        val before = textBeforeWord(typed)
         val plain = plainForm(typed, before)
         val finished = FinishedWord(word.toList(), typed, shown)
         val earlier = previous
-        val better = earlier?.let { reconsider(it, before, shown) }
+        val better = earlier?.let { reconsider(it, shown) }
         word.clear()
         if (shown != typed) {
             target.commit(shown + separator)
@@ -215,7 +218,7 @@ class TypingSession(
     }
 
     /** Returns what [earlier], the end of [before], should be now that [after] follows it, or null if it can stay. */
-    private fun reconsider(earlier: FinishedWord, before: String, after: String): String? {
+    private fun reconsider(earlier: FinishedWord, after: String): String? {
         val old = "${earlier.shown} "
         if (!before.endsWith(old)) return null
         val beforeOld = before.removeSuffix(old)
@@ -227,9 +230,6 @@ class TypingSession(
 
     private fun typedWord() = word.joinToString("") { it.typed.toString() }
 
-    /** The text before the word being typed. The target counts the composing text as text before the cursor. */
-    private fun textBeforeWord(typed: String) = target.textBefore(CONTEXT_LENGTH + typed.length).removeSuffix(typed)
-
     private fun refresh() {
         val engine = engine
         correction = null
@@ -238,7 +238,6 @@ class TypingSession(
             return
         }
         val typed = typedWord()
-        val before = textBeforeWord(typed)
         val found = engine.suggest(word, before, SUGGESTIONS)
         if (corrects() && !isAttached(before)) correction = found.correction?.takeIf { isAllowed(typed, it) }
         suggestions = (listOfNotNull(correction, typed.takeIf { correction != null }) + found.words)

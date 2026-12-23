@@ -12,7 +12,11 @@ interface TextTarget {
     /** Keeps the composing text as it is. */
     fun finishComposing()
 
-    /** Returns up to [length] characters before the cursor, or an empty string if the app doesn't say. */
+    /**
+     * Returns up to [length] characters before the cursor, or an empty string if the app doesn't say.
+     *
+     * Ask before making edits in a [batch]: some apps answer with the text from before the batch until it ends.
+     */
     fun textBefore(length: Int): String
 
     fun hasSelection(): Boolean
