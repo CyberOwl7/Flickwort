@@ -87,7 +87,7 @@ fn is_fast_enough_for_every_key_press() {
         }
         let average = start.elapsed() / 20;
         println!("{text}: {average:?}");
-        // generous, because tests also run unoptimized: the target on a phone is 50 ms
+        // the target on a phone, which is slower than a computer, but other tests run at the same time here
         assert!(average.as_millis() < 50, "{text} took {average:?}");
     }
 }
