@@ -101,8 +101,20 @@ def on_screen():
     return list(root.iter("node"))
 
 
+def dismiss_slow_launcher():
+    """On a slow emulator the home screen can stop responding while it starts, and Android asks about that on top of
+    every app. Tapling's own freezes are not dismissed: crashes() finds them."""
+    nodes = on_screen()
+    if any(n.get("text", "").endswith("isn't responding") and "Tapling" not in n.get("text") for n in nodes):
+        wait = next(n for n in nodes if n.get("text") == "Wait")
+        left, top, right, bottom = map(int, re.findall(r"\d+", wait.get("bounds")))
+        print("the emulator's home screen is slow, waiting for it")
+        shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+    return nodes
+
+
 def text_field():
-    return next((node for node in on_screen() if "EditText" in node.get("class")), None)
+    return next((node for node in dismiss_slow_launcher() if "EditText" in node.get("class")), None)
 
 
 def expect(expected):
@@ -150,12 +162,12 @@ def main(apk, folder):
         (folder / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
 
     try:
+        # keeps the system's own errors from covering the app; Tapling's are checked at the end
+        shell("settings put global hide_error_dialogs 1")
         print(adb("install", "-r", apk))
         permissions = shell(f"dumpsys package {PACKAGE}")
         assert "android.permission.INTERNET" not in permissions, "Tapling must not ask for internet access"
 
-        # a slow emulator can show "System UI isn't responding" over the app; Tapling's own errors are checked below
-        shell("settings put global hide_error_dialogs 1")
         print(shell(f"am start -W -n {ACTIVITY}"))
         time.sleep(3)
         screenshot("1-setup")
@@ -164,7 +176,7 @@ def main(apk, folder):
         shell(f"ime set {IME}")
         shell("settings put secure show_ime_with_hard_keyboard 1")
         # the open setup screen notices that Tapling is chosen
-        wait_for("the end of the setup", lambda: any(n.get("text") == "Tapling is your keyboard" for n in on_screen()))
+        wait_for("the end of the setup", lambda: any(n.get("text") == "Tapling is your keyboard" for n in dismiss_slow_launcher()))
         open_keyboard()
         screenshot("2-light")
 
