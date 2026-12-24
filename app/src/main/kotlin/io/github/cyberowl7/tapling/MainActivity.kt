@@ -41,6 +41,7 @@ enum class Screen(val parent: Screen?) {
     LANGUAGES(HOME),
     TYPING(HOME),
     LEARNED_WORDS(TYPING),
+    GESTURES(HOME),
     TOUCH(HOME),
     TIPS(HOME),
     ABOUT(HOME),
@@ -106,6 +107,7 @@ class MainActivity : ComponentActivity() {
                                 Screen.LANGUAGES -> LanguagesPage(preferences, back)
                                 Screen.TYPING -> TypingPage(preferences, memory, back) { screen = Screen.LEARNED_WORDS }
                                 Screen.LEARNED_WORDS -> LearnedWordsPage(memory, back)
+                                Screen.GESTURES -> GesturesPage(preferences, back)
                                 Screen.TOUCH -> TouchPage(preferences, back)
                                 Screen.TIPS -> TipsPage(back)
                                 Screen.ABOUT -> AboutPage(back) { screen = Screen.LICENSES }

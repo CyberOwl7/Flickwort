@@ -17,13 +17,18 @@ import android.text.TextUtils
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import io.github.cyberowl7.tapling.typing.Gestures
 import io.github.cyberowl7.tapling.typing.Key
 import io.github.cyberowl7.tapling.typing.KeyAction
 import io.github.cyberowl7.tapling.typing.KeyboardLayout
 import io.github.cyberowl7.tapling.typing.Language
 import io.github.cyberowl7.tapling.typing.Page
+import io.github.cyberowl7.tapling.typing.PathPoint
 import io.github.cyberowl7.tapling.typing.Shift
+import io.github.cyberowl7.tapling.typing.Slides
+import io.github.cyberowl7.tapling.typing.Stroke
 import io.github.cyberowl7.tapling.typing.toCapital
+import kotlin.math.abs
 import kotlin.math.min
 
 /** Draws the keyboard and the suggestions above it, and turns touches into key presses. */
@@ -37,6 +42,17 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         fun onHold(key: Key): Boolean
 
         fun onPick(suggestion: String)
+
+        /** A finger glided along [path], measured from the top left of the keys. */
+        fun onGlide(path: List<PathPoint>) = Unit
+
+        /** A finger starts to slide sideways from [key], the space bar or backspace. Returns false if it can't. */
+        fun onSlideStart(key: Key): Boolean = false
+
+        /** The slide is now [steps] characters to the right or words to the left, which is a [change] since the last call. */
+        fun onSlide(key: Key, steps: Int, change: Int) = Unit
+
+        fun onSlideEnd(key: Key, isCancelled: Boolean) = Unit
 
         /** The keys were placed for the first time, or have moved. */
         fun onLayout(layout: KeyboardLayout)
@@ -65,6 +81,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     var vibrates = true
     var clicks = false
     var holdTime = HoldTime.NORMAL
+    var gestures = Gestures()
 
     /** Whether what is typed must stay secret, so that no large copy of the pressed letter may be shown. */
     var hidesPresses = false
@@ -76,6 +93,10 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val trail = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
     private val bounds = RectF()
     private val icons = HashMap<Int, Drawable>()
 
@@ -84,7 +105,16 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private val presses = LinkedHashMap<Int, Press>()
 
     /** A finger on the keyboard. */
-    private class Press(var key: Key?, val suggestion: Int, var x: Float, var y: Float) {
+    private class Press(var key: Key?, val suggestion: Int, var x: Float, var y: Float, val stroke: Stroke?) {
+        val startX = x
+        val startY = y
+
+        /** What the finger is about to do if it moved on from a letter. */
+        var kind = Stroke.Kind.TAP
+
+        /** How far it slid from the space bar or backspace, or null if it does not slide. */
+        var slid: Int? = null
+
         /** The press already did what it does, so letting go does nothing. */
         var isUsed = false
         var timer: Runnable? = null
@@ -134,8 +164,13 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     /** Forgets all fingers, for example because the keyboard was closed. */
     fun cancelPresses() {
-        presses.values.forEach(::stopTimer)
+        val cancelled = presses.values.toList()
         presses.clear()
+        for (press in cancelled) {
+            stopTimer(press)
+            val key = press.key
+            if (press.slid != null && key != null) listener.onSlideEnd(key, isCancelled = true)
+        }
         invalidate()
     }
 
@@ -175,10 +210,22 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 press(event.getPointerId(index), event.getX(index), event.getY(index), event.eventTime)
             }
             MotionEvent.ACTION_MOVE -> for (index in 0 until event.pointerCount) {
-                presses[event.getPointerId(index)]?.let { slide(it, event.getX(index), event.getY(index)) }
+                val press = presses[event.getPointerId(index)] ?: continue
+                press.stroke?.takeIf { !press.isUsed }?.let { stroke ->
+                    // Android delivers several places at once
+                    for (past in 0 until event.historySize) {
+                        val y = event.getHistoricalY(index, past) - stripHeight
+                        stroke.moveTo(PathPoint(event.getHistoricalX(index, past), y, event.getHistoricalEventTime(past)))
+                    }
+                }
+                move(press, event.getX(index), event.getY(index), event.eventTime)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                presses.remove(event.getPointerId(event.actionIndex))?.let { finish(it, event.eventTime) }
+                val index = event.actionIndex
+                presses.remove(event.getPointerId(index))?.let {
+                    move(it, event.getX(index), event.getY(index), event.eventTime)
+                    finish(it, event.eventTime)
+                }
                 invalidate()
             }
             MotionEvent.ACTION_CANCEL -> cancelPresses()
@@ -190,7 +237,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val layout = layout ?: return
         val isOnStrip = y < stripHeight
         val key = if (isOnStrip) null else layout.keyAt(x, y - stripHeight)
-        val press = Press(key, if (isOnStrip) suggestionAt(x) else -1, x, y - stripHeight)
+        val stroke = key?.takeIf { it.letter != null }
+            ?.let { Stroke(layout, it, gestures, PathPoint(x, y - stripHeight, timeMs)) }
+        val press = Press(key, if (isOnStrip) suggestionAt(x) else -1, x, y - stripHeight, stroke)
         presses[pointer] = press
         if (vibrates && (key != null || press.suggestion >= 0)) {
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -200,7 +249,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             null -> Unit
             KeyAction.Shift -> use(press, timeMs)
             KeyAction.Backspace -> {
-                use(press, timeMs)
+                // the finger may be about to slide, and that must not delete a letter first
+                if (!gestures.deletesWords) use(press, timeMs)
                 startTimer(press, REPEAT_DELAY_MS) { repeat(press) }
             }
             else -> startTimer(press, holdTime.ms) {
@@ -223,13 +273,23 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private fun repeat(press: Press) {
         val key = press.key ?: return
+        press.isUsed = true
         listener.onTap(key, press.x, press.y, 0)
         startTimer(press, REPEAT_MS) { repeat(press) }
     }
 
-    private fun slide(press: Press, x: Float, y: Float) {
+    private fun move(press: Press, x: Float, y: Float, timeMs: Long) {
         val old = press.key ?: return
         if (press.isUsed) return
+        if (press.slid != null || startsSlide(press, old, x, y - stripHeight)) return slide(press, old, x)
+        if (press.stroke != null) {
+            press.stroke.moveTo(PathPoint(x, y - stripHeight, timeMs))
+            press.kind = press.stroke.kindAt(timeMs)
+            if (press.kind != Stroke.Kind.TAP) {
+                stopTimer(press)
+                return invalidate()
+            }
+        }
         val slack = SLIDE_SLACK * density
         val stays = x > old.left - slack && x < old.right + slack &&
             y - stripHeight > old.top - slack && y - stripHeight < old.bottom + slack
@@ -243,10 +303,46 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         invalidate()
     }
 
+    private fun startsSlide(press: Press, key: Key, x: Float, y: Float): Boolean {
+        val right = (x - press.startX) / density
+        val starts = when (key.action) {
+            KeyAction.Space -> gestures.movesCursor && abs(right) >= Slides.CURSOR_START
+            KeyAction.Backspace -> gestures.deletesWords && -right >= Slides.DELETE_START
+            else -> false
+        }
+        if (!starts || abs(right) * density < abs(y - press.startY)) return false
+        stopTimer(press)
+        if (!listener.onSlideStart(key)) return false
+        press.slid = 0
+        return true
+    }
+
+    private fun slide(press: Press, key: Key, x: Float) {
+        val right = (x - press.startX) / density
+        val steps = if (key.action == KeyAction.Space) Slides.characters(right) else Slides.words(-right)
+        val change = steps - (press.slid ?: 0)
+        if (change == 0) return
+        press.slid = steps
+        listener.onSlide(key, steps, change)
+        if (vibrates) performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+    }
+
     private fun finish(press: Press, timeMs: Long) {
         stopTimer(press)
         if (press.isUsed) return
-        if (press.key != null) {
+        val key = press.key
+        val stroke = press.stroke
+        val kind = stroke?.kindAt(timeMs)
+        if (key != null && press.slid != null) {
+            press.isUsed = true
+            listener.onSlideEnd(key, isCancelled = false)
+        } else if (key != null && stroke != null && kind == Stroke.Kind.GLIDE) {
+            press.isUsed = true
+            listener.onGlide(stroke.path)
+        } else if (key != null && kind == Stroke.Kind.FLICK) {
+            press.isUsed = true
+            listener.onHold(key)
+        } else if (key != null) {
             use(press, timeMs)
         } else {
             press.isUsed = true
@@ -282,10 +378,13 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         painter.drawBackground(canvas, width.toFloat(), height.toFloat())
         drawSuggestions(canvas)
         val layout = layout ?: return
-        val pressed = presses.values.mapNotNull { it.key }
+        val pressed = presses.values.filter { it.kind != Stroke.Kind.GLIDE }.mapNotNull { it.key }
         for (key in layout.keys) drawKey(canvas, layout, key, key in pressed)
         if (look.showsPopups && !hidesPresses) {
-            presses.values.lastOrNull { !it.isUsed }?.key?.let { drawPopup(canvas, layout, it) }
+            presses.values.lastOrNull { !it.isUsed && it.kind != Stroke.Kind.GLIDE }?.let { drawPopup(canvas, layout, it) }
+        }
+        for (press in presses.values) {
+            if (press.kind == Stroke.Kind.GLIDE && !press.isUsed) press.stroke?.let { drawTrail(canvas, it.path) }
         }
     }
 
@@ -361,8 +460,26 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         }
     }
 
-    private fun drawPopup(canvas: Canvas, layout: KeyboardLayout, key: Key) {
-        val char = (key.action as? KeyAction.Type)?.char ?: return
+    /** Shows where the finger glided, thinner the longer that was ago. */
+    private fun drawTrail(canvas: Canvas, path: List<PathPoint>) {
+        val now = path.last().timeMs
+        trail.color = palette.accent
+        // see-through as a whole, because the ends of the lines overlap
+        canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), TRAIL_ALPHA)
+        for (index in path.lastIndex downTo 1) {
+            val fresh = 1 - (now - path[index].timeMs) / TRAIL_MS
+            if (fresh <= 0) break
+            trail.strokeWidth = 7 * fresh * density
+            val (from, to) = path[index - 1] to path[index]
+            canvas.drawLine(from.x, from.y + stripHeight, to.x, to.y + stripHeight, trail)
+        }
+        canvas.restore()
+    }
+
+    private fun drawPopup(canvas: Canvas, layout: KeyboardLayout, press: Press) {
+        val key = press.key ?: return
+        val typed = (key.action as? KeyAction.Type)?.char ?: return
+        val char = if (press.kind == Stroke.Kind.FLICK) key.held ?: typed else typed
         val height = min(layout.rowHeight, stripHeight + 6 * density)
         val halfWidth = layout.rowHeight * 0.45f
         val x = key.centerX.coerceIn(halfWidth + 2 * density, width - halfWidth - 2 * density)
@@ -410,6 +527,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
         const val REPEAT_DELAY_MS = 400L
         const val REPEAT_MS = 50L
+
+        const val TRAIL_MS = 450f
+        const val TRAIL_ALPHA = 170
 
         /** Leaves the volume to Android, which also keeps the sounds off on a muted phone. */
         const val SYSTEM_VOLUME = -1f

@@ -261,6 +261,11 @@ impl Words {
         self.entries.is_empty()
     }
 
+    /// How many nodes there are. They are numbered from [`ROOT`].
+    pub(crate) fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+
     fn entry(&self, index: usize) -> Entry<'_> {
         let Stored { end, cost, other_cost, hidden, capital } = self.entries[index];
         let start = index.checked_sub(1).map_or(0, |before| self.entries[before].end);

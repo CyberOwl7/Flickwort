@@ -39,7 +39,11 @@ private class FakeField(var text: String = "", private val sharesText: Boolean =
     }
 
     override fun textBefore(length: Int) = if (sharesText) (beforeBatch ?: all.dropLast(selected)).takeLast(length) else ""
+    override fun textAfter(length: Int) = ""
     override fun hasSelection() = selected > 0
+    override fun cursorPosition(): Int? = null
+    override fun select(start: Int, end: Int) = error("there is no position to start from")
+    override fun deleteAfter(length: Int) = check(length == 0)
     override fun deleteBefore(length: Int) {
         check(composing.isEmpty())
         text = text.dropLast(length)
@@ -76,6 +80,8 @@ private class FakeEngine(
     }
 
     override fun reconsider(touches: List<Touch>, before: String, after: String) = hindsight["${textOf(touches)} $after"]
+
+    override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int) = emptyList<String>()
 
     override fun knows(word: String) = word in words
 

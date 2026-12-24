@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Turns taps on a keyboard into the words that were meant.
+//! Turns taps and glides on a keyboard into the words that were meant.
 //!
 //! The engine knows nothing about Android. It gets the points that were touched and the text before the cursor, and
 //! weighs three things: how well a word fits the taps, how common it is, and how well it fits the sentence. What was
@@ -8,6 +8,7 @@
 mod context;
 mod correct;
 mod decode;
+mod glide;
 mod spelling;
 pub mod text;
 mod words;
@@ -28,6 +29,23 @@ pub struct Touch {
     pub y: f32,
     pub time_ms: i64,
     pub typed: char,
+}
+
+/// A place that a gliding finger passed, in the same units as [`Touch`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Point {
+    pub x: f32,
+    pub y: f32,
+    pub time_ms: i64,
+}
+
+/// The capitals that a glided word gets, on top of the ones it always has.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Capitals {
+    #[default]
+    None,
+    First,
+    All,
 }
 
 /// The centers of the letter keys, in the same units as [`Touch`].
@@ -88,6 +106,11 @@ impl Engine {
     /// can be what was typed, or `None` if that is not certain.
     pub fn reconsider(&self, touches: &[Touch], before: &str, after: &str) -> Option<String> {
         self.judge().reconsider(touches, before, after)
+    }
+
+    /// Returns up to `limit` words that gliding along `path` can mean, best first.
+    pub fn glide(&self, path: &[Point], capitals: Capitals, before: &str, limit: usize) -> Vec<String> {
+        self.judge().glide(path, capitals, before, limit)
     }
 
     /// Whether `word` is in the word list or one of the user's own.
