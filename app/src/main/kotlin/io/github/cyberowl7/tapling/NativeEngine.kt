@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.tapling
 
+import io.github.cyberowl7.tapling.typing.Capitals
 import io.github.cyberowl7.tapling.typing.Key
+import io.github.cyberowl7.tapling.typing.PathPoint
 import io.github.cyberowl7.tapling.typing.SuggestionEngine
 import io.github.cyberowl7.tapling.typing.Suggestions
 import io.github.cyberowl7.tapling.typing.Touch
@@ -43,6 +45,14 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
     override fun reconsider(touches: List<Touch>, before: String, after: String): String? {
         check(handle != 0L)
         return reconsider(handle, typed(touches), xs(touches), ys(touches), times(touches), before, after)
+    }
+
+    override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> {
+        check(handle != 0L)
+        val xs = FloatArray(path.size) { path[it].x }
+        val ys = FloatArray(path.size) { path[it].y }
+        val times = LongArray(path.size) { path[it].timeMs }
+        return glide(handle, xs, ys, times, capitals.ordinal, before, limit).toList()
     }
 
     override fun knows(word: String): Boolean {
@@ -87,6 +97,11 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
         external fun reconsider(
             handle: Long, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String, after: String,
         ): String?
+
+        @JvmStatic
+        external fun glide(
+            handle: Long, xs: FloatArray, ys: FloatArray, times: LongArray, capitals: Int, before: String, limit: Int,
+        ): Array<String>
 
         @JvmStatic
         external fun knows(handle: Long, word: String): Boolean

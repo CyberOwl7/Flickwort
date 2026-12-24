@@ -69,7 +69,7 @@ const SIMILAR: [(char, char); 14] = [
     ('e', 'y'),
 ];
 
-/// A word that explains the taps.
+/// A word that explains the taps or the glide.
 #[derive(Clone, Copy)]
 pub(crate) struct Match<'a> {
     pub entry: Entry<'a>,
@@ -186,7 +186,7 @@ impl Tap {
 }
 
 /// The letter without its mark, or what is typed for it on a keyboard that lacks it.
-fn plain(letter: char) -> char {
+pub(crate) fn plain(letter: char) -> char {
     match letter {
         'ä' | 'à' | 'á' | 'â' | 'å' => 'a',
         'ç' => 'c',

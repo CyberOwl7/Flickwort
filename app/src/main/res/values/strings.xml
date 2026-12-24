@@ -56,8 +56,8 @@
     <string name="keys">Keys</string>
     <string name="row_height">Height</string>
     <string name="percent">%d%%</string>
-    <string name="shows_held">Show numbers on letters</string>
-    <string name="shows_held_detail">Holding a key in the top row types its number either way.</string>
+    <string name="shows_held">Show numbers and symbols on letters</string>
+    <string name="shows_held_detail">Holding a letter or flicking down on it types them either way.</string>
     <string name="shows_popups">Enlarge the pressed letter</string>
     <string name="shows_popups_detail">Never in passwords.</string>
     <string name="reset_look">Back to the original look</string>
@@ -77,6 +77,19 @@
     </plurals>
     <string name="learned_words_detail">Tapling never corrects these words. They never leave this phone unless you save them to a file.</string>
 
+    <!-- gestures -->
+    <string name="gestures">Gestures</string>
+    <string name="gestures_glide">Glide typing and shortcuts</string>
+    <string name="gestures_no_glide">Glide typing is off</string>
+    <string name="glide">Glide typing</string>
+    <string name="glide_detail">Draw a line through the letters of a word without lifting your finger. Backspace right after deletes the whole word.</string>
+    <string name="flick">Flick down for numbers and symbols</string>
+    <string name="flick_detail">Types what the corner of a letter shows.</string>
+    <string name="slide_space">Slide on space to move the cursor</string>
+    <string name="slide_space_detail">The further you slide, the faster it goes.</string>
+    <string name="slide_backspace">Slide left from backspace to delete words</string>
+    <string name="slide_backspace_detail">The words are marked first and deleted when you let go. Slide back to keep them.</string>
+
     <!-- touch -->
     <string name="touch">Sound and touch</string>
     <string name="touch_both">Vibrates and clicks</string>
@@ -95,7 +108,11 @@
 
     <!-- tips and about -->
     <string name="tips">Tips</string>
-    <string name="tip_numbers">Hold a key in the top row for its number.</string>
+    <string name="tip_glide">Glide from letter to letter to type a word. Spaces come by themselves.</string>
+    <string name="tip_flick">Flick down on a letter, or hold it, for the number or symbol in its corner.</string>
+    <string name="tip_slide_space">Slide along the space bar to move the cursor.</string>
+    <string name="tip_slide_backspace">Slide left from backspace to delete whole words. Slide back to keep them.</string>
+    <string name="tip_revisit">Tap a word you wrote earlier to see what else it could be.</string>
     <string name="tip_comma">Hold the comma key to open Tapling.</string>
     <string name="tip_space">Hold the space bar to switch keyboards.</string>
     <string name="tip_shift">Tap shift twice for capitals only.</string>

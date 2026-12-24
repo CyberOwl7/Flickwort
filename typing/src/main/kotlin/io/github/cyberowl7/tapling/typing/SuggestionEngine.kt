@@ -27,6 +27,13 @@ interface SuggestionEngine {
      */
     fun reconsider(touches: List<Touch>, before: String, after: String): String?
 
+    /**
+     * Finds up to [limit] words that gliding along [path] can mean, best first.
+     *
+     * @param before the text before the word
+     */
+    fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String>
+
     /** Whether [word] is in the word list or one of the user's own. */
     fun knows(word: String): Boolean
 }

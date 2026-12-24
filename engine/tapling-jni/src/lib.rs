@@ -10,7 +10,7 @@ use jni::JNIEnv;
 use jni::errors::Result;
 use jni::objects::{JByteArray, JClass, JFloatArray, JLongArray, JObject, JObjectArray, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong, jobjectArray, jstring};
-use tapling_engine::{Context, Engine, Keyboard, Touch, Words};
+use tapling_engine::{Capitals, Context, Engine, Keyboard, Point, Touch, Words};
 
 /// Runs `body` without ever letting a panic reach Java. A failed call throws an exception instead.
 fn guard<T>(env: &mut JNIEnv, fallback: T, body: impl FnOnce(&mut JNIEnv) -> Result<T>) -> T {
@@ -155,6 +155,43 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_reco
     })
 }
 
+/// Returns the words that a glide can mean, best first.
+///
+/// # Safety
+/// `handle` must come from `create`, and no other thread may be changing it.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_glide<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    xs: JFloatArray<'a>,
+    ys: JFloatArray<'a>,
+    times: JLongArray<'a>,
+    capitals: jint,
+    before: JString<'a>,
+    limit: jint,
+) -> jobjectArray {
+    let engine = unsafe { &*(handle as *const Engine) };
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let (xs, ys, times) = (floats(env, &xs)?, floats(env, &ys)?, longs(env, &times)?);
+        let path: Vec<Point> =
+            xs.into_iter().zip(ys).zip(times).map(|((x, y), time_ms)| Point { x, y, time_ms }).collect();
+        let capitals = match capitals {
+            0 => Capitals::None,
+            1 => Capitals::First,
+            _ => Capitals::All,
+        };
+        let before: String = env.get_string(&before)?.into();
+        let words = engine.glide(&path, capitals, &before, limit.max(0) as usize);
+        let result: JObjectArray = env.new_object_array(words.len() as i32, "java/lang/String", JObject::null())?;
+        for (index, word) in words.iter().enumerate() {
+            let word = env.new_string(word)?;
+            env.set_object_array_element(&result, index as i32, word)?;
+        }
+        Ok(result.into_raw())
+    })
+}
+
 /// # Safety
 /// `handle` must come from `create`, and no other thread may be changing it.
 #[unsafe(no_mangle)]
@@ -181,14 +218,18 @@ fn touches(
 ) -> Result<Vec<Touch>> {
     let typed: String = env.get_string(typed)?.into();
     let (xs, ys) = (floats(env, xs)?, floats(env, ys)?);
-    let mut times_ms = vec![0; env.get_array_length(times)? as usize];
-    env.get_long_array_region(times, 0, &mut times_ms)?;
-    let taps = typed.chars().zip(xs).zip(ys).zip(times_ms);
+    let taps = typed.chars().zip(xs).zip(ys).zip(longs(env, times)?);
     Ok(taps.map(|(((typed, x), y), time_ms)| Touch { x, y, time_ms, typed }).collect())
 }
 
 fn floats(env: &JNIEnv, array: &JFloatArray) -> Result<Vec<f32>> {
     let mut values = vec![0.0; env.get_array_length(array)? as usize];
     env.get_float_array_region(array, 0, &mut values)?;
+    Ok(values)
+}
+
+fn longs(env: &JNIEnv, array: &JLongArray) -> Result<Vec<i64>> {
+    let mut values = vec![0; env.get_array_length(array)? as usize];
+    env.get_long_array_region(array, 0, &mut values)?;
     Ok(values)
 }

@@ -17,6 +17,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import io.github.cyberowl7.tapling.typing.Gestures
 import io.github.cyberowl7.tapling.typing.Language
 
 // The smaller screens of the settings.
@@ -70,6 +71,32 @@ fun TypingPage(preferences: Preferences, memory: WordMemory, onBack: () -> Unit,
     }
 
 @Composable
+fun GesturesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.gestures), onBack) {
+    var gestures by remember { mutableStateOf(preferences.gestures) }
+    val change = { changed: Gestures ->
+        gestures = changed
+        preferences.gestures = changed
+    }
+    Group {
+        SwitchRow(stringResource(R.string.glide), gestures.glides, stringResource(R.string.glide_detail)) {
+            change(gestures.copy(glides = it))
+        }
+        SwitchRow(stringResource(R.string.flick), gestures.flicks, stringResource(R.string.flick_detail)) {
+            change(gestures.copy(flicks = it))
+        }
+    }
+    Group {
+        SwitchRow(stringResource(R.string.slide_space), gestures.movesCursor, stringResource(R.string.slide_space_detail)) {
+            change(gestures.copy(movesCursor = it))
+        }
+        SwitchRow(stringResource(R.string.slide_backspace), gestures.deletesWords, stringResource(R.string.slide_backspace_detail)) {
+            change(gestures.copy(deletesWords = it))
+        }
+    }
+    TryIt()
+}
+
+@Composable
 fun TouchPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.touch), onBack) {
     var vibrates by remember { mutableStateOf(preferences.vibrate) }
     var clicks by remember { mutableStateOf(preferences.clicks) }
@@ -117,7 +144,11 @@ fun TouchPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(strin
 @Composable
 fun TipsPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.tips), onBack) {
     Group {
-        for (tip in listOf(R.string.tip_numbers, R.string.tip_comma, R.string.tip_space, R.string.tip_shift, R.string.tip_undo)) {
+        val tips = listOf(
+            R.string.tip_glide, R.string.tip_flick, R.string.tip_slide_space, R.string.tip_slide_backspace, R.string.tip_undo,
+            R.string.tip_revisit, R.string.tip_shift, R.string.tip_comma, R.string.tip_space,
+        )
+        for (tip in tips) {
             Text(stringResource(tip), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
         }
     }

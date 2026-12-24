@@ -2,6 +2,7 @@
 package io.github.cyberowl7.tapling
 
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import io.github.cyberowl7.tapling.typing.CursorTracker
 import io.github.cyberowl7.tapling.typing.TextTarget
@@ -55,11 +56,28 @@ class ConnectionTarget(
 
     override fun textBefore(length: Int) = connection()?.getTextBeforeCursor(length, 0)?.toString().orEmpty()
 
+    override fun textAfter(length: Int) = connection()?.getTextAfterCursor(length, 0)?.toString().orEmpty()
+
+    override fun cursorPosition(): Int? {
+        val text = connection()?.getExtractedText(ExtractedTextRequest(), 0) ?: return null
+        return (text.startOffset + max(text.selectionStart, text.selectionEnd)).takeIf { it >= 0 }
+    }
+
+    override fun select(start: Int, end: Int) {
+        connection()?.setSelection(start, end)
+        cursor.select(start, end)
+        selectedLength = end - start
+    }
+
     override fun hasSelection() = selectedLength > 0
 
     override fun deleteBefore(length: Int) {
         connection()?.deleteSurroundingText(length, 0)
         cursor.moveBy(-length)
+    }
+
+    override fun deleteAfter(length: Int) {
+        connection()?.deleteSurroundingText(0, length)
     }
 
     override fun pressBackspace() = sendBackspace()

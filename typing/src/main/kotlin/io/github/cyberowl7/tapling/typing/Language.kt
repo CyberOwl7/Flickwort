@@ -9,9 +9,15 @@ enum class Language(
     val ownName: String,
     /** The letter keys, from top to bottom. */
     internal val rows: List<String>,
+    /** What the letter keys type when they are held, mostly in the places of the symbols page. */
+    internal val held: List<String>,
 ) {
-    ENGLISH("en", "English", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")),
-    GERMAN("de", "Deutsch", listOf("qwertzuiopü", "asdfghjklöä", "yxcvbnmß"));
+    ENGLISH("en", "English", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), listOf("1234567890", "@#$%&-+()", "*\"':;!?")),
+    GERMAN(
+        "de", "Deutsch",
+        listOf("qwertzuiopü", "asdfghjklöä", "yxcvbnmß"),
+        listOf("1234567890€", "@#$%&-+()/=", "*\"':;!?§"),
+    );
 
     companion object {
         fun of(code: String) = entries.find { it.code == code }
