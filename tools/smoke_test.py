@@ -333,18 +333,25 @@ def main(apk, folder):
         keyboard.type("yes")
         expect("Hey zu süß Deutschland yes")
         keyboard.switch_to("Deutsch")
+        select_all()
+        keyboard.tap("backspace")
+        keyboard.type("wir essen das essen ")
+        expect("Wir essen das Essen ")  # the sentence decides which one is a noun
+        keyboard.type("ich hoffe das er kommt ")
+        screenshot("11-german-sentence")
+        expect("Wir essen das Essen ich hoffe dass er kommt ")
 
         shell("cmd uimode night yes")
         time.sleep(5)
         open_keyboard()
-        screenshot("11-dark")
+        screenshot("12-dark")
         expect_enter_color(Keyboard(), "5cd0e4")  # and its dark side
 
         shell("settings put system accelerometer_rotation 0")
         shell("settings put system user_rotation 1")
         time.sleep(4)
         open_keyboard()
-        screenshot("12-landscape")
+        screenshot("13-landscape")
         shell("settings put system user_rotation 0")
 
         assert not crashes(), "Tapling crashed or froze"

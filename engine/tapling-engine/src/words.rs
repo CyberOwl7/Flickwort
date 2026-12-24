@@ -32,11 +32,12 @@ pub(crate) struct Entry {
     pub key: String,
     /// The word as it is usually written.
     pub text: String,
+    /// The cost of the word, however it is written.
     pub cost: f32,
     /// Never offer this word, but don't change it either.
     pub hidden: bool,
-    /// Whether the word is common with and without a capital, like "Essen" and "essen" in German.
-    pub any_case: bool,
+    /// The other way to write the word and what that costs, if the sentence decides, like "Essen" and "essen" in German.
+    pub other: Option<(String, f32)>,
 }
 
 pub struct Words {
@@ -71,7 +72,7 @@ impl Words {
                 return None;
             }
             let hidden = fields.next().is_some_and(|field| field.trim() == "hidden");
-            Some(Entry { key: text::key(word), text: word.to_owned(), cost: cost_of(zipf), hidden, any_case: false })
+            Some(Entry { key: text::key(word), text: word.to_owned(), cost: cost_of(zipf), hidden, other: None })
         });
         let mut words = Self::new(entries.collect());
         for group in text.lines().filter_map(|line| line.strip_prefix("=\t")) {
@@ -92,7 +93,11 @@ impl Words {
         entries.sort_by(|a, b| a.key.cmp(&b.key).then(a.cost.total_cmp(&b.cost)));
         entries.dedup_by(|later, first| {
             let is_same = later.key == first.key;
-            first.any_case |= is_same && later.text != first.text;
+            if is_same && later.text != first.text && first.other.is_none() {
+                let both = (-first.cost).exp() + (-later.cost).exp();
+                first.cost = -both.ln();
+                first.other = Some((std::mem::take(&mut later.text), later.cost));
+            }
             is_same
         });
         let letters: Vec<Vec<char>> = entries.iter().map(|entry| entry.key.chars().collect()).collect();
@@ -196,8 +201,10 @@ mod tests {
     fn keeps_the_more_common_spelling() {
         let words = Words::parse("Polish\t3\npolish\t4.5\nrare\t1\nbad\t5\thidden\n");
         let polish = words.find("polish").unwrap();
-        assert_eq!((polish.text.as_str(), polish.any_case), ("polish", true));
-        assert!(!words.find("rare").unwrap().any_case);
+        assert_eq!(polish.text, "polish");
+        assert_eq!(polish.other, Some(("Polish".to_owned(), cost_of(3.0))));
+        assert!(polish.cost < cost_of(4.5));
+        assert!(words.find("rare").unwrap().other.is_none());
         assert!(words.find("bad").unwrap().hidden);
     }
 

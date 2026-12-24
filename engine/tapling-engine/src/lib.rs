@@ -74,7 +74,7 @@ impl Engine {
                 text: word.to_owned(),
                 cost: cost_of(LEARNED_ZIPF).min(listed.map_or(f32::INFINITY, |listed| listed.cost)),
                 hidden: listed.is_some_and(|listed| listed.hidden),
-                any_case: false,
+                other: None,
                 key,
             }
         };
