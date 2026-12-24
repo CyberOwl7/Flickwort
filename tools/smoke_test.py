@@ -111,9 +111,14 @@ class Keyboard:
 
 
 def on_screen():
-    shell("uiautomator dump /sdcard/ui.xml")
-    root = ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml", binary=True))
-    return list(root.iter("node"))
+    for _ in range(5):
+        # it writes nothing while the screen keeps changing, and an older file must not be taken for the answer
+        answer = shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml 2>&1; true")
+        content = adb("exec-out", "cat", "/sdcard/ui.xml", binary=True)
+        if content.startswith(b"<?xml"):
+            return list(ET.fromstring(content).iter("node"))
+        time.sleep(2)
+    raise AssertionError(f"the screen can't be read: {answer.strip()}")
 
 
 def dismiss_slow_launcher():
