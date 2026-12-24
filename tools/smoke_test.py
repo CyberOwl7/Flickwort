@@ -330,7 +330,7 @@ def main(apk, folder):
         expect("Keyboard 3")
         keyboard.type(" we test ")
         expect("Keyboard 3 we test ")
-        keyboard.slide("backspace", right=-2)
+        keyboard.slide("backspace", right=-1)  # far enough for one word
         expect("Keyboard 3 we ")
         keyboard.slide(" ", right=-1)  # into the last word
         screenshot("15-moved-cursor")

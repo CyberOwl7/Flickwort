@@ -52,7 +52,7 @@ tools/smoke_test.py <apk> <folder>  # types on a running emulator and saves scre
 
 `cargo test --release --test replay -- --nocapture` types whole messages with simulated mistakes and prints how many are fixed and how many words are changed wrongly. The tests fail if fewer than 80% of the typos are fixed or 3% of the changes are wrong.
 
-`cargo test --release --test gliding -- --nocapture` glides the same messages with simulated paths that miss keys, cut corners and wobble. The tests fail if the right word is the first choice in fewer than 9 of 10 glides of a normal hand. Simulated paths say little about real fingers, so take the numbers as a check against getting worse.
+`cargo test --release --test gliding -- --nocapture` does the same for glides, with simulated paths and with 1,000 real ones from [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org). The tests fail if the right word is the first choice in fewer than 9 of 10 real English glides or 8 of 10 German ones. `tools/swipes.py` prepares more of that collection for `TAPLING_SWIPES`.
 
 The data in `app/src/main/assets` comes from scripts in `tools`, which need Python and the packages named in them:
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Glides whole messages and counts how often the right word is the first choice, and how often it is offered.
 //!
-//! The paths are simulated: they miss the keys, cut corners and wobble. To see the numbers and every mistake:
+//! Some paths are simulated: they miss the keys, cut corners and wobble. Others were made by people. To see the numbers
+//! and every mistake:
 //!
 //! ```text
 //! TAPLING_SHOW=1 cargo test --release --test gliding -- --nocapture
@@ -137,4 +138,68 @@ fn finds_most_english_words() {
 #[test]
 fn finds_most_german_words() {
     finds_most_words(&GERMAN);
+}
+
+/// Glides that people made, as written by `tools/swipes.py`. Returns the share that is right, of words in the list.
+fn replay_real(language: &Language, name: &str, swipes: &str) -> f32 {
+    let mut engine = language.engine();
+    let mut keyboard = language.keyboard();
+    for key in &mut keyboard.keys {
+        *key = (key.0, key.1 / keyboard.key_width, key.2 / keyboard.key_height);
+    }
+    (keyboard.key_width, keyboard.key_height) = (1.0, 1.0);
+    engine.set_keyboard(keyboard);
+    let shows = std::env::var("TAPLING_SHOW").is_ok();
+    let (mut glides, mut known, mut first, mut offered) = (0, 0, 0, 0);
+    let mut times = Vec::new();
+    for line in swipes.lines().filter(|line| !line.starts_with('#')) {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let &[word, before, path] = &fields[..] else { panic!("not a swipe: {line}") };
+        let point = |point: &str| {
+            let numbers: Vec<f32> = point.split(',').map(|number| number.parse().unwrap()).collect();
+            Point { x: numbers[0], y: numbers[1], time_ms: numbers[2] as i64 }
+        };
+        let path: Vec<Point> = path.split(' ').map(point).collect();
+        glides += 1;
+        if !engine.knows(word) {
+            continue;
+        }
+        known += 1;
+        let start = Instant::now();
+        let words = engine.glide(&path, Capitals::None, before, 3);
+        times.push(start.elapsed());
+        let is_right = |found: &String| text::key(found) == text::key(word);
+        first += usize::from(words.first().is_some_and(is_right));
+        offered += usize::from(words.iter().any(is_right));
+        if shows && !words.first().is_some_and(is_right) {
+            println!("  {before}[{word}] {words:?}");
+        }
+    }
+    times.sort();
+    let share = |count: usize| count as f32 / known as f32;
+    println!(
+        "{name}: {glides} real glides, {known} of known words, of these {:.1}% right, {:.1}% offered; {:.1?} for the slowest 5%",
+        100.0 * share(first),
+        100.0 * share(offered),
+        times[times.len() * 95 / 100],
+    );
+    share(first)
+}
+
+#[test]
+fn finds_words_that_people_glided() {
+    let english = replay_real(&ENGLISH, "English", include_str!("data/swipes_en.txt"));
+    let german = replay_real(&GERMAN, "German", include_str!("data/swipes_de.txt"));
+    assert!(english >= 0.9, "only {english} right in English");
+    assert!(german >= 0.8, "only {german} right in German");
+}
+
+/// Tries other recordings: `TAPLING_SWIPES=file.txt`, or `TAPLING_GERMAN_SWIPES=file.txt`.
+#[test]
+fn finds_words_in_other_recordings() {
+    for (variable, language) in [("TAPLING_SWIPES", &ENGLISH), ("TAPLING_GERMAN_SWIPES", &GERMAN)] {
+        for file in std::env::var(variable).iter().flat_map(|files| files.split(':')) {
+            replay_real(language, file, &std::fs::read_to_string(file).expect("the file is readable"));
+        }
+    }
 }

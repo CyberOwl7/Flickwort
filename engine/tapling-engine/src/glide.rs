@@ -11,26 +11,35 @@ use crate::decode::{Match, plain};
 use crate::words::{Entry, ROOT, Words};
 use crate::{Keyboard, Point};
 
-/// All lengths are in keys: the width of a key across and its height down.
+/// A place on the keyboard. All lengths are in keys: the width of a key across, and [`ROW`] for its height down.
 type Place = (f32, f32);
 
+// These numbers were tuned with a few thousand real glides, see `tools/swipes.py`. They are lower than chance alone
+// would explain, because the points of a path are not independent of each other.
+
+/// People are more precise up and down than across.
+const ROW: f32 = 1.15;
 /// The distance between two points that the path is reduced to.
 const STEP: f32 = 0.25;
 /// Longer paths than this are no words, in steps.
 const MOST_STEPS: usize = 600;
 /// How far from the center of a key the path passes it, for a letter it was meant for.
-const SPREAD: f32 = 0.42;
-/// The same where the path starts and ends, which people aim for.
-const SPREAD_AT_START: f32 = 0.33;
-const SPREAD_AT_END: f32 = 0.38;
+const SPREAD: f32 = 0.55;
+/// The same where the path starts and ends. People aim well for the first letter.
+const SPREAD_AT_START: f32 = 0.19;
+const SPREAD_AT_END: f32 = 0.35;
+/// The most that missing a key can cost.
+const MISSED: f32 = 16.0;
 /// A path that passes a key further away than this was not meant for it.
 const REACH: f32 = 1.6;
+/// The same where the path ends, because many fingers stop early or slip on.
+const REACH_AT_END: f32 = 2.8;
 /// The cost of a whole key's length at a distance of one key from the line between two letters.
-const OFF_LINE: f32 = 6.0;
+const OFF_LINE: f32 = 1.4;
 /// The cost of a whole key's length in the opposite direction.
-const WRONG_WAY: f32 = 1.6;
+const WRONG_WAY: f32 = 6.0;
 /// The cost of the average distance between the whole path and the ideal one, squared.
-const OFF_SHAPE: f32 = 9.0;
+const OFF_SHAPE: f32 = 3.4;
 /// Leaving out something that has no key, like an apostrophe.
 const NO_KEY: f32 = 0.5;
 
@@ -47,7 +56,8 @@ struct Keys(Vec<(char, Place)>);
 
 impl Keys {
     fn new(keyboard: &Keyboard) -> Self {
-        let place = |&(letter, x, y): &(char, f32, f32)| (letter, (x / keyboard.key_width, y / keyboard.key_height));
+        let place =
+            |&(letter, x, y): &(char, f32, f32)| (letter, (x / keyboard.key_width, y / keyboard.key_height * ROW));
         Keys(keyboard.keys.iter().map(place).collect())
     }
 
@@ -128,7 +138,7 @@ impl Search<'_, '_> {
 /// Returns words for `path`, in no useful order.
 pub(crate) fn decode<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Vec<Match<'a>> {
     let keys = Keys::new(keyboard);
-    let places = path.iter().map(|point| (point.x / keyboard.key_width, point.y / keyboard.key_height));
+    let places = path.iter().map(|point| (point.x / keyboard.key_width, point.y / keyboard.key_height * ROW));
     let places: Vec<Place> = places.filter(|place| place.0.is_finite() && place.1.is_finite()).collect();
     let steps = (length(&places) / STEP).ceil() as usize;
     if words.is_empty() || steps == 0 || steps > MOST_STEPS {
@@ -143,7 +153,7 @@ pub(crate) fn decode<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) 
         let Some(place) = keys.find(letter) else { continue };
         let distance = distance(points[0], place);
         if distance <= REACH {
-            search.reach(node, place, square(distance / SPREAD_AT_START) / 2.0, false);
+            search.reach(node, place, miss(distance, SPREAD_AT_START), false);
         }
     }
     search.prune();
@@ -151,7 +161,7 @@ pub(crate) fn decode<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) 
         let is_end = index + 1 == points.len();
         let (before, point) = (points[index - 1], points[index]);
         let direction = (point.0 - before.0, point.1 - before.1);
-        let spread = if is_end { SPREAD_AT_END } else { SPREAD };
+        let (spread, reach) = if is_end { (SPREAD_AT_END, REACH_AT_END) } else { (SPREAD, REACH) };
         for slot in 0..search.states.len() {
             let state = &mut search.states[slot];
             state.path += step * travel(point, direction, state.from, state.to);
@@ -163,8 +173,8 @@ pub(crate) fn decode<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) 
         for slot in 0..search.states.len() {
             let State { path, node, to, .. } = search.states[slot];
             let distance = distance(point, to);
-            if distance <= REACH {
-                search.reach(node as usize, to, path + square(distance / spread) / 2.0, is_end);
+            if distance <= reach {
+                search.reach(node as usize, to, path + miss(distance, spread), is_end);
             }
         }
     }
@@ -179,6 +189,12 @@ pub(crate) fn decode<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) 
         word.taps += OFF_SHAPE * off_shape(&shape, &keys, &word.entry);
     }
     found
+}
+
+/// The cost of passing a key at this distance from its center.
+fn miss(distance: f32, spread: f32) -> f32 {
+    let cost = square(distance / spread) / 2.0;
+    cost / (1.0 + cost / MISSED)
 }
 
 /// The cost per key's length of being at `point` and moving in `direction` on the way between two keys.
