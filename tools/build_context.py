@@ -15,15 +15,11 @@ from pathlib import Path
 import numpy as np
 import pocketsphinx
 
+import context_file
+
 MODEL = Path(pocketsphinx.__file__).parent / "model/en-us/en-us.lm.bin"
-MAGIC = b"TapCtx01"
 # the model's numbers are logarithms to this base
 UNIT = np.log(1.0001)
-# steps per natural logarithm in the output
-STEPS = 16
-WORD_BITS = 17
-COST_BITS = 8
-BACKOFF_BITS = 7
 
 
 def read_model(path):
@@ -74,51 +70,23 @@ def read_model(path):
             (triple_first, pair_before[triple_pair], pair_word[triple_pair], to_costs(triple_cost)))
 
 
-def quantize(costs, bits):
-    return np.clip(np.rint(costs * STEPS), 0, (1 << bits) - 1).astype(np.int64)
-
-
 def main(output):
-    words, single_backoff, pairs, triples = read_model(MODEL)
-    kept = {word: index for index, word in enumerate(words) if word == "<s>" or re.fullmatch(r"[a-z]+('[a-z]*)*", word)}
-    # sorted, so that a word can be found without a table of its own; "" is the start of a sentence
-    order = sorted(kept, key=lambda word: "" if word == "<s>" else word)
-    assert len(order) < 1 << WORD_BITS
+    words, word_backoff, pairs, triples = read_model(MODEL)
+    kept = [index for index, word in enumerate(words) if word == "<s>" or re.fullmatch(r"[a-z]+('[a-z]*)*", word)]
     new_id = np.full(len(words), -1)
-    new_id[[kept[word] for word in order]] = np.arange(len(order))
+    new_id[kept] = np.arange(len(kept))
+    start = new_id[words.index("<s>")]
+
+    def keep(numbers, *costs):
+        """Leaves out what has a word that is not kept, or the start of a sentence after a word."""
+        numbers = [new_id[each] for each in numbers]
+        use = np.logical_and.reduce([numbers[0] >= 0] + [(each >= 0) & (each != start) for each in numbers[1:]])
+        return [each[use] for each in (*numbers, *costs)]
 
     before, word, cost, backoff = pairs
-    before, word = new_id[before], new_id[word]
-    use = (before >= 0) & (word > 0)
-    key = (before[use] << WORD_BITS) | word[use]
-    by_key = np.argsort(key)
-    key, cost, backoff = key[by_key], cost[use][by_key], backoff[use][by_key]
-    packed = (key & (1 << WORD_BITS) - 1) << COST_BITS | quantize(cost, COST_BITS)
-    packed = packed << BACKOFF_BITS | quantize(backoff, BACKOFF_BITS)
-    pair_starts = np.searchsorted(key >> WORD_BITS, np.arange(len(order) + 1))
-
-    first, second, word, cost = triples
-    first, second, word = new_id[first], new_id[second], new_id[word]
-    use = (first >= 0) & (second > 0) & (word > 0)
-    context_key = first[use] << WORD_BITS | second[use]
-    context = np.searchsorted(key, context_key)
-    assert (key[np.minimum(context, len(key) - 1)] == context_key).all(), "a triple without its pair"
-    by_context = np.lexsort((word[use], context))
-    context, word, cost = context[by_context], word[use][by_context], cost[use][by_context]
-    contexts, starts = np.unique(context, return_index=True)
-    starts = np.append(starts, len(context))
-    packed_triples = word << 15 | quantize(cost, COST_BITS)
-
-    texts = "\n".join("" if word == "<s>" else word for word in order).encode()
-    with open(output, "wb") as out:
-        out.write(MAGIC)
-        out.write(struct.pack("<5I", len(order), len(texts), len(key), len(contexts), len(word)))
-        for numbers in (pair_starts, packed, contexts, starts, packed_triples):
-            out.write(numbers.astype("<u4").tobytes())
-        out.write(quantize(single_backoff[[kept[word] for word in order]], COST_BITS).astype(np.uint8).tobytes())
-        out.write(texts)
-    print(f"{len(order)} words, {len(key)} pairs, {len(word)} triples after {len(contexts)} pairs, "
-          f"{Path(output).stat().st_size / 1e6:.1f} MB")
+    first, second, third, triple_cost = triples
+    context_file.write(output, ["" if words[index] == "<s>" else words[index] for index in kept], word_backoff[kept],
+                       keep((before, word), cost, backoff), keep((first, second, third), triple_cost))
 
 
 if __name__ == "__main__":

@@ -1,43 +1,94 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! A standard keyboard and the English data that ships in the app, for tests that type.
+//! The keyboards and the data that ship in the app, for tests that type.
 #![allow(dead_code)] // each test file uses a part of this
 
 use tapling_engine::{Context, Engine, Keyboard, Touch, Words};
 
+/// A key of the English keyboard. Others have the same total width.
 pub const WIDTH: f32 = 100.0;
 pub const HEIGHT: f32 = 145.0;
-const ROWS: [(&str, f32); 3] = [("qwertyuiop", 0.5), ("asdfghjkl", 1.0), ("zxcvbnm", 2.0)];
 
-pub fn keyboard() -> Keyboard {
-    let mut keys = Vec::new();
-    for (row, (letters, indent)) in ROWS.iter().enumerate() {
-        for (column, letter) in letters.chars().enumerate() {
-            keys.push((letter, (column as f32 + indent) * WIDTH, (row as f32 + 0.5) * HEIGHT));
+/// A language as the app knows it, with texts to test it. The texts are only used here.
+pub struct Language {
+    pub name: &'static str,
+    /// Each row of letters, and how many keys fit before it.
+    rows: [(&'static str, f32); 3],
+    key_width: f32,
+    words: &'static str,
+    context: &'static [u8],
+    pub messages: &'static str,
+    /// Misspellings that people make, and what they mean by them.
+    pub misspellings: &'static str,
+    /// Words that no list has.
+    pub unusual: &'static str,
+    /// Words that are written for each other.
+    pub confused: &'static str,
+}
+
+pub const ENGLISH: Language = Language {
+    name: "English",
+    rows: [("qwertyuiop", 0.0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5)],
+    key_width: WIDTH,
+    words: include_str!("../../../../app/src/main/assets/words_en.txt"),
+    context: include_bytes!("../../../../app/src/main/assets/context_en.bin"),
+    messages: include_str!("../data/messages_en.txt"),
+    misspellings: include_str!("../data/misspellings_en.txt"),
+    unusual: include_str!("../data/unusual_en.txt"),
+    confused: include_str!("../../../../tools/confused_en.txt"),
+};
+
+pub const GERMAN: Language = Language {
+    name: "German",
+    rows: [("qwertzuiopü", 0.0), ("asdfghjklöä", 0.0), ("yxcvbnmß", 1.5)],
+    key_width: WIDTH * 10.0 / 11.0,
+    words: include_str!("../../../../app/src/main/assets/words_de.txt"),
+    context: include_bytes!("../../../../app/src/main/assets/context_de.bin"),
+    messages: include_str!("../data/messages_de.txt"),
+    misspellings: include_str!("../data/misspellings_de.txt"),
+    unusual: include_str!("../data/unusual_de.txt"),
+    confused: include_str!("../../../../tools/confused_de.txt"),
+};
+
+impl Language {
+    pub fn keyboard(&self) -> Keyboard {
+        let mut keys = Vec::new();
+        for (row, (letters, indent)) in self.rows.iter().enumerate() {
+            for (column, letter) in letters.chars().enumerate() {
+                let x = (column as f32 + indent + 0.5) * self.key_width;
+                keys.push((letter, x, (row as f32 + 0.5) * HEIGHT));
+            }
         }
+        Keyboard { keys, key_width: self.key_width, key_height: HEIGHT }
     }
-    Keyboard { keys, key_width: WIDTH, key_height: HEIGHT }
-}
 
-pub fn english() -> Engine {
-    let words = Words::parse(include_str!("../../../../app/src/main/assets/words_en.txt"));
-    let context = Context::read(include_bytes!("../../../../app/src/main/assets/context_en.bin").to_vec());
-    let mut engine = Engine::new(words, Some(context.expect("the context file is readable")));
-    engine.set_keyboard(keyboard());
-    engine
-}
+    /// The engine as the app sets it up.
+    pub fn engine(&self) -> Engine {
+        let context = Context::read(self.context.to_vec()).expect("the context file is readable");
+        let mut engine = Engine::new(Words::parse(self.words), Some(context));
+        engine.set_keyboard(self.keyboard());
+        engine
+    }
 
-/// The center of a letter key. Everything else is typed on another page, far away from the letters.
-pub fn center(letter: char) -> (f32, f32) {
-    let letter = letter.to_ascii_lowercase();
-    let keys = keyboard().keys;
-    keys.iter().find(|key| key.0 == letter).map_or((-1000.0, -1000.0), |key| (key.1, key.2))
-}
+    /// The center of a letter key. Everything else is typed on another page, far away from the letters.
+    pub fn center(&self, letter: char) -> (f32, f32) {
+        let keys = self.keyboard().keys;
+        let key = keys.iter().find(|key| letter.to_lowercase().eq([key.0]));
+        key.map_or((-1000.0, -1000.0), |key| (key.1, key.2))
+    }
 
-/// Taps in the middle of each key of `text`.
-pub fn taps(text: &str) -> Vec<Touch> {
-    let tap = |(index, typed): (usize, char)| {
-        let (x, y) = center(typed);
-        Touch { x, y, time_ms: index as i64 * 150, typed }
-    };
-    text.chars().enumerate().map(tap).collect()
+    /// The letter whose key is at this point, or the one that is closest in the same row.
+    pub fn key_at(&self, x: f32, y: f32) -> char {
+        let (letters, indent) = self.rows[(y / HEIGHT).clamp(0.0, 2.0) as usize];
+        let column = (x / self.key_width - indent).clamp(0.0, letters.chars().count() as f32 - 1.0);
+        letters.chars().nth(column as usize).unwrap()
+    }
+
+    /// Taps in the middle of each key of `text`.
+    pub fn taps(&self, text: &str) -> Vec<Touch> {
+        let tap = |(index, typed): (usize, char)| {
+            let (x, y) = self.center(typed);
+            Touch { x, y, time_ms: index as i64 * 150, typed }
+        };
+        text.chars().enumerate().map(tap).collect()
+    }
 }

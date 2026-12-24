@@ -12,6 +12,10 @@ const SURE: f32 = 0.9;
 const SURE_OF_OTHER_WORD: f32 = 0.95;
 /// How sure it must be to change a word after the next one has been typed.
 const SURE_IN_HINDSIGHT: f32 = 0.96;
+/// How sure it must be to give a word a capital that is also written without one, like "essen" in German.
+const SURE_OF_CAPITAL: f32 = 0.9;
+/// How likely the other way to write a word must be, to offer it.
+const WORTH_OFFERING: f32 = 0.05;
 /// The cost of writing a word for another one that it can be confused with.
 const CONFUSED: f32 = 4.0;
 /// The same for the slips that people make most, like "your" for "you're".
@@ -43,10 +47,11 @@ struct Meaning {
     entry: Option<Known>,
 }
 
-#[derive(Clone, Copy)]
 struct Known {
     hidden: bool,
-    any_case: bool,
+    /// How likely it is that the word is written this way in this sentence, and not the other way.
+    sure: f32,
+    other: Option<String>,
 }
 
 /// How the user typed the word.
@@ -97,6 +102,27 @@ impl Judge<'_> {
         self.context.map_or(entry.cost, |context| context.cost(before, &entry.key, entry.cost))
     }
 
+    /// How to write `entry` in this sentence.
+    fn write(&self, before: &Before, entry: &Entry) -> (String, Known) {
+        let Some((other, cost)) = &entry.other else {
+            return (entry.text.clone(), Known { hidden: entry.hidden, sure: 1.0, other: None });
+        };
+        // the context knows the word in lowercase, which stands for both ways, and with its capitals
+        let share = match self.context {
+            Some(context) if *other != entry.key => {
+                (self.cost(before, entry) - context.cost(before, other, *cost)).exp().min(1.0)
+            }
+            Some(context) => {
+                let alone = -((-entry.cost).exp() - (-cost).exp()).ln();
+                1.0 - (self.cost(before, entry) - context.cost(before, &entry.text, alone)).exp().min(1.0)
+            }
+            None => (entry.cost - cost).exp(),
+        };
+        let (text, other, sure) =
+            if share > 0.5 { (other, &entry.text, share) } else { (&entry.text, other, 1.0 - share) };
+        (text.clone(), Known { hidden: entry.hidden, sure, other: Some(other.clone()) })
+    }
+
     fn find(&self, key: &str) -> Option<&Entry> {
         self.learned.find(key).or_else(|| self.words.find(key))
     }
@@ -125,10 +151,13 @@ impl Judge<'_> {
         offered.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut words: Vec<String> = correction.iter().cloned().collect();
         for (_, meaning) in offered {
-            let is_known = meaning.entry.is_some_and(|entry| !entry.hidden);
-            let text = typed.match_case(&meaning.text);
-            if words.len() < limit && is_known && text != typed.text && !words.contains(&text) {
-                words.push(text);
+            let Some(known) = meaning.entry.as_ref().filter(|known| !known.hidden) else { continue };
+            let other = known.other.as_ref().filter(|_| meaning.key == typed.key && known.sure < 1.0 - WORTH_OFFERING);
+            for text in std::iter::once(&meaning.text).chain(other) {
+                let text = typed.match_case(text);
+                if words.len() < limit && text != typed.text && !words.contains(&text) {
+                    words.push(text);
+                }
             }
         }
         words.truncate(limit);
@@ -169,9 +198,9 @@ impl Judge<'_> {
                     if to.iter().any(|other| other.key == found.entry.key) {
                         continue; // learned words come first
                     }
-                    let known = Known { hidden: found.entry.hidden, any_case: found.entry.any_case };
+                    let (text, known) = self.write(before, found.entry);
                     to.push(Meaning {
-                        text: found.entry.text.clone(),
+                        text,
                         key: found.entry.key.clone(),
                         cost: found.taps + self.cost(before, found.entry),
                         entry: Some(known),
@@ -184,8 +213,8 @@ impl Judge<'_> {
             let owner = typed.key.strip_suffix("'s").and_then(|owner| self.find(owner));
             let (text, cost, entry) = match owner {
                 Some(owner) => {
-                    let known = Known { hidden: owner.hidden, any_case: owner.any_case };
-                    (format!("{}'s", owner.text), self.cost(before, owner) + 3.0, Some(known))
+                    let (text, known) = self.write(before, owner);
+                    (format!("{text}'s"), self.cost(before, owner) + 3.0, Some(known))
                 }
                 None => (typed.text.clone(), UNLISTED + self.words.spelling.cost(&typed.key), None),
             };
@@ -196,25 +225,23 @@ impl Judge<'_> {
                 let cost = literal + if is_common { COMMON_SLIP } else { CONFUSED } + self.cost(before, entry);
                 match whole.iter_mut().find(|meaning| meaning.key == entry.key) {
                     Some(meaning) => meaning.cost = meaning.cost.min(cost),
-                    None => whole.push(Meaning {
-                        text: entry.text.clone(),
-                        key: entry.key.clone(),
-                        cost,
-                        entry: Some(Known { hidden: entry.hidden, any_case: entry.any_case }),
-                    }),
+                    None => {
+                        let (text, known) = self.write(before, entry);
+                        whole.push(Meaning { text, key: entry.key.clone(), cost, entry: Some(known) });
+                    }
                 }
             }
         }
         if taps.len() >= SHORTEST_SPLIT {
             for split in decode::split(self.words, taps) {
                 let [first, second] = split.words;
-                let text = format!("{} {}", first.text, second.text);
-                let between = self.context.map(|context| context.before(&first.text)).unwrap_or_default();
+                let between = self.before(&first.text);
+                let text = format!("{} {}", self.write(before, first).0, self.write(&between, second).0);
                 whole.push(Meaning {
                     key: format!("{} {}", first.key, second.key),
                     text,
                     cost: split.taps + self.cost(before, first) + self.cost(&between, second),
-                    entry: Some(Known { hidden: false, any_case: false }),
+                    entry: Some(Known { hidden: false, sure: 1.0, other: None }),
                 });
             }
         }
@@ -237,12 +264,12 @@ impl Judge<'_> {
         let penalty = if may_be_name { CAPITALS } else { 0.0 };
         let cost = |meaning: &Meaning| if is_typed(meaning) { meaning.cost } else { meaning.cost + penalty };
         let best = whole.iter().min_by(|a, b| cost(a).total_cmp(&cost(b)))?;
-        let known = best.entry?;
+        let known = best.entry.as_ref()?;
         if known.hidden || may_be_name && best.key.contains(' ') {
             return None;
         }
         let text = typed.match_case(&best.text);
-        if text == typed.text || is_typed(best) && known.any_case {
+        if text == typed.text || is_typed(best) && known.sure < SURE_OF_CAPITAL {
             return None;
         }
         if !is_typed(best) && self.learned.find(&typed.key).is_some() {
