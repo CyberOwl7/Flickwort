@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package io.github.cyberowl7.tapling
+
+import android.app.KeyguardManager
+import android.content.Intent
+import android.inputmethodservice.InputMethodService
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.util.Log
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import io.github.cyberowl7.tapling.typing.Key
+import io.github.cyberowl7.tapling.typing.KeyAction
+import io.github.cyberowl7.tapling.typing.KeyboardLayout
+import io.github.cyberowl7.tapling.typing.Page
+import io.github.cyberowl7.tapling.typing.Shift
+import io.github.cyberowl7.tapling.typing.Touch
+import io.github.cyberowl7.tapling.typing.TypingSession
+import kotlin.concurrent.thread
+
+/** The keyboard, as Android sees it. */
+class TaplingService : InputMethodService(), KeyboardView.Listener {
+    private val preferences by lazy { Preferences(this) }
+    private val mainThread = Handler(Looper.getMainLooper())
+    private val shift = Shift()
+
+    private var engine: NativeEngine? = null
+    private var isDestroyed = false
+    private var keyboard: KeyboardView? = null
+    private var letters: KeyboardLayout? = null
+
+    private var rules = FieldRules.of(InputType.TYPE_NULL)
+    private var enterAction = EnterAction.KEY_PRESS
+    private var target: ConnectionTarget? = null
+    private var session: TypingSession? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        thread(name = "load words") {
+            val loaded = try {
+                NativeEngine(assets.open("words_en.txt").use { it.reader().readText() })
+            } catch (error: Exception) {
+                Log.e(TAG, "typing without suggestions", error)
+                return@thread
+            } catch (error: UnsatisfiedLinkError) {
+                Log.e(TAG, "typing without suggestions", error)
+                return@thread
+            }
+            mainThread.post { useEngine(loaded) }
+        }
+    }
+
+    private fun useEngine(loaded: NativeEngine) {
+        if (isDestroyed) return loaded.close()
+        engine = loaded
+        letters?.let(::onLayout)
+        // a word that is being typed right now goes on without suggestions
+        if (session?.isInWord == false) currentInputEditorInfo?.let(::startSession)
+    }
+
+    override fun onDestroy() {
+        isDestroyed = true
+        session = null
+        engine?.close()
+        engine = null
+        super.onDestroy()
+    }
+
+    // the window
+
+    override fun onCreateInputView(): View {
+        val view = KeyboardView(this, this)
+        view.setOnApplyWindowInsetsListener { _, insets ->
+            view.setBottomInset(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                } else {
+                    @Suppress("DEPRECATION")
+                    insets.systemWindowInsetBottom
+                },
+            )
+            insets
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) window.window?.setDecorFitsSystemWindows(false)
+        keyboard = view
+        applyPreferences(view)
+        return view
+    }
+
+    private fun applyPreferences(view: KeyboardView) {
+        val isDark = preferences.theme.isDark(resources.configuration)
+        view.palette = if (isDark) Palette.DARK else Palette.LIGHT
+        view.vibrates = preferences.vibrate
+        val window = window.window ?: return
+        @Suppress("DEPRECATION") // still needed before Android 15
+        window.navigationBarColor = view.palette.background
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val lightBars = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (isDark) 0 else lightBars, lightBars)
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (isDark) 0 else View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+    }
+
+    /** Never cover the app with a big text box in landscape. */
+    override fun onEvaluateFullscreenMode() = false
+
+    // the text field
+
+    override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        startSession(attribute)
+    }
+
+    private fun startSession(info: EditorInfo) {
+        rules = FieldRules.of(info.inputType)
+        enterAction = if (rules.wantsKeyPresses) EnterAction.KEY_PRESS else EnterAction.of(info.imeOptions, rules.isMultiLine)
+        val target = ConnectionTarget(info, { currentInputConnection }, { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) })
+        this.target = target
+        session = TypingSession(target, engine, rules.suggests)
+    }
+
+    override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        val view = keyboard ?: return
+        applyPreferences(view)
+        view.showsPopups = !rules.isPassword
+        view.enterIcon = enterAction.icon
+        // an app can restart typing at any moment, which should not take the user back to the letters
+        if (!restarting || view.page.isFor(rules.page).not()) {
+            shift.reset()
+            view.show(rules.page, rules.leftOfSpace)
+        }
+        refresh()
+    }
+
+    /** Whether this page can be on screen in a text field that starts with [first]. */
+    private fun Page.isFor(first: Page) =
+        this == first || first == Page.LETTERS && (this == Page.SYMBOLS || this == Page.MORE_SYMBOLS)
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        super.onFinishInputView(finishingInput)
+        keyboard?.cancelPresses()
+        session?.finish()
+    }
+
+    override fun onFinishInput() {
+        super.onFinishInput()
+        session = null
+        target = null
+    }
+
+    override fun onUpdateSelection(oldStart: Int, oldEnd: Int, start: Int, end: Int, composingStart: Int, composingEnd: Int) {
+        super.onUpdateSelection(oldStart, oldEnd, start, end, composingStart, composingEnd)
+        if (target?.onSelection(oldStart, oldEnd, start, end) != true) return
+        session?.finish()
+        refresh()
+    }
+
+    /** Shows what follows from the text before the cursor. */
+    private fun refresh() {
+        shift.follow(wantsCapital())
+        val view = keyboard ?: return
+        view.shift = shift.state
+        view.suggestions = session?.suggestions.orEmpty()
+    }
+
+    private fun wantsCapital(): Boolean {
+        val inputType = currentInputEditorInfo?.inputType ?: return false
+        if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+        return currentInputConnection?.getCursorCapsMode(inputType).let { it != null && it != 0 }
+    }
+
+    // the keys
+
+    override fun onLayout(layout: KeyboardLayout) {
+        if (layout.page != Page.LETTERS) return
+        letters = layout
+        engine?.setKeyboard(layout.keys, layout.columnWidth, layout.rowHeight)
+    }
+
+    override fun onTap(key: Key, x: Float, y: Float, timeMs: Long) {
+        val session = session ?: return
+        when (val action = key.action) {
+            is KeyAction.Type -> type(session, action.char, x, y, timeMs)
+            is KeyAction.GoTo -> keyboard?.show(action.page)
+            KeyAction.Shift -> {
+                shift.tap(timeMs)
+                keyboard?.shift = shift.state
+                return // the user's choice comes before the text field's
+            }
+            KeyAction.Backspace -> if (rules.wantsKeyPresses) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) else session.backspace()
+            KeyAction.Space -> {
+                session.space(timeMs)
+                if (rules.page == Page.LETTERS) keyboard?.show(Page.LETTERS)
+            }
+            KeyAction.Enter -> enter(session)
+        }
+        refresh()
+    }
+
+    private fun type(session: TypingSession, char: Char, x: Float, y: Float, timeMs: Long) {
+        session.type(Touch(x, y, timeMs, if (shift.isOn) char.uppercaseChar() else char))
+        shift.onTyped()
+    }
+
+    private fun enter(session: TypingSession) {
+        val customAction = currentInputEditorInfo?.takeIf { it.actionLabel != null }?.actionId
+        val action = customAction ?: enterAction.editorAction
+        if (enterAction == EnterAction.NEW_LINE && customAction == null) return session.newLine()
+        session.finish()
+        if (action != null) {
+            currentInputConnection?.performEditorAction(action)
+        } else {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+        }
+    }
+
+    override fun onHold(key: Key): Boolean {
+        val held = key.held
+        val action = key.action
+        when {
+            held != null -> session?.let {
+                it.type(Touch(key.centerX, key.centerY, 0, held))
+                shift.onTyped()
+                refresh()
+            }
+            action == KeyAction.Space -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+            action == KeyAction.Type(rules.leftOfSpace) && rules.page == Page.LETTERS -> return openSettings()
+            else -> return false
+        }
+        return true
+    }
+
+    private fun openSettings(): Boolean {
+        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return false
+        requestHideSelf(0)
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return true
+    }
+
+    override fun onPick(suggestion: String) {
+        session?.pick(suggestion)
+        shift.onTyped()
+        refresh()
+    }
+
+    private companion object {
+        const val TAG = "Tapling"
+    }
+}

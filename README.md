@@ -1,3 +1,53 @@
 # Tapling
 
-A clean, private Android keyboard, written from scratch. The first milestone, a basic keyboard you can install, is in progress.
+A clean Android keyboard that stays out of your way, written from scratch.
+
+- **Four rows of keys and three suggestions.** No toolbar.
+- **Everything runs on your phone.** Tapling has no internet permission, so what you type cannot leave the device.
+- **Light and dark**, following the system or fixed.
+
+Tapling is at its first milestone: a solid basic keyboard for English that suggests words but never changes them. Auto-correction, more gestures and glide typing come next.
+
+## Install a preview
+
+Tapling needs Android 10 or later.
+
+1. On your phone, download `tapling-preview.apk` from the [latest preview](https://github.com/CyberOwl7/Tapling/releases/tag/preview).
+2. Open it, and allow your browser to install apps if Android asks.
+3. Open Tapling, turn it on and switch to it.
+
+Preview builds are signed with a key that is public in this repository, so only install ones you got from here or built yourself. They install next to a later release, not over it.
+
+## How it is built
+
+| Folder | What it does |
+| --- | --- |
+| `app` | The keyboard, its setup and its settings. Kotlin, with a custom view for the keys and Jetpack Compose for the rest |
+| `typing` | What key presses do to the text. Kotlin without Android, so its tests run anywhere |
+| `engine` | Turns taps into ranked words. Rust, called through a thin JNI layer |
+
+The scripts in `scripts/` do the usual jobs with one click, on their own or from [RepoDeck](https://github.com/CyberOwl7/repodeck). Double-click the `.cmd` files on Windows. On Linux and macOS run the `.sh` files, which need PowerShell 7.
+
+| Script | What it does |
+| --- | --- |
+| `Build Tapling` | Gets the latest commits and builds the APK into `apk/` |
+| `Test Tapling` | Runs the tests of the word engine and the app |
+| `Rebuild Tapling (all)` | Deletes all build outputs, builds the APK and runs the tests |
+| `Send APK to phone` | Installs the APK over USB or shares it over Wi-Fi, and builds it first if needed |
+
+They need [Rust](https://rustup.rs), JDK 21 or newer and the Android SDK. The scripts get Rust's Android targets and the NDK, and on Windows also Java and the SDK if they are missing.
+
+To run the steps yourself you need Rust with the targets `aarch64-linux-android`, `armv7-linux-androideabi` and `x86_64-linux-android`, JDK 21 or newer, and the Android SDK with the NDK version from `app/build.gradle.kts`.
+
+```
+./gradlew assemblePreview           # app/build/outputs/apk/preview
+./gradlew :typing:test              # needs only the JDK
+cd engine && cargo test             # needs only Rust
+tools/smoke_test.py <apk> <folder>  # types on a running emulator and saves screenshots
+```
+
+The word list `app/src/main/assets/words_en.txt` is made from [SCOWL](http://wordlist.aspell.net/) by `tools/build_words.py`.
+
+## License
+
+Tapling is free software under the [GNU General Public License v3.0](LICENSE). SCOWL has [its own permissive terms](app/src/main/assets/licenses/scowl.txt).
