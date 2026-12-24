@@ -3,8 +3,6 @@
 //!
 //! "Kaelyn" is a likely name and "hwllo" is not, which shows in how often their letters follow each other.
 
-use std::collections::HashMap;
-
 /// Stands for the start and the end of a word.
 const EDGE: usize = 0;
 /// How much of the estimate comes from shorter sequences of letters.
@@ -12,25 +10,33 @@ const SMOOTHING: f32 = 2.0;
 
 #[derive(Default)]
 pub(crate) struct Spelling {
-    letters: HashMap<char, usize>,
+    /// The number of each letter, by its code. Zero for those that no word has.
+    letters: Vec<u16>,
+    /// How many letters there are, and one for the edge.
+    size: usize,
     /// The cost of each letter after each two others.
     costs: Vec<f32>,
 }
 
 impl Spelling {
-    pub fn of(words: &[Vec<char>]) -> Self {
-        let mut letters = HashMap::new();
-        for &letter in words.iter().flatten() {
-            let next = letters.len() + 1;
-            letters.entry(letter).or_insert(next);
+    /// Learns from the words that `words` returns each time it is called.
+    pub fn of<'a, Iter: Iterator<Item = &'a [char]>>(words: impl Fn() -> Iter) -> Self {
+        let last = words().flatten().max().map_or(0, |&letter| letter as usize);
+        let mut letters = vec![0; last + 1];
+        let mut size = 1;
+        for &letter in words().flatten() {
+            let number = &mut letters[letter as usize];
+            if *number == 0 {
+                *number = size as u16;
+                size += 1;
+            }
         }
-        let size = letters.len() + 1;
         let mut triples = vec![0f32; size * size * size];
         let mut pairs = vec![0f32; size * size];
         let mut singles = vec![0f32; size];
-        for word in words {
+        for word in words() {
             let (mut first, mut second) = (EDGE, EDGE);
-            for third in word.iter().map(|letter| letters[letter]).chain([EDGE]) {
+            for third in word.iter().map(|letter| letters[*letter as usize] as usize).chain([EDGE]) {
                 triples[(first * size + second) * size + third] += 1.0;
                 pairs[second * size + third] += 1.0;
                 singles[third] += 1.0;
@@ -56,16 +62,20 @@ impl Spelling {
                 }
             }
         }
-        Spelling { letters, costs }
+        Spelling { letters, size, costs }
+    }
+
+    fn number(&self, letter: char) -> Option<usize> {
+        self.letters.get(letter as usize).map(|&number| usize::from(number)).filter(|&number| number != 0)
     }
 
     /// The cost of spelling something this way. High for strings that don't look like words.
     pub fn cost(&self, word: &str) -> f32 {
-        let size = self.letters.len() + 1;
+        let size = self.size.max(1);
         let unknown = (size as f32).ln() + 3.0;
         let (mut first, mut second) = (EDGE, EDGE);
         let mut cost = 0.0;
-        for third in word.chars().map(|letter| self.letters.get(&letter).copied()).chain([Some(EDGE)]) {
+        for third in word.chars().map(|letter| self.number(letter)).chain([Some(EDGE)]) {
             let Some(third) = third else {
                 cost += unknown;
                 (first, second) = (EDGE, EDGE);
@@ -85,7 +95,8 @@ mod tests {
     #[test]
     fn likely_words_cost_less_than_typos() {
         let words = ["hello", "yellow", "mellow", "shell", "well", "low", "help", "hollow"];
-        let spelling = Spelling::of(&words.map(|word| word.chars().collect()));
+        let words = words.map(|word| word.chars().collect::<Vec<char>>());
+        let spelling = Spelling::of(|| words.iter().map(Vec::as_slice));
         assert!(spelling.cost("bellow") > spelling.cost("hellow"));
         assert!(spelling.cost("hwllo") > spelling.cost("hello") + 3.0);
         assert!(spelling.cost("🙂").is_finite());

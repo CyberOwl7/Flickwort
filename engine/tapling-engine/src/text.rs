@@ -66,6 +66,21 @@ pub fn key(word: &str) -> String {
     word.chars().map(|c| if is_apostrophe(c) { '\'' } else { c }).flat_map(char::to_lowercase).collect()
 }
 
+/// `word` with a capital at the start.
+pub fn capitalized(word: &str) -> String {
+    with_capital(word).collect()
+}
+
+/// Whether `text` is `word` with a capital at the start.
+pub fn is_capitalized(text: &str, word: &str) -> bool {
+    text.chars().eq(with_capital(word))
+}
+
+fn with_capital(word: &str) -> impl Iterator<Item = char> {
+    let mut letters = word.chars();
+    letters.next().into_iter().flat_map(char::to_uppercase).chain(letters)
+}
+
 #[cfg(test)]
 mod tests {
     use super::Token::{Break, Other, Word};

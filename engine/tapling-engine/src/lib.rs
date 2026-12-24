@@ -16,7 +16,7 @@ pub use context::Context;
 pub use words::Words;
 
 use correct::Judge;
-use words::{Entry, cost_of};
+use words::{Word, cost_of};
 
 /// How common a learned word is taken to be, as a Zipf frequency.
 const LEARNED_ZIPF: f32 = 5.0;
@@ -67,15 +67,12 @@ impl Engine {
 
     /// Replaces the user's own words. They are never changed, and are offered like common words.
     pub fn set_learned<'a>(&mut self, words: impl IntoIterator<Item = &'a str>) {
-        let entry = |word: &str| {
-            let key = text::key(word);
-            let listed = self.words.find(&key);
-            Entry {
-                text: word.to_owned(),
+        let entry = |word: &'a str| {
+            let listed = self.words.find(&text::key(word));
+            Word {
+                text: word,
                 cost: cost_of(LEARNED_ZIPF).min(listed.map_or(f32::INFINITY, |listed| listed.cost)),
                 hidden: listed.is_some_and(|listed| listed.hidden),
-                other: None,
-                key,
             }
         };
         let entries = words.into_iter().filter(|word| !word.is_empty()).map(entry).collect();

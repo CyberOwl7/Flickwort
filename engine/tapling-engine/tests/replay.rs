@@ -323,7 +323,8 @@ fn leaves_unusual_words_alone(language: &Language) {
         .iter()
         .filter_map(|word| {
             let correction = engine.suggest(&language.taps(word), "5 ", 3).correction?;
-            Some(format!("{word} -> {correction}"))
+            // a capital does no harm, and German nouns need one
+            (text::key(&correction) != text::key(word)).then(|| format!("{word} -> {correction}"))
         })
         .collect();
     println!("{} of {} unusual words changed: {changed:?}", changed.len(), words.len());

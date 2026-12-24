@@ -154,6 +154,11 @@ impl Context {
         before
     }
 
+    /// Whether `key` is known to follow the last word.
+    pub(crate) fn knows_pair(&self, before: &Before, key: &str) -> bool {
+        before.last.zip(self.find(key)).is_some_and(|(last, word)| self.pair(last, word).is_some())
+    }
+
     /// The cost of `key` as the next word, where `alone` is what it costs without any context.
     pub(crate) fn cost(&self, before: &Before, key: &str, alone: f32) -> f32 {
         let word = self.find(key);
