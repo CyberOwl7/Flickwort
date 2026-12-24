@@ -1,0 +1,15 @@
+[package]
+name = "tapling-jni"
+description = "Lets the app call the engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "tapling"
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "0.21"
+tapling-engine = { path = "../tapling-engine" }
