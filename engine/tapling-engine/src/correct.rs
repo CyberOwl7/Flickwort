@@ -30,6 +30,8 @@ const UNLISTED: f32 = 6.0;
 const CAPITALS: f32 = 8.0;
 /// What an unfinished word costs, on top of the letters it lacks, compared to words that fit as they are.
 const UNFINISHED: f32 = 1.5;
+/// How much the sentence and how common a word is count for glides, compared to the path. Tuned with real glides.
+const GLIDE_SENTENCE: f32 = 1.7;
 /// The shortest text that can be two words without a space.
 const SHORTEST_SPLIT: usize = 4;
 
@@ -172,7 +174,7 @@ impl Judge<'_> {
             for word in glide::decode(words, self.keyboard, path) {
                 // learned words come first
                 if !word.entry.hidden && !found.iter().any(|other| other.1.key == word.entry.key) {
-                    found.push((word.taps + self.cost(&before, word.entry), word.entry));
+                    found.push((word.taps + GLIDE_SENTENCE * self.cost(&before, word.entry), word.entry));
                 }
             }
         }
