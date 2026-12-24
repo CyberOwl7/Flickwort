@@ -9,7 +9,9 @@ use crate::{Keyboard, Suggestions, Touch, text};
 /// How sure the engine must be to change a string that is not a word.
 const SURE: f32 = 0.9;
 /// How sure it must be to change one word into another.
-const SURE_OF_OTHER_WORD: f32 = 0.95;
+const SURE_OF_OTHER_WORD: f32 = 0.98;
+/// The same for two words that people write for each other.
+const SURE_OF_CONFUSED: f32 = 0.95;
 /// How sure it must be to change a word after the next one has been typed.
 const SURE_IN_HINDSIGHT: f32 = 0.96;
 /// How sure it must be to give a word a capital that is also written without one, like "essen" in German.
@@ -88,8 +90,7 @@ impl Typed {
             // the capital "ß" is newer than the rules that Rust follows
             word.replace('ß', "ẞ").to_uppercase()
         } else if self.starts_upper {
-            let mut letters = word.chars();
-            letters.next().map_or(String::new(), |first| first.to_uppercase().chain(letters).collect())
+            text::capitalized(word)
         } else {
             word.to_owned()
         }
@@ -98,32 +99,32 @@ impl Typed {
 
 impl Judge<'_> {
     /// The cost of `entry` as the next word.
-    fn cost(&self, before: &Before, entry: &Entry) -> f32 {
-        self.context.map_or(entry.cost, |context| context.cost(before, &entry.key, entry.cost))
+    fn cost(&self, before: &Before, entry: Entry) -> f32 {
+        self.context.map_or(entry.cost, |context| context.cost(before, entry.key, entry.cost))
     }
 
     /// How to write `entry` in this sentence.
-    fn write(&self, before: &Before, entry: &Entry) -> (String, Known) {
-        let Some((other, cost)) = &entry.other else {
-            return (entry.text.clone(), Known { hidden: entry.hidden, sure: 1.0, other: None });
+    fn write(&self, before: &Before, entry: Entry) -> (String, Known) {
+        let text = entry.text();
+        let Some((other, cost)) = entry.other() else {
+            return (text, Known { hidden: entry.hidden, sure: 1.0, other: None });
         };
         // the context knows the word in lowercase, which stands for both ways, and with its capitals
         let share = match self.context {
-            Some(context) if *other != entry.key => {
-                (self.cost(before, entry) - context.cost(before, other, *cost)).exp().min(1.0)
+            Some(context) if other != entry.key => {
+                (self.cost(before, entry) - context.cost(before, &other, cost)).exp().min(1.0)
             }
             Some(context) => {
                 let alone = -((-entry.cost).exp() - (-cost).exp()).ln();
-                1.0 - (self.cost(before, entry) - context.cost(before, &entry.text, alone)).exp().min(1.0)
+                1.0 - (self.cost(before, entry) - context.cost(before, &text, alone)).exp().min(1.0)
             }
             None => (entry.cost - cost).exp(),
         };
-        let (text, other, sure) =
-            if share > 0.5 { (other, &entry.text, share) } else { (&entry.text, other, 1.0 - share) };
-        (text.clone(), Known { hidden: entry.hidden, sure, other: Some(other.clone()) })
+        let (text, other, sure) = if share > 0.5 { (other, text, share) } else { (text, other, 1.0 - share) };
+        (text, Known { hidden: entry.hidden, sure, other: Some(other) })
     }
 
-    fn find(&self, key: &str) -> Option<&Entry> {
+    fn find(&self, key: &str) -> Option<Entry<'_>> {
         self.learned.find(key).or_else(|| self.words.find(key))
     }
 
@@ -145,7 +146,7 @@ impl Judge<'_> {
         let before = self.before(before_text);
         let (whole, longer) = self.meanings(&typed, &taps, &before);
 
-        let correction = self.correction(&typed, &whole, before_text, None);
+        let correction = self.correction(&typed, &whole, before_text, 0.0);
         let mut offered: Vec<(f32, &Meaning)> = whole.iter().map(|meaning| (meaning.cost, meaning)).collect();
         offered.extend(longer.iter().map(|meaning| (meaning.cost + UNFINISHED, meaning)));
         offered.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -177,9 +178,9 @@ impl Judge<'_> {
         let after = self.find(&text::key(after))?;
         for meaning in &mut whole {
             let sentence = format!("{before_text}{} ", meaning.text);
-            meaning.cost += context.cost(&context.before(&sentence), &after.key, after.cost);
+            meaning.cost += context.cost(&context.before(&sentence), after.key, after.cost);
         }
-        let correction = self.correction(&typed, &whole, before_text, Some(SURE_IN_HINDSIGHT));
+        let correction = self.correction(&typed, &whole, before_text, SURE_IN_HINDSIGHT);
         correction.or_else(|| {
             let best = whole.iter().min_by(|a, b| a.cost.total_cmp(&b.cost))?;
             (best.key == typed.key && share(&whole, best.cost, |other| other.cost) >= SURE_OF_TYPED)
@@ -201,7 +202,7 @@ impl Judge<'_> {
                     let (text, known) = self.write(before, found.entry);
                     to.push(Meaning {
                         text,
-                        key: found.entry.key.clone(),
+                        key: found.entry.key.to_owned(),
                         cost: found.taps + self.cost(before, found.entry),
                         entry: Some(known),
                     });
@@ -227,7 +228,7 @@ impl Judge<'_> {
                     Some(meaning) => meaning.cost = meaning.cost.min(cost),
                     None => {
                         let (text, known) = self.write(before, entry);
-                        whole.push(Meaning { text, key: entry.key.clone(), cost, entry: Some(known) });
+                        whole.push(Meaning { text, key: entry.key.to_owned(), cost, entry: Some(known) });
                     }
                 }
             }
@@ -235,7 +236,11 @@ impl Judge<'_> {
         if taps.len() >= SHORTEST_SPLIT {
             for split in decode::split(self.words, taps) {
                 let [first, second] = split.words;
-                let between = self.before(&first.text);
+                let between = self.before(first.key);
+                // words that are never next to each other are more likely the parts of a longer one
+                if self.context.is_some_and(|context| !context.knows_pair(&between, second.key)) {
+                    continue;
+                }
                 let text = format!("{} {}", self.write(before, first).0, self.write(&between, second).0);
                 whole.push(Meaning {
                     key: format!("{} {}", first.key, second.key),
@@ -248,14 +253,14 @@ impl Judge<'_> {
         (whole, longer)
     }
 
-    /// What to change the typed word into, if that is certain enough.
-    fn correction(&self, typed: &Typed, whole: &[Meaning], before: &str, sure: Option<f32>) -> Option<String> {
+    /// What to change the typed word into, if that is certain enough: `at_least` this much, and more for some words.
+    fn correction(&self, typed: &Typed, whole: &[Meaning], before: &str, at_least: f32) -> Option<String> {
         if typed.is_code || typed.is_mixed {
             return None;
         }
         if typed.key.chars().count() == 1 {
             // people do write single letters, and the only word they often get wrong is "I"
-            return (typed.text == "i" && self.find("i")?.text == "I").then(|| "I".to_owned());
+            return (typed.text == "i" && self.find("i")?.text() == "I").then(|| "I".to_owned());
         }
         let is_typed = |meaning: &Meaning| meaning.key == typed.key;
         // a capital says nothing where the sentence starts, because the keyboard puts it there
@@ -269,15 +274,24 @@ impl Judge<'_> {
             return None;
         }
         let text = typed.match_case(&best.text);
-        if text == typed.text || is_typed(best) && known.sure < SURE_OF_CAPITAL {
+        if text == typed.text {
             return None;
         }
-        if !is_typed(best) && self.learned.find(&typed.key).is_some() {
+        if is_typed(best) {
+            // only the capitals change, and those are the same however sure the rest is
+            return (known.sure >= SURE_OF_CAPITAL && share(whole, cost(best), cost) >= SURE_OF_TYPED).then_some(text);
+        }
+        if self.learned.find(&typed.key).is_some() {
             return None; // the user wants it that way
         }
-        let sure =
-            sure.unwrap_or(if is_typed(best) || !self.is_listed(&typed.key) { SURE } else { SURE_OF_OTHER_WORD });
-        (share(whole, cost(best), cost) >= sure).then_some(text)
+        let needed = if self.words.confused(&typed.key).any(|(entry, _)| entry.key == best.key) {
+            SURE_OF_CONFUSED
+        } else if self.is_listed(&typed.key) {
+            SURE_OF_OTHER_WORD
+        } else {
+            SURE
+        };
+        (share(whole, cost(best), cost) >= needed.max(at_least)).then_some(text)
     }
 }
 

@@ -25,8 +25,9 @@ import sentences_de
 # how often pairs and triples must be seen to be kept
 FEWEST_PAIRS = 1
 FEWEST_TRIPLES = 2
-# In Tatoeba these stand for anyone and any place. They would be suggested far too often.
-PLACEHOLDERS = {"tom", "toms", "maria", "marias", "mary", "marys", "john", "johns", "johannes", "boston"}
+# These are in Tatoeba far more than anywhere else, mostly as an example for any name. They would be suggested far too often.
+PLACEHOLDERS = {"tom", "toms", "maria", "marias", "mary", "marys", "sami", "elke", "johannes", "boston", "tatoeba",
+                "esperanto"}
 START = 0
 UNKNOWN = -1
 BITS = context_file.WORD_BITS
@@ -45,25 +46,30 @@ def read_words(path):
     return words, capitals
 
 
-def read_sentences(path, numbers):
-    """Returns the numbers of all words in a row, and of the same words with their capitals."""
-    words, written = [], []
-    for sentence in sentences_de.read(path):
-        is_first = True
-        for token in ("", *sentences_de.tokens(sentence)):
-            if token == "":
-                number = other = START
-            else:
-                key = token and sentences_de.key(token)
-                number = numbers.get(key, UNKNOWN) if key and key not in PLACEHOLDERS else UNKNOWN
-                # the first word of a sentence always has a capital
-                other = numbers.get(token, UNKNOWN) if key and token != key and not is_first else UNKNOWN
-            if number == START and words and words[-1] == START:
-                continue
-            words.append(number)
-            written.append(other)
-            is_first = token == ""
-    return np.array(words), np.array(written)
+def read_sentences(path, listed):
+    """Returns the words that are both in the sentences and in the list, how likely each is by itself, and two rows of
+    numbers for all sentences: the words, and the same words with the capital they have."""
+    frequencies, capitals = listed
+    tokens = [(token and sentences_de.key(token), token) for sentence in sentences_de.read(path)
+              for token in ("", *sentences_de.tokens(sentence))]
+    found = {key for key, _ in tokens if key} - PLACEHOLDERS
+    keys = [key for key in frequencies if key in found]
+    with_capital = [word for word in capitals if sentences_de.key(word) in found]
+    words = ["", *keys, *with_capital]
+    alone = np.array([1.0, *(frequencies[key] for key in keys), *(capitals[word] for word in with_capital)])
+    numbers = {word: index for index, word in enumerate(words) if word}
+
+    row, written = [START], [UNKNOWN]
+    for key, token in tokens:
+        if key != "":
+            # the first word of a sentence always has a capital
+            has_choice = key and token != key and row[-1] != START
+            written.append(numbers.get(token, UNKNOWN) if has_choice else UNKNOWN)
+            row.append(numbers.get(key, UNKNOWN))
+        elif row[-1] != START:
+            row.append(START)
+            written.append(UNKNOWN)
+    return words, alone, 1 + len(keys), np.array(row), np.array(written)
 
 
 def discounts(counts):
@@ -95,7 +101,7 @@ def cost(share):
     return -np.log(share)
 
 
-def learn(stream, written, alone, first_capital):
+def learn(row, written, alone, first_capital):
     """Returns the model as context_file.py takes it.
 
     alone: how likely each word is without a context. Those from `first_capital` on repeat others with their capital.
@@ -105,8 +111,8 @@ def learn(stream, written, alone, first_capital):
     low = (1 << BITS) - 1
 
     # what comes before a sentence says nothing about it
-    first = np.concatenate([[UNKNOWN], np.where(stream[1:-1] == START, UNKNOWN, stream[:-2])])
-    second, word, written = stream[:-1], stream[1:], written[1:]
+    first = np.concatenate([[UNKNOWN], np.where(row[1:-1] == START, UNKNOWN, row[:-2])])
+    second, word, written = row[:-1], row[1:], written[1:]
     follows = word != START
     has_capital = written != UNKNOWN
     word = np.where(word == UNKNOWN, unlisted, word)
@@ -153,20 +159,11 @@ def learn(stream, written, alone, first_capital):
 
 
 def main(words_path, sentences_path, output):
-    frequencies, capitals = read_words(words_path)
-    words = ["", *frequencies, *capitals]
-    alone = np.array([1.0, *frequencies.values(), *capitals.values()])
-    stream, written = read_sentences(sentences_path, {word: index for index, word in enumerate(words) if word})
-    print(f"{np.count_nonzero(stream != START)} words in {np.count_nonzero(stream == START)} sentences")
-    word_left, pairs, triples = learn(stream, written, alone, 1 + len(frequencies))
-
-    # words that are in no sentence would only take space
-    used = np.unique(np.concatenate([[START], *pairs[:2]]))
-    new_id = np.zeros(len(words), np.int64)
-    new_id[used] = np.arange(len(used))
-    pairs, triples = ([*(new_id[each] for each in numbers), *costs] for numbers, costs in
-                      ((pairs[:2], pairs[2:]), (triples[:3], triples[3:])))
-    context_file.write(output, [words[index] for index in used], word_left[used], pairs, triples)
+    words, alone, first_capital, row, written = read_sentences(sentences_path, read_words(words_path))
+    assert len(words) < 1 << BITS
+    print(f"{np.count_nonzero(row != START)} words in {np.count_nonzero(row == START)} sentences")
+    word_left, pairs, triples = learn(row, written, alone, first_capital)
+    context_file.write(output, words, word_left, pairs, triples)
 
 
 if __name__ == "__main__":

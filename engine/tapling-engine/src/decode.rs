@@ -22,6 +22,10 @@ const WRONG_LETTER: f32 = 9.5;
 const SIMILAR_LETTER: f32 = 8.5;
 /// Typing the plain letter for one with a mark, like "a" for "ä".
 const PLAIN_LETTER: f32 = 1.0;
+/// The same on a keyboard that has the letter with the mark.
+const FORGOTTEN_MARK: f32 = 3.0;
+/// Typing "ss" for "ß" or the other way around, as in Switzerland or before 1996.
+const SHARP_S: f32 = 1.0;
 const MISSING_LETTER: f32 = 5.0;
 /// Typing only one of two equal letters.
 const MISSING_DOUBLE: f32 = 4.5;
@@ -68,7 +72,7 @@ const SIMILAR: [(char, char); 14] = [
 /// A word that explains the taps.
 #[derive(Clone, Copy)]
 pub(crate) struct Match<'a> {
-    pub entry: &'a Entry,
+    pub entry: Entry<'a>,
     /// What the taps cost if this word was meant.
     pub taps: f32,
 }
@@ -125,12 +129,16 @@ pub(crate) struct Tap {
     near: Vec<(char, f32)>,
     /// The cost of having meant the space bar, for the lowest row of letters.
     space: Option<f32>,
+    /// The cost of having meant the same letter with a mark.
+    mark: f32,
 }
 
 impl Tap {
     pub fn new(keyboard: &Keyboard, touch: &Touch) -> Self {
         let typed = touch.typed.to_lowercase().next().unwrap_or(touch.typed);
-        let mut tap = Tap { typed, cost: 0.0, near: Vec::new(), space: None };
+        let has_marks = keyboard.keys.iter().any(|key| plain(key.0) != key.0);
+        let mark = if has_marks { FORGOTTEN_MARK } else { PLAIN_LETTER };
+        let mut tap = Tap { typed, cost: 0.0, near: Vec::new(), space: None, mark };
         let Some(&(_, own_x, own_y)) = keyboard.keys.iter().find(|key| key.0 == typed) else { return tap };
         let distance = |x: f32, y: f32| ((touch.x - x) / keyboard.key_width, (touch.y - y) / keyboard.key_height);
         let cost = |(dx, dy): (f32, f32)| ((dx / SPREAD_X).powi(2) + (dy / SPREAD_Y).powi(2)) / 2.0;
@@ -163,7 +171,7 @@ impl Tap {
         let near = self.near.iter().find(|near| near.0 == letter).map_or(WRONG_LETTER, |near| near.1);
         let similar = |a, b| (a, b) == (letter, self.typed) || (b, a) == (letter, self.typed);
         let other = if plain(letter) == self.typed {
-            PLAIN_LETTER
+            self.mark
         } else if SIMILAR.iter().any(|&(a, b)| similar(a, b)) {
             SIMILAR_LETTER
         } else {
@@ -272,6 +280,16 @@ fn advance(words: &Words, state: &State, index: usize, taps: &[Tap], layers: &mu
             let total = taps_cost + words.best(grandchild);
             layers[index + 2].push(State { total, taps: taps_cost, node: grandchild, complete: false });
         }
+        let next_is_s = taps.get(index + 1).is_some_and(|next| next.typed == 's');
+        let sharp_s = match (tap.typed, letter) {
+            ('ß', 's') => words.child(child, 's').map(|double| (index + 1, double)),
+            ('s', 'ß') if next_is_s => Some((index + 2, child)),
+            _ => None,
+        };
+        if let Some((end, node)) = sharp_s {
+            let taps_cost = state.taps + SHARP_S;
+            layers[end].push(State { total: taps_cost + words.best(node), taps: taps_cost, node, complete: false });
+        }
     }
     let beside = |other: Option<&Tap>| other.is_some_and(|other| tap.is_near(other.typed));
     let previous = index.checked_sub(1).map(|index| &taps[index]);
@@ -319,7 +337,7 @@ fn longer(words: &Words, states: Vec<State>) -> Vec<Match<'_>> {
 
 /// Two words that were typed without the space between them.
 pub(crate) struct Split<'a> {
-    pub words: [&'a Entry; 2],
+    pub words: [Entry<'a>; 2],
     pub taps: f32,
 }
 

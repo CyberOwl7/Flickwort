@@ -23,17 +23,17 @@ import subprocess
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from itertools import batched, product
+from itertools import batched, pairwise, product
 from pathlib import Path
 
 import msgpack
 
 import sentences_de
 
-LIMIT = 100_000
+LIMIT = 1_000_000
 BATCH = 5_000
-ENOUGH = 3  # sentences needed to go by them
-RAREST_SPELLING = 0.02  # with less than this share, a word with or without its capital is a mistake or part of a name
+NOUN = 0.95  # how sure the dictionary's entries make it that a word is a noun, or that it is not
+RAREST_SPELLING = 0.02  # with less than this share, a word with its capital is a mistake or part of a name
 LETTERS = set("abcdefghijklmnopqrstuvwxyzäöü")
 DICTIONARY = Path("/usr/share/hunspell/de_DE.dic")
 EXTRA_WORDS = Path(__file__).with_name("extra_words_de.txt")
@@ -42,6 +42,10 @@ CONFUSED_WORDS = Path(__file__).with_name("confused_de.txt")
 SHORTEST = 2
 RAREST = 1.0
 MIXED_CASE = {"gmbh": "GmbH", "ebay": "eBay"}
+# also right without the space, by newer rules than the dictionary's
+NEW_SPELLINGS = {"zuhause"}
+# the short forms of "heraus" and so on, as in "rausgehen", are right wherever the long ones are
+SHORT_FORMS = ("ran", "rauf", "raus", "rein", "rum", "runter", "rüber")
 # some write these with a capital in letters, which is not needed
 NO_CAPITAL = {"du", "dich", "dir", "dein", "deine", "deinem", "deinen", "deiner", "deines", "euch", "euer", "eure",
               "eurem", "euren", "eurer", "eures"}
@@ -50,6 +54,8 @@ NO_CAPITAL = {"du", "dich", "dir", "dein", "deine", "deinem", "deinen", "deiner"
 UNLISTED_FREQUENCY = 3.0
 UNLISTED_LENGTH = 3
 TYPO_RATIO = 1.5
+# sentences that have two words next to each other, to take them for a typo when the space is missing
+COMMON_PAIR = 30
 # abbreviations that igerman98 knows only with a period
 NOT_WORDS = {"bzw", "usw", "ca", "vgl", "evtl", "ggf", "inkl", "zzgl", "bspw", "sog", "nr", "str", "tel", "abs", "bd"}
 # still typed normally, just never offered: a word is dropped if it starts with one of these
@@ -89,6 +95,15 @@ def with_sharp_s(word):
     return [first + "".join(s + part for s, part in zip(choice, rest)) for choice in product(("ss", "ß"), repeat=len(rest))]
 
 
+def count_pairs(path):
+    """Counts how often one word follows another."""
+    counts = Counter()
+    for sentence in sentences_de.read(path):
+        words = [token and sentences_de.key(token) for token in sentences_de.tokens(sentence)]
+        counts.update(pair for pair in pairwise(words) if all(pair))
+    return counts
+
+
 def one_change(word):
     """Everything that differs from `word` in one letter, or in the order of two."""
     for at in range(len(word) + 1):
@@ -99,9 +114,10 @@ def one_change(word):
         yield left + right[1:2] + right[:1] + right[2:]
 
 
-def is_typo(word, zipf, listed):
-    """Whether `word` is far less common than one that looks almost the same."""
-    return any(listed.get(other, 0) > zipf + TYPO_RATIO for other in one_change(word))
+def is_typo(word, zipf, listed, pairs):
+    """Whether `word` is far less common than one that looks almost the same, or is two words, like "garnicht"."""
+    return (any(listed.get(other, 0) > zipf + TYPO_RATIO for other in one_change(word))
+            or any(pairs[word[:at], word[at:]] >= COMMON_PAIR for at in range(2, len(word) - 1)))
 
 
 class Speller:
@@ -115,17 +131,20 @@ class Speller:
         # Only short words can be abbreviations in capitals, like "CD" and "CDs".
         capitals = [[word.upper(), word[:-1].upper() + word[-1]] if len(word) <= 5 and "ss" not in word else []
                     for word in words]
-        lowercase = [variant for group in variants for variant in group]
+        long_forms = [f"he{word}" if word.startswith(SHORT_FORMS) else "" for word in words]
+        lowercase = [variant for group in variants for variant in group] + long_forms
         correct = spelled_correctly(lowercase + [word.capitalize() for word in lowercase]
                                     + [word for group in capitals for word in group])
-        for word, group, abbreviations in zip(words, variants, capitals):
+        for word, long_form, group, abbreviations in zip(words, long_forms, variants, capitals):
             if word in MIXED_CASE:
                 yield {MIXED_CASE[word]: 1}
                 continue
             found = {}
             for variant in group:
                 if variant.capitalize() in correct:
-                    found |= self.with_case(variant, variant in correct)
+                    found |= self.with_case(variant, variant in correct or variant in NEW_SPELLINGS)
+            if long_form and long_form in correct:
+                found = found or {word: 1}
             yield found or dict.fromkeys([spelling for spelling in abbreviations if spelling in correct][-1:], 1)
 
     def with_case(self, word, can_be_lowercase):
@@ -136,12 +155,11 @@ class Speller:
             return {noun: 1}
         if word in NO_CAPITAL:
             return {word: 1}
-        seen = self.counts[word] + self.counts[noun]
-        if seen < ENOUGH:
-            return {noun if noun in self.stems and word not in self.stems else word: 1}
-        share = self.counts[noun] / seen
-        if min(self.counts[word], self.counts[noun]) < ENOUGH or not RAREST_SPELLING <= share <= 1 - RAREST_SPELLING:
-            return {noun if share > 0.5 else word: 1}
+        # where no sentence has the word, go by whether it is in the dictionary itself or is a form of another one
+        expected = NOUN if noun in self.stems and word not in self.stems else 1 - NOUN
+        share = (self.counts[noun] + expected) / (self.counts[noun] + self.counts[word] + 1)
+        if share < RAREST_SPELLING:
+            return {word: 1}  # a capital that is typed stays, so nothing is lost
         return {word: 1 - share, noun: share}
 
 
@@ -173,11 +191,12 @@ def main(frequencies, sentences, output):
             if len(words) >= LIMIT:
                 break
     listed = {word.lower(): zipf for word, zipf in words.items()}
-    hidden = {word: zipf for word, zipf in unlisted if not is_typo(word, zipf, listed)}
+    pairs = count_pairs(sentences)
+    hidden = {word: zipf for word, zipf in unlisted if not is_typo(word, zipf, listed, pairs)}
     lines = [f"{word}\t{zipf:.2f}" + "\thidden" * (word in hidden) + "\n" for word, zipf in
              sorted((words | hidden).items(), key=lambda item: (item[0].lower(), item[0]))]
     groups = read_lines(CONFUSED_WORDS)
-    unknown = [word for group in groups for word in group.split() if word != ">" and word.lower() not in listed]
+    unknown = [word for group in groups for word in group.split(">")[-1].split() if word != ">" and word.lower() not in listed]
     assert not unknown, f"not in the word list: {unknown}"
     Path(output).write_text("".join(lines + [f"=\t{group}\n" for group in groups]), encoding="utf-8")
     print(f"{len(lines)} words, {len(hidden)} of them hidden")

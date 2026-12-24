@@ -53,6 +53,14 @@ fn corrects_what_is_certain() {
 }
 
 #[test]
+fn leaves_rare_words_and_compounds_alone() {
+    for word in ["quälst", "schliefest", "weiterverarbeiten", "chemielehrbuch", "hineinfällst"] {
+        assert_eq!(correct(word).to_lowercase(), word);
+    }
+    assert_eq!(correct("garnicht"), "gar nicht");
+}
+
+#[test]
 fn completes_words_and_finds_them_through_nearby_keys() {
     assert_eq!(suggest("deutschla")[0], "Deutschland");
     assert_eq!(suggest("nivht")[0], "nicht");
@@ -91,6 +99,8 @@ fn the_sentence_decides_about_capitals() {
         "auf dem Weg",
         "könnten Sie mir helfen",
         "ich glaube sie kommt",
+        "ich bin zuhause",
+        "ich ging mit dem Hund durch den Wald",
     ] {
         assert_eq!(write(&text.to_lowercase()), text);
     }
@@ -104,6 +114,8 @@ fn the_sentence_decides_between_words() {
         ("ihr seit so lieb", "ihr seid so lieb"),
         ("ich warte seid einer Stunde", "ich warte seit einer Stunde"),
         ("wen du willst", "wenn du willst"),
+        ("er ist tod", "er ist tot"),
+        ("ich hoffe daß er kommt", "ich hoffe dass er kommt"),
     ];
     for (typed, right) in slips {
         assert_eq!(write(typed), right);
