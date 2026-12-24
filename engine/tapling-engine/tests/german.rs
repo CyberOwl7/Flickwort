@@ -18,27 +18,34 @@ fn keys() -> impl Iterator<Item = (char, f32, f32)> {
 }
 
 static ENGINE: LazyLock<Engine> = LazyLock::new(|| {
-    let mut engine = Engine::new(Words::parse(include_str!("../../../app/src/main/assets/words_de.txt")));
+    let mut engine = Engine::new(Words::parse(include_str!("../../../app/src/main/assets/words_de.txt")), None);
     engine.set_keyboard(Keyboard { keys: keys().collect(), key_width: WIDTH, key_height: HEIGHT });
     engine
 });
 
 fn taps(text: &str) -> Vec<Touch> {
     let tap = |(index, typed): (usize, char)| {
-        let (_, x, y) = keys().find(|key| key.0 == typed).unwrap();
+        let (_, x, y) = keys().find(|key| typed.to_lowercase().eq([key.0])).unwrap();
         Touch { x, y, time_ms: index as i64 * 150, typed }
     };
     text.chars().enumerate().map(tap).collect()
 }
 
 fn suggest(text: &str) -> Vec<String> {
-    ENGINE.suggest(&taps(text), "", 3).into_iter().map(|candidate| candidate.word).collect()
+    ENGINE.suggest(&taps(text), "", 3).words
+}
+
+/// What becomes of `word` in the middle of a sentence.
+fn correct(word: &str) -> String {
+    ENGINE.suggest(&taps(word), "das ", 3).correction.unwrap_or(word.to_owned())
 }
 
 #[test]
-fn a_common_word_is_its_own_best_candidate() {
-    for word in ["der", "und", "nicht", "schön", "über", "groß", "heute", "süß", "zu", "können"] {
-        assert_eq!(suggest(word)[0], word);
+fn leaves_right_words_alone() {
+    let words =
+        ["der", "und", "nicht", "schön", "schon", "über", "groß", "heute", "süß", "zu", "können", "konnten", "Haus"];
+    for word in words {
+        assert_eq!(correct(word), word);
     }
 }
 
@@ -47,6 +54,19 @@ fn nouns_get_their_capital() {
     assert_eq!(suggest("haus")[0], "Haus");
     assert_eq!(suggest("frage")[0], "Frage");
     assert_eq!(suggest("straße")[0], "Straße");
+    assert_eq!(correct("strasse"), "Straße");
+    // both ways to write it are right
+    assert_eq!(correct("GROSS"), "GROSS");
+    assert!(suggest("GROSS").contains(&"GROẞ".to_owned()));
+}
+
+#[test]
+fn corrects_what_is_certain() {
+    let words =
+        [("nivht", "nicht"), ("fur", "für"), ("uber", "über"), ("konnen", "können"), ("vieleicht", "vielleicht")];
+    for (typed, right) in words {
+        assert_eq!(correct(typed), right);
+    }
 }
 
 #[test]
@@ -67,7 +87,7 @@ fn is_fast_enough_for_every_key_press() {
         }
         let average = start.elapsed() / 20;
         println!("{text}: {average:?}");
-        // generous, because tests also run unoptimized: the target on a phone is 50 ms
+        // the target on a phone, which is slower than a computer, but other tests run at the same time here
         assert!(average.as_millis() < 50, "{text} took {average:?}");
     }
 }

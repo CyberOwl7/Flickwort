@@ -8,9 +8,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use jni::JNIEnv;
 use jni::errors::Result;
-use jni::objects::{JClass, JFloatArray, JLongArray, JObject, JObjectArray, JString};
-use jni::sys::{jfloat, jint, jlong, jobjectArray};
-use tapling_engine::{Engine, Keyboard, Touch, Words};
+use jni::objects::{JByteArray, JClass, JFloatArray, JLongArray, JObject, JObjectArray, JString};
+use jni::sys::{jboolean, jfloat, jint, jlong, jobjectArray, jstring};
+use tapling_engine::{Context, Engine, Keyboard, Touch, Words};
 
 /// Runs `body` without ever letting a panic reach Java. A failed call throws an exception instead.
 fn guard<T>(env: &mut JNIEnv, fallback: T, body: impl FnOnce(&mut JNIEnv) -> Result<T>) -> T {
@@ -29,10 +29,13 @@ pub extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_create<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
     words: JString<'a>,
+    context: JByteArray<'a>,
 ) -> jlong {
     guard(&mut env, 0, |env| {
         let words: String = env.get_string(&words)?.into();
-        Ok(Box::into_raw(Box::new(Engine::new(Words::parse(&words)))) as jlong)
+        // without a context, or with one from another version, words are judged on their own
+        let context = if context.is_null() { None } else { Context::read(env.convert_byte_array(&context)?) };
+        Ok(Box::into_raw(Box::new(Engine::new(Words::parse(&words), context))) as jlong)
     })
 }
 
@@ -70,6 +73,27 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_setK
     })
 }
 
+/// Takes the user's own words, one per line.
+///
+/// # Safety
+/// `handle` must come from `create`, and no other thread may be using it.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_setLearned<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    words: JString<'a>,
+) {
+    let engine = unsafe { &mut *(handle as *mut Engine) };
+    guard(&mut env, (), |env| {
+        let words: String = env.get_string(&words)?.into();
+        engine.set_learned(words.lines());
+        Ok(())
+    })
+}
+
+/// Returns the correction, or null if there is none, and then the words to offer.
+///
 /// # Safety
 /// `handle` must come from `create`, and no other thread may be changing it.
 #[unsafe(no_mangle)]
@@ -86,27 +110,81 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_sugg
 ) -> jobjectArray {
     let engine = unsafe { &*(handle as *const Engine) };
     guard(&mut env, std::ptr::null_mut(), |env| {
-        let typed: String = env.get_string(&typed)?.into();
+        let touches = touches(env, &typed, &xs, &ys, &times)?;
         let before: String = env.get_string(&before)?.into();
-        let (xs, ys) = (floats(env, &xs)?, floats(env, &ys)?);
-        let mut times_ms = vec![0; env.get_array_length(&times)? as usize];
-        env.get_long_array_region(&times, 0, &mut times_ms)?;
-        let touches: Vec<Touch> = typed
-            .chars()
-            .zip(xs)
-            .zip(ys)
-            .zip(times_ms)
-            .map(|(((typed, x), y), time_ms)| Touch { x, y, time_ms, typed })
-            .collect();
-        let candidates = engine.suggest(&touches, &before, limit.max(0) as usize);
-        let result: JObjectArray =
-            env.new_object_array(candidates.len() as i32, "java/lang/String", JObject::null())?;
-        for (index, candidate) in candidates.iter().enumerate() {
-            let word = env.new_string(&candidate.word)?;
-            env.set_object_array_element(&result, index as i32, word)?;
+        let suggestions = engine.suggest(&touches, &before, limit.max(0) as usize);
+        let length = suggestions.words.len() as i32 + 1;
+        let result: JObjectArray = env.new_object_array(length, "java/lang/String", JObject::null())?;
+        if let Some(correction) = &suggestions.correction {
+            let word = env.new_string(correction)?;
+            env.set_object_array_element(&result, 0, word)?;
+        }
+        for (index, word) in suggestions.words.iter().enumerate() {
+            let word = env.new_string(word)?;
+            env.set_object_array_element(&result, index as i32 + 1, word)?;
         }
         Ok(result.into_raw())
     })
+}
+
+/// Returns what the word should be now that `after` follows it, or null if it is fine.
+///
+/// # Safety
+/// `handle` must come from `create`, and no other thread may be changing it.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_reconsider<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    typed: JString<'a>,
+    xs: JFloatArray<'a>,
+    ys: JFloatArray<'a>,
+    times: JLongArray<'a>,
+    before: JString<'a>,
+    after: JString<'a>,
+) -> jstring {
+    let engine = unsafe { &*(handle as *const Engine) };
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let touches = touches(env, &typed, &xs, &ys, &times)?;
+        let before: String = env.get_string(&before)?.into();
+        let after: String = env.get_string(&after)?.into();
+        match engine.reconsider(&touches, &before, &after) {
+            Some(word) => Ok(env.new_string(word)?.into_raw()),
+            None => Ok(std::ptr::null_mut()),
+        }
+    })
+}
+
+/// # Safety
+/// `handle` must come from `create`, and no other thread may be changing it.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_knows<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    word: JString<'a>,
+) -> jboolean {
+    let engine = unsafe { &*(handle as *const Engine) };
+    guard(&mut env, 0, |env| {
+        let word: String = env.get_string(&word)?.into();
+        Ok(engine.knows(&word).into())
+    })
+}
+
+/// Puts the taps together from what they typed and where and when they were.
+fn touches(
+    env: &mut JNIEnv,
+    typed: &JString,
+    xs: &JFloatArray,
+    ys: &JFloatArray,
+    times: &JLongArray,
+) -> Result<Vec<Touch>> {
+    let typed: String = env.get_string(typed)?.into();
+    let (xs, ys) = (floats(env, xs)?, floats(env, ys)?);
+    let mut times_ms = vec![0; env.get_array_length(times)? as usize];
+    env.get_long_array_region(times, 0, &mut times_ms)?;
+    let taps = typed.chars().zip(xs).zip(ys).zip(times_ms);
+    Ok(taps.map(|(((typed, x), y), time_ms)| Touch { x, y, time_ms, typed }).collect())
 }
 
 fn floats(env: &JNIEnv, array: &JFloatArray) -> Result<Vec<f32>> {

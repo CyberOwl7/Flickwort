@@ -1,14 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Turns taps on a keyboard into ranked words.
+//! Turns taps on a keyboard into the words that were meant.
 //!
 //! The engine knows nothing about Android. It gets the points that were touched and the text before the cursor, and
-//! returns the words that explain them best. A word can use letters next to the ones that were hit, and it can go on
-//! after the last tap.
+//! weighs three things: how well a word fits the taps, how common it is, and how well it fits the sentence. What was
+//! literally typed takes part as well. It is only changed when another word is far more likely than everything else.
 
+mod context;
+mod correct;
 mod decode;
+mod spelling;
+pub mod text;
 mod words;
 
+pub use context::Context;
 pub use words::Words;
+
+use correct::Judge;
+use words::{Entry, cost_of};
+
+/// How common a learned word is taken to be, as a Zipf frequency.
+const LEARNED_ZIPF: f32 = 5.0;
 
 /// One tap: where it landed, when, and the character the keyboard typed for it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -27,34 +38,67 @@ pub struct Keyboard {
     pub key_height: f32,
 }
 
-/// A word the user may have meant. Lower cost is better.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Candidate {
-    pub word: String,
-    pub cost: f32,
+/// What the taps may mean.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Suggestions {
+    /// Words other than what was typed, best first.
+    pub words: Vec<String>,
+    /// What the word should be changed into when it is finished. Also the first of `words`.
+    pub correction: Option<String>,
 }
 
-/// Everything needed to answer one key press.
+/// Everything needed to answer one key press, for one language.
 pub struct Engine {
     words: Words,
+    learned: Words,
+    context: Option<Context>,
     keyboard: Keyboard,
 }
 
 impl Engine {
-    pub fn new(words: Words) -> Self {
-        Engine { words, keyboard: Keyboard::default() }
+    /// Makes an engine from a word list. Without `context` it only looks at the word itself.
+    pub fn new(words: Words, context: Option<Context>) -> Self {
+        Engine { words, learned: Words::default(), context, keyboard: Keyboard::default() }
     }
 
     pub fn set_keyboard(&mut self, keyboard: Keyboard) {
         self.keyboard = keyboard;
     }
 
-    /// Returns up to `limit` words for `touches`, best first.
-    ///
-    /// `before` is the text before the word being typed. It is not used yet: it is here so that the context model can
-    /// be added without changing the interface.
-    pub fn suggest(&self, touches: &[Touch], before: &str, limit: usize) -> Vec<Candidate> {
-        let _ = before;
-        decode::decode(&self.words, &self.keyboard, touches, limit)
+    /// Replaces the user's own words. They are never changed, and are offered like common words.
+    pub fn set_learned<'a>(&mut self, words: impl IntoIterator<Item = &'a str>) {
+        let entry = |word: &str| {
+            let key = text::key(word);
+            let listed = self.words.find(&key);
+            Entry {
+                text: word.to_owned(),
+                cost: cost_of(LEARNED_ZIPF).min(listed.map_or(f32::INFINITY, |listed| listed.cost)),
+                hidden: listed.is_some_and(|listed| listed.hidden),
+                any_case: false,
+                key,
+            }
+        };
+        let entries = words.into_iter().filter(|word| !word.is_empty()).map(entry).collect();
+        self.learned = Words::new(entries);
+    }
+
+    /// Returns up to `limit` words for `touches`, where `before` is the text before the word being typed.
+    pub fn suggest(&self, touches: &[Touch], before: &str, limit: usize) -> Suggestions {
+        self.judge().suggest(touches, before, limit)
+    }
+
+    /// Judges a finished word again after the next one, `after`, has been typed. Returns what the word should be, which
+    /// can be what was typed, or `None` if that is not certain.
+    pub fn reconsider(&self, touches: &[Touch], before: &str, after: &str) -> Option<String> {
+        self.judge().reconsider(touches, before, after)
+    }
+
+    /// Whether `word` is in the word list or one of the user's own.
+    pub fn knows(&self, word: &str) -> bool {
+        self.judge().is_listed(&text::key(word))
+    }
+
+    fn judge(&self) -> Judge<'_> {
+        Judge { words: &self.words, learned: &self.learned, context: self.context.as_ref(), keyboard: &self.keyboard }
     }
 }

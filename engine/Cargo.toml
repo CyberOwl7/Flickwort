@@ -12,3 +12,7 @@ repository = "https://github.com/CyberOwl7/Tapling"
 lto = true
 codegen-units = 1
 strip = true
+
+# The replay tests type thousands of words and measure how long each takes, which says little about unoptimized code.
+[profile.test]
+opt-level = 3
