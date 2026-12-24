@@ -50,6 +50,10 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         set(value) = change(field, value) { field = it }
     var suggestions: List<String> = emptyList()
         set(value) = change(field, value) { field = it }
+
+    /** Whether the first suggestion will replace the word. The second one is then what was typed. */
+    var showsCorrection = false
+        set(value) = change(field, value) { field = it }
     var shift = Shift.State.OFF
         set(value) = change(field, value) { field = it }
     var enterIcon = R.drawable.ic_enter
@@ -271,10 +275,15 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 bounds.inset(4 * density, 4 * density)
                 canvas.drawRoundRect(bounds, CORNER * density, CORNER * density, fill)
             }
-            label.color = if (index == 0) palette.text else palette.faint
+            label.color = when {
+                index != 0 -> palette.faint
+                showsCorrection -> palette.accent
+                else -> palette.text
+            }
             label.typeface = if (index == 0) MEDIUM else Typeface.DEFAULT
             label.textSize = 17 * density
-            val text = TextUtils.ellipsize(word, label, slotWidth - 16 * density, TextUtils.TruncateAt.MIDDLE)
+            val shown = if (showsCorrection && index == 1) "“$word”" else word
+            val text = TextUtils.ellipsize(shown, label, slotWidth - 16 * density, TextUtils.TruncateAt.MIDDLE)
             drawCentered(canvas, text.toString(), (slot + 0.5f) * slotWidth, stripHeight / 2)
         }
     }

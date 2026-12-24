@@ -29,6 +29,7 @@ import java.util.concurrent.Executors
 /** The keyboard, as Android sees it. */
 class TaplingService : InputMethodService(), KeyboardView.Listener {
     private val preferences by lazy { Preferences(this) }
+    private val memory by lazy { WordMemory.of(this) }
     private val mainThread = Handler(Looper.getMainLooper())
     private val shift = Shift()
 
@@ -51,8 +52,12 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
 
     override fun onCreate() {
         super.onCreate()
+        memory.load()
+        memory.listen(useLearnedWords)
         applyLanguages()
     }
+
+    private val useLearnedWords = { engines.values.forEach { it.setLearned(memory.words) } }
 
     /** Follows the language settings: loads the words that are needed, shows the right keys and goes on typing. */
     private fun applyLanguages() {
@@ -72,7 +77,11 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
 
     private fun load(language: Language) = loader.execute {
         val loaded = try {
-            NativeEngine(assets.open("words_${language.code}.txt").use { it.reader().readText() })
+            val context = "context_${language.code}.bin".takeIf { it in assets.list("").orEmpty() }
+            NativeEngine(
+                assets.open("words_${language.code}.txt").use { it.reader().readText() },
+                context?.let { name -> assets.open(name).use { it.readBytes() } },
+            )
         } catch (error: Exception) {
             Log.e(TAG, "typing without suggestions", error)
             return@execute
@@ -87,6 +96,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         // the language can have been turned off, or off and on again, since loading began
         if (isDestroyed || language !in requested || language in engines) return loaded.close()
         engines[language] = loaded
+        loaded.setLearned(memory.words)
         if (language != this.language) return
         letters?.let(::onLayout)
         session?.switchTo(loaded, letters)
@@ -96,6 +106,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     override fun onDestroy() {
         isDestroyed = true
         session = null
+        memory.stopListening(useLearnedWords)
         loader.shutdown()
         engines.values.forEach { it.close() }
         engines.clear()
@@ -155,11 +166,21 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         enterAction = if (rules.wantsKeyPresses) EnterAction.KEY_PRESS else EnterAction.of(info.imeOptions, rules.isMultiLine)
         val target = ConnectionTarget(info, { currentInputConnection }, { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) })
         this.target = target
-        session = TypingSession(target, engine, rules.suggests)
+        // some apps ask not to learn from what is typed, for example in private tabs
+        val isPrivate = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        session = TypingSession(
+            target,
+            engine,
+            rules.suggests,
+            corrects = { rules.corrects && preferences.corrects },
+            learner = memory.takeIf { !isPrivate },
+            isOtherLanguage = { word -> engines.any { (other, engine) -> other != language && engine.knows(word) } },
+        )
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        memory.load() // the phone may have been unlocked since
         val view = keyboard ?: return
         applyPreferences(view)
         applyLanguages()
@@ -202,6 +223,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         val view = keyboard ?: return
         view.shift = shift.state
         view.suggestions = session?.suggestions.orEmpty()
+        view.showsCorrection = session?.correction != null
     }
 
     private fun wantsCapital(): Boolean {

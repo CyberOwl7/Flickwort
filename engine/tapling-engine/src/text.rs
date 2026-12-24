@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Splits text into words, the same way when counting a corpus and when reading what is before the cursor.
+
+/// A piece of text that matters for which word comes next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Token<'a> {
+    /// Letters, with apostrophes only inside, as they were written.
+    Word(&'a str),
+    /// Something that is not an ordinary word, such as a number or a part of an address.
+    Other,
+    /// The end of a sentence or a line.
+    Break,
+}
+
+/// Whether `character` can stand for an apostrophe.
+pub fn is_apostrophe(character: char) -> bool {
+    matches!(character, '\'' | '’' | 'ʼ')
+}
+
+/// Reads the tokens of `text` in order. Never returns two breaks in a row.
+pub fn tokens(text: &str) -> impl Iterator<Item = Token<'_>> {
+    let mut rest = text;
+    let mut after_break = false;
+    std::iter::from_fn(move || {
+        while let Some(first) = rest.chars().next() {
+            if first.is_alphanumeric() || first == '_' {
+                let end = end_of_word(rest);
+                let (word, after) = rest.split_at(end);
+                rest = after;
+                after_break = false;
+                let is_word = word.chars().all(|c| c.is_alphabetic() || is_apostrophe(c));
+                return Some(if is_word { Token::Word(word) } else { Token::Other });
+            }
+            let after = &rest[first.len_utf8()..];
+            let ends_sentence =
+                first == '\n' || matches!(first, '.' | '!' | '?' | '…') && !after.starts_with(char::is_alphanumeric);
+            rest = after;
+            if ends_sentence && !after_break {
+                after_break = true;
+                return Some(Token::Break);
+            }
+        }
+        None
+    })
+}
+
+/// Where the word at the start of `text` ends. Letters joined by a dot, an at sign or a slash are one word.
+fn end_of_word(text: &str) -> usize {
+    let mut end = 0;
+    let mut characters = text.char_indices().peekable();
+    while let Some((index, character)) = characters.next() {
+        if character.is_alphanumeric() || character == '_' {
+            end = index + character.len_utf8();
+            continue;
+        }
+        let joins = is_apostrophe(character) || matches!(character, '.' | '@' | '/' | ':' | '&');
+        if !joins || !characters.peek().is_some_and(|(_, next)| next.is_alphanumeric()) {
+            break;
+        }
+    }
+    end
+}
+
+/// The form of a word that is looked up: lowercase, with plain apostrophes.
+pub fn key(word: &str) -> String {
+    word.chars().map(|c| if is_apostrophe(c) { '\'' } else { c }).flat_map(char::to_lowercase).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Token::{Break, Other, Word};
+    use super::*;
+
+    #[test]
+    fn reads_words_and_sentences() {
+        let read: Vec<Token> = tokens("Hi, it’s \"me\"!! At 5pm? see www.example.com/x\n\nok...").collect();
+        let expected = [
+            Word("Hi"),
+            Word("it’s"),
+            Word("me"),
+            Break,
+            Word("At"),
+            Other,
+            Break,
+            Word("see"),
+            Other,
+            Break,
+            Word("ok"),
+            Break,
+        ];
+        assert_eq!(read, expected);
+    }
+
+    #[test]
+    fn leaves_quotes_out_of_words() {
+        assert_eq!(
+            tokens("'tis the boys' 'x'").collect::<Vec<_>>(),
+            [Word("tis"), Word("the"), Word("boys"), Word("x")]
+        );
+    }
+
+    #[test]
+    fn keys_are_lowercase_with_plain_apostrophes() {
+        assert_eq!(key("Don’t"), "don't");
+        assert_eq!(key("Äpfel"), "äpfel");
+    }
+}

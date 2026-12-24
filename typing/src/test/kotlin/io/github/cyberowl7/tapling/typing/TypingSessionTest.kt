@@ -6,12 +6,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** A text field with the cursor at the end. */
+/**
+ * A text field with the cursor at the end. Like those of Jetpack Compose, it makes the edits of a batch at the end, and
+ * until then it only knows the text from before.
+ */
 private class FakeField(var text: String = "", private val sharesText: Boolean = true) : TextTarget {
     var composing = ""
     var selected = 0
     var backspacePresses = 0
     val all get() = text + composing
+    private var beforeBatch: String? = null
 
     private fun replaceSelection() {
         text = text.dropLast(selected)
@@ -34,7 +38,7 @@ private class FakeField(var text: String = "", private val sharesText: Boolean =
         composing = ""
     }
 
-    override fun textBefore(length: Int) = if (sharesText) all.takeLast(length) else ""
+    override fun textBefore(length: Int) = if (sharesText) (beforeBatch ?: all.dropLast(selected)).takeLast(length) else ""
     override fun hasSelection() = selected > 0
     override fun deleteBefore(length: Int) {
         check(composing.isEmpty())
@@ -45,17 +49,49 @@ private class FakeField(var text: String = "", private val sharesText: Boolean =
         backspacePresses++
     }
 
-    override fun batch(edits: () -> Unit) = edits()
+    override fun batch(edits: () -> Unit) {
+        beforeBatch = all.dropLast(selected)
+        edits()
+        beforeBatch = null
+    }
 }
 
-private class FakeEngine(private vararg val words: String) : SuggestionEngine {
+/** Knows [words], offers the first ones, and makes [corrections] and changes in [hindsight], by "word next". */
+private class FakeEngine(
+    private vararg val words: String,
+    private val corrections: Map<String, String> = emptyMap(),
+    private val hindsight: Map<String, String> = emptyMap(),
+) : SuggestionEngine {
     val calls = mutableListOf<Pair<String, String>>()
     var lastTouches = emptyList<Touch>()
+
     override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
-    override fun suggest(touches: List<Touch>, before: String, limit: Int): List<String> {
+
+    override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions {
         lastTouches = touches.toList()
-        calls += touches.joinToString("") { it.typed.toString() } to before
-        return words.take(limit)
+        val typed = textOf(touches)
+        calls += typed to before
+        val correction = corrections[typed]
+        return Suggestions((listOfNotNull(correction) + words).distinct().take(limit), correction)
+    }
+
+    override fun reconsider(touches: List<Touch>, before: String, after: String) = hindsight["${textOf(touches)} $after"]
+
+    override fun knows(word: String) = word in words
+
+    private fun textOf(touches: List<Touch>) = touches.joinToString("") { it.typed.toString() }
+}
+
+private class FakeLearner : Learner {
+    val learned = mutableListOf<String>()
+    val noticed = mutableListOf<String>()
+
+    override fun learn(word: String) {
+        learned += word
+    }
+
+    override fun notice(word: String) {
+        noticed += word
     }
 }
 
@@ -75,7 +111,7 @@ class TypingSessionTest {
         assertEquals("it's 5 (ok), done", field.all)
     }
 
-    @Test fun `suggests words but never changes what was typed`() {
+    @Test fun `suggests words but leaves uncertain ones alone`() {
         session.enter("helo")
         assertEquals(listOf("hello", "help", "held"), session.suggestions)
         session.enter(" ")
@@ -83,23 +119,9 @@ class TypingSessionTest {
         assertTrue(session.suggestions.isEmpty())
     }
 
-    @Test fun `does not suggest what is already typed`() {
-        session.enter("help")
-        assertEquals(listOf("hello", "held", "helm"), session.suggestions)
-    }
-
     @Test fun `passes the text before the word to the engine`() {
         session.enter("oh he")
         assertEquals("he" to "oh ", engine.calls.last())
-    }
-
-    @Test fun `suggestions follow the case of the word`() {
-        session.enter("Hel")
-        assertEquals("Hello", session.suggestions.first())
-        session.enter(" HEL")
-        assertEquals("HELLO", session.suggestions.first())
-        assertEquals("I'm", TypingSession.matchCase("I'm", "im"))
-        assertEquals("GROẞ", TypingSession.matchCase("groß", "GRO"))
     }
 
     @Test fun `picking a suggestion adds a space that punctuation takes back`() {
@@ -226,5 +248,199 @@ class TypingSessionTest {
         assertEquals("hel", field.text)
         session.enter("p")
         assertEquals("p" to "hel", engine.calls.last())
+    }
+
+    // correction
+
+    private val learner = FakeLearner()
+    private val smart = FakeEngine(
+        "the", "there", "their", "you", "see", "soon",
+        corrections = mapOf("teh" to "the", "Teh" to "The", "sson" to "soon", "dont" to "don't"),
+        hindsight = mapOf("their soon" to "there", "teh you" to "they", "sson see" to "sson"),
+    )
+    private val correcting = TypingSession(field, smart, suggests = true, corrects = { true }, learner = learner)
+
+    @Test fun `a finished word is corrected`() {
+        for ((typed, expected) in listOf("teh " to "the ", "teh." to "the.", "(teh)" to "(the)", "teh? " to "the? ")) {
+            field.text = ""
+            correcting.enter(typed)
+            assertEquals(expected, field.all)
+            correcting.finish()
+        }
+        field.text = ""
+        correcting.enter("teh")
+        correcting.newLine()
+        assertEquals("the\n", field.all)
+        assertTrue(learner.learned.isEmpty() && learner.noticed.isEmpty())
+    }
+
+    @Test fun `the strip shows the correction and what was typed`() {
+        correcting.enter("teh")
+        assertEquals("the", correcting.correction)
+        assertEquals(listOf("the", "teh", "there"), correcting.suggestions)
+        correcting.enter(" ")
+        assertEquals(null, correcting.correction)
+        assertTrue(correcting.suggestions.isEmpty())
+    }
+
+    @Test fun `backspace right after a correction brings back what was typed and remembers it`() {
+        for (separator in listOf(" ", ".")) {
+            field.text = "see "
+            correcting.enter("teh$separator")
+            correcting.backspace()
+            assertEquals("see teh$separator", field.all)
+            correcting.backspace()
+            assertEquals("see teh", field.all)
+        }
+        assertEquals(listOf("teh", "teh"), learner.learned)
+    }
+
+    @Test fun `a later backspace only deletes`() {
+        correcting.enter("teh ")
+        correcting.space(now + 5000)
+        correcting.backspace()
+        correcting.backspace()
+        assertEquals("the", field.all)
+        assertTrue(learner.learned.isEmpty())
+    }
+
+    @Test fun `backspace does not touch text that the app has changed`() {
+        correcting.enter("teh ")
+        field.text = "@the, "
+        correcting.backspace()
+        assertEquals("@the,", field.all)
+        assertTrue(learner.learned.isEmpty())
+    }
+
+    @Test fun `picking what was typed keeps and remembers it`() {
+        correcting.enter("see teh")
+        correcting.pick("teh")
+        assertEquals("see teh ", field.all)
+        assertEquals(listOf("teh"), learner.learned)
+        correcting.backspace()
+        assertEquals("see teh", field.all)
+    }
+
+    @Test fun `capitals that the sentence explains are not remembered`() {
+        correcting.enter("Teh ")
+        assertEquals("The ", field.all)
+        correcting.backspace()
+        assertEquals("Teh ", field.all)
+        assertEquals(listOf("teh"), learner.learned)
+        correcting.finish()
+        field.text = ""
+        correcting.enter("Ngozi met Eilidh, BRB. ")
+        assertEquals(listOf("ngozi", "met", "Eilidh", "brb"), learner.noticed)
+    }
+
+    @Test fun `parts of addresses and hashtags are left alone`() {
+        for (text in listOf("#teh ", "@teh ", "www.teh ", "well-teh ", "/teh ", "teh@", "teh/", "teh-")) {
+            field.text = ""
+            correcting.enter(text)
+            assertEquals(text, field.all)
+            correcting.finish()
+        }
+        assertTrue(learner.noticed.none { it == "teh" })
+    }
+
+    @Test fun `sending or leaving keeps the word as it was typed`() {
+        correcting.enter("teh")
+        correcting.finish()
+        assertEquals("teh", field.all)
+    }
+
+    @Test fun `words of another language are left alone`() {
+        val session = TypingSession(field, smart, true, { true }, learner, isOtherLanguage = { it == "teh" || it == "their" })
+        session.enter("teh ")
+        assertEquals(null, session.correction)
+        session.enter("their soon ")
+        assertEquals("teh their soon ", field.all)
+        assertTrue(learner.noticed.isEmpty())
+        val german = FakeEngine("Hand", corrections = mapOf("hand" to "Hand"))
+        TypingSession(field, german, true, { true }, isOtherLanguage = { it == "hand" }).enter("hand ")
+        assertTrue(field.all.endsWith("Hand "))
+    }
+
+    @Test fun `the next word can settle the one before`() {
+        correcting.enter("see you their soon")
+        assertEquals("see you their soon", field.all)
+        correcting.enter(".")
+        assertEquals("see you there soon.", field.all)
+        correcting.backspace()
+        assertEquals("see you their soon.", field.all)
+        assertEquals(listOf("their"), learner.learned)
+        correcting.backspace()
+        assertEquals("see you their soon", field.all)
+    }
+
+    @Test fun `both words can change at once and come back one by one`() {
+        correcting.enter("their sson ")
+        assertEquals("there soon ", field.all)
+        correcting.backspace()
+        assertEquals("their soon ", field.all)
+        correcting.backspace()
+        assertEquals("their sson ", field.all)
+        assertEquals(listOf("their", "sson"), learner.learned)
+        correcting.backspace()
+        assertEquals("their sson", field.all)
+    }
+
+    @Test fun `a correction can change again with the next word`() {
+        correcting.enter("teh you ")
+        assertEquals("they you ", field.all)
+        correcting.backspace()
+        assertEquals("teh you ", field.all)
+    }
+
+    @Test fun `the next word can take back a correction`() {
+        correcting.enter("sson see ")
+        assertEquals("sson see ", field.all)
+        correcting.backspace()
+        assertEquals("sson see", field.all)
+        assertTrue(learner.learned.isEmpty())
+    }
+
+    @Test fun `switching languages settles the word before`() {
+        correcting.enter("their ")
+        correcting.switchTo(smart, null)
+        correcting.enter("soon ")
+        assertEquals("their soon ", field.all)
+    }
+
+    @Test fun `a word the user has decided about is not reconsidered`() {
+        correcting.enter("their")
+        correcting.pick("their")
+        correcting.enter("soon ")
+        assertEquals("their soon ", field.all)
+        correcting.enter("teh ")
+        correcting.backspace()
+        correcting.enter("you ")
+        assertEquals("their soon teh you ", field.all)
+        correcting.enter("their, soon ")
+        assertTrue(field.all.endsWith("their, soon "))
+    }
+
+    @Test fun `correction can be turned off`() {
+        val session = TypingSession(field, smart, suggests = true, corrects = { false }, learner = learner)
+        session.enter("teh their soon ")
+        assertEquals("teh their soon ", field.all)
+        assertEquals(null, session.correction)
+    }
+
+    @Test fun `remembers nothing without a learner`() {
+        val session = TypingSession(field, smart, suggests = true, corrects = { true })
+        session.enter("teh ")
+        session.backspace()
+        session.enter("xyzzy ")
+        assertEquals("teh xyzzy ", field.all)
+    }
+
+    @Test fun `corrects in apps that keep their text to themselves`() {
+        val field = FakeField(sharesText = false)
+        val session = TypingSession(field, smart, suggests = true, corrects = { true }, learner = learner)
+        session.enter("their soon teh ")
+        assertEquals("their soon the ", field.all)
+        session.backspace()
+        assertEquals(1, field.backspacePresses)
     }
 }

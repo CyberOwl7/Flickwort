@@ -3,11 +3,12 @@
 A clean Android keyboard that stays out of your way, written from scratch.
 
 - **Four rows of keys and three suggestions.** No toolbar.
+- **Fixes typos, not you.** Tapling weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins, and backspace right after brings yours back for good.
 - **Everything runs on your phone.** Tapling has no internet permission, so what you type cannot leave the device.
 - **One tap to switch languages.** With more than one turned on, a globe key next to the space bar changes the letters and the suggestions, even in the middle of a word.
 - **Light and dark**, following the system or fixed.
 
-Tapling is at its first milestone: a solid basic keyboard for English and German that suggests words but never changes them. Auto-correction, more gestures and glide typing come next.
+Tapling is a keyboard for English and German with suggestions and auto-correction. In German it doesn't look at the sentence yet. More gestures and glide typing come next.
 
 ## Install a preview
 
@@ -47,10 +48,15 @@ cd engine && cargo test             # needs only Rust
 tools/smoke_test.py <apk> <folder>  # types on a running emulator and saves screenshots
 ```
 
-The word list `app/src/main/assets/words_en.txt` is made from [SCOWL](http://wordlist.aspell.net/) by `tools/build_words.py`.
+`cargo test --release --test replay -- --nocapture` types whole messages with simulated mistakes and prints how many are fixed and how many words are changed wrongly. The tests fail if fewer than 80% of the typos are fixed or 3% of the changes are wrong.
 
-The German one, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). To add a language, give it a word list and an entry in `Language.kt`.
+The data in `app/src/main/assets` comes from scripts in `tools`, which need Python and the packages named in them:
+
+- `words_en.txt` is made by `build_words.py` from [SCOWL](http://wordlist.aspell.net/) and [wordfreq](https://github.com/rspeer/wordfreq).
+- `context_en.bin` says which words follow each other. It is made by `build_context.py` from the English language model of [PocketSphinx](https://github.com/cmusphinx/pocketsphinx).
+
+The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). To add a language, give it a word list and an entry in `Language.kt`. A `context_<code>.bin` is optional.
 
 ## License
 
-Tapling is free software under the [GNU General Public License v3.0](LICENSE). SCOWL has [its own permissive terms](app/src/main/assets/licenses/scowl.txt). The German word list has [its own sources and terms](app/src/main/assets/licenses/german.txt).
+Tapling is free software under the [GNU General Public License v3.0](LICENSE). The word data has [its own sources and terms](app/src/main/assets/licenses).

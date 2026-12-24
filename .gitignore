@@ -6,3 +6,4 @@ build/
 *.iml
 local.properties
 engine/target/
+__pycache__/
