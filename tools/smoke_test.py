@@ -387,6 +387,18 @@ def main(apk, folder):
         expect("Wir essen das Essen ich hoffe dass er kommt ")
         print(shell(f"dumpsys meminfo {PACKAGE} | grep -E 'TOTAL (PSS|RSS)|Native Heap|Java Heap'"))
 
+        keyboard.switch_to("English")
+        select_all()
+        keyboard.tap("backspace")
+        keyboard.type("he did a god ")
+        expect("He did a god ")
+        keyboard.type("job ")
+        expect("He did a good job ")  # although "god" is also in the German list
+        screenshot("16-earlier-word")
+        keyboard.tap("backspace")
+        time.sleep(1)
+        expect("He did a god job ")
+
         shell("cmd uimode night yes")
         time.sleep(5)
         open_keyboard()

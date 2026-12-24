@@ -1,92 +1,262 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Builds app/src/main/assets/context_en.bin, which says how likely a word is after the one or two before it.
+"""Builds app/src/main/assets/context_<code>.bin, which says how likely a word is after the one or two before it.
 
-usage: build_context.py <output>
+usage: build_context.py <words_<code>.txt> <output> <text>...
 
-The numbers come from the general US English language model that is part of PocketSphinx, made from everyday speech
-(pip install pocketsphinx==5.1.1 numpy). Only the ones that help are kept, in the form that context.rs reads.
+Needs numpy, and pyarrow for .parquet files. The texts can be:
+- sentences from Tatoeba (.tsv.bz2), see sentences.py. They are short, everyday and written with care, so they count more
+- lines of JSON with a "text" (.json.gz), such as the transcripts of common-pile/youtube_filtered. A file may be cut off
+- tables with a "text" (.parquet), such as the transcripts in coral-nlp/german-commons
+
+The files in the app are made from:
+- English: eng_sentences.tsv.bz2 and the first 250 MB of youtube-commons-0000.json.gz from common-pile/youtube_filtered
+- German: deu_sentences.tsv.bz2 and both files of the source MOSEL from coral-nlp/german-commons
+
+This is a model of triples with Kneser-Ney smoothing: each count is lowered a little, and what that sets free goes to
+the words that were not seen, by how likely they are after one word less. At the bottom is how common a word is by
+itself. That comes from the word list, because the texts are too few to tell for rare words. Pairs and triples that say
+almost the same as the rest of the model are left out.
+
+Words are counted in lowercase. Those that are written with and without a capital, like "Essen" and "essen", are counted
+once more with their capital, so that context.rs can tell how likely it is.
 """
-import re
-import struct
+import gzip
+import json
 import sys
+from collections import defaultdict
+from itertools import batched
+from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
-import pocketsphinx
 
 import context_file
+import sentences
 
-MODEL = Path(pocketsphinx.__file__).parent / "model/en-us/en-us.lm.bin"
-# the model's numbers are logarithms to this base
-UNIT = np.log(1.0001)
-
-
-def read_model(path):
-    """Reads the format of PocketSphinx's lm_trie.c. Words are listed by what is predicted, then by what is before."""
-    data = path.read_bytes()
-    header = b"Trie Language Model"
-    assert data.startswith(header) and data[len(header)] == 3, "not a model of triples"
-    at = len(header) + 1
-    singles, pairs, triples = struct.unpack_from("<3I", data, at)
-    at += 12 + 4
-    # the values that the 16-bit numbers in pairs and triples stand for
-    pair_values, backoff_values, triple_values = np.frombuffer(data, "<f4", 3 << 16, at).reshape(3, -1)
-    at += 3 * 4 << 16
-    single = np.frombuffer(data, [("cost", "<f4"), ("backoff", "<f4"), ("next", "<u4")], singles + 1, at)
-    at += single.nbytes
-
-    word_bits, next_bits = singles.bit_length(), triples.bit_length()
-    pair_bits, triple_bits = word_bits + 32 + next_bits, word_bits + 16
-    pair_size, triple_size = (((1 + count) * bits + 7) // 8 + 8
-                              for count, bits in ((pairs, pair_bits), (triples, triple_bits)))
-    pair_data = np.frombuffer(data, np.uint8, pair_size, at)
-    at += pair_size
-    triple_data = np.frombuffer(data, np.uint8, triple_size, at)
-    at += triple_size
-    length, = struct.unpack_from("<I", data, at)
-    words = data[at + 4:at + 4 + length].decode().split("\0")[:-1]
-    assert len(words) == singles and at + 4 + length == len(data)
-
-    def field(source, count, size, offset, width):
-        bit = np.arange(count, dtype=np.int64) * size + offset
-        value = np.zeros(count, np.uint64)
-        for byte in range(5):
-            value |= source[(bit >> 3) + byte].astype(np.uint64) << np.uint64(8 * byte)
-        return (value >> (bit & 7).astype(np.uint64) & np.uint64((1 << width) - 1)).astype(np.int64)
-
-    pairs = int(single["next"][-1])  # a few less than the header says
-    pair_before = field(pair_data, pairs, pair_bits, 0, word_bits)
-    backoff = backoff_values[field(pair_data, pairs, pair_bits, word_bits, 16)]
-    pair_cost = pair_values[field(pair_data, pairs, pair_bits, word_bits + 16, 16)]
-    first_triple = field(pair_data, pairs + 1, pair_bits, word_bits + 32, next_bits)
-    pair_word = np.repeat(np.arange(singles), np.diff(single["next"].astype(np.int64)))
-    triple_first = field(triple_data, triples, triple_bits, 0, word_bits)
-    triple_cost = triple_values[field(triple_data, triples, triple_bits, word_bits, 16)]
-    triple_pair = np.repeat(np.arange(pairs), np.diff(first_triple))
-    to_costs = lambda values: -values.astype(np.float64) * UNIT
-    return (words, to_costs(single["backoff"][:-1]),
-            (pair_before, pair_word, to_costs(pair_cost), to_costs(backoff)),
-            (triple_first, pair_before[triple_pair], pair_word[triple_pair], to_costs(triple_cost)))
+# how many times each sentence from Tatoeba counts
+TATOEBA_WEIGHT = 3
+# How often pairs and triples must be seen to be kept, and how much they must change: the logarithm of how much more
+# likely they make a word, times how often it was seen.
+FEWEST_PAIRS, FEWEST_TRIPLES = 2, 3
+LEAST_GAIN_PAIRS, LEAST_GAIN_TRIPLES = 6.0, 12.0
+# These are in Tatoeba far more than anywhere else, mostly as an example for any name. They would be suggested far too often.
+PLACEHOLDERS = {"tom", "toms", "tom's", "maria", "marias", "maria's", "mary", "marys", "mary's", "sami", "sami's",
+                "layla", "ziri", "yanni", "elke", "johannes", "boston", "tatoeba", "esperanto"}
+START = 0
+UNKNOWN = -1
+BITS = context_file.WORD_BITS
+# how many words to count at a time, because of the memory
+CHUNK = 20_000_000
+LOW = (1 << BITS) - 1
 
 
-def main(output):
-    words, word_backoff, pairs, triples = read_model(MODEL)
-    kept = [index for index, word in enumerate(words) if word == "<s>" or re.fullmatch(r"[a-z]+('[a-z]*)*", word)]
-    new_id = np.full(len(words), -1)
-    new_id[kept] = np.arange(len(kept))
-    start = new_id[words.index("<s>")]
+def read_words(path):
+    """Returns the frequency of each word in lowercase, and of those with a capital that are also written without."""
+    spellings = defaultdict(dict)
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        word, zipf, *_ = line.split("\t")
+        if word not in "=~":
+            spellings[sentences.key(word)][word] = 10 ** (float(zipf) - 9)
+    words = {key: sum(found.values()) for key, found in spellings.items() if key not in PLACEHOLDERS}
+    capitals = {word: share for key, found in spellings.items() if len(found) > 1
+                for word, share in found.items() if word != key}
+    return words, capitals
 
-    def keep(numbers, *costs):
-        """Leaves out what has a word that is not kept, or the start of a sentence after a word."""
-        numbers = [new_id[each] for each in numbers]
-        use = np.logical_and.reduce([numbers[0] >= 0] + [(each >= 0) & (each != start) for each in numbers[1:]])
-        return [each[use] for each in (*numbers, *costs)]
 
-    before, word, cost, backoff = pairs
-    first, second, third, triple_cost = triples
-    context_file.write(output, ["" if words[index] == "<s>" else words[index] for index in kept], word_backoff[kept],
-                       keep((before, word), cost, backoff), keep((first, second, third), triple_cost))
+def read_text(path):
+    """Yields texts from a file."""
+    if path.endswith(".tsv.bz2"):
+        yield from sentences.read(path)
+    elif path.endswith(".json.gz"):
+        with gzip.open(path, "rt", encoding="utf-8") as file:
+            try:
+                for line in file:
+                    yield json.loads(line)["text"]
+            except (EOFError, json.JSONDecodeError):
+                pass  # the file is only a part
+    else:
+        import pyarrow.parquet
+        for batch in pyarrow.parquet.ParquetFile(path).iter_batches(columns=["text"]):
+            yield from batch["text"].to_pylist()
+
+
+def start_worker(words):
+    global numbers
+    numbers = {word: index for index, word in enumerate(words) if word}
+
+
+def number_texts(texts):
+    """Returns two rows of numbers: the words, and the same words with the capital they have."""
+    row, written = [START], [UNKNOWN]
+    for text in texts:
+        last_sentence, begin = None, len(row)
+        for token in (*sentences.tokens(text), ""):
+            if token != "":
+                key = token and sentences.key(token)
+                # the first word of a sentence always has a capital
+                has_choice = key and token != key and row[-1] != START
+                written.append(numbers.get(token, UNKNOWN) if has_choice else UNKNOWN)
+                row.append(numbers.get(key, UNKNOWN))
+            elif row[-1] != START:
+                sentence = row[begin:]
+                if sentence == last_sentence:  # speech recognition sometimes gets stuck
+                    del row[begin:], written[begin:]
+                    continue
+                last_sentence = sentence
+                row.append(START)
+                written.append(UNKNOWN)
+                begin = len(row)
+    return np.array(row[1:], np.int32), np.array(written[1:], np.int32)
+
+
+def read_texts(paths, listed):
+    """Returns the words that are both in the texts and in the list, how likely each is by itself, how many of them are
+    in lowercase, and the two rows of numbers for all texts, with how much each word counts."""
+    frequencies, capitals = listed
+    words = ["", *frequencies, *capitals]
+    first_capital = 1 + len(frequencies)
+    parts = [(np.array([START]), np.array([UNKNOWN]), 1)]
+    with Pool(initializer=start_worker, initargs=(words,)) as pool:
+        for path in paths:
+            is_tatoeba = path.endswith(".tsv.bz2")
+            batches = batched(read_text(path), 20000 if is_tatoeba else 200)
+            for row, written in pool.imap(number_texts, batches):
+                parts.append((row, written, TATOEBA_WEIGHT if is_tatoeba else 1))
+    row = np.concatenate([part[0] for part in parts])
+    written = np.concatenate([part[1] for part in parts])
+    weight = np.concatenate([np.full(len(part[0]), part[2], np.int8) for part in parts])
+    del parts
+
+    # only words that were seen get a number, and if there are too many, the ones that were seen most
+    seen = np.bincount(row[row > START], minlength=first_capital)[:first_capital]
+    fewest = max(1, np.sort(seen)[::-1][min(LOW - 1 - len(capitals), len(seen) - 1)] + 1)
+    keeps = np.append(seen >= fewest, np.zeros(len(capitals), bool))
+    keeps[START] = True
+    number_of = {word: index for index, word in enumerate(words[:first_capital])}
+    for index, word in enumerate(words[first_capital:], first_capital):
+        keeps[index] = keeps[number_of[sentences.key(word)]] if sentences.key(word) in number_of else False
+    new_number = np.append(np.where(keeps, np.cumsum(keeps) - 1, UNKNOWN), UNKNOWN).astype(np.int32)
+    alone = np.array([1.0, *frequencies.values(), *capitals.values()])[keeps]
+    kept = [word for word, keep in zip(words, keeps) if keep]
+    return kept, alone, int(np.count_nonzero(keeps[:first_capital])), new_number[row], new_number[written], weight
+
+
+def discounts(counts):
+    """How much to take from what was seen once, twice, and more often, by Chen and Goodman."""
+    one, two, three, four = (np.count_nonzero(counts == count) for count in (1, 2, 3, 4))
+    share = one / (one + 2 * two)
+    result = np.array([1 - 2 * share * two / one, 2 - 3 * share * three / two, 3 - 4 * share * four / three])
+    assert (result > 0).all(), result
+    return result
+
+
+def smooth(context, count, taken, is_kept, is_repeated, contexts):
+    """Returns the lowered share of each word in its context, and what each context has left for all other words.
+
+    taken: how much to lower the counts that are 1, 2, and more
+    is_repeated: what counts another one again, only with its capital
+    """
+    totals = np.bincount(context, count * ~is_repeated, contexts)
+    lowered = np.where(is_kept, count - taken[np.minimum(count, 3) - 1], 0) / np.maximum(totals, 1)[context]
+    return lowered, 1 - np.bincount(context, lowered * ~is_repeated, contexts)
+
+
+def find(sorted_keys, keys):
+    """Returns where each of the keys is, and whether it is there."""
+    at = np.minimum(np.searchsorted(sorted_keys, keys), len(sorted_keys) - 1)
+    return at, sorted_keys[at] == keys
+
+
+def merge(keys, counts, weights):
+    """Returns the different keys, sorted, and the sums of their counts and weights."""
+    order = np.argsort(keys)
+    keys = keys[order]
+    starts = np.flatnonzero(np.append(True, keys[1:] != keys[:-1]))
+    add = lambda values: np.add.reduceat(values[order], starts, dtype=np.int32)
+    return keys[starts], add(counts), add(weights)
+
+
+def count_triples(row, written, weight, unlisted):
+    """Counts each word with the two before it. Returns the three as one number, how often each is there, and how much
+    that counts. A word before that is not known, or that does not matter, is `unlisted` too."""
+    parts = []
+    for start in range(1, len(row), CHUNK):
+        chunk = slice(start, start + CHUNK)
+        word, capital, second = row[chunk], written[chunk], row[start - 1:start - 1 + CHUNK][:len(row[chunk])]
+        first = np.concatenate([row[max(start - 2, 0):start - 2 + CHUNK]] if start > 1 else [[UNKNOWN], row[:CHUNK - 1]])[:len(word)]
+        # what comes before a sentence says nothing about it
+        first = np.where(second == START, UNKNOWN, first)
+        follows, has_capital = (word != START) & (second != UNKNOWN), (capital != UNKNOWN) & (second != UNKNOWN)
+        number = lambda numbers: np.where(numbers == UNKNOWN, unlisted, numbers).astype(np.int64)
+        before = number(first) << 2 * BITS | number(second) << BITS
+        keys = np.concatenate([(before | number(word))[follows], (before | number(capital))[has_capital]])
+        weights = np.concatenate([weight[chunk][follows], weight[chunk][has_capital]])
+        parts.append(merge(keys, np.ones(len(keys), np.int8), weights))
+    return merge(*(np.concatenate(each) for each in zip(*parts)))
+
+
+def cost(share):
+    return -np.log(share)
+
+
+def learn(row, written, weight, alone, first_capital):
+    """Returns the model as context_file.py takes it.
+
+    alone: how likely each word is without a context. Those from `first_capital` on repeat others with their capital.
+    """
+    size = len(alone)
+    unlisted = size  # stands for all words that are not listed, when they come last
+    assert unlisted <= LOW
+
+    keys, times, triple_count = count_triples(row, written, weight, unlisted)
+    is_repeated = lambda word: (word >= first_capital) & (word != unlisted)
+    alone = np.append(alone, 1)
+
+    # Pairs matter when a triple was not seen. So what counts is how many different words they were seen after.
+    is_start = keys >> BITS & LOW == START
+    seen_after = np.where(is_start, times, 1)
+    pair, pair_count, _ = merge(keys & (1 << 2 * BITS) - 1, seen_after, seen_after)
+    pair_first, pair_word = pair >> BITS, pair & LOW
+
+    known = (keys >> 2 * BITS != unlisted) & ~is_start
+    keys, times, triple_count = keys[known], times[known], triple_count[known]
+    contexts, context = np.unique(keys >> BITS, return_inverse=True)
+    second, third = keys >> BITS & LOW, keys & LOW
+    triple_taken, pair_taken = discounts(times), discounts(pair_count)
+    triple_pair, _ = find(pair, second << BITS | third)
+
+    def shares(keep_pair, keep_triple):
+        lowered, word_left = smooth(pair_first, pair_count, pair_taken, keep_pair, is_repeated(pair_word), size)
+        pair_share = lowered + word_left[pair_first] * alone[pair_word]
+        lowered, left = smooth(context, triple_count, triple_taken, keep_triple, is_repeated(third), len(contexts))
+        fallback = np.where(keep_pair[triple_pair], pair_share[triple_pair], word_left[second] * alone[third])
+        return pair_share, word_left, lowered + left[context] * fallback, left, fallback
+
+    # First everything, to see what matters. A pair that starts triples is needed for them.
+    keep_pair, keep_triple = pair_word != unlisted, third != unlisted
+    pair_share, word_left, triple_share, left, fallback = shares(keep_pair, keep_triple)
+    keep_triple &= (times >= FEWEST_TRIPLES) & (triple_count * np.abs(np.log(triple_share / (left[context] * fallback))) >= LEAST_GAIN_TRIPLES)
+    gain = pair_count * np.abs(np.log(pair_share / (word_left[pair_first] * alone[pair_word])))
+    keep_pair &= (pair_count >= FEWEST_PAIRS) & (gain >= LEAST_GAIN_PAIRS)
+    keep_pair[find(pair, contexts[context[keep_triple]])[0]] = True
+    keep_pair &= pair_word != unlisted
+    pair_share, word_left, triple_share, left, _ = shares(keep_pair, keep_triple)
+
+    pair_left = np.ones(len(pair))
+    at, is_there = find(pair, contexts)
+    pair_left[at[is_there]] = left[is_there]
+
+    context = contexts[context[keep_triple]]
+    return (cost(word_left), (pair_first[keep_pair], pair_word[keep_pair], cost(pair_share[keep_pair]), cost(pair_left[keep_pair])),
+            (context >> BITS, context & LOW, third[keep_triple], cost(triple_share[keep_triple])))
+
+
+def main(words_path, output, *texts):
+    words, alone, first_capital, row, written, weight = read_texts(texts, read_words(words_path))
+    print(f"{np.count_nonzero(row != START)} words in {np.count_nonzero(row == START)} sentences")
+    word_left, pairs, triples = learn(row, written, weight, alone, first_capital)
+    context_file.write(output, words, word_left, pairs, triples)
 
 
 if __name__ == "__main__":

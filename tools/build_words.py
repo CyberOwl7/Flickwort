@@ -31,6 +31,9 @@ EXTRA = {"I'm": 10, "I'll": 10, "I've": 10, "I'd": 10, "it's": 10, "that's": 10,
          "OK": 10, "okay": 10, "Tapling": 60}
 EXTRA_WORDS = Path(__file__).with_name("extra_words_en.txt")
 CONFUSED_WORDS = Path(__file__).with_name("confused_en.txt")
+KEPT_WORDS = Path(__file__).with_name("kept_en.txt")
+# other forms of a word have these, or none
+ENDINGS = "s es d ed ing"
 # mostly typed for "can't" and so on, which wordfreq counts as the word without the apostrophe
 FREQUENCIES = {"cant": 1.5, "wont": 1.5, "hes": 1.5, "shes": 1.5, "whats": 1.5, "wheres": 1.5, "hows": 1.5, "lets": 3.2,
                "ill": 4.2, "id": 4.0, "tapling": 2.0}
@@ -136,7 +139,9 @@ def main(source, output):
     groups = [line for line in CONFUSED_WORDS.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
     unknown = [word for group in groups for word in group.split() if word not in words and word != ">"]
     assert not unknown, f"not in the word list: {unknown}"
-    Path(output).write_text("".join(lines + [f"=\t{group}\n" for group in groups]), encoding="utf-8")
+    kept = [line for line in KEPT_WORDS.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
+    rules = [f"~\t{ENDINGS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in kept)]
+    Path(output).write_text("".join(lines + rules), encoding="utf-8")
     print(f"{len(lines)} words")
 
 

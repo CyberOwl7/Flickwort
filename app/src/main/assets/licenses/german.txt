@@ -1,5 +1,4 @@
-The German word list words_de.txt, and context_de.bin, which says how likely words follow each other, were made for
-Tapling by tools/build_words_de.py and tools/build_context_de.py, from these sources:
+The German word list words_de.txt was made for Tapling by tools/build_words_de.py, from these sources:
 
 
 igerman98 - dictionaries for German language, version 20161207

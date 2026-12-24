@@ -132,12 +132,17 @@ private class CursorField(var text: String, var start: Int = text.length, var en
 }
 
 /** Finds the words in [glides] one after the other, and [found] for every tapped one. */
-private class GlideEngine(private vararg val glides: List<String>, private val found: Suggestions = Suggestions()) : SuggestionEngine {
+private class GlideEngine(
+    private vararg val glides: List<String>,
+    private val found: Suggestions = Suggestions(),
+    private val revised: Map<String, String> = emptyMap(),
+) : SuggestionEngine {
     val calls = mutableListOf<Pair<String, Capitals>>()
 
     override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
     override fun suggest(touches: List<Touch>, before: String, limit: Int) = found
-    override fun reconsider(touches: List<Touch>, before: String, after: String): String? = null
+    override fun revise(words: List<FinishedWord>, before: String) =
+        words.dropLast(1).map { word -> revised[word.shown].takeIf { word.path.isNotEmpty() } } + null
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> {
         calls += before to capitals
         return glides.getOrElse(calls.size - 1) { emptyList() }
@@ -161,6 +166,28 @@ class GlidingTest {
     }
 
     private fun TypingSession.glide() = glide(emptyList(), Capitals.NONE)
+
+    @Test fun `a glided word can change with the next one`() {
+        val session = session(GlideEngine(listOf("god", "good"), listOf("job"), revised = mapOf("god" to "good")), corrects = true)
+        session.glide(listOf(PathPoint(0f, 0f, 0)), Capitals.NONE)
+        assertEquals("god", field.text)
+        session.glide(listOf(PathPoint(0f, 0f, 0)), Capitals.NONE)
+        assertEquals("good job", field.text)
+        session.enter(" ")
+        assertEquals("good job ", field.text)
+        session.enter("a")
+        assertEquals("good job a", field.text)
+    }
+
+    @Test fun `a glided word that was swapped stays`() {
+        val session = session(GlideEngine(listOf("good", "god"), listOf("job"), revised = mapOf("god" to "good")), corrects = true)
+        session.glide(listOf(PathPoint(0f, 0f, 0)), Capitals.NONE)
+        session.pick("god")
+        session.glide(listOf(PathPoint(0f, 0f, 0)), Capitals.NONE)
+        assertEquals("god job", field.text)
+        session.backspace()
+        assertEquals("god ", field.text)
+    }
 
     @Test fun `glided words get spaces between them`() {
         val session = session()
