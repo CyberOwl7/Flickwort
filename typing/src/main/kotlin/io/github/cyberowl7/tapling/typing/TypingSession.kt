@@ -20,6 +20,7 @@ interface Learner {
  * @param learner null if nothing may be remembered about what is typed here
  * @param isOtherLanguage whether a word belongs to another language the user types in, so that at most its capitals
  *   are corrected
+ * @param makesPeriods whether two quick spaces after a word make a period
  */
 class TypingSession(
     private val target: TextTarget,
@@ -28,6 +29,7 @@ class TypingSession(
     private val corrects: () -> Boolean = { false },
     private val learner: Learner? = null,
     private val isOtherLanguage: (String) -> Boolean = { false },
+    private val makesPeriods: () -> Boolean = { true },
 ) {
     private val word = ArrayList<Touch>()
 
@@ -98,7 +100,7 @@ class TypingSession(
         } else {
             val before = target.textBefore(2)
             val isDouble = lastMs != NEVER && timeMs - lastMs <= DOUBLE_SPACE_MS
-            if (suggests && isDouble && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()) {
+            if (suggests && isDouble && makesPeriods() && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()) {
                 target.deleteBefore(1)
                 target.commit(". ")
             } else {
