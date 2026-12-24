@@ -345,6 +345,7 @@ def main(apk, folder):
         keyboard.type("ich hoffe das er kommt ")
         screenshot("11-german-sentence")
         expect("Wir essen das Essen ich hoffe dass er kommt ")
+        print(shell(f"dumpsys meminfo {PACKAGE} | grep -E 'TOTAL (PSS|RSS)|Native Heap|Java Heap'"))
 
         shell("cmd uimode night yes")
         time.sleep(5)

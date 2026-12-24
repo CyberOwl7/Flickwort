@@ -9,7 +9,7 @@ use crate::{Keyboard, Suggestions, Touch, text};
 /// How sure the engine must be to change a string that is not a word.
 const SURE: f32 = 0.9;
 /// How sure it must be to change one word into another.
-const SURE_OF_OTHER_WORD: f32 = 0.98;
+const SURE_OF_OTHER_WORD: f32 = 0.965;
 /// The same for two words that people write for each other.
 const SURE_OF_CONFUSED: f32 = 0.95;
 /// How sure it must be to change a word after the next one has been typed.
