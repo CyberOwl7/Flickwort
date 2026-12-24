@@ -54,7 +54,7 @@ fn corrects_what_is_certain() {
 
 #[test]
 fn leaves_rare_words_and_compounds_alone() {
-    for word in ["quälst", "schliefest", "weiterverarbeiten", "chemielehrbuch", "hineinfällst"] {
+    for word in ["quälst", "schliefest", "weiterverarbeiten", "chemielehrbuch", "auseinandergehen"] {
         assert_eq!(correct(word).to_lowercase(), word);
     }
     assert_eq!(correct("garnicht"), "gar nicht");

@@ -32,6 +32,7 @@ import sentences_de
 
 LIMIT = 1_000_000
 BATCH = 5_000
+ENOUGH = 2  # sentences needed to go by them against the dictionary
 NOUN = 0.95  # how sure the dictionary's entries make it that a word is a noun, or that it is not
 RAREST_SPELLING = 0.02  # with less than this share, a word with its capital is a mistake or part of a name
 LETTERS = set("abcdefghijklmnopqrstuvwxyzäöü")
@@ -40,12 +41,19 @@ EXTRA_WORDS = Path(__file__).with_name("extra_words_de.txt")
 CONFUSED_WORDS = Path(__file__).with_name("confused_de.txt")
 # in wordfreq, single letters are mostly abbreviations, and no German word has just one
 SHORTEST = 2
+SHORTEST_VERB = 4
 RAREST = 1.0
 MIXED_CASE = {"gmbh": "GmbH", "ebay": "eBay"}
 # also right without the space, by newer rules than the dictionary's
 NEW_SPELLINGS = {"zuhause"}
 # the short forms of "heraus" and so on, as in "rausgehen", are right wherever the long ones are
 SHORT_FORMS = ("ran", "rauf", "raus", "rein", "rum", "runter", "rüber")
+# igerman98 knows few of the verbs that start with these, or only as nouns, like "Zusammensein"
+PARTICLES = ("aneinander", "aufeinander", "auseinander", "dabei", "dahinter", "davon", "dazu", "dazwischen", "drin",
+             "durcheinander", "entgegen", "fern", "fest", "frei", "geheim", "heran", "herauf", "heraus", "herein",
+             "herüber", "herum", "herunter", "hervor", "hier", "hierher", "hinab", "hinauf", "hinaus", "hinein", "hinüber",
+             "hinunter", "hinzu", "kennen", "nieder", "sauber", "spazieren", "still", "übel", "vorbei", "voran", "voraus",
+             "weiter", "wieder", "zurecht", "zurück", "zusammen")
 # some write these with a capital in letters, which is not needed
 NO_CAPITAL = {"du", "dich", "dir", "dein", "deine", "deinem", "deinen", "deiner", "deines", "euch", "euer", "eure",
               "eurem", "euren", "eurer", "eures"}
@@ -74,11 +82,15 @@ def by_frequency(path):
             yield word, 9 - centibels / 100
 
 
+def as_in_wordfreq(word):
+    return word.lower().replace("ß", "ss")
+
+
 def spelled_correctly(words):
     """Returns those of [words] that the German dictionary accepts as they are written."""
     result = subprocess.run(["hunspell", "-d", "de_DE", "-i", "utf-8", "-G"], input="\n".join(words), text=True,
                             encoding="utf-8", capture_output=True, check=True)
-    return set(result.stdout.split("\n"))
+    return set(result.stdout.split("\n")) - {""}
 
 
 def count_spellings(path):
@@ -87,6 +99,13 @@ def count_spellings(path):
     for sentence in sentences_de.read(path):
         counts.update(word for word in re.findall(r"(?<=[a-zäöüß,] )[^\W\d_]+\b(?![-./@:]\w)", sentence))
     return counts
+
+
+def verb_after_particle(word):
+    """Returns what is left of a word like "hinausgehst" without "hinaus", or "" if it is no such word."""
+    particle = max((particle for particle in PARTICLES if word.startswith(particle)), key=len, default=word)
+    tail = word[len(particle):]
+    return tail if len(tail) >= SHORTEST_VERB else ""
 
 
 def with_sharp_s(word):
@@ -133,17 +152,20 @@ class Speller:
                     for word in words]
         long_forms = [f"he{word}" if word.startswith(SHORT_FORMS) else "" for word in words]
         lowercase = [variant for group in variants for variant in group] + long_forms
-        correct = spelled_correctly(lowercase + [word.capitalize() for word in lowercase]
+        tails = [verb_after_particle(word) for word in words]
+        correct = spelled_correctly(lowercase + tails + [word.capitalize() for word in lowercase]
                                     + [word for group in capitals for word in group])
-        for word, long_form, group, abbreviations in zip(words, long_forms, variants, capitals):
+        for word, long_form, tail, group, abbreviations in zip(words, long_forms, tails, variants, capitals):
             if word in MIXED_CASE:
                 yield {MIXED_CASE[word]: 1}
                 continue
             found = {}
             for variant in group:
                 if variant.capitalize() in correct:
-                    found |= self.with_case(variant, variant in correct or variant in NEW_SPELLINGS)
-            if long_form and long_form in correct:
+                    is_in_use = self.counts[variant] >= ENOUGH
+                    can_be_lowercase = variant in correct or variant in NEW_SPELLINGS or is_in_use or tail in correct
+                    found |= self.with_case(variant, can_be_lowercase)
+            if long_form in correct or tail in correct:
                 found = found or {word: 1}
             yield found or dict.fromkeys([spelling for spelling in abbreviations if spelling in correct][-1:], 1)
 
@@ -169,6 +191,8 @@ def read_lines(path):
 
 def main(frequencies, sentences, output):
     common = dict(by_frequency(frequencies))
+    speller = Speller(sentences)
+    common |= {word: RAREST for word in map(as_in_wordfreq, speller.counts) if word not in common}
     candidates = [(word, zipf) for word, zipf in common.items()
                   if len(word) >= SHORTEST and set(word) <= LETTERS and word not in NOT_WORDS
                   and not word.startswith(NEVER_SUGGEST)]
@@ -177,7 +201,6 @@ def main(frequencies, sentences, output):
     extra_keys = {word.lower() for word in extra}
     candidates = [(word, zipf) for word, zipf in candidates if word not in extra_keys]
     unlisted = []
-    speller = Speller(sentences)
     batches = [candidates[start:start + BATCH] for start in range(0, len(candidates), BATCH)]
     with ThreadPoolExecutor() as pool:
         # hunspell needs minutes for the rarest words, so only as many are looked at as are needed
