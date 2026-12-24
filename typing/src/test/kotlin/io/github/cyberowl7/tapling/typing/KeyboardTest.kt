@@ -34,6 +34,32 @@ class KeyboardLayoutTest {
         assertEquals(KeyAction.Enter, layout.keyAt(2000f, 2000f).action)
     }
 
+    @Test fun `every language fills the keyboard, with and without a key to switch`() {
+        for (language in Language.entries) for (page in Page.entries) for (hasLanguageKey in listOf(false, true)) {
+            val layout = KeyboardLayout(page, 1080f, 800f, language = language, hasLanguageKey = hasLanguageKey)
+            val lastRow = layout.keys.filter { it.top == layout.rowHeight * 3 }
+            assertEquals(0f, lastRow.first().left, 0.01f, "$language $page")
+            assertEquals(1080f, lastRow.last().right, 0.01f, "$language $page")
+            for (key in layout.keys) {
+                assertEquals(key, layout.keyAt(key.centerX, key.centerY), "$language $page")
+                assertTrue(key.left >= -0.01f && key.right <= 1080.01f, "$language $page $key")
+            }
+            assertEquals(layout.keys.size, layout.keys.map { it.action }.toSet().size, "$language $page")
+            val canSwitch = layout.keys.any { it.action == KeyAction.NextLanguage }
+            assertEquals(hasLanguageKey && page in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS), canSwitch)
+        }
+    }
+
+    @Test fun `German has its own letters and order`() {
+        val layout = KeyboardLayout(Page.LETTERS, 1100f, 800f, language = Language.GERMAN)
+        assertEquals("qwertzuiopüasdfghjklöäyxcvbnmß", layout.keys.mapNotNull { it.letter }.joinToString(""))
+    }
+
+    @Test fun `every letter has a capital`() {
+        assertEquals("AZÄÖÜẞ", "azäöüß".map { it.toCapital() }.joinToString(""))
+        assertEquals('ẞ', 'ẞ'.toCapital())
+    }
+
     @Test fun `the key left of space can change`() {
         val layout = KeyboardLayout(Page.LETTERS, 1000f, 800f, leftOfSpace = '@')
         assertTrue(layout.keys.any { it.action == KeyAction.Type('@') })

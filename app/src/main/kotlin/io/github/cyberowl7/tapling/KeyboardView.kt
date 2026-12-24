@@ -19,8 +19,10 @@ import android.view.View
 import io.github.cyberowl7.tapling.typing.Key
 import io.github.cyberowl7.tapling.typing.KeyAction
 import io.github.cyberowl7.tapling.typing.KeyboardLayout
+import io.github.cyberowl7.tapling.typing.Language
 import io.github.cyberowl7.tapling.typing.Page
 import io.github.cyberowl7.tapling.typing.Shift
+import io.github.cyberowl7.tapling.typing.toCapital
 import kotlin.math.min
 
 /** Draws the keyboard and the suggestions above it, and turns touches into key presses. */
@@ -59,6 +61,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     var page = Page.LETTERS
         private set
     private var leftOfSpace = ','
+    private var language = Language.ENGLISH
+    private var hasLanguageKey = false
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
@@ -92,6 +96,14 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         placeKeys()
     }
 
+    /** Shows the letters of [language], and a key to leave it if the user [switches] between languages. */
+    fun setLanguage(language: Language, switches: Boolean) {
+        if (language == this.language && switches == hasLanguageKey) return
+        this.language = language
+        hasLanguageKey = switches
+        placeKeys()
+    }
+
     /** Leaves room for the navigation bar below the keys. */
     fun setBottomInset(inset: Int) {
         if (inset == bottomInset) return
@@ -119,7 +131,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         cancelPresses()
         val height = height - stripHeight - BOTTOM_PADDING * density - bottomInset
         if (width == 0 || height <= 0) return
-        layout = KeyboardLayout(page, width.toFloat(), height, leftOfSpace).also(listener::onLayout)
+        layout = KeyboardLayout(page, width.toFloat(), height, leftOfSpace, language, hasLanguageKey)
+            .also(listener::onLayout)
         invalidate()
     }
 
@@ -307,7 +320,13 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             )
             KeyAction.Backspace -> drawIcon(canvas, x, y, palette.text, R.drawable.ic_backspace)
             KeyAction.Enter -> drawIcon(canvas, x, y, if (isPressed) palette.text else palette.onAccent, enterIcon)
-            KeyAction.Space -> Unit
+            KeyAction.NextLanguage -> drawIcon(canvas, x, y, palette.text, R.drawable.ic_language)
+            KeyAction.Space -> if (hasLanguageKey) {
+                label.color = palette.faint
+                label.typeface = Typeface.DEFAULT
+                label.textSize = 14 * density
+                drawCentered(canvas, language.ownName, x, y)
+            }
         }
     }
 
@@ -328,7 +347,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         drawCentered(canvas, show(char), x, bounds.centerY())
     }
 
-    private fun show(char: Char) = if (shift == Shift.State.OFF) char.toString() else char.uppercase()
+    private fun show(char: Char) = if (shift == Shift.State.OFF) char.toString() else char.toCapital().toString()
 
     private fun nameOf(page: Page) = when (page) {
         Page.SYMBOLS -> "?123"

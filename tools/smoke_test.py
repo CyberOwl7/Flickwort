@@ -15,7 +15,10 @@ from pathlib import Path
 PACKAGE = "io.github.cyberowl7.tapling.preview"
 IME = f"{PACKAGE}/io.github.cyberowl7.tapling.TaplingService"
 ACTIVITY = f"{PACKAGE}/io.github.cyberowl7.tapling.MainActivity"
-ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
+ROWS = {
+    "English": ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
+    "Deutsch": ["qwertzuiopü", "asdfghjklöä", "yxcvbnmß"],
+}
 
 
 def adb(*args, binary=False):
@@ -31,7 +34,7 @@ def wait_for(what, condition, timeout=30):
     end = time.time() + timeout
     while time.time() < end:
         result = condition()
-        if result:
+        if result is not None and result is not False:  # an XML node without children counts as false
             return result
         time.sleep(1)
     raise AssertionError(f"timed out waiting for {what}")
@@ -54,13 +57,16 @@ class Keyboard:
         needed = self.strip_height + 4 * self.row_height + self.PADDING * density
         print(f"keyboard: {self.left},{self.top} to {self.right},{self.bottom}, keys need {needed:.0f}")
         assert self.bottom - self.top >= needed - 2, "the keyboard is cut off"
+        self.language = "English"
 
     def position(self, key):
         width = self.right - self.left
+        rows = ROWS[self.language]
+        columns = max(map(len, rows))
         if key == " ":
             row, x = 3, 0.5
         elif key == ".":
-            row, x = 3, 0.8
+            row, x = 3, 1 - 2 / columns
         elif key == "enter":
             row, x = 3, 0.93
         elif key == "shift":
@@ -68,12 +74,14 @@ class Keyboard:
         elif key == "?123":
             row, x = 3, 0.07
         elif key == ",":
-            row, x = 3, 0.2
+            row, x = 3, 2 / columns
+        elif key == "language":
+            row, x = 3, 3 / columns
         elif key == "backspace":
             row, x = 2, 0.93
         else:
-            row = next(i for i, letters in enumerate(ROWS) if key in letters)
-            x = 0.5 + (ROWS[row].index(key) - (len(ROWS[row]) - 1) / 2) / 10
+            row = next(i for i, letters in enumerate(rows) if key in letters)
+            x = 0.5 + (rows[row].index(key) - (len(rows[row]) - 1) / 2) / columns
         return int(self.left + x * width), int(self.top + self.strip_height + (row + 0.5) * self.row_height)
 
     def tap(self, key):
@@ -83,6 +91,12 @@ class Keyboard:
     def type(self, text):
         for key in text:
             self.tap(key)
+        time.sleep(1)
+
+    def switch_to(self, language):
+        """Taps the language key. [language] has to be the next one."""
+        self.tap("language")
+        self.language = language
         time.sleep(1)
 
     def pick_best_suggestion(self):
@@ -127,13 +141,34 @@ def keyboard_shown():
     return "mInputShown=true" in shell("dumpsys input_method")
 
 
+def tap_node(node):
+    left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+    shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+
+
+def turn_on_german():
+    """Uses the switch on Tapling's settings screen, which is open below the keyboard."""
+    shell("input keyevent KEYCODE_BACK")
+    wait_for("the keyboard to close", lambda: not keyboard_shown())
+    time.sleep(1)
+    tap_node(wait_for("the German switch", lambda: next((n for n in on_screen() if n.get("text") == "Deutsch"), None)))
+    time.sleep(1)
+
+
 def open_keyboard():
     """Taps the text field, which moves when the screen changes."""
     if not keyboard_shown():
-        field = wait_for("the text field", text_field)
-        left, top, right, bottom = map(int, re.findall(r"\d+", field.get("bounds")))
-        shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
-        wait_for("the keyboard", keyboard_shown)
+        for attempt in range(3):
+            field = wait_for("the text field", text_field)
+            tap_node(field)
+            try:
+                wait_for("the keyboard", keyboard_shown, timeout=15)
+                break
+            except AssertionError:
+                # Android drops taps while the emulator is still busy starting up; the field then has no focus either
+                if attempt == 2 or text_field().get("focused") == "true":
+                    raise
+                print(f"the tap on the text field at {field.get('bounds')} was lost, trying again")
     time.sleep(3)
 
 
@@ -210,16 +245,39 @@ def main(apk, folder):
         keyboard.type("me")
         expect("I saw hello. O1\n@ me")
 
+        turn_on_german()
+        screenshot("5-languages")
+        open_keyboard()
+        shell("input keycombination CTRL_LEFT A")
+        keyboard = Keyboard()
+        keyboard.tap("backspace")
+        keyboard.type("hey ")
+        expect("Hey ")  # still English, and the space bar is where it should be
+        keyboard.switch_to("Deutsch")
+        keyboard.type("zu süß ")
+        expect("Hey zu süß ")
+        keyboard.type("deutschla")
+        screenshot("6-german")
+        keyboard.switch_to("English")
+        expect("Hey zu süß deutschla")  # switching never touches the word
+        keyboard.switch_to("Deutsch")
+        keyboard.pick_best_suggestion()
+        expect("Hey zu süß Deutschland ")
+        keyboard.switch_to("English")
+        keyboard.type("yes")
+        expect("Hey zu süß Deutschland yes")
+        keyboard.switch_to("Deutsch")
+
         shell("cmd uimode night yes")
         time.sleep(5)
         open_keyboard()
-        screenshot("5-dark")
+        screenshot("7-dark")
 
         shell("settings put system accelerometer_rotation 0")
         shell("settings put system user_rotation 1")
         time.sleep(4)
         open_keyboard()
-        screenshot("6-landscape")
+        screenshot("8-landscape")
         shell("settings put system user_rotation 0")
 
         assert not crashes(), "Tapling crashed or froze"
