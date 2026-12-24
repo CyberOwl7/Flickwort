@@ -2,11 +2,11 @@
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
     android:settingsActivity="io.github.cyberowl7.tapling.MainActivity"
     android:supportsSwitchingToNextInputMethod="true">
+    <!-- Has no language tag, because Tapling switches languages itself and Android would believe the tag. -->
     <subtype
         android:icon="@drawable/ic_launcher_monochrome"
         android:imeSubtypeExtraValue="AsciiCapable"
         android:imeSubtypeMode="keyboard"
         android:isAsciiCapable="true"
-        android:label="@string/subtype_english"
-        android:languageTag="en" />
+        android:label="@string/subtype_all_languages" />
 </input-method>

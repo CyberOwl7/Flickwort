@@ -6,6 +6,11 @@ const COST_PER_10_LEVELS: f32 = 0.6;
 /// What every letter costs that the user has not typed yet, so that short completions come first.
 pub(crate) const COST_PER_MISSING_LETTER: f32 = 0.25;
 
+/// The highest Zipf frequency a word can have. SCOWL size levels start at 10, so they are never mistaken for one.
+const HIGHEST_ZIPF: f32 = 8.0;
+/// What a word costs for each step it is below [`HIGHEST_ZIPF`]. The rarest words cost as much as in SCOWL.
+const COST_PER_ZIPF: f32 = 0.6;
+
 pub(crate) const ROOT: usize = 0;
 
 #[derive(Default)]
@@ -20,13 +25,18 @@ struct Node {
     best: f32,
 }
 
+fn cost(level: f32) -> f32 {
+    if level <= HIGHEST_ZIPF { (HIGHEST_ZIPF - level) * COST_PER_ZIPF } else { level / 10.0 * COST_PER_10_LEVELS }
+}
+
 pub struct Words {
     nodes: Vec<Node>,
     words: Vec<(String, f32)>,
 }
 
 impl Words {
-    /// Reads lines of a word, a tab, and its SCOWL size level. Lines that don't have this form are skipped.
+    /// Reads lines of a word, a tab, and how common it is: a SCOWL size level from 10 on, where higher levels hold rarer
+    /// words, or a Zipf frequency up to 8, where higher means more common. Lines that don't have this form are skipped.
     pub fn parse(text: &str) -> Self {
         let mut entries: Vec<(Vec<char>, String, f32)> = text
             .lines()
@@ -36,7 +46,7 @@ impl Words {
                 if word.is_empty() || !level.is_finite() {
                     return None;
                 }
-                Some((word.to_lowercase().chars().collect(), word.to_owned(), level / 10.0 * COST_PER_10_LEVELS))
+                Some((word.to_lowercase().chars().collect(), word.to_owned(), cost(level)))
             })
             .collect();
         entries.sort_by(|a, b| a.0.cmp(&b.0).then(a.2.total_cmp(&b.2)));
@@ -127,6 +137,13 @@ mod tests {
     fn keeps_the_more_common_spelling() {
         let words = Words::parse("Polish\t50\npolish\t35\n");
         assert_eq!(words.word(find(&words, "polish").unwrap()).unwrap().0, "polish");
+    }
+
+    #[test]
+    fn understands_zipf_frequencies() {
+        let words = Words::parse("die\t7.36\ndiät\t3.59\n");
+        let cost = |word| words.word(find(&words, word).unwrap()).unwrap().1;
+        assert!(cost("die") < cost("diät"));
     }
 
     #[test]

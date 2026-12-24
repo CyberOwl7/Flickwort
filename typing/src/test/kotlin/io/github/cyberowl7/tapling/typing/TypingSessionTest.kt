@@ -50,8 +50,10 @@ private class FakeField(var text: String = "", private val sharesText: Boolean =
 
 private class FakeEngine(private vararg val words: String) : SuggestionEngine {
     val calls = mutableListOf<Pair<String, String>>()
+    var lastTouches = emptyList<Touch>()
     override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
     override fun suggest(touches: List<Touch>, before: String, limit: Int): List<String> {
+        lastTouches = touches.toList()
         calls += touches.joinToString("") { it.typed.toString() } to before
         return words.take(limit)
     }
@@ -97,6 +99,7 @@ class TypingSessionTest {
         session.enter(" HEL")
         assertEquals("HELLO", session.suggestions.first())
         assertEquals("I'm", TypingSession.matchCase("I'm", "im"))
+        assertEquals("GROẞ", TypingSession.matchCase("groß", "GRO"))
     }
 
     @Test fun `picking a suggestion adds a space that punctuation takes back`() {
@@ -183,6 +186,38 @@ class TypingSessionTest {
     @Test fun `works before the engine is ready`() {
         TypingSession(field, null, suggests = true).enter("hi you")
         assertEquals("hi you", field.all)
+    }
+
+    @Test fun `switching languages keeps the word and looks for it on the new keys`() {
+        val german = FakeEngine("Haus")
+        val letters = KeyboardLayout(Page.LETTERS, 1100f, 400f, language = Language.GERMAN)
+        session.enter("so Hzß")
+        session.switchTo(german, letters)
+        assertEquals("so Hzß", field.all)
+        assertEquals("Hzß" to "so ", german.calls.single())
+        assertEquals(listOf("Haus"), session.suggestions)
+        for (touch in german.lastTouches) {
+            assertEquals(touch.typed.lowercaseChar(), letters.keyAt(touch.x, touch.y).letter)
+        }
+        session.enter("e")
+        assertEquals("so Hzße", field.all)
+    }
+
+    @Test fun `switching languages leaves taps alone that the new keys cannot explain`() {
+        session.type(Touch(7f, 8f, 0, 'ä'))
+        session.switchTo(engine, KeyboardLayout(Page.LETTERS, 1000f, 400f))
+        assertEquals(listOf(Touch(7f, 8f, 0, 'ä')), engine.lastTouches)
+        session.switchTo(null, null)
+        assertTrue(session.suggestions.isEmpty())
+        assertEquals("ä", field.all)
+    }
+
+    @Test fun `switching languages between words changes nothing`() {
+        session.enter("hel")
+        session.pick("hello")
+        session.switchTo(engine, null)
+        session.enter("!")
+        assertEquals("hello! ", field.all)
     }
 
     @Test fun `finishing keeps the word`() {

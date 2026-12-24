@@ -11,7 +11,6 @@ import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -50,9 +50,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import io.github.cyberowl7.tapling.typing.Language
 
 /** Setting up Tapling, and its few settings. */
 class MainActivity : ComponentActivity() {
@@ -88,6 +91,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         SetupCard()
                         TryIt()
+                        LanguageSwitches(preferences)
                         ThemeChoice(theme) {
                             theme = it
                             preferences.theme = it
@@ -214,19 +218,46 @@ private fun ThemeChoice(selected: Theme, onSelect: (Theme) -> Unit) {
 }
 
 @Composable
+private fun LanguageSwitches(preferences: Preferences) {
+    var languages by remember { mutableStateOf(preferences.languages) }
+    Column {
+        Text(stringResource(R.string.languages), style = MaterialTheme.typography.titleMedium)
+        for (language in Language.entries) {
+            val isOn = language in languages
+            // one has to stay
+            SwitchRow(language.ownName, isOn, enabled = !isOn || languages.size > 1) { turnOn ->
+                languages = Language.entries.filter { if (it == language) turnOn else it in languages }
+                preferences.languages = languages
+            }
+        }
+        Text(stringResource(R.string.languages_detail), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
 private fun VibrateSwitch(preferences: Preferences) {
     var vibrate by remember { mutableStateOf(preferences.vibrate) }
-    fun set(value: Boolean) {
-        vibrate = value
-        preferences.vibrate = value
+    SwitchRow(stringResource(R.string.vibrate), vibrate, style = MaterialTheme.typography.titleMedium) {
+        vibrate = it
+        preferences.vibrate = it
     }
+}
+
+@Composable
+private fun SwitchRow(
+    text: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
+    onChange: (Boolean) -> Unit,
+) {
     Row(
-        Modifier.fillMaxWidth().clickable { set(!vibrate) },
+        Modifier.fillMaxWidth().toggleable(checked, enabled, Role.Switch, onValueChange = onChange),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(R.string.vibrate), style = MaterialTheme.typography.titleMedium)
-        Switch(checked = vibrate, onCheckedChange = ::set)
+        Text(text, style = style)
+        Switch(checked, onCheckedChange = null, modifier = Modifier.padding(vertical = 8.dp), enabled = enabled)
     }
 }
 
@@ -243,7 +274,7 @@ private fun Tips() {
 @Composable
 private fun About() {
     val context = LocalContext.current
-    var showsLicense by rememberSaveable { mutableStateOf(false) }
+    var showsLicenses by rememberSaveable { mutableStateOf(false) }
     Column {
         Text(stringResource(R.string.about), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), Modifier.padding(top = 8.dp))
@@ -253,20 +284,24 @@ private fun About() {
                 // there may be no browser
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, source)) }
             }) { Text(stringResource(R.string.source_code)) }
-            TextButton(onClick = { showsLicense = true }) { Text(stringResource(R.string.word_list_license)) }
+            TextButton(onClick = { showsLicenses = true }) { Text(stringResource(R.string.word_list_licenses)) }
         }
     }
-    if (showsLicense) {
-        val license = remember { context.assets.open("licenses/scowl.txt").use { it.reader().readText() } }
+    if (showsLicenses) {
+        val licenses = remember {
+            listOf("scowl", "german").map { name ->
+                context.assets.open("licenses/$name.txt").use { it.reader().readText() }
+            }
+        }
         AlertDialog(
-            onDismissRequest = { showsLicense = false },
+            onDismissRequest = { showsLicenses = false },
             confirmButton = {
-                TextButton(onClick = { showsLicense = false }) { Text(stringResource(R.string.close)) }
+                TextButton(onClick = { showsLicenses = false }) { Text(stringResource(R.string.close)) }
             },
-            title = { Text(stringResource(R.string.word_list_license)) },
+            title = { Text(stringResource(R.string.word_list_licenses)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(license, style = MaterialTheme.typography.bodySmall)
+                    for (license in licenses) Text(license, Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.bodySmall)
                 }
             },
         )
