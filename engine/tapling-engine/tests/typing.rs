@@ -109,8 +109,8 @@ fn later_words_change_earlier_ones() {
         ("I want to go hone now", "I want to go home now"),
         ("This is the bets way", "This is the best way"),
         ("Let me now when you arrive", "Let me know when you arrive"),
-        ("We was there yesterday", "We were there yesterday"),
-        ("She go to school every day", "She goes to school every day"),
+        ("He have a new car", "He has a new car"),
+        ("I has a question", "I have a question"),
         ("It was an long day", "It was a long day"),
     ];
     for (typed, right) in slips {
@@ -126,6 +126,7 @@ fn leaves_right_sentences_alone() {
         "The dog and the cat",
         "I was there for a week",
         "Yea that is fine",
+        "Yes and she is friendly too",
         "I have to go now",
         "That is a bit too much",
         "We met at a bar near the sea",
