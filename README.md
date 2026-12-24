@@ -8,7 +8,7 @@ A clean Android keyboard that stays out of your way, written from scratch.
 - **One tap to switch languages.** With more than one turned on, a globe key next to the space bar changes the letters and the suggestions, even in the middle of a word.
 - **Looks the way you like.** 12 themes, one of them made from your wallpaper, and 6 key designs. Each has a light and a dark side, following the system or fixed.
 
-Tapling is a keyboard for English and German with suggestions and auto-correction. In German it doesn't look at the sentence yet. More gestures and glide typing come next.
+Tapling is a keyboard for English and German with suggestions and auto-correction. More gestures and glide typing come next.
 
 ## Install a preview
 
@@ -55,7 +55,7 @@ The data in `app/src/main/assets` comes from scripts in `tools`, which need Pyth
 - `words_en.txt` is made by `build_words.py` from [SCOWL](http://wordlist.aspell.net/) and [wordfreq](https://github.com/rspeer/wordfreq).
 - `context_en.bin` says which words follow each other. It is made by `build_context.py` from the English language model of [PocketSphinx](https://github.com/cmusphinx/pocketsphinx).
 
-The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). To add a language, give it a word list and an entry in `Language.kt`. A `context_<code>.bin` is optional.
+The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). `context_de.bin` is made by `tools/build_context_de.py`, which counts words in the German sentences of [Tatoeba](https://tatoeba.org). They also show which words are written with a capital, and where. To add a language, give it a word list and an entry in `Language.kt`. A `context_<code>.bin` is optional.
 
 ## License
 
