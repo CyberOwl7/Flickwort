@@ -141,6 +141,14 @@ class TypingSessionTest {
         assertEquals("ok :)", field.all)
     }
 
+    @Test fun `two spaces stay two spaces if the user turned periods off`() {
+        val session = TypingSession(field, engine, suggests = true, makesPeriods = { false })
+        session.enter("hi")
+        session.space(10_000)
+        session.space(10_200)
+        assertEquals("hi  ", field.all)
+    }
+
     @Test fun `two quick spaces make a period`() {
         session.enter("ok")
         session.space(10_000)

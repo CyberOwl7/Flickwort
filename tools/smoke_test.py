@@ -6,6 +6,7 @@ usage: smoke_test.py <apk> <screenshot folder>
 """
 import base64
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -146,22 +147,33 @@ def tap_node(node):
     shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
 
 
-def turn_on_german():
-    """Uses the switch on Tapling's settings screen, which is open below the keyboard."""
+def find(text):
+    return wait_for(f"{text!r} on the screen", lambda: next((n for n in on_screen() if n.get("text") == text), None))
+
+
+def tap_text(text):
+    tap_node(find(text))
+    time.sleep(1)
+
+
+def go_back():
     shell("input keyevent KEYCODE_BACK")
-    wait_for("the keyboard to close", lambda: not keyboard_shown())
-    time.sleep(1)
-    tap_node(wait_for("the German switch", lambda: next((n for n in on_screen() if n.get("text") == "Deutsch"), None)))
     time.sleep(1)
 
 
-def show_learned_words():
-    """Opens the list on Tapling's settings screen, which must have the word that the test put back."""
-    def find(text):
-        return lambda: next((n for n in on_screen() if n.get("text") == text), None)
+def color_at(x, y):
+    """The color of a pixel on the screen, as six hexadecimal digits."""
+    image = adb("exec-out", "screencap", binary=True)
+    width, height = struct.unpack("<II", image[:8])
+    start = len(image) - width * height * 4 + (y * width + x) * 4  # the header's length depends on the Android version
+    return image[start:start + 3].hex()
 
-    tap_node(wait_for("the learned words button", find("Learned words")))
-    wait_for("the learned word", find("teh"))
+
+def expect_enter_color(keyboard, expected):
+    x, y = keyboard.position("enter")
+    actual = color_at(x - int(0.05 * (keyboard.right - keyboard.left)), y)  # next to the icon
+    print(f"enter key: {actual}")
+    assert actual == expected, f"expected an enter key in {expected}, got {actual}"
 
 
 def open_keyboard():
@@ -276,13 +288,26 @@ def main(apk, folder):
         expect("I see teh teh see you there went to the ")  # and the next word can settle the one before
         print(shell(f"dumpsys meminfo {PACKAGE} | grep -E 'TOTAL (PSS|RSS)|Native Heap|Java Heap'"))
 
-        turn_on_german()
-        screenshot("6-languages")
-        show_learned_words()
-        screenshot("7-learned-words")
-        shell("input keyevent KEYCODE_BACK")
-        time.sleep(1)
+        expect_enter_color(keyboard, "1f6b4a")
+        go_back()
+        wait_for("the keyboard to close", lambda: not keyboard_shown())
+        screenshot("6-settings")
+        tap_text("Languages")
+        tap_text("Deutsch")
+        screenshot("7-languages")
+        go_back()
+        tap_text("Typing")
+        tap_text("Learned words")
+        find("teh")  # the word that the test put back
+        screenshot("8-learned-words")
+        go_back()
+        go_back()
+        tap_text("Appearance")
+        tap_text("Sea")
+        screenshot("9-appearance")
+        go_back()
         open_keyboard()
+        expect_enter_color(keyboard, "006879")  # the keyboard has the chosen theme
         shell("input keycombination CTRL_LEFT A")
         keyboard = Keyboard()
         keyboard.tap("backspace")
@@ -292,7 +317,7 @@ def main(apk, folder):
         keyboard.type("zu süß ")
         expect("Hey zu süß ")
         keyboard.type("deutschla")
-        screenshot("8-german")
+        screenshot("10-german")
         keyboard.switch_to("English")
         expect("Hey zu süß deutschla")  # switching never touches the word
         keyboard.switch_to("Deutsch")
@@ -306,13 +331,14 @@ def main(apk, folder):
         shell("cmd uimode night yes")
         time.sleep(5)
         open_keyboard()
-        screenshot("9-dark")
+        screenshot("11-dark")
+        expect_enter_color(Keyboard(), "5cd0e4")  # and its dark side
 
         shell("settings put system accelerometer_rotation 0")
         shell("settings put system user_rotation 1")
         time.sleep(4)
         open_keyboard()
-        screenshot("10-landscape")
+        screenshot("12-landscape")
         shell("settings put system user_rotation 0")
 
         assert not crashes(), "Tapling crashed or froze"

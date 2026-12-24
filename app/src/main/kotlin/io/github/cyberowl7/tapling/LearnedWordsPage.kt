@@ -6,12 +6,9 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,24 +31,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 
-/** Turns corrections on and off, and shows what Tapling has learned. */
+/** The words in [memory], kept up to date. */
 @Composable
-fun CorrectionSettings(preferences: Preferences, memory: WordMemory) {
-    var corrects by remember { mutableStateOf(preferences.corrects) }
-    var showsWords by rememberSaveable { mutableStateOf(false) }
-    Column {
-        SwitchRow(stringResource(R.string.correct), corrects, style = MaterialTheme.typography.titleMedium) {
-            corrects = it
-            preferences.corrects = it
-        }
-        Text(stringResource(R.string.correct_detail), style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = { showsWords = true }) { Text(stringResource(R.string.learned_words)) }
-    }
-    if (showsWords) LearnedWordsDialog(memory) { showsWords = false }
-}
-
-@Composable
-private fun LearnedWordsDialog(memory: WordMemory, onClose: () -> Unit) {
+fun learnedWords(memory: WordMemory): List<String> {
     var words by remember {
         memory.load()
         mutableStateOf(memory.words)
@@ -60,6 +43,13 @@ private fun LearnedWordsDialog(memory: WordMemory, onClose: () -> Unit) {
         memory.listen(update)
         onDispose { memory.stopListening(update) }
     }
+    return words
+}
+
+/** Shows what Tapling has learned, to save it or to forget it. */
+@Composable
+fun LearnedWordsPage(memory: WordMemory, onBack: () -> Unit) = SettingsPage(stringResource(R.string.learned_words), onBack) {
+    val words = learnedWords(memory)
     var asksToForgetAll by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val saver = rememberLauncherForActivityResult(CreateDocument("text/plain")) { file: Uri? ->
@@ -70,6 +60,28 @@ private fun LearnedWordsDialog(memory: WordMemory, onClose: () -> Unit) {
             stream.use { it.write(text.encodeToByteArray()) }
         } catch (_: IOException) {
             Toast.makeText(context, R.string.learned_words_not_saved, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    Note(stringResource(if (words.isEmpty()) R.string.learned_words_none else R.string.learned_words_detail))
+    if (words.isNotEmpty()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { runCatching { saver.launch("tapling-words.txt") } }) {
+                Text(stringResource(R.string.learned_words_save))
+            }
+            TextButton(onClick = { asksToForgetAll = true }) {
+                Text(stringResource(R.string.learned_words_forget_all))
+            }
+        }
+        Group {
+            for (word in words) key(word) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(word, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    IconButton(onClick = { memory.forget(word) }) {
+                        Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.learned_words_forget, word))
+                    }
+                }
+            }
         }
     }
 
@@ -87,38 +99,5 @@ private fun LearnedWordsDialog(memory: WordMemory, onClose: () -> Unit) {
             },
             text = { Text(stringResource(R.string.learned_words_forget_all_question)) },
         )
-        return
     }
-    AlertDialog(
-        onDismissRequest = onClose,
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } },
-        title = { Text(stringResource(R.string.learned_words)) },
-        text = {
-            if (words.isEmpty()) Text(stringResource(R.string.learned_words_none))
-            else Column {
-                LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                    items(words, key = { it }) { word ->
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(word, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            IconButton(onClick = { memory.forget(word) }) {
-                                Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.learned_words_forget, word))
-                            }
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { runCatching { saver.launch("tapling-words.txt") } }) {
-                        Text(stringResource(R.string.learned_words_save))
-                    }
-                    TextButton(onClick = { asksToForgetAll = true }) {
-                        Text(stringResource(R.string.learned_words_forget_all))
-                    }
-                }
-            }
-        },
-    )
 }
