@@ -51,3 +51,11 @@ where > were
 quiet > quite
 whose > who's
 of > off
+now > know
+have > has
+has > have
+go > goes
+was > were
+were > was
+do > does
+is > are
