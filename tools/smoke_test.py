@@ -169,6 +169,12 @@ def color_at(x, y):
     return image[start:start + 3].hex()
 
 
+def select_all():
+    """Selects the text, and gives the app time to tell the keyboard. Until then backspace shortens the last word."""
+    shell("input keycombination CTRL_LEFT A")
+    time.sleep(1)
+
+
 def expect_enter_color(keyboard, expected):
     x, y = keyboard.position("enter")
     actual = color_at(x - int(0.05 * (keyboard.right - keyboard.left)), y)  # next to the icon
@@ -268,7 +274,7 @@ def main(apk, folder):
         keyboard.type("me")
         expect("I saw hello. O1\n@ me")
 
-        shell("input keycombination CTRL_LEFT A")
+        select_all()
         keyboard.tap("backspace")
         keyboard.type("i see teh")
         screenshot("5-correction")
@@ -308,7 +314,7 @@ def main(apk, folder):
         go_back()
         open_keyboard()
         expect_enter_color(keyboard, "006879")  # the keyboard has the chosen theme
-        shell("input keycombination CTRL_LEFT A")
+        select_all()
         keyboard = Keyboard()
         keyboard.tap("backspace")
         keyboard.type("hey ")
