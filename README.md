@@ -3,7 +3,7 @@
 A clean Android keyboard that stays out of your way, written from scratch.
 
 - **Four rows of keys and three suggestions.** No toolbar.
-- **Fixes typos, not you.** Tapling weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins, and backspace right after brings yours back for good.
+- **Fixes typos, not you.** Tapling weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins. The next words can also show that an earlier one was a slip, as in "a god job". Backspace right after brings yours back.
 - **Tap or glide.** Draw a line through the letters of a word without lifting your finger. The sentence helps to pick the right word, and spaces come by themselves.
 - **Gestures instead of extra buttons.** Slide along the space bar to move the cursor, slide left from backspace to delete whole words, flick down on a letter for the symbol in its corner, and tap an earlier word to see what else it could be. Each can be turned off.
 - **Everything runs on your phone.** Tapling has no internet permission, so what you type cannot leave the device.
@@ -57,9 +57,9 @@ tools/smoke_test.py <apk> <folder>  # types on a running emulator and saves scre
 The data in `app/src/main/assets` comes from scripts in `tools`, which need Python and the packages named in them:
 
 - `words_en.txt` is made by `build_words.py` from [SCOWL](http://wordlist.aspell.net/) and [wordfreq](https://github.com/rspeer/wordfreq).
-- `context_en.bin` says which words follow each other. It is made by `build_context.py` from the English language model of [PocketSphinx](https://github.com/cmusphinx/pocketsphinx).
+- `context_en.bin` says which words follow each other. It is made by `build_context.py`, which counts words in sentences from [Tatoeba](https://tatoeba.org) and in the transcripts of openly licensed videos in the [Common Pile](https://huggingface.co/datasets/common-pile/youtube_filtered).
 
-The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). `context_de.bin` is made by `tools/build_context_de.py`, which counts words in the German sentences of [Tatoeba](https://tatoeba.org). They also show which words are written with a capital, and where. To add a language, give it a word list and an entry in `Language.kt`. A `context_<code>.bin` is optional.
+The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). `context_de.bin` is made by `tools/build_context.py` as well, from the German sentences of Tatoeba and the speech in [German Commons](https://huggingface.co/datasets/coral-nlp/german-commons). They also show which words are written with a capital, and where. To add a language, give it a word list and an entry in `Language.kt`. A `context_<code>.bin` is optional.
 
 ## License
 

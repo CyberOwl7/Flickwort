@@ -2,6 +2,7 @@
 package io.github.cyberowl7.tapling
 
 import io.github.cyberowl7.tapling.typing.Capitals
+import io.github.cyberowl7.tapling.typing.FinishedWord
 import io.github.cyberowl7.tapling.typing.Key
 import io.github.cyberowl7.tapling.typing.PathPoint
 import io.github.cyberowl7.tapling.typing.SuggestionEngine
@@ -42,9 +43,21 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
         return Suggestions(found.drop(1).filterNotNull(), correction = found[0])
     }
 
-    override fun reconsider(touches: List<Touch>, before: String, after: String): String? {
+    override fun revise(words: List<FinishedWord>, before: String): List<String?> {
         check(handle != 0L)
-        return reconsider(handle, typed(touches), xs(touches), ys(touches), times(touches), before, after)
+        val touches = words.flatMap { it.touches }
+        val points = words.flatMap { word -> word.touches.map { PathPoint(it.x, it.y, it.timeMs) } + word.path }
+        return revise(
+            handle,
+            Array(words.size) { words[it].shown },
+            typed(touches),
+            IntArray(words.size) { words[it].touches.size },
+            IntArray(words.size) { words[it].path.size },
+            FloatArray(points.size) { points[it].x },
+            FloatArray(points.size) { points[it].y },
+            LongArray(points.size) { points[it].timeMs },
+            before,
+        ).toList()
     }
 
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> {
@@ -93,10 +106,18 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
             handle: Long, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String, limit: Int,
         ): Array<String?>
 
+        /**
+         * Returns for each word what it should be, or null if it can stay.
+         *
+         * @param typed the characters of all taps
+         * @param tapCounts how many of the points are taps of each word, which come first
+         * @param pathCounts how many of the points are the path of each word
+         */
         @JvmStatic
-        external fun reconsider(
-            handle: Long, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String, after: String,
-        ): String?
+        external fun revise(
+            handle: Long, shown: Array<String>, typed: String, tapCounts: IntArray, pathCounts: IntArray,
+            xs: FloatArray, ys: FloatArray, times: LongArray, before: String,
+        ): Array<String?>
 
         @JvmStatic
         external fun glide(

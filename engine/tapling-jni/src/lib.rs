@@ -8,9 +8,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use jni::JNIEnv;
 use jni::errors::Result;
-use jni::objects::{JByteArray, JClass, JFloatArray, JLongArray, JObject, JObjectArray, JString};
-use jni::sys::{jboolean, jfloat, jint, jlong, jobjectArray, jstring};
-use tapling_engine::{Capitals, Context, Engine, Keyboard, Point, Touch, Words};
+use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JObjectArray, JString};
+use jni::sys::{jboolean, jfloat, jint, jlong, jobjectArray};
+use tapling_engine::{Capitals, Context, Engine, Finished, Input, Keyboard, Point, Touch, Words};
 
 /// Runs `body` without ever letting a panic reach Java. A failed call throws an exception instead.
 fn guard<T>(env: &mut JNIEnv, fallback: T, body: impl FnOnce(&mut JNIEnv) -> Result<T>) -> T {
@@ -127,31 +127,61 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_sugg
     })
 }
 
-/// Returns what the word should be now that `after` follows it, or null if it is fine.
+/// Returns for each finished word what it should be, or null if it can stay as it is.
+///
+/// Each word has a part of the points: first as many as `tap_counts` says, then as many as `path_counts` says.
 ///
 /// # Safety
 /// `handle` must come from `create`, and no other thread may be changing it.
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_reconsider<'a>(
+pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_revise<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
     handle: jlong,
+    shown: JObjectArray<'a>,
     typed: JString<'a>,
+    tap_counts: JIntArray<'a>,
+    path_counts: JIntArray<'a>,
     xs: JFloatArray<'a>,
     ys: JFloatArray<'a>,
     times: JLongArray<'a>,
     before: JString<'a>,
-    after: JString<'a>,
-) -> jstring {
+) -> jobjectArray {
     let engine = unsafe { &*(handle as *const Engine) };
     guard(&mut env, std::ptr::null_mut(), |env| {
-        let touches = touches(env, &typed, &xs, &ys, &times)?;
-        let before: String = env.get_string(&before)?.into();
-        let after: String = env.get_string(&after)?.into();
-        match engine.reconsider(&touches, &before, &after) {
-            Some(word) => Ok(env.new_string(word)?.into_raw()),
-            None => Ok(std::ptr::null_mut()),
+        let typed: String = env.get_string(&typed)?.into();
+        let (tap_counts, path_counts) = (counts(env, &tap_counts)?, counts(env, &path_counts)?);
+        let mut typed = typed.chars();
+        let mut points = points(env, &xs, &ys, &times)?.into_iter();
+        let mut inputs = Vec::new();
+        for (index, (taps, path)) in tap_counts.into_iter().zip(path_counts).enumerate() {
+            let word = JString::from(env.get_object_array_element(&shown, index as i32)?);
+            let word: String = env.get_string(&word)?.into();
+            let touch = |(Point { x, y, time_ms }, typed)| Touch { x, y, time_ms, typed };
+            let touches: Vec<Touch> = points.by_ref().take(taps).zip(typed.by_ref()).map(touch).collect();
+            inputs.push((word, touches, points.by_ref().take(path).collect::<Vec<Point>>()));
         }
+        let words: Vec<Finished> = inputs
+            .iter()
+            .map(|(shown, touches, path)| {
+                let input = match (touches.is_empty(), path.is_empty()) {
+                    (false, _) => Input::Taps(touches),
+                    (true, false) => Input::Glide(path),
+                    (true, true) => Input::Decided,
+                };
+                Finished { input, shown }
+            })
+            .collect();
+        let before: String = env.get_string(&before)?.into();
+        let changes = engine.revise(&words, &before);
+        let result: JObjectArray = env.new_object_array(changes.len() as i32, "java/lang/String", JObject::null())?;
+        for (index, change) in changes.iter().enumerate() {
+            if let Some(change) = change {
+                let change = env.new_string(change)?;
+                env.set_object_array_element(&result, index as i32, change)?;
+            }
+        }
+        Ok(result.into_raw())
     })
 }
 
@@ -173,9 +203,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_glid
 ) -> jobjectArray {
     let engine = unsafe { &*(handle as *const Engine) };
     guard(&mut env, std::ptr::null_mut(), |env| {
-        let (xs, ys, times) = (floats(env, &xs)?, floats(env, &ys)?, longs(env, &times)?);
-        let path: Vec<Point> =
-            xs.into_iter().zip(ys).zip(times).map(|((x, y), time_ms)| Point { x, y, time_ms }).collect();
+        let path = points(env, &xs, &ys, &times)?;
         let capitals = match capitals {
             0 => Capitals::None,
             1 => Capitals::First,
@@ -220,6 +248,17 @@ fn touches(
     let (xs, ys) = (floats(env, xs)?, floats(env, ys)?);
     let taps = typed.chars().zip(xs).zip(ys).zip(longs(env, times)?);
     Ok(taps.map(|(((typed, x), y), time_ms)| Touch { x, y, time_ms, typed }).collect())
+}
+
+fn points(env: &JNIEnv, xs: &JFloatArray, ys: &JFloatArray, times: &JLongArray) -> Result<Vec<Point>> {
+    let points = floats(env, xs)?.into_iter().zip(floats(env, ys)?).zip(longs(env, times)?);
+    Ok(points.map(|((x, y), time_ms)| Point { x, y, time_ms }).collect())
+}
+
+fn counts(env: &JNIEnv, array: &JIntArray) -> Result<Vec<usize>> {
+    let mut values = vec![0; env.get_array_length(array)? as usize];
+    env.get_int_array_region(array, 0, &mut values)?;
+    Ok(values.into_iter().map(|value| value.max(0) as usize).collect())
 }
 
 fn floats(env: &JNIEnv, array: &JFloatArray) -> Result<Vec<f32>> {
