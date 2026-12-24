@@ -9,6 +9,7 @@
     <string name="setup_choose">Switch to Tapling</string>
     <string name="setup_choose_detail">You can switch back any time by holding the space bar.</string>
     <string name="setup_done">Tapling is your keyboard</string>
+    <string name="setup_step_done">Done</string>
     <string name="try_label">Try it here</string>
 
     <!-- settings -->
@@ -24,25 +25,90 @@
     <string name="learned_words_forget_all_question">Forget all learned words? This cannot be undone.</string>
     <string name="learned_words_not_saved">The file could not be saved</string>
     <string name="cancel">Cancel</string>
+    <string name="back">Back</string>
+    <string name="two_things">%1$s · %2$s</string>
+
+    <!-- appearance -->
+    <string name="appearance">Appearance</string>
+    <string name="brightness_system">System</string>
+    <string name="brightness_light">Light</string>
+    <string name="brightness_dark">Dark</string>
     <string name="theme">Theme</string>
-    <string name="theme_system">System</string>
-    <string name="theme_light">Light</string>
-    <string name="theme_dark">Dark</string>
+    <string name="theme_sapling">Sapling</string>
+    <string name="theme_phone">Wallpaper</string>
+    <string name="theme_ink">Ink</string>
+    <string name="theme_slate">Slate</string>
+    <string name="theme_sea">Sea</string>
+    <string name="theme_plum">Plum</string>
+    <string name="theme_rose">Rose</string>
+    <string name="theme_clay">Clay</string>
+    <string name="theme_honey">Honey</string>
+    <string name="theme_retro">Retro</string>
+    <string name="theme_dawn">Dawn</string>
+    <string name="theme_lagoon">Lagoon</string>
+    <string name="shape">Key design</string>
+    <string name="shape_soft">Soft</string>
+    <string name="shape_round">Round</string>
+    <string name="shape_square">Square</string>
+    <string name="shape_raised">Raised</string>
+    <string name="shape_outlined">Outlined</string>
+    <string name="shape_flat">Flat</string>
+    <string name="keys">Keys</string>
+    <string name="row_height">Height</string>
+    <string name="percent">%d%%</string>
+    <string name="shows_held">Show numbers on letters</string>
+    <string name="shows_held_detail">Holding a key in the top row types its number either way.</string>
+    <string name="shows_popups">Enlarge the pressed letter</string>
+    <string name="shows_popups_detail">Never in passwords.</string>
+    <string name="reset_look">Back to the original look</string>
+
+    <!-- typing -->
+    <string name="typing">Typing</string>
+    <string name="typing_corrects">Corrects and suggests words</string>
+    <string name="typing_suggests">Suggests words</string>
+    <string name="capitalize">Capital at the start of a sentence</string>
+    <string name="capitalize_detail">In text fields that ask for it.</string>
+    <string name="double_space">Double space for a period</string>
+    <string name="double_space_detail">Tap space twice after a word to end the sentence.</string>
+    <string name="learned_words_zero">None yet</string>
+    <plurals name="learned_words_count">
+        <item quantity="one">%d word</item>
+        <item quantity="other">%d words</item>
+    </plurals>
+    <string name="learned_words_detail">Tapling never corrects these words. They never leave this phone unless you save them to a file.</string>
+
+    <!-- touch -->
+    <string name="touch">Sound and touch</string>
+    <string name="touch_both">Vibrates and clicks</string>
+    <string name="touch_vibrates">Vibrates</string>
+    <string name="touch_clicks">Clicks</string>
+    <string name="touch_silent">Silent</string>
     <string name="vibrate">Vibrate on key press</string>
+    <string name="vibrate_detail">Also needs touch feedback turned on in Android\'s settings.</string>
+    <string name="clicks">Click on key press</string>
+    <string name="clicks_detail">Stays quiet while your phone is muted.</string>
+    <string name="hold_time">Hold time</string>
+    <string name="hold_time_short">Short</string>
+    <string name="hold_time_normal">Normal</string>
+    <string name="hold_time_long">Long</string>
+    <string name="hold_time_detail">How long to hold a key for its number and other extras.</string>
+
+    <!-- tips and about -->
     <string name="tips">Tips</string>
     <string name="tip_numbers">Hold a key in the top row for its number.</string>
-    <string name="tip_comma">Hold the comma key to open this screen.</string>
+    <string name="tip_comma">Hold the comma key to open Tapling.</string>
     <string name="tip_space">Hold the space bar to switch keyboards.</string>
     <string name="tip_shift">Tap shift twice for capitals only.</string>
     <string name="tip_undo">Press backspace right after a correction to undo it.</string>
     <string name="about">About</string>
     <string name="about_version">Version %s, free software under the GNU GPL 3.0</string>
+    <string name="about_privacy">Tapling has no internet access, so what you type stays on this phone.</string>
     <string name="source_code">Source code</string>
     <string name="word_list_licenses">Word data licenses</string>
-    <string name="close">Close</string>
 
     <!-- read aloud by screen readers -->
     <string name="keyboard">Tapling keyboard</string>
+    <string name="keyboard_preview">Preview of the keyboard</string>
 
     <string name="subtype_all_languages">All languages</string>
 </resources>
