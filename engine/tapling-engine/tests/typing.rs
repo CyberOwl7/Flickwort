@@ -5,10 +5,14 @@ mod keyboard;
 
 use std::sync::LazyLock;
 
-use keyboard::{WIDTH, center, english, taps};
+use keyboard::{ENGLISH, WIDTH};
 use tapling_engine::{Engine, Touch};
 
-static ENGINE: LazyLock<Engine> = LazyLock::new(english);
+fn taps(text: &str) -> Vec<Touch> {
+    ENGLISH.taps(text)
+}
+
+static ENGINE: LazyLock<Engine> = LazyLock::new(|| ENGLISH.engine());
 
 fn suggest(text: &str) -> Vec<String> {
     ENGINE.suggest(&taps(text), "", 3).words
@@ -72,7 +76,7 @@ fn leaves_names_codes_and_unusual_capitals_alone() {
 fn the_sentence_decides_between_words() {
     // the same taps, right between two keys
     let mut touches = taps("fot");
-    touches[2].x = (center('t').0 + center('r').0) / 2.0 + 0.02 * WIDTH;
+    touches[2].x = (ENGLISH.center('t').0 + ENGLISH.center('r').0) / 2.0 + 0.02 * WIDTH;
     assert_eq!(ENGINE.suggest(&touches, "This is ", 3).words[0], "for");
     assert_eq!(ENGINE.suggest(&taps("got"), "I ", 3).correction, None);
 }
@@ -115,7 +119,7 @@ fn does_not_offer_what_is_already_typed() {
 fn a_tap_near_the_edge_makes_the_neighbor_likelier() {
     // Both taps typed an "r", but the second one landed right beside the "t".
     let mut touches = taps("wair");
-    touches[3].x = center('r').0 + 0.45 * WIDTH;
+    touches[3].x = ENGLISH.center('r').0 + 0.45 * WIDTH;
     assert_eq!(ENGINE.suggest(&touches, "Please ", 3).correction.as_deref(), Some("wait"));
 }
 
@@ -129,7 +133,7 @@ fn follows_the_capitals_that_were_typed() {
 
 #[test]
 fn never_changes_a_learned_word() {
-    let mut engine = english();
+    let mut engine = ENGLISH.engine();
     let corrects = |engine: &Engine, word: &str| engine.suggest(&taps(word), "I saw ", 3).correction;
     assert_eq!(corrects(&engine, "teh").as_deref(), Some("the"));
     assert!(!engine.knows("teh"));

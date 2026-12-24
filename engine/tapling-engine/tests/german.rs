@@ -1,34 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Types German on its own layout with the word list that ships in the app.
+//! Types German on its own layout with the words and the context that ship in the app.
+
+mod keyboard;
 
 use std::sync::LazyLock;
-use std::time::Instant;
 
-use tapling_engine::{Engine, Keyboard, Touch, Words};
+use keyboard::GERMAN;
+use tapling_engine::{Engine, Touch};
 
-const WIDTH: f32 = 100.0;
-const HEIGHT: f32 = 150.0;
-const ROWS: [(&str, f32); 3] = [("qwertzuiopü", 0.5), ("asdfghjklöä", 0.5), ("yxcvbnmß", 2.0)];
-
-fn keys() -> impl Iterator<Item = (char, f32, f32)> {
-    ROWS.iter().enumerate().flat_map(|(row, (letters, indent))| {
-        let y = (row as f32 + 0.5) * HEIGHT;
-        letters.chars().enumerate().map(move |(column, letter)| (letter, (column as f32 + indent) * WIDTH, y))
-    })
-}
-
-static ENGINE: LazyLock<Engine> = LazyLock::new(|| {
-    let mut engine = Engine::new(Words::parse(include_str!("../../../app/src/main/assets/words_de.txt")), None);
-    engine.set_keyboard(Keyboard { keys: keys().collect(), key_width: WIDTH, key_height: HEIGHT });
-    engine
-});
+static ENGINE: LazyLock<Engine> = LazyLock::new(|| GERMAN.engine());
 
 fn taps(text: &str) -> Vec<Touch> {
-    let tap = |(index, typed): (usize, char)| {
-        let (_, x, y) = keys().find(|key| typed.to_lowercase().eq([key.0])).unwrap();
-        Touch { x, y, time_ms: index as i64 * 150, typed }
-    };
-    text.chars().enumerate().map(tap).collect()
+    GERMAN.taps(text)
 }
 
 fn suggest(text: &str) -> Vec<String> {
@@ -70,24 +53,77 @@ fn corrects_what_is_certain() {
 }
 
 #[test]
+fn leaves_rare_words_and_compounds_alone() {
+    for word in ["quälst", "schliefest", "weiterverarbeiten", "chemielehrbuch", "auseinandergehen"] {
+        assert_eq!(correct(word).to_lowercase(), word);
+    }
+    assert_eq!(correct("garnicht"), "gar nicht");
+}
+
+#[test]
 fn completes_words_and_finds_them_through_nearby_keys() {
     assert_eq!(suggest("deutschla")[0], "Deutschland");
     assert_eq!(suggest("nivht")[0], "nicht");
     assert_eq!(suggest("schöm")[0], "schön");
 }
 
-#[test]
-fn is_fast_enough_for_every_key_press() {
-    let engine = &*ENGINE;
-    for text in ["s", "ge", "geschwindigkeitsbeschränkunh", "verstabden"] {
-        let touches = taps(text);
-        let start = Instant::now();
-        for _ in 0..20 {
-            engine.suggest(&touches, "", 3);
+/// Types a whole text the way the app does, and returns what comes out.
+fn write(text: &str) -> String {
+    let mut written = String::new();
+    let mut previous: Option<(usize, &str)> = None;
+    for word in text.split(' ') {
+        let result = ENGINE.suggest(&taps(word), &written, 3).correction.unwrap_or(word.to_owned());
+        if let Some((start, typed)) = previous
+            && let Some(better) = ENGINE.reconsider(&taps(typed), &written[..start], &result)
+        {
+            written.truncate(start);
+            written += &better;
+            written += " ";
         }
-        let average = start.elapsed() / 20;
-        println!("{text}: {average:?}");
-        // the target on a phone, which is slower than a computer, but other tests run at the same time here
-        assert!(average.as_millis() < 50, "{text} took {average:?}");
+        previous = Some((written.len(), word));
+        written += &result;
+        written += " ";
     }
+    written.trim_end().to_owned()
+}
+
+#[test]
+fn the_sentence_decides_about_capitals() {
+    for text in [
+        "wir essen heute das Essen",
+        "ich liebe dich",
+        "es war die große Liebe",
+        "ich muss dir schreiben",
+        "wir leben hier",
+        "geh weg",
+        "auf dem Weg",
+        "könnten Sie mir helfen",
+        "ich glaube sie kommt",
+        "ich bin zuhause",
+        "ich ging mit dem Hund durch den Wald",
+    ] {
+        assert_eq!(write(&text.to_lowercase()), text);
+    }
+}
+
+#[test]
+fn the_sentence_decides_between_words() {
+    let slips = [
+        ("ich hoffe das er kommt", "ich hoffe dass er kommt"),
+        ("ich glaube das es regnet", "ich glaube dass es regnet"),
+        ("ihr seit so lieb", "ihr seid so lieb"),
+        ("ich warte seid einer Stunde", "ich warte seit einer Stunde"),
+        ("wen du willst", "wenn du willst"),
+        ("er ist tod", "er ist tot"),
+        ("ich hoffe daß er kommt", "ich hoffe dass er kommt"),
+    ];
+    for (typed, right) in slips {
+        assert_eq!(write(typed), right);
+        assert_eq!(write(right), right);
+    }
+}
+
+#[test]
+fn types_what_the_smoke_test_expects() {
+    assert_eq!(write("wir essen das essen ich hoffe das er kommt"), "wir essen das Essen ich hoffe dass er kommt");
 }

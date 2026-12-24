@@ -111,9 +111,14 @@ class Keyboard:
 
 
 def on_screen():
-    shell("uiautomator dump /sdcard/ui.xml")
-    root = ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml", binary=True))
-    return list(root.iter("node"))
+    for _ in range(5):
+        # it writes nothing while the screen keeps changing, and an older file must not be taken for the answer
+        answer = shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml 2>&1; true")
+        content = adb("exec-out", "cat", "/sdcard/ui.xml", binary=True)
+        if content.startswith(b"<?xml"):
+            return list(ET.fromstring(content).iter("node"))
+        time.sleep(2)
+    raise AssertionError(f"the screen can't be read: {answer.strip()}")
 
 
 def dismiss_slow_launcher():
@@ -333,18 +338,26 @@ def main(apk, folder):
         keyboard.type("yes")
         expect("Hey zu süß Deutschland yes")
         keyboard.switch_to("Deutsch")
+        select_all()
+        keyboard.tap("backspace")
+        keyboard.type("wir essen das essen ")
+        expect("Wir essen das Essen ")  # the sentence decides which one is a noun
+        keyboard.type("ich hoffe das er kommt ")
+        screenshot("11-german-sentence")
+        expect("Wir essen das Essen ich hoffe dass er kommt ")
+        print(shell(f"dumpsys meminfo {PACKAGE} | grep -E 'TOTAL (PSS|RSS)|Native Heap|Java Heap'"))
 
         shell("cmd uimode night yes")
         time.sleep(5)
         open_keyboard()
-        screenshot("11-dark")
+        screenshot("12-dark")
         expect_enter_color(Keyboard(), "5cd0e4")  # and its dark side
 
         shell("settings put system accelerometer_rotation 0")
         shell("settings put system user_rotation 1")
         time.sleep(4)
         open_keyboard()
-        screenshot("12-landscape")
+        screenshot("13-landscape")
         shell("settings put system user_rotation 0")
 
         assert not crashes(), "Tapling crashed or froze"
