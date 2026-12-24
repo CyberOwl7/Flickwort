@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.text.TextPaint
@@ -46,8 +47,11 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private var bottomInset = 0
     private var layout: KeyboardLayout? = null
 
-    var palette = Palette.LIGHT
-        set(value) = change(field, value) { field = it }
+    var palette = KeyboardTheme.SAPLING.light
+        private set
+    private var look = Look()
+    private var painter = KeyPainter(palette, look.shape)
+
     var suggestions: List<String> = emptyList()
         set(value) = change(field, value) { field = it }
 
@@ -59,9 +63,11 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     var enterIcon = R.drawable.ic_enter
         set(value) = change(field, value) { field = it }
     var vibrates = true
+    var clicks = false
+    var holdTime = HoldTime.NORMAL
 
-    /** Whether to show a large copy of the pressed letter. Off for passwords, where others may be watching. */
-    var showsPopups = true
+    /** Whether what is typed must stay secret, so that no large copy of the pressed letter may be shown. */
+    var hidesPresses = false
     var page = Page.LETTERS
         private set
     private var leftOfSpace = ','
@@ -73,6 +79,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private val bounds = RectF()
     private val icons = HashMap<Int, Drawable>()
 
+    private val audio by lazy { context.getSystemService(AudioManager::class.java) }
     private val handler = Handler(Looper.getMainLooper())
     private val presses = LinkedHashMap<Int, Press>()
 
@@ -91,6 +98,16 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private inline fun <T> change(old: T, new: T, set: (T) -> Unit) {
         set(new)
         if (old != new) invalidate()
+    }
+
+    fun setLook(look: Look, isDark: Boolean) {
+        val palette = look.theme.palette(context, isDark)
+        if (look == this.look && palette == this.palette) return
+        if (look.rowHeight != this.look.rowHeight) requestLayout()
+        this.look = look
+        this.palette = palette
+        painter = KeyPainter(palette, look.shape)
+        invalidate()
     }
 
     fun show(page: Page, leftOfSpace: Char = this.leftOfSpace) {
@@ -124,7 +141,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val rowHeight = (if (isLandscape) ROW_HEIGHT_LANDSCAPE else ROW_HEIGHT) * density
+        val rowHeight = look.rowHeight * density * if (isLandscape) LANDSCAPE_SCALE else 1f
         val height = stripHeight + rowHeight * KeyboardLayout.ROWS + BOTTOM_PADDING * density + bottomInset
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), height.toInt())
     }
@@ -178,6 +195,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         if (vibrates && (key != null || press.suggestion >= 0)) {
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         }
+        if (clicks && (key != null || press.suggestion >= 0)) audio.playSoundEffect(soundOf(key), SYSTEM_VOLUME)
         when (key?.action) {
             null -> Unit
             KeyAction.Shift -> use(press, timeMs)
@@ -185,7 +203,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 use(press, timeMs)
                 startTimer(press, REPEAT_DELAY_MS) { repeat(press) }
             }
-            else -> startTimer(press, HOLD_MS) {
+            else -> startTimer(press, holdTime.ms) {
                 if (press.key?.let(listener::onHold) == true) {
                     press.isUsed = true
                     if (vibrates) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -194,6 +212,13 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             }
         }
         invalidate()
+    }
+
+    private fun soundOf(key: Key?) = when (key?.action) {
+        KeyAction.Backspace -> AudioManager.FX_KEYPRESS_DELETE
+        KeyAction.Space -> AudioManager.FX_KEYPRESS_SPACEBAR
+        KeyAction.Enter -> AudioManager.FX_KEYPRESS_RETURN
+        else -> AudioManager.FX_KEYPRESS_STANDARD
     }
 
     private fun repeat(press: Press) {
@@ -254,12 +279,12 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     // drawing
 
     override fun onDraw(canvas: Canvas) {
-        canvas.drawColor(palette.background)
+        painter.drawBackground(canvas, width.toFloat(), height.toFloat())
         drawSuggestions(canvas)
         val layout = layout ?: return
         val pressed = presses.values.mapNotNull { it.key }
         for (key in layout.keys) drawKey(canvas, layout, key, key in pressed)
-        if (showsPopups) {
+        if (look.showsPopups && !hidesPresses) {
             presses.values.lastOrNull { !it.isUsed }?.key?.let { drawPopup(canvas, layout, it) }
         }
     }
@@ -273,11 +298,12 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 fill.color = palette.pressed
                 bounds.set(slot * slotWidth, 0f, (slot + 1) * slotWidth, stripHeight)
                 bounds.inset(4 * density, 4 * density)
-                canvas.drawRoundRect(bounds, CORNER * density, CORNER * density, fill)
+                val corner = look.shape.corner * density
+                canvas.drawRoundRect(bounds, corner, corner, fill)
             }
             label.color = when {
                 index != 0 -> palette.faint
-                showsCorrection -> palette.accent
+                showsCorrection -> palette.accentText
                 else -> palette.text
             }
             label.typeface = if (index == 0) MEDIUM else Typeface.DEFAULT
@@ -291,45 +317,41 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private fun drawKey(canvas: Canvas, layout: KeyboardLayout, key: Key, isPressed: Boolean) {
         val action = key.action
         bounds.set(key.left, key.top + stripHeight, key.right, key.bottom + stripHeight)
-        bounds.inset(KEY_GAP_X * density, KEY_GAP_Y * density)
-        fill.color = when {
-            isPressed -> palette.pressed
-            action == KeyAction.Enter -> palette.accent
-            action is KeyAction.Type || action == KeyAction.Space -> palette.key
-            else -> palette.functionKey
-        }
-        canvas.drawRoundRect(bounds, CORNER * density, CORNER * density, fill)
+        bounds.inset(KeyPainter.GAP_X * density, KeyPainter.GAP_Y * density)
+        val kind = action.kind
         val x = key.centerX
-        val y = key.centerY + stripHeight
+        val y = key.centerY + stripHeight + painter.drawKey(canvas, bounds, kind, isPressed, density)
+        val color = painter.labelColor(kind, isPressed)
         when (action) {
             is KeyAction.Type -> {
-                label.color = palette.text
+                label.color = color
                 label.typeface = Typeface.DEFAULT
                 label.textSize = min(layout.rowHeight * 0.42f, 24 * density)
                 drawCentered(canvas, show(action.char), x, y)
-                key.held?.let {
+                key.held?.takeIf { look.showsHeld }?.let {
                     label.color = palette.faint
                     label.textSize = 10 * density
-                    drawCentered(canvas, it.toString(), bounds.right - 7 * density, bounds.top + 9 * density)
+                    val inset = if (look.shape == KeyShape.ROUND) 9 else 7
+                    drawCentered(canvas, it.toString(), bounds.right - inset * density, bounds.top + 9 * density)
                 }
             }
             is KeyAction.GoTo -> {
-                label.color = palette.text
+                label.color = color
                 label.typeface = MEDIUM
                 label.textSize = 14 * density
                 drawCentered(canvas, nameOf(action.page), x, y)
             }
             KeyAction.Shift -> drawIcon(
-                canvas, x, y, palette.text,
+                canvas, x, y, color,
                 when (shift) {
                     Shift.State.OFF -> R.drawable.ic_shift
                     Shift.State.ONCE -> R.drawable.ic_shift_on
                     Shift.State.LOCKED -> R.drawable.ic_shift_locked
                 },
             )
-            KeyAction.Backspace -> drawIcon(canvas, x, y, palette.text, R.drawable.ic_backspace)
-            KeyAction.Enter -> drawIcon(canvas, x, y, if (isPressed) palette.text else palette.onAccent, enterIcon)
-            KeyAction.NextLanguage -> drawIcon(canvas, x, y, palette.text, R.drawable.ic_language)
+            KeyAction.Backspace -> drawIcon(canvas, x, y, color, R.drawable.ic_backspace)
+            KeyAction.Enter -> drawIcon(canvas, x, y, color, enterIcon)
+            KeyAction.NextLanguage -> drawIcon(canvas, x, y, color, R.drawable.ic_language)
             KeyAction.Space -> if (hasLanguageKey) {
                 label.color = palette.faint
                 label.typeface = Typeface.DEFAULT
@@ -348,7 +370,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         bounds.set(x - halfWidth, (bottom - height).coerceAtLeast(0f), x + halfWidth, bottom)
         fill.color = palette.popup
         fill.setShadowLayer(3 * density, 0f, density, 0x55000000)
-        canvas.drawRoundRect(bounds, CORNER * density, CORNER * density, fill)
+        val corner = min(look.shape.corner, POPUP_CORNER) * density
+        canvas.drawRoundRect(bounds, corner, corner, fill)
         fill.clearShadowLayer()
         label.color = palette.text
         label.typeface = Typeface.DEFAULT
@@ -378,18 +401,18 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private companion object {
         // sizes in dp
         const val STRIP_HEIGHT = 44
-        const val ROW_HEIGHT = 54
-        const val ROW_HEIGHT_LANDSCAPE = 40
         const val BOTTOM_PADDING = 4
-        const val KEY_GAP_X = 2.5f
-        const val KEY_GAP_Y = 4f
-        const val CORNER = 7f
+        const val POPUP_CORNER = 12f
         const val ICON_SIZE = 23
         const val SLIDE_SLACK = 8
 
-        const val HOLD_MS = 350L
+        const val LANDSCAPE_SCALE = 40f / 54
+
         const val REPEAT_DELAY_MS = 400L
         const val REPEAT_MS = 50L
+
+        /** Leaves the volume to Android, which also keeps the sounds off on a muted phone. */
+        const val SYSTEM_VOLUME = -1f
 
         val STRIP_ORDER = listOf(1, 0, 2)
         val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)

@@ -54,8 +54,12 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         super.onCreate()
         memory.load()
         memory.listen(useLearnedWords)
+        preferences.listen(showPreferences)
         applyLanguages()
     }
+
+    /** Settings can change while the keyboard is open below them. */
+    private val showPreferences: () -> Unit = { keyboard?.let(::applyPreferences) }
 
     private val useLearnedWords = { engines.values.forEach { it.setLearned(memory.words) } }
 
@@ -107,6 +111,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         isDestroyed = true
         session = null
         memory.stopListening(useLearnedWords)
+        preferences.stopListening(showPreferences)
         loader.shutdown()
         engines.values.forEach { it.close() }
         engines.clear()
@@ -136,12 +141,15 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun applyPreferences(view: KeyboardView) {
-        val isDark = preferences.theme.isDark(resources.configuration)
-        view.palette = if (isDark) Palette.DARK else Palette.LIGHT
+        val look = preferences.look
+        val isDark = look.brightness.isDark(resources.configuration)
+        view.setLook(look, isDark)
         view.vibrates = preferences.vibrate
+        view.clicks = preferences.clicks
+        view.holdTime = preferences.holdTime
         val window = window.window ?: return
         @Suppress("DEPRECATION") // still needed before Android 15
-        window.navigationBarColor = view.palette.background
+        window.navigationBarColor = view.palette.backgroundEnd
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val lightBars = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.insetsController?.setSystemBarsAppearance(if (isDark) 0 else lightBars, lightBars)
@@ -173,6 +181,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
             engine,
             rules.suggests,
             corrects = { rules.corrects && preferences.corrects },
+            makesPeriods = { preferences.doubleSpacePeriod },
             learner = memory.takeIf { !isPrivate },
             isOtherLanguage = { word -> engines.any { (other, engine) -> other != language && engine.knows(word) } },
         )
@@ -184,7 +193,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         val view = keyboard ?: return
         applyPreferences(view)
         applyLanguages()
-        view.showsPopups = !rules.isPassword
+        view.hidesPresses = rules.isPassword
         view.enterIcon = enterAction.icon
         // an app can restart typing at any moment, which should not take the user back to the letters
         if (!restarting || view.page.isFor(rules.page).not()) {
@@ -227,6 +236,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun wantsCapital(): Boolean {
+        if (!preferences.capitalizes) return false
         val inputType = currentInputEditorInfo?.inputType ?: return false
         if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
         return currentInputConnection?.getCursorCapsMode(inputType).let { it != null && it != 0 }

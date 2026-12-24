@@ -2,25 +2,95 @@
 package io.github.cyberowl7.tapling
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.os.LocaleList
 import androidx.core.content.edit
 import io.github.cyberowl7.tapling.typing.Language
 
-enum class Theme { SYSTEM, LIGHT, DARK }
+enum class Brightness { SYSTEM, LIGHT, DARK }
+
+/** How long to hold a key for what it does then. */
+enum class HoldTime(val ms: Long) { SHORT(220), NORMAL(350), LONG(550) }
+
+/** Everything about how the keyboard looks. */
+data class Look(
+    val brightness: Brightness = Brightness.SYSTEM,
+    val theme: KeyboardTheme = KeyboardTheme.SAPLING,
+    val shape: KeyShape = KeyShape.SOFT,
+    /** The height of a row of keys in dp, while the phone is upright. One of [ROW_HEIGHTS]. */
+    val rowHeight: Int = 54,
+    /** Whether the keys show what they type when they are held. */
+    val showsHeld: Boolean = true,
+    /** Whether a large copy of the pressed letter is shown. */
+    val showsPopups: Boolean = true,
+) {
+    companion object {
+        val ROW_HEIGHTS = 46..62 step 4
+    }
+}
 
 /** The user's settings. They are readable before the first unlock, because the lock screen needs a keyboard too. */
 class Preferences(context: Context) {
     private val stored = context.createDeviceProtectedStorageContext()
         .getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    var theme: Theme
-        get() = Theme.entries.find { it.name == stored.getString("theme", null) } ?: Theme.SYSTEM
-        set(value) = stored.edit { putString("theme", value.name) }
+    private val listeners = HashMap<() -> Unit, SharedPreferences.OnSharedPreferenceChangeListener>()
+
+    /** Calls [listener] whenever a setting changes, until [stopListening]. */
+    fun listen(listener: () -> Unit) {
+        // Android itself only keeps a weak reference
+        val forAndroid = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> listener() }
+        listeners[listener] = forAndroid
+        stored.registerOnSharedPreferenceChangeListener(forAndroid)
+    }
+
+    fun stopListening(listener: () -> Unit) {
+        listeners.remove(listener)?.let(stored::unregisterOnSharedPreferenceChangeListener)
+    }
+
+    var look: Look
+        get() = Look().let { default ->
+            Look(
+                brightness = choice("theme", default.brightness),
+                theme = choice("colors", default.theme).takeIf { it in KeyboardTheme.available } ?: default.theme,
+                shape = choice("shape", default.shape),
+                rowHeight = stored.getInt("row_height", default.rowHeight).takeIf { it in Look.ROW_HEIGHTS } ?: default.rowHeight,
+                showsHeld = stored.getBoolean("shows_held", default.showsHeld),
+                showsPopups = stored.getBoolean("shows_popups", default.showsPopups),
+            )
+        }
+        set(value) = stored.edit {
+            putString("theme", value.brightness.name)
+            putString("colors", value.theme.name)
+            putString("shape", value.shape.name)
+            putInt("row_height", value.rowHeight)
+            putBoolean("shows_held", value.showsHeld)
+            putBoolean("shows_popups", value.showsPopups)
+        }
 
     var vibrate: Boolean
         get() = stored.getBoolean("vibrate", true)
         set(value) = stored.edit { putBoolean("vibrate", value) }
+
+    /** Whether key presses make a sound. */
+    var clicks: Boolean
+        get() = stored.getBoolean("clicks", false)
+        set(value) = stored.edit { putBoolean("clicks", value) }
+
+    var holdTime: HoldTime
+        get() = choice("hold_time", HoldTime.NORMAL)
+        set(value) = stored.edit { putString("hold_time", value.name) }
+
+    /** Whether sentences start with a capital by themselves, where the text field wants that. */
+    var capitalizes: Boolean
+        get() = stored.getBoolean("capitalizes", true)
+        set(value) = stored.edit { putBoolean("capitalizes", value) }
+
+    /** Whether two quick spaces after a word make a period. */
+    var doubleSpacePeriod: Boolean
+        get() = stored.getBoolean("double_space_period", true)
+        set(value) = stored.edit { putBoolean("double_space_period", value) }
 
     /** Whether a finished word is replaced when Tapling is certain that another one was meant. */
     var corrects: Boolean
@@ -40,14 +110,17 @@ class Preferences(context: Context) {
         get() = languages.let { all -> all.find { it.code == stored.getString("language", null) } ?: all.first() }
         set(value) = stored.edit { putString("language", value.code) }
 
+    private inline fun <reified T : Enum<T>> choice(name: String, default: T) =
+        enumValues<T>().find { it.name == stored.getString(name, null) } ?: default
+
     private fun languagesOf(codes: List<String>) = Language.entries.filter { it.code in codes }
 
     private fun phoneLanguages() = LocaleList.getDefault().let { locales -> List(locales.size()) { locales[it].language } }
 }
 
 /** Whether to use dark colors under [configuration]. */
-fun Theme.isDark(configuration: Configuration) = when (this) {
-    Theme.SYSTEM -> configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    Theme.LIGHT -> false
-    Theme.DARK -> true
+fun Brightness.isDark(configuration: Configuration) = when (this) {
+    Brightness.SYSTEM -> configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    Brightness.LIGHT -> false
+    Brightness.DARK -> true
 }

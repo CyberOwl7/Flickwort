@@ -6,7 +6,7 @@ A clean Android keyboard that stays out of your way, written from scratch.
 - **Fixes typos, not you.** Tapling weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins, and backspace right after brings yours back for good.
 - **Everything runs on your phone.** Tapling has no internet permission, so what you type cannot leave the device.
 - **One tap to switch languages.** With more than one turned on, a globe key next to the space bar changes the letters and the suggestions, even in the middle of a word.
-- **Light and dark**, following the system or fixed.
+- **Looks the way you like.** 12 themes, one of them made from your wallpaper, and 6 key designs. Each has a light and a dark side, following the system or fixed.
 
 Tapling is a keyboard for English and German with suggestions and auto-correction. In German it doesn't look at the sentence yet. More gestures and glide typing come next.
 
