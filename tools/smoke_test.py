@@ -87,6 +87,16 @@ class Keyboard:
             x = 0.5 + (rows[row].index(key) - (len(rows[row]) - 1) / 2) / columns
         return int(self.left + x * width), int(self.top + self.strip_height + (row + 0.5) * self.row_height)
 
+    def tap_pad(self, keys):
+        """Taps keys of the number pad."""
+        columns = {0: 3.5, 1: 5.5, 2: 7.5, 3: 9.25}
+        rows = ["123<", "456 ", "789°", ",0."]
+        for key in keys:
+            row = next(i for i, chars in enumerate(rows) if key in chars)
+            x = self.left + columns[rows[row].index(key)] / 10 * (self.right - self.left)
+            shell(f"input tap {int(x)} {int(self.top + self.strip_height + (row + 0.5) * self.row_height)}")
+        time.sleep(1)
+
     def tap(self, key):
         x, y = self.position(key)
         shell(f"input tap {x} {y}")
@@ -395,6 +405,40 @@ def check_clipboard(keyboard, screenshot):
     expect("OneOne ok")
 
 
+def check_numbers(keyboard, screenshot):
+    """Types on the number pad, and with a row of digits that is always there."""
+    select_all()
+    keyboard.tap("backspace")
+    keyboard.type("ok ")
+    keyboard.slide("?123", down=-0.8, ms=150)
+    screenshot("27-number-pad")
+    keyboard.tap_pad("12.50 7")
+    expect("Ok 12.50 7")  # the pad stays after a space
+    keyboard.tap("?123")  # ABC is in the same place
+    keyboard.type(" ok")
+    expect("Ok 12.50 7 ok")
+    go_back()
+    tap_text("Appearance")
+    height = keyboard.bottom - keyboard.top
+    for _ in range(6):
+        if any(n.get("text") == "Always show the number row" for n in on_screen()):
+            break
+        shell("input swipe 500 1700 500 1000 400")
+        time.sleep(1)
+    tap_text("Always show the number row")
+    screenshot("28-number-row-setting")
+    go_back()
+    open_keyboard()
+    screenshot("29-number-row")
+    region = Keyboard()
+    row = 0.8 * region.row_height
+    assert abs(region.bottom - region.top - height - row) < 4, "the keyboard did not grow by the row of digits"
+    shell(f"input tap {int(region.left + 0.45 * (region.right - region.left))} {int(region.top + region.strip_height + row / 2)}")
+    region.top += int(row)  # the other keys are where they were
+    region.type("q")
+    expect("Ok 12.50 7 ok5q")
+
+
 def explain_failure(folder):
     """Prints what was on the screen, because the build log is all that is left of a failed run."""
     print("--- crashes\n" + "\n".join(crashes()))
@@ -604,6 +648,7 @@ def main(apk, folder):
 
         check_emojis(keyboard, screenshot)
         check_clipboard(keyboard, screenshot)
+        check_numbers(keyboard, screenshot)
 
         shell("cmd uimode night yes")
         time.sleep(5)
