@@ -145,7 +145,7 @@ fun TouchPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(strin
 fun TipsPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.tips), onBack) {
     Group {
         val tips = listOf(
-            R.string.tip_glide, R.string.tip_flick, R.string.tip_slide_space, R.string.tip_slide_backspace, R.string.tip_undo,
+            R.string.tip_glide, R.string.tip_flick, R.string.tip_slide_space, R.string.tip_slide_backspace, R.string.tip_undo_button, R.string.tip_undo,
             R.string.tip_revisit, R.string.tip_shift, R.string.tip_comma, R.string.tip_space,
         )
         for (tip in tips) {

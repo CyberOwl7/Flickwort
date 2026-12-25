@@ -116,6 +116,7 @@
     <string name="tip_comma">Hold the comma key to open Tapling.</string>
     <string name="tip_space">Hold the space bar to switch keyboards.</string>
     <string name="tip_shift">Tap shift twice for capitals only.</string>
+    <string name="tip_undo_button">Tap the arrow above the keys to take back the last word, correction or deletion. Hold it to go further back.</string>
     <string name="tip_undo">Press backspace right after a correction to undo it.</string>
     <string name="about">About</string>
     <string name="about_version">Version %s, free software under the GNU GPL 3.0</string>
