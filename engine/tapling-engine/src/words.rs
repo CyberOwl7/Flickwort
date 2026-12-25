@@ -4,7 +4,7 @@
 //! All costs in the engine are negative natural logarithms of probabilities, so that they can be added up.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use crate::spelling::Spelling;
@@ -12,6 +12,9 @@ use crate::text;
 
 /// What every letter costs that the user has not typed yet, so that short completions come first.
 pub(crate) const COST_PER_MISSING_LETTER: f32 = 0.25;
+
+/// The shortest part of a word that can have different endings.
+const SHORTEST_STEM: usize = 2;
 
 pub(crate) const ROOT: usize = 0;
 
@@ -119,6 +122,10 @@ pub struct Words {
     unusual: HashMap<usize, (String, Option<String>)>,
     /// The words that a word is written for by mistake, by its key, and whether that is a common slip.
     confused: HashMap<String, Vec<(String, bool)>>,
+    /// The endings that people mix up, like "s" and none in "he go".
+    endings: Vec<String>,
+    /// The words that are written on purpose, like "yea".
+    kept: HashSet<String>,
     pub(crate) spelling: Spelling,
 }
 
@@ -137,7 +144,8 @@ pub(crate) fn cost_of(zipf: f32) -> f32 {
 impl Words {
     /// Reads lines of a word, a tab, and its Zipf frequency. Words to leave alone but never offer have another tab
     /// and "hidden". Lines that start with "=" and a tab have words that are written for each other, or with ">"
-    /// the ones on the right that the one on the left is often written for. Everything else is skipped.
+    /// the ones on the right that the one on the left is often written for. A line that starts with "~" and a tab has the
+    /// endings that make other forms of a word, and one with "!" has words that are written on purpose. Everything else is skipped.
     pub fn parse(text: &str) -> Self {
         let entries = text.lines().filter_map(|line| {
             let mut fields = line.split('\t');
@@ -160,6 +168,10 @@ impl Words {
                 words.confused.entry(word).or_default().extend(others);
             }
         }
+        let endings = text.lines().filter_map(|line| line.strip_prefix("~\t")).flat_map(str::split_whitespace);
+        words.endings = endings.map(str::to_owned).collect();
+        let kept = text.lines().filter_map(|line| line.strip_prefix("!\t")).flat_map(str::split_whitespace);
+        words.kept = kept.map(text::key).collect();
         words
     }
 
@@ -250,7 +262,16 @@ impl Words {
         }
         let spelling = Spelling::of(|| (0..entries.len()).map(letters_of));
         entries.shrink_to_fit();
-        Words { nodes, entries, keys, unusual, confused: HashMap::new(), spelling }
+        Words {
+            nodes,
+            entries,
+            keys,
+            unusual,
+            confused: HashMap::new(),
+            endings: Vec::new(),
+            kept: HashSet::new(),
+            spelling,
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -307,6 +328,30 @@ impl Words {
         others.filter_map(|(other, is_common)| Some((self.find(other)?, *is_common)))
     }
 
+    /// Whether people write `key` on purpose, although other words look like it.
+    pub(crate) fn is_kept(&self, key: &str) -> bool {
+        self.kept.contains(key)
+    }
+
+    /// Other forms of the word `key`: with another ending, without one, or with one if it has none.
+    pub(crate) fn forms(&self, key: &str) -> Vec<Entry<'_>> {
+        let endings = || self.endings.iter().map(String::as_str);
+        let mut forms: Vec<Entry> = Vec::new();
+        for old in endings().chain([""]) {
+            let Some(stem) = key.strip_suffix(old).filter(|stem| stem.chars().count() >= SHORTEST_STEM) else {
+                continue;
+            };
+            for new in endings().chain([""]).filter(|new| *new != old) {
+                if let Some(entry) = self.find(&format!("{stem}{new}"))
+                    && forms.iter().all(|form| form.key != entry.key)
+                {
+                    forms.push(entry);
+                }
+            }
+        }
+        forms
+    }
+
     pub(crate) fn find(&self, key: &str) -> Option<Entry<'_>> {
         let node = key.chars().try_fold(ROOT, |node, letter| self.child(node, letter))?;
         self.word(node)
@@ -359,6 +404,17 @@ mod tests {
         assert_eq!(others("your"), [("you're".to_owned(), false), ("you're".to_owned(), true)]);
         assert_eq!(words.confused("missing").count(), 2);
         assert_eq!(words.confused("you").count(), 0);
+    }
+
+    #[test]
+    fn knows_other_forms_and_what_to_keep() {
+        let words = Words::parse("go\t6\ngoes\t5\ngoing\t6\nas\t6\na\t6\nyea\t4\n~\ts es ing\n!\tyea ur\n");
+        assert_eq!(words.len(), 6);
+        let forms = |key| words.forms(key).iter().map(Entry::text).collect::<Vec<_>>();
+        assert_eq!(forms("go"), ["goes", "going"]);
+        assert_eq!(forms("goes"), ["going", "go"]);
+        assert!(forms("as").is_empty());
+        assert!(words.is_kept("yea") && !words.is_kept("go"));
     }
 
     #[test]

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Reads the German sentences that the word list and the context are learned from.
+"""Reads the sentences that the German word list and the contexts are learned from.
 
 They come from Tatoeba, where people write and translate everyday sentences:
-https://downloads.tatoeba.org/exports/per_language/deu/deu_sentences.tsv.bz2
+https://downloads.tatoeba.org/exports/per_language/deu/deu_sentences.tsv.bz2 (or eng)
 """
 import bz2
 import re

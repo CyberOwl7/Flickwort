@@ -15,7 +15,7 @@ mod random;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use keyboard::{ENGLISH, GERMAN, HEIGHT, Language, WIDTH};
+use keyboard::{ENGLISH, Field, GERMAN, HEIGHT, Language, WIDTH};
 use random::Random;
 use tapling_engine::{Engine, Touch, text};
 
@@ -151,9 +151,8 @@ fn replay(language: &Language, engine: &Engine, typist: &Typist, misspellings: &
     let shows = std::env::var("TAPLING_SHOW").is_ok();
     for message in lines("MESSAGES", language, language.messages).lines() {
         let aim = (typist.aim * random.normal(), typist.aim * random.normal());
-        let mut written = String::new();
-        // the word before: where it starts, its taps, and what it should be
-        let mut previous: Option<(usize, Vec<Touch>, String)> = None;
+        let mut field = Field::default();
+        let mut meanings: Vec<String> = Vec::new();
         for (index, word) in message.split_whitespace().enumerate() {
             let meant = if index == 0 { capitalized(word) } else { word.to_owned() };
             let misspelled = misspellings.get(&text::key(word)).filter(|_| random.chance(typist.misspells));
@@ -161,18 +160,9 @@ fn replay(language: &Language, engine: &Engine, typist: &Typist, misspellings: &
             let touches = type_word(language, &mut random, typist, spelling, aim, index == 0);
             let typed: String = touches.iter().map(|touch| touch.typed).collect();
 
+            let written = field.before(index);
             let suggestions = engine.suggest(&touches, &written, 3);
-            let mut result = suggestions.correction.clone().unwrap_or(typed.clone());
-            if let Some((start, touches, before_meant)) = &previous {
-                let before = &written[..*start];
-                let shown = written[*start..].trim_end().to_owned();
-                if let Some(better) = engine.reconsider(touches, before, &result)
-                    && better != shown
-                {
-                    count_change(&mut score, &shown, &better, before_meant, true, shows, before);
-                    written = format!("{before}{better} ");
-                }
-            }
+            let result = suggestions.correction.clone().unwrap_or(typed.clone());
             score.words += 1;
             if typed != meant {
                 score.typos += 1;
@@ -182,10 +172,11 @@ fn replay(language: &Language, engine: &Engine, typist: &Typist, misspellings: &
             if shows && typed != meant && result == typed {
                 println!("  missed: {written}[{typed}] for {meant}, offered {:?}", suggestions.words);
             }
-            let start = written.len();
-            result.push(' ');
-            written.push_str(&result);
-            previous = Some((start, touches, meant));
+            meanings.push(meant);
+            for (index, old) in field.finish(engine, touches) {
+                let (new, before) = (&field.words[index].shown, field.before(index));
+                count_change(&mut score, &old, new, &meanings[index], true, shows, &before);
+            }
         }
     }
     score
@@ -245,9 +236,11 @@ fn tells_confused_words_apart_by_the_sentence(language: &Language) {
         for (index, &meant) in words.iter().enumerate() {
             let before: String = words[..index].iter().map(|word| format!("{word} ")).collect();
             let result = |typed: &str| {
-                let touches = language.taps(typed);
-                let late = words.get(index + 1).and_then(|after| engine.reconsider(&touches, &before, after));
-                late.or_else(|| engine.suggest(&touches, &before, 3).correction).unwrap_or(typed.to_owned())
+                let mut field = Field { start: before.clone(), words: Vec::new() };
+                for word in [typed].iter().chain(words[index + 1..].iter().take(2)) {
+                    field.finish(&engine, language.taps(word));
+                }
+                field.words.swap_remove(0).shown
             };
             if slips.contains_key(meant) {
                 right += 1;

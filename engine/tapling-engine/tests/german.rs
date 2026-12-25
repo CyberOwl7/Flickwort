@@ -35,7 +35,6 @@ fn leaves_right_words_alone() {
 #[test]
 fn nouns_get_their_capital() {
     assert_eq!(suggest("haus")[0], "Haus");
-    assert_eq!(suggest("frage")[0], "Frage");
     assert_eq!(suggest("straße")[0], "Straße");
     assert_eq!(correct("strasse"), "Straße");
     // both ways to write it are right
@@ -69,22 +68,7 @@ fn completes_words_and_finds_them_through_nearby_keys() {
 
 /// Types a whole text the way the app does, and returns what comes out.
 fn write(text: &str) -> String {
-    let mut written = String::new();
-    let mut previous: Option<(usize, &str)> = None;
-    for word in text.split(' ') {
-        let result = ENGINE.suggest(&taps(word), &written, 3).correction.unwrap_or(word.to_owned());
-        if let Some((start, typed)) = previous
-            && let Some(better) = ENGINE.reconsider(&taps(typed), &written[..start], &result)
-        {
-            written.truncate(start);
-            written += &better;
-            written += " ";
-        }
-        previous = Some((written.len(), word));
-        written += &result;
-        written += " ";
-    }
-    written.trim_end().to_owned()
+    keyboard::write(&GERMAN, &ENGINE, text)
 }
 
 #[test]
@@ -100,6 +84,7 @@ fn the_sentence_decides_about_capitals() {
         "könnten Sie mir helfen",
         "ich glaube sie kommt",
         "ich bin zuhause",
+        "ich habe eine Frage",
         "ich ging mit dem Hund durch den Wald",
     ] {
         assert_eq!(write(&text.to_lowercase()), text);
@@ -116,6 +101,20 @@ fn the_sentence_decides_between_words() {
         ("wen du willst", "wenn du willst"),
         ("er ist tod", "er ist tot"),
         ("ich hoffe daß er kommt", "ich hoffe dass er kommt"),
+    ];
+    for (typed, right) in slips {
+        assert_eq!(write(typed), right);
+        assert_eq!(write(right), right);
+    }
+}
+
+#[test]
+fn later_words_change_earlier_ones() {
+    let slips = [
+        ("ich habe eine gut Idee", "ich habe eine gute Idee"),
+        ("er hat einen gute Job gemacht", "er hat einen guten Job gemacht"),
+        ("ich fahre mit den Auto", "ich fahre mit dem Auto"),
+        ("wir sehen und morgen", "wir sehen uns morgen"),
     ];
     for (typed, right) in slips {
         assert_eq!(write(typed), right);

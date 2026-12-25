@@ -2,7 +2,7 @@
 //! The keyboards and the data that ship in the app, for tests that type.
 #![allow(dead_code)] // each test file uses a part of this
 
-use tapling_engine::{Context, Engine, Keyboard, Touch, Words};
+use tapling_engine::{Context, Engine, Finished, Input, Keyboard, Touch, Words};
 
 /// A key of the English keyboard. Others have the same total width.
 pub const WIDTH: f32 = 100.0;
@@ -61,9 +61,11 @@ impl Language {
         Keyboard { keys, key_width: self.key_width, key_height: HEIGHT }
     }
 
-    /// The engine as the app sets it up.
+    /// The engine as the app sets it up, or with the context file that is named to try another one.
     pub fn engine(&self) -> Engine {
-        let context = Context::read(self.context.to_vec()).expect("the context file is readable");
+        let path = std::env::var(format!("TAPLING_{}_CONTEXT", self.name.to_uppercase()));
+        let context = path.map_or(self.context.to_vec(), |path| std::fs::read(path).expect("the file is readable"));
+        let context = Context::read(context).expect("the context file is readable");
         let mut engine = Engine::new(Words::parse(self.words), Some(context));
         engine.set_keyboard(self.keyboard());
         engine
@@ -91,4 +93,55 @@ impl Language {
         };
         text.chars().enumerate().map(tap).collect()
     }
+}
+
+/// How many words before the cursor the app has judged again.
+const REVISED: usize = 4;
+
+/// A text field with the words that were typed into it, and what the engine made of them. Works like the app.
+#[derive(Default)]
+pub struct Field {
+    /// The text before the first word.
+    pub start: String,
+    pub words: Vec<Written>,
+}
+
+pub struct Written {
+    pub touches: Vec<Touch>,
+    pub shown: String,
+}
+
+impl Field {
+    /// The text before the word with this index.
+    pub fn before(&self, index: usize) -> String {
+        self.words[..index].iter().fold(self.start.clone(), |text, word| text + &word.shown + " ")
+    }
+
+    pub fn text(&self) -> String {
+        self.before(self.words.len()).trim_end().to_owned()
+    }
+
+    /// Finishes a word with a space. Returns the earlier words that this changed: their index and what they were.
+    pub fn finish(&mut self, engine: &Engine, touches: Vec<Touch>) -> Vec<(usize, String)> {
+        let typed = touches.iter().map(|touch| touch.typed).collect();
+        let shown = engine.suggest(&touches, &self.before(self.words.len()), 3).correction.unwrap_or(typed);
+        self.words.push(Written { touches, shown });
+        let first = self.words.len().saturating_sub(REVISED);
+        let finished: Vec<Finished> = self.words[first..]
+            .iter()
+            .map(|word| Finished { input: Input::Taps(&word.touches), shown: &word.shown })
+            .collect();
+        let revised = engine.revise(&finished, &self.before(first));
+        let changes = revised.into_iter().enumerate().filter_map(|(index, change)| Some((first + index, change?)));
+        changes.map(|(index, change)| (index, std::mem::replace(&mut self.words[index].shown, change))).collect()
+    }
+}
+
+/// Types `text` into an empty field and returns what is there in the end.
+pub fn write(language: &Language, engine: &Engine, text: &str) -> String {
+    let mut field = Field::default();
+    for word in text.split(' ') {
+        field.finish(engine, language.taps(word));
+    }
+    field.text()
 }

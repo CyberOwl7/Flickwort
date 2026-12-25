@@ -5,8 +5,8 @@ mod keyboard;
 
 use std::sync::LazyLock;
 
-use keyboard::{ENGLISH, WIDTH};
-use tapling_engine::{Engine, Touch};
+use keyboard::{ENGLISH, Field, WIDTH, Written};
+use tapling_engine::{Engine, Finished, Input, Touch};
 
 fn taps(text: &str) -> Vec<Touch> {
     ENGLISH.taps(text)
@@ -29,7 +29,15 @@ fn correct(text: &str) -> String {
 fn reconsider(text: &str) -> String {
     let (start, after) = text.rsplit_once(' ').unwrap();
     let (before, word) = start.split_at(start.rfind(' ').map_or(0, |space| space + 1));
-    ENGINE.reconsider(&taps(word), before, after).unwrap_or(word.to_owned())
+    let mut field = Field { start: before.to_owned(), words: Vec::new() };
+    field.words.push(Written { touches: taps(word), shown: word.to_owned() });
+    field.finish(&ENGINE, taps(after));
+    field.words.swap_remove(0).shown
+}
+
+/// What becomes of a whole text.
+fn write(text: &str) -> String {
+    keyboard::write(&ENGLISH, &ENGINE, text)
 }
 
 #[test]
@@ -84,14 +92,60 @@ fn the_sentence_decides_between_words() {
 #[test]
 fn the_next_word_settles_the_one_before() {
     assert_eq!(reconsider("I will see you their soon"), "there");
-    // not certain enough, it could go on with "your going away party"
-    assert_eq!(reconsider("I hope your going"), "your");
+    assert_eq!(reconsider("I hope your going"), "you're");
     assert_eq!(reconsider("He is taller then me"), "than");
     assert_eq!(reconsider("I like your house"), "your");
     assert_eq!(correct("The cat and its"), "its");
     assert_eq!(reconsider("The cat and its owner"), "its");
     assert_eq!(reconsider("They sold their house"), "their");
     assert_eq!(reconsider("It is over there now"), "there");
+}
+
+#[test]
+fn later_words_change_earlier_ones() {
+    let slips = [
+        ("He did a god job", "He did a good job"),
+        ("He did a god job today", "He did a good job today"),
+        ("I want to go hone now", "I want to go home now"),
+        ("This is the bets way", "This is the best way"),
+        ("Let me now when you arrive", "Let me know when you arrive"),
+        ("He have a new car", "He has a new car"),
+        ("I has a question", "I have a question"),
+        ("It was an long day", "It was a long day"),
+    ];
+    for (typed, right) in slips {
+        assert_eq!(write(typed), right);
+        assert_eq!(write(right), right);
+    }
+}
+
+#[test]
+fn leaves_right_sentences_alone() {
+    for text in [
+        "He believes in God and prays",
+        "The dog and the cat",
+        "I was there for a week",
+        "Yea that is fine",
+        "Yes and she is friendly too",
+        "I have to go now",
+        "That is a bit too much",
+        "We met at a bar near the sea",
+    ] {
+        assert_eq!(write(text), text);
+    }
+}
+
+#[test]
+fn never_revises_what_the_user_has_decided() {
+    let (god, job) = (taps("god"), taps("job"));
+    let revise = |input| {
+        ENGINE.revise(
+            &[Finished { input, shown: "god" }, Finished { input: Input::Taps(&job), shown: "job" }],
+            "He did a ",
+        )
+    };
+    assert_eq!(revise(Input::Taps(&god)), [Some("good".to_owned()), None]);
+    assert_eq!(revise(Input::Decided), [None, None]);
 }
 
 #[test]
@@ -161,7 +215,9 @@ fn survives_strange_input() {
     ENGINE.suggest(&taps(&"e".repeat(300)), "", 3);
     ENGINE.suggest(&taps("emoji 🙂 and ß"), "🙂", 3);
     ENGINE.suggest(&taps("'''"), "' '", 0);
-    ENGINE.reconsider(&[nan; 3], "'", "'");
-    ENGINE.reconsider(&[], "", "");
+    for input in [Input::Taps(&[nan; 3]), Input::Taps(&[]), Input::Glide(&[]), Input::Decided] {
+        ENGINE.revise(&[Finished { input, shown: "'" }, Finished { input, shown: "" }], "'");
+    }
+    ENGINE.revise(&[], "");
     ENGINE.knows("");
 }
