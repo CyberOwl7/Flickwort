@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.tapling
 
+import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import io.github.cyberowl7.tapling.typing.CursorTracker
 import io.github.cyberowl7.tapling.typing.TextTarget
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -13,7 +15,7 @@ import kotlin.math.min
 class ConnectionTarget(
     info: EditorInfo,
     private val connection: () -> InputConnection?,
-    private val sendBackspace: () -> Unit,
+    private val pressKey: (Int) -> Unit,
 ) : TextTarget {
     private val cursor = CursorTracker()
     private var composingLength = 0
@@ -59,7 +61,8 @@ class ConnectionTarget(
     override fun textAfter(length: Int) = connection()?.getTextAfterCursor(length, 0)?.toString().orEmpty()
 
     override fun cursorPosition(): Int? {
-        val text = connection()?.getExtractedText(ExtractedTextRequest(), 0) ?: return null
+        // some apps don't answer, but have told where the cursor is before
+        val text = connection()?.getExtractedText(ExtractedTextRequest(), 0) ?: return cursor.position
         return (text.startOffset + max(text.selectionStart, text.selectionEnd)).takeIf { it >= 0 }
     }
 
@@ -92,7 +95,11 @@ class ConnectionTarget(
         connection()?.deleteSurroundingText(0, length)
     }
 
-    override fun pressBackspace() = sendBackspace()
+    override fun pressBackspace() = pressKey(KeyEvent.KEYCODE_DEL)
+
+    override fun pressArrows(characters: Int) {
+        repeat(abs(characters)) { pressKey(if (characters < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) }
+    }
 
     override fun batch(edits: () -> Unit) {
         val connection = connection()
