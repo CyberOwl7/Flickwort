@@ -194,7 +194,8 @@ class TypingSession(
     fun insert(text: String) {
         if (text.isEmpty()) return
         target.edit(Kind.TYPED, joins = false) {
-            val needsSpace = glided != null && !text.first().isWhitespace() && text.first() !in CLOSES_WORD
+            val startsWord = !text.first().isWhitespace() && text.first() !in CLOSES_WORD
+            val needsSpace = (glided != null || owesSpace) && startsWord && spacing != Spacing.NONE
             startKey()
             endWord()
             recent.clear()
