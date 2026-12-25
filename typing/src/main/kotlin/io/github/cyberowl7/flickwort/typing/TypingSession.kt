@@ -12,6 +12,9 @@ interface Learner {
     /** The user typed [word], which is in no word list, and left it that way. */
     fun notice(word: String)
 
+    /** What was passed to [notice] turned out to be only a part of a word. */
+    fun unnotice(word: String) = Unit
+
     /** The user is done with [text], in which they typed [words] themselves. */
     fun study(text: String, words: List<String>) = Unit
 }
@@ -42,10 +45,11 @@ enum class Spacing {
  *   after it becomes a question mark.
  * @param letters the letter keys, or null as long as they are not on the screen
  * @param glides whether to guess words from glides. Must be false for passwords.
+ * @param background where the engine works, or null to wait for it
  */
 class TypingSession(
     field: TextTarget,
-    private var engine: SuggestionEngine?,
+    engine: SuggestionEngine?,
     private val suggests: Boolean,
     private val corrects: () -> Boolean = { false },
     private val learner: Learner? = null,
@@ -57,7 +61,11 @@ class TypingSession(
     private val letters: () -> KeyboardLayout? = { null },
     private val glides: Boolean = suggests,
     private val spacing: Spacing = Spacing.SENTENCES,
+    background: Background? = null,
 ) {
+    private val questions = Questions(background)
+    private var ownEngine = engine
+    private val engine get() = if (ownEngine == null) null else questions.prepared ?: ownEngine
     private val target = UndoLog(field, remembersSteps)
 
     /** The words that the last [undo] brought back. If the user goes on after that, they insist on them. */
@@ -94,6 +102,12 @@ class TypingSession(
     private val history = ArrayDeque<PastWord>()
     private var slide: Slide? = null
 
+    /** What the last slide has selected, if it did, so that the next one can go on from there. */
+    private var selection: Selection? = null
+
+    /** The words that the user has hidden here, in lowercase. The engine only leaves them out of what it finds from then on. */
+    private val hidden = HashSet<String>()
+
     /** The text before the cursor after the last key. It is still here when the app has sent it and emptied the field. */
     private var latestText = ""
 
@@ -113,6 +127,12 @@ class TypingSession(
     /** What the word being typed will be changed into when it is finished. */
     var correction: String? = null
         private set
+
+    /**
+     * Whether the last key waits for the engine before it changes the text. The next one can come at any time: everything
+     * here makes the one that waits take effect first.
+     */
+    val isWaiting get() = questions.isWaiting
 
     /** Whether a mistake is selected, so that [pick] replaces it. */
     val isReviewing get() = reviewed != null
@@ -137,6 +157,12 @@ class TypingSession(
         /** Whether the user made clear that it is right. */
         var isDecided = touches.isEmpty() && path.isEmpty()
 
+        /** The tap on the space bar right after it, or null if something else follows. */
+        var space: Touch? = null
+
+        /** What the learner was told about it. */
+        var noticed: String? = null
+
         fun finished() = if (isDecided) FinishedWord(shown) else FinishedWord(shown, touches, path)
     }
 
@@ -152,8 +178,17 @@ class TypingSession(
     /** The first of [words] is in the text, and the others may have been meant. */
     private class Glided(val words: List<String>, val before: String)
 
-    /** [word] is around the cursor, with [left] of its characters before it. */
-    private class Revisited(val word: String, val left: Int, val alternatives: List<String>)
+    /**
+     * [word] is around the cursor, with [left] of its characters before it.
+     *
+     * @param touches the taps that it came from, or could have come from
+     * @param before the text before it
+     * @param known what else it was or could have been
+     */
+    private class Revisited(val word: String, val left: Int, val touches: List<Touch>, val before: String, val known: List<String>) {
+        /** Null as long as the engine is asked. */
+        var alternatives: List<String>? = null
+    }
 
     /**
      * A finished word as it is [shown], and what else may have been meant.
@@ -167,10 +202,23 @@ class TypingSession(
         val alternatives: List<String> = emptyList(),
     )
 
-    /** The text around the cursor when a slide began, and where that was, or null if the app doesn't say. */
-    private class Slide(val deletes: Boolean, val position: Int?, val before: String, val after: String) {
+    /**
+     * The text around the cursor when a slide began, and where that was, or null if the app doesn't say.
+     *
+     * @param anchor the other end of what the slide selects, or null if it only moves the cursor or deletes
+     */
+    private class Slide(val deletes: Boolean, val position: Int?, val before: String, val after: String, val anchor: Int? = null) {
         /** How many characters or words it has reached, for apps that don't say where the cursor is. */
         var reached = 0
+    }
+
+    /** Text that is selected from [start] to [end]. The cursor is at the start if the user went [backwards]. */
+    private data class Selection(val start: Int, val end: Int, val backwards: Boolean)
+
+    /** A finished word, with [touches], that is followed by [space] and that [before] is the text before. */
+    private class Doubtful(val touches: List<Touch>, val space: Touch, val before: String) {
+        /** What it and the word after it should be if the space is a slip, or null if it is not. */
+        fun rejoin(engine: SuggestionEngine, second: List<Touch>) = engine.rejoin(touches, space, second, before)
     }
 
     /**
@@ -180,13 +228,47 @@ class TypingSession(
      */
     private class Undo(val written: String, val original: String, val change: Change?)
 
-    /** What [word] was before Flickwort changed it: [recent], and [past] if it is brought back. */
-    private class Change(val word: String, val past: PastWord, val recent: RecentWord)
+    /**
+     * What [words] were before Flickwort changed them: [recent], and [past] if that is brought back.
+     *
+     * @param recent null if two words were joined, which are not judged again after that
+     */
+    private class Change(val words: List<String>, val past: PastWord, val recent: RecentWord?)
 
     /** Types the character of [touch], which already has the right case. */
     fun type(touch: Touch) {
-        takeBackMark(touch.typed)
-        target.edit(Kind.TYPED, joins = !startsStep(touch.typed)) { add(touch) }
+        settle()
+        val key = {
+            takeBackMark(touch.typed)
+            target.edit(Kind.TYPED, joins = !startsStep(touch.typed)) { add(touch) }
+        }
+        if (touch.typed in FINISHES_WORD) finishing(touch.typed.toString(), key) else key()
+    }
+
+    /** Lets the last key take effect now if it [isWaiting]. */
+    fun settle() = questions.settle()
+
+    /** Runs [key], which finishes the word being typed with [separator], as soon as it is known what that changes. */
+    private fun finishing(separator: String, key: () -> Unit) {
+        val engine = engine
+        if (engine == null || word.isEmpty()) return key()
+        val (before, touches, typed) = Triple(before, word.toList(), typedWord())
+        val earlier = recentIn(before)
+        val (words, start) = earlier.map { it.finished() } to before.removeSuffix(textOf(earlier))
+        val doubtful = doubtfulIn(before)
+        val (corrects, ends) = corrects() to endsJudged(separator)
+        // the same questions as in refresh(), finishWord(), finishRejoined() and judge()
+        questions.prepare(engine, { prepared ->
+            val found = correctionIn(prepared.suggest(touches, before, SUGGESTIONS), before).takeIf { corrects }
+            val joined = if (corrects) doubtful?.rejoin(prepared, touches) else null
+            val all = if (joined != null) {
+                words.dropLast(1) + rejoinedWords(joined, separator).map { it.finished() }
+            } else {
+                if (found == null && !isAttached(before)) isNew(prepared, typed, before)
+                words + finished(typed, found ?: typed, separator, touches, before).finished()
+            }
+            if (corrects && (all.size > 1 || ends)) prepared.revise(all, start, ends)
+        }, key)
     }
 
     private fun add(touch: Touch) {
@@ -248,6 +330,7 @@ class TypingSession(
 
     /** Types an emoji, or a [text] that was copied. */
     fun insert(text: String) {
+        settle()
         if (text.isEmpty()) return
         target.edit(Kind.TYPED, joins = false) {
             val startsWord = !text.first().isWhitespace() && text.first() !in CLOSES_WORD
@@ -270,10 +353,12 @@ class TypingSession(
     /**
      * Types the word that was drawn by gliding along [path], with a space before it if it needs one.
      *
-     * @return whether there is such a word
+     * @param onWord called when it is there, if there is such a word
      */
-    fun glide(path: List<PathPoint>, capitals: Capitals): Boolean {
-        val engine = engine?.takeIf { glides } ?: return false
+    fun glide(path: List<PathPoint>, capitals: Capitals, onWord: () -> Unit = {}) {
+        settle()
+        val engine = engine?.takeIf { glides } ?: return
+        questions.answer()
         val text = if (word.isEmpty()) target.textBefore(CONTEXT_LENGTH) else before + (correction ?: typedWord())
         val needsSpace = when (spacing) {
             Spacing.SENTENCES -> word.isNotEmpty() || needsSpaceAfter(text)
@@ -283,8 +368,24 @@ class TypingSession(
         val context = if (needsSpace) "$text " else text
         // the text field could not know about the space
         val atLeast = if (needsSpace && capitals == Capitals.NONE && wantsCapital(context)) Capitals.FIRST else capitals
-        val words = engine.glide(path, atLeast, context, SUGGESTIONS)
-        if (words.isEmpty()) return false
+        // a word that is being typed is finished first, which can change the ones before
+        val earlier = if (word.isEmpty()) recentIn(text) else emptyList()
+        val (finished, start) = earlier.map { it.finished() } to text.removeSuffix(textOf(earlier))
+        val asksAgain = finished.isNotEmpty() && corrects()
+        questions.prepare(engine, { prepared ->
+            val shown = prepared.glide(path, atLeast, context, SUGGESTIONS).firstOrNull()
+            if (shown != null && asksAgain) prepared.revise(finished + FinishedWord(shown, path = path), start, ends = false)
+        }) {
+            val words = this.engine?.glide(path, atLeast, context, SUGGESTIONS).orEmpty()
+            if (words.isNotEmpty()) {
+                write(words, path, context, needsSpace)
+                onWord()
+            }
+        }
+    }
+
+    /** Types the first of [words], which were found for [path] after the text [context]. */
+    private fun write(words: List<String>, path: List<PathPoint>, context: String, needsSpace: Boolean) {
         target.edit(Kind.TYPED, joins = word.isNotEmpty()) {
             startKey()
             var textBefore = context
@@ -306,15 +407,25 @@ class TypingSession(
             remember(PastWord(words.first(), original = null, alternatives = words))
             refresh()
         }
-        return true
     }
 
-    /** Types a space, or turns the last one into a period if there were two quickly after each other. */
-    fun space(timeMs: Long) = target.edit(Kind.TYPED, joins = true) {
+    /**
+     * Types a space, or turns the last one into a period if there were two quickly after each other.
+     *
+     * @param x where the space bar was hit, which can tell that a letter was meant
+     */
+    fun space(timeMs: Long, x: Float = Float.NaN, y: Float = Float.NaN) {
+        settle()
+        finishing(" ") { addSpace(Touch(x, y, timeMs, ' ')) }
+    }
+
+    private fun addSpace(touch: Touch) = target.edit(Kind.TYPED, joins = true) {
+        val timeMs = touch.timeMs
         val lastMs = lastSpaceMs
         startKey()
         if (word.isNotEmpty()) {
             finishWord(" ")
+            recent.lastOrNull()?.space = touch
             lastSpaceMs = timeMs
         } else {
             val before = target.textBefore(2)
@@ -335,7 +446,12 @@ class TypingSession(
         refresh()
     }
 
-    fun newLine() = target.edit(Kind.TYPED, joins = true) {
+    fun newLine() {
+        settle()
+        finishing("\n", ::addLine)
+    }
+
+    private fun addLine() = target.edit(Kind.TYPED, joins = true) {
         startKey()
         if (word.isNotEmpty()) {
             finishWord("\n")
@@ -348,7 +464,12 @@ class TypingSession(
     }
 
     /** Deletes the last character, or takes back the change that was made with the last key. */
-    fun backspace() = target.edit(Kind.DELETED, joins = true) {
+    fun backspace() {
+        settle()
+        target.edit(Kind.DELETED, joins = true, ::deleteLast)
+    }
+
+    private fun deleteLast() {
         broughtBack = emptyList() // they may be about to be deleted
         val undo = undos.removeLastOrNull()
         val others = undos.toList()
@@ -365,14 +486,15 @@ class TypingSession(
             target.mark()
             target.deleteBefore(undo.written.length)
             target.commit(undo.original)
-            undo.change?.let { change ->
+            val change = undo.change
+            if (change != null) {
                 remember(change.past)
-                change.recent.shown = change.recent.typed
-                change.recent.isDecided = true
-                learn(change.word)
+                change.recent?.let { it.shown = it.typed }
+                change.recent?.isDecided = true
+                change.words.forEach(::learn)
             }
             undos += others
-            keepsRecent = true
+            keepsRecent = change == null || change.recent != null
         } else if (word.isNotEmpty()) {
             word.removeAt(word.lastIndex)
             target.compose(typedWord())
@@ -387,14 +509,20 @@ class TypingSession(
     }
 
     /** Replaces the word being typed, or the one that the cursor was put in, with one of [suggestions]. */
-    fun pick(suggestion: String) = target.edit(Kind.TYPED, joins = false) {
+    fun pick(suggestion: String) {
+        settle()
+        questions.answer()
+        target.edit(Kind.TYPED, joins = false) { write(suggestion) }
+    }
+
+    private fun write(suggestion: String) {
         val glided = glided
         val revisited = revisited
         val isReviewing = isReviewing
         startKey(keepsGlided = true)
         if (isReviewing) {
             target.commit(suggestion) // the mistake is selected
-            return@edit refresh()
+            return refresh()
         }
         this.glided = null
         val typed = typedWord()
@@ -404,8 +532,8 @@ class TypingSession(
             target.deleteAfter(revisited.word.length - revisited.left)
             target.commit(suggestion)
             recent.clear()
-            remember(PastWord(suggestion, revisited.word, alternatives = revisited.alternatives))
-            return@edit refresh()
+            remember(PastWord(suggestion, revisited.word, alternatives = revisited.alternatives.orEmpty()))
+            return refresh()
         }
         val others = glided?.words.orEmpty()
         remember(PastWord(suggestion, glided?.words?.first() ?: typed.ifEmpty { null }, word.toList(), others))
@@ -425,8 +553,21 @@ class TypingSession(
         refresh()
     }
 
+    /** Whether [suggestion] is a word that [hide] works for. What was typed is only offered to keep it. */
+    fun canHide(suggestion: String) = suggestion.none { it.isWhitespace() } && suggestion != typedWord()
+
+    /** The user never wants to see [suggestion] again. The engine must know that already. */
+    fun hide(suggestion: String) {
+        settle()
+        hidden += suggestion.lowercase()
+        next = null
+        show(suggestions) // the new ones may take a moment
+        refresh()
+    }
+
     /** Selects a mistake that is anywhere in the text, and offers [alternatives] for it. */
     fun review(start: Int, end: Int, alternatives: List<String>) {
+        settle()
         startKey()
         endWord()
         target.select(start, end)
@@ -436,6 +577,7 @@ class TypingSession(
 
     /** Leaves the last mistake and puts the cursor at [position]. */
     fun endReview(position: Int) {
+        settle()
         startKey()
         target.select(position, position)
         refresh()
@@ -446,6 +588,7 @@ class TypingSession(
      * before.
      */
     fun undo() {
+        settle()
         broughtBack = emptyList() // the user only passed them on the way back
         startKey()
         endWord()
@@ -456,6 +599,7 @@ class TypingSession(
 
     /** Keeps the word being typed as it is and starts over, for example because the cursor was moved. */
     fun finish() {
+        settle()
         startKey()
         endWord()
         study()
@@ -464,7 +608,10 @@ class TypingSession(
     }
 
     /** The text field is gone, or it is another one by now. */
-    fun leave() = study()
+    fun leave() {
+        questions.cancel()
+        study()
+    }
 
     /** Offers words for where the cursor is before anything was typed. */
     fun start() = refresh()
@@ -483,7 +630,8 @@ class TypingSession(
      * @param letters its letter keys, which may be in other places than the ones that were tapped so far
      */
     fun switchTo(engine: SuggestionEngine?, letters: KeyboardLayout?) {
-        this.engine = engine
+        settle()
+        ownEngine = engine
         next = null
         recent.clear() // their taps were on the old keys
         word.replaceAll { touch ->
@@ -495,6 +643,7 @@ class TypingSession(
 
     /** The user put the cursor somewhere. If that is in or at a finished word, offers what else it may be. */
     fun revisit() {
+        settle()
         if (!suggests || word.isNotEmpty() || glided != null || target.hasSelection()) return
         val text = target.textBefore(CONTEXT_LENGTH)
         val isPart = { char: Char -> char.isLetterOrDigit() || char == '\'' || char == '’' }
@@ -506,9 +655,8 @@ class TypingSession(
         }
         val past = history.find { it.shown == shown }
         val touches = past?.touches?.ifEmpty { null } ?: tapsFor(shown)
-        val found = engine?.suggest(touches, before, SUGGESTIONS + 1)?.words.orEmpty()
-        val alternatives = (listOfNotNull(past?.original) + past?.alternatives.orEmpty() + found).distinct() - shown
-        revisited = Revisited(shown, left.length, alternatives.take(SUGGESTIONS))
+        val known = listOfNotNull(past?.original) + past?.alternatives.orEmpty()
+        revisited = Revisited(shown, left.length, touches, before, known)
         refresh()
     }
 
@@ -524,18 +672,39 @@ class TypingSession(
     /**
      * A finger starts to slide to move the cursor, or to delete words if [deletes] is true. Returns false if the app
      * doesn't allow that.
+     *
+     * @param selects whether to select the text that the cursor passes. Apps that don't say where the cursor is only get
+     *   it moved.
      */
-    fun startSlide(deletes: Boolean = false): Boolean {
+    fun startSlide(deletes: Boolean = false, selects: Boolean = false): Boolean {
+        settle()
         startKey()
         endWord()
         target.check()
         refresh(showsNext = false) // what is slid over is not studied yet, because it may be deleted
         val position = target.cursorPosition()
+        if (selects && position != null) {
+            slide = selectingSlide(position)
+            return true
+        }
         if (position != null && target.hasSelection()) target.select(position, position)
         val before = target.textBefore(SLIDE_LENGTH)
         if (position == null && deletes && (before.isEmpty() || target.hasSelection())) return false
         slide = Slide(deletes, position, before, target.textAfter(SLIDE_LENGTH))
         return true
+    }
+
+    /** A slide that selects text, or goes on with what is selected already. [end] is the cursor or the end of that. */
+    private fun selectingSlide(end: Int): Slide {
+        val selected = if (target.hasSelection()) target.selectedText() else ""
+        val start = end - selected.length
+        val (before, after) = target.textBefore(SLIDE_LENGTH) to target.textAfter(SLIDE_LENGTH)
+        val goesBackwards = selection == Selection(start, end, backwards = true)
+        return if (goesBackwards) {
+            Slide(false, start, before, selected + after, anchor = end)
+        } else {
+            Slide(false, end, before + selected, after, anchor = start)
+        }
     }
 
     /** Puts the cursor this many [characters] after where it was when the slide began, or before if negative. */
@@ -547,7 +716,14 @@ class TypingSession(
             return
         }
         val change = if (characters < 0) -lengthOfLast(-characters, slide.before) else lengthOfFirst(characters, slide.after)
-        target.select(slide.position + change, slide.position + change)
+        select(slide, slide.position + change)
+    }
+
+    /** Puts the cursor of a [slide] at [position]. */
+    private fun select(slide: Slide, position: Int) {
+        val anchor = slide.anchor ?: position
+        target.select(minOf(anchor, position), maxOf(anchor, position))
+        selection = Selection(minOf(anchor, position), maxOf(anchor, position), backwards = position < anchor)
     }
 
     /**
@@ -581,7 +757,7 @@ class TypingSession(
 
     /** Puts everything back to where it was when the slide began. */
     fun cancelSlide() {
-        slide?.position?.let { target.select(it, it) }
+        slide?.let { if (it.position != null) select(it, it.position) }
         slide = null
     }
 
@@ -620,27 +796,84 @@ class TypingSession(
      * @return the text before the cursor after that
      */
     private fun finishWord(separator: String): String {
+        val touches = word.toList()
+        val joined = engine?.takeIf { corrects() }?.let { doubtfulIn(before)?.rejoin(it, touches) }
+        if (joined != null) return finishRejoined(joined, separator)
+        questions.answer()
         val typed = typedWord()
         val shown = correction ?: typed
         val plain = plainForm(typed, before)
-        val touches = word.toList()
-        val isAttached = isAttached(before)
-        val finished = RecentWord(typed, shown, separator, if (isAttached) emptyList() else touches)
+        val finished = finished(typed, shown, separator, touches, before)
         val revisions = add(finished, before)
         word.clear()
         remember(PastWord(shown, typed.takeIf { it != shown }, touches))
         if (shown != typed) {
             target.mark(separator, corrected = listOf(plain))
             target.commit(shown + separator)
-            undos += Undo(shown + separator, typed + separator, Change(plain, PastWord(typed, shown, touches), finished))
+            undos += Undo(shown + separator, typed + separator, Change(listOf(plain), PastWord(typed, shown, touches), finished))
         } else {
             target.finishComposing()
             target.commit(separator)
-            if (!isAttached && engine?.knows(typed) == false) learner?.notice(plain)
+            if (!isAttached(before) && engine?.let { isNew(it, typed, before) } == true) {
+                learner?.notice(plain)
+                finished.noticed = plain
+            }
         }
         rewrite(revisions)
         separate(separator)
         return revisions.before + shown + separator
+    }
+
+    private fun finished(typed: String, shown: String, separator: String, touches: List<Touch>, before: String) =
+        RecentWord(typed, shown, separator, if (isAttached(before)) emptyList() else touches)
+
+    /** The [recent] words if they are still at the end of the text [before]. If not, something else has changed it. */
+    private fun recentIn(before: String): List<RecentWord> = if (before.endsWith(textOf(recent))) recent.toList() else emptyList()
+
+    /** The word that ends the text [before], if the space behind it may be a slip. */
+    private fun doubtfulIn(before: String): Doubtful? {
+        val first = recentIn(before).lastOrNull()?.takeIf { !it.isDecided } ?: return null
+        val space = first.space ?: return null
+        return Doubtful(first.touches, space, before.dropLast(first.shown.length + first.separator.length))
+    }
+
+    /** The words of [text], which replaces two words and is followed by [separator]. */
+    private fun rejoinedWords(text: String, separator: String): List<RecentWord> {
+        val words = text.split(' ')
+        return words.mapIndexed { index, word -> RecentWord(word, word, if (index < words.lastIndex) " " else separator) }
+    }
+
+    /**
+     * Ends the word being typed with [separator], and puts [text] in place of it and the word before.
+     *
+     * @return the text before the cursor after that
+     */
+    private fun finishRejoined(text: String, separator: String): String {
+        val first = recent.removeLast()
+        val second = typedWord()
+        val old = first.shown + first.separator + second
+        val start = before.dropLast(first.shown.length + first.separator.length)
+        // the first one may have been corrected before, and that was not what the user wanted either
+        val typed = listOfNotNull(plainForm(first.typed, start).takeIf { first.shown == first.typed }, plainForm(second, before))
+        first.noticed?.let { learner?.unnotice(it) }
+        word.clear()
+        target.finishComposing()
+        target.mark(separator, corrected = typed)
+        target.deleteBefore(old.length)
+        target.commit(text + separator)
+        undos += Undo(text + separator, old + separator, Change(typed, PastWord(second, null), recent = null))
+
+        val words = rejoinedWords(text, separator)
+        words.dropLast(1).forEach { word ->
+            remember(PastWord(word.shown, first.shown))
+            recent += word
+        }
+        val last = words.last()
+        remember(PastWord(last.shown, if (words.size == 1) old else second))
+        val revisions = add(last, start + text.dropLast(last.shown.length))
+        rewrite(revisions)
+        separate(separator)
+        return revisions.before + last.shown + separator
     }
 
     /**
@@ -650,10 +883,10 @@ class TypingSession(
      * @param before the text before the word
      */
     private fun add(word: RecentWord, before: String): Revisions {
-        if (!before.endsWith(textOf(recent))) recent.clear() // something else has changed the text
+        if (recentIn(before).isEmpty()) recent.clear()
         val start = before.removeSuffix(textOf(recent))
         recent += word
-        val ends = word.separator.firstOrNull()?.let { it in ENDS_JUDGED } == true
+        val ends = endsJudged(word.separator)
         if (!corrects() || recent.size == 1 && !ends) return Revisions(before, emptyList())
         return judge(start, ends)
     }
@@ -708,7 +941,7 @@ class TypingSession(
             // when this one is undone, the ones before it have been, and the ones behind it have not
             val rest = textOf(recent.dropWhile { it !== word }).removePrefix(word.shown)
             val past = PastWord(word.typed, word.shown, word.touches)
-            undos += Undo(word.shown + rest, word.typed + rest, Change(plainForm(word.typed, revision.before), past, word))
+            undos += Undo(word.shown + rest, word.typed + rest, Change(listOf(plainForm(word.typed, revision.before)), past, word))
         }
         while (recent.size > MOST_RECENT) recent.removeFirst()
     }
@@ -716,12 +949,18 @@ class TypingSession(
     /** Remembers that [separator] is behind the last word. Anything but a space or a comma ends what belongs together. */
     private fun separate(separator: String) {
         if (separator.trimEnd(' ') !in JOINS_WORDS || separator.count { it == ' ' } > 1) return recent.clear()
-        recent.lastOrNull()?.separator = separator
+        recent.lastOrNull()?.let {
+            it.separator = separator
+            it.space = null
+        }
     }
 
     /** The user insists on [word]. A word that is listed is only right in this sentence, and may be a slip in others. */
     private fun learn(word: String) {
-        if (engine?.knows(word) != true) learner?.learn(word)
+        if (engine?.knows(word) != true) {
+            hidden -= word.lowercase()
+            learner?.learn(word)
+        }
     }
 
     private fun remember(past: PastWord) {
@@ -735,32 +974,57 @@ class TypingSession(
 
     /** @param showsNext whether to offer the next words if there is nothing else */
     private fun refresh(showsNext: Boolean = true) {
-        val engine = engine
-        correction = null
+        questions.drop()
         if (target.isEditing) target.textNow(STUDIED_LENGTH)?.let { latestText = it }
-        if (word.isEmpty() || engine == null) {
-            if (unstudied.size >= MOST_UNSTUDIED) study()
-            suggestions = glided?.words ?: reviewed ?: revisited?.alternatives ?: if (showsNext) nextWords() else emptyList()
-            return
+        val engine = engine?.takeIf { word.isNotEmpty() } ?: return refreshBetweenWords(showsNext)
+        // until there is an answer, the old suggestions stay, so that nothing flickers
+        val (typed, touches, before) = Triple(typedWord(), word.toList(), before)
+        questions.ask({ engine.suggest(touches, before, SUGGESTIONS) }) { found ->
+            val new = correctionIn(found, before).takeIf { corrects() }
+            correction = new
+            suggestions = (listOfNotNull(new, typed.takeIf { new != null }) + found.words).distinct().take(SUGGESTIONS)
         }
-        val typed = typedWord()
-        val found = engine.suggest(word, before, SUGGESTIONS)
-        if (corrects() && !isAttached(before)) correction = found.correction
-        suggestions = (listOfNotNull(correction, typed.takeIf { correction != null }) + found.words)
-            .distinct()
-            .take(SUGGESTIONS)
     }
 
-    /** The words that may come after the text before the cursor, if a new one can start there. */
-    private fun nextWords(): List<String> {
+    private fun refreshBetweenWords(showsNext: Boolean) {
+        correction = null
+        if (unstudied.size >= MOST_UNSTUDIED) study()
+        val revisited = revisited
+        when {
+            glided != null || reviewed != null -> show(glided?.words ?: reviewed.orEmpty())
+            revisited != null -> offerAlternatives(revisited)
+            showsNext -> offerNext()
+            else -> show(emptyList())
+        }
+    }
+
+    private fun offerAlternatives(revisited: Revisited) {
+        revisited.alternatives?.let { return show(it) }
         val engine = engine
-        if (engine == null || !suggests || !offersNext() || target.hasSelection()) return emptyList()
-        val text = target.textNow(CONTEXT_LENGTH) ?: return emptyList()
-        if (text.lastOrNull()?.isWhitespace() == false) return emptyList()
-        next?.let { if (it.before == text) return it.words }
-        val words = engine.next(text, if (wantsCapital(text)) Capitals.FIRST else Capitals.NONE, SUGGESTIONS)
-        next = Next(text, words)
-        return words
+        val find = { engine?.suggest(revisited.touches, revisited.before, SUGGESTIONS + 1)?.words.orEmpty() }
+        questions.ask(find) { found ->
+            val all = ((revisited.known + found).distinct() - revisited.word).take(SUGGESTIONS)
+            revisited.alternatives = all
+            show(all)
+        }
+    }
+
+    /** Offers the words that may come after the text before the cursor, if a new one can start there. */
+    private fun offerNext() {
+        val engine = engine
+        if (engine == null || !suggests || !offersNext() || target.hasSelection()) return show(emptyList())
+        val text = target.textNow(CONTEXT_LENGTH) ?: return show(emptyList())
+        if (text.lastOrNull()?.isWhitespace() == false) return show(emptyList())
+        next?.let { if (it.before == text) return show(it.words) }
+        val capitals = if (wantsCapital(text)) Capitals.FIRST else Capitals.NONE
+        questions.ask({ engine.next(text, capitals, SUGGESTIONS) }) { words ->
+            next = Next(text, words)
+            show(words)
+        }
+    }
+
+    private fun show(words: List<String>) {
+        suggestions = words.filter { it.lowercase() !in hidden }
     }
 
     companion object {
@@ -798,6 +1062,15 @@ class TypingSession(
 
         /** What ends a sentence for sure, so that its last word is judged again. */
         private const val ENDS_JUDGED = ".!?…\n"
+
+        private fun endsJudged(separator: String) = separator.firstOrNull()?.let { it in ENDS_JUDGED } == true
+
+        /** The correction that was [found] for a word after [before], if words can be corrected there. */
+        /** Whether [word] is worth learning, unless it is not a word. [before] is the text before it. */
+        private fun isNew(engine: SuggestionEngine, word: String, before: String) =
+            !engine.knows(word) && !engine.isSlip(word, before)
+
+        private fun correctionIn(found: Suggestions, before: String) = found.correction.takeIf { !isAttached(before) }
 
         /** Whether a word after [before] is part of something longer, like a web address or a hashtag. */
         private fun isAttached(before: String) =

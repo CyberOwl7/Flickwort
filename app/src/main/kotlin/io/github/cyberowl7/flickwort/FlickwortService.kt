@@ -17,6 +17,8 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.os.Process
+import io.github.cyberowl7.flickwort.typing.Background
 import io.github.cyberowl7.flickwort.typing.Capitals
 import io.github.cyberowl7.flickwort.typing.EmojiGroup
 import io.github.cyberowl7.flickwort.typing.Key
@@ -51,6 +53,23 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private val requested = HashSet<Language>()
     private val loader = Executors.newSingleThreadExecutor()
     private val engine get() = engines[language]
+
+    /** Where the engine works while the keys go on. */
+    private val thinker = Executors.newSingleThreadExecutor { work ->
+        Thread {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY) // the next key may need the answer
+            work.run()
+        }
+    }
+    private val background = object : Background {
+        override fun run(work: Runnable, then: () -> Unit) = thinker.execute {
+            work.run()
+            mainThread.post(then)
+        }
+
+        override fun onSuggestions() = showSuggestions()
+        override fun onTyped() = refresh()
+    }
     private var isDestroyed = false
 
     /** Null until it is loaded. */
@@ -106,6 +125,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private val useLearnedWords = {
         engines.values.forEach {
             it.setLearned(memory.words)
+            it.setHidden(memory.hidden)
             it.habits = memory.habits
         }
     }
@@ -150,6 +170,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         if (isDestroyed || language !in requested || language in engines) return store.giveBack(language)
         engines[language] = loaded
         loaded.setLearned(memory.words)
+        loaded.setHidden(memory.hidden)
         loaded.habits = memory.habits
         letters?.let(::onLayout)
         connectEngines()
@@ -159,7 +180,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     private fun loadMarks() {
         val loaded = try {
-            NativeMarks(assets.open("marks.bin").use { it.readBytes() })
+            assets.openFd("marks.bin").use(::NativeMarks)
         } catch (error: Exception) {
             Log.e(TAG, "no question marks", error)
             return
@@ -177,6 +198,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         memory.stopListening(useLearnedWords)
         preferences.stopListening(showPreferences)
         loader.shutdown()
+        thinker.shutdown()
         proofreader.close()
         clipboard.stop()
         engines.keys.forEach(store::giveBack)
@@ -262,6 +284,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             letters = { letters },
             glides = rules.glides,
             spacing = rules.spacing,
+            background = background,
         )
     }
 
@@ -326,13 +349,19 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Shows what follows from the text before the cursor. */
     private fun refresh() {
+        if (session?.isWaiting == true) return // the text will change in a moment, and this comes again
         shift.follow(wantsCapital())
         val view = keyboard ?: return
         view.shift = shift.state
-        view.suggestions = session?.suggestions.orEmpty()
-        view.showsCorrection = session?.correction != null
+        showSuggestions()
         view.canUndo = session?.canUndo == true
         countMistakes()
+    }
+
+    private fun showSuggestions() {
+        val view = keyboard ?: return
+        view.suggestions = session?.suggestions.orEmpty()
+        view.showsCorrection = session?.correction != null
     }
 
     private val checksSpelling get() = preferences.checksEverywhere && rules.checksSpelling
@@ -406,6 +435,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     override fun onTap(key: Key, x: Float, y: Float, timeMs: Long) {
         val session = session ?: return
+        session.settle() // what the last key did can change whether this one types a capital
         when (val action = key.action) {
             is KeyAction.Type -> type(session, action.char, x, y, timeMs)
             is KeyAction.GoTo -> if (action.page.isPanel) openPanel(action.page) else keyboard?.show(action.page)
@@ -422,7 +452,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             }
             KeyAction.Backspace -> session.backspace()
             KeyAction.Space -> {
-                session.space(timeMs)
+                session.space(timeMs, x, y)
                 // numbers often come in groups, so the pad stays
                 if (rules.page == Page.LETTERS && keyboard?.page != Page.NUMBER_PAD) keyboard?.show(Page.LETTERS)
             }
@@ -432,7 +462,10 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun type(session: TypingSession, char: Char, x: Float, y: Float, timeMs: Long) {
-        session.type(Touch(x, y, timeMs, if (shift.isOn) char.toCapital() else char))
+        // on the other pages, the place says nothing about the letters
+        val isOnLetters = keyboard?.page == Page.LETTERS
+        val touch = Touch(if (isOnLetters) x else Float.NaN, if (isOnLetters) y else Float.NaN, timeMs, char)
+        session.type(if (shift.isOn) touch.copy(typed = char.toCapital()) else touch)
         shift.onTyped()
     }
 
@@ -454,11 +487,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         val heldPage = key.heldPage
         val action = key.action
         when {
-            held != null -> session?.let {
-                it.type(Touch(key.centerX, key.centerY, 0, held))
-                shift.onTyped()
-                refresh()
-            }
+            held != null -> onPickHeld(key, held)
             heldPage != null -> keyboard?.show(heldPage)
             action == KeyAction.Space -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             action == KeyAction.Type(rules.leftOfSpace) && rules.page == Page.LETTERS -> return openSettings()
@@ -467,18 +496,31 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         return true
     }
 
+    override fun onPickHeld(key: Key, char: Char) {
+        session?.type(Touch(key.centerX, key.centerY, 0, char))
+        shift.onTyped()
+        refresh()
+    }
+
     override fun onGlide(path: List<PathPoint>) {
+        val session = session ?: return
+        session.settle()
         val capitals = when (shift.state) {
             Shift.State.OFF -> Capitals.NONE
             Shift.State.ONCE -> Capitals.FIRST
             Shift.State.LOCKED -> Capitals.ALL
         }
-        if (session?.glide(path, capitals) != true) return
-        shift.onTyped()
-        refresh()
+        session.glide(path, capitals, onWord = shift::onTyped)
     }
 
-    override fun onSlideStart(key: Key) = session?.startSlide(deletes = key.action == KeyAction.Backspace) == true
+    override fun onSlideStart(key: Key, holdsShift: Boolean): Boolean {
+        if (key.action == KeyAction.Backspace) return session?.startSlide(deletes = true) == true
+        // not with the capital that starts a sentence, because there most people only want to move the cursor
+        val selects = holdsShift || shift.isChosen
+        if (session?.startSlide(selects = selects) != true) return false
+        if (selects) shift.onTyped()
+        return true
+    }
 
     override fun onSlide(key: Key, steps: Int, change: Int) {
         if (key.action == KeyAction.Space) session?.slideCursor(steps) else session?.slideWords(steps)
@@ -502,6 +544,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         shift.onTyped()
         refresh()
         if (isReviewing) reviewNext()
+    }
+
+    override fun canHide(suggestion: String) = memory.isLoaded && session?.canHide(suggestion) == true
+
+    override fun onHide(suggestion: String) {
+        memory.hide(suggestion)
+        session?.hide(suggestion)
+        refresh()
     }
 
     override fun onUndo() {

@@ -18,6 +18,9 @@ private object SlipEngine : SuggestionEngine {
         "good".takeIf { word.shown == "god" && words.getOrNull(index + 1)?.shown == "job" }
     }
 
+    override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String) =
+        "time".takeIf { textOf(first) + textOf(second) == "time" }
+
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int) = listOf("job", "jobs")
     override fun knows(word: String) = word != "teh"
 }
@@ -58,6 +61,17 @@ class UndoTest {
         expectSteps("well, it works. ", "well, it ", "well, ", "")
         session.undo()
         assertEquals("", field.text)
+    }
+
+    @Test fun `a repaired space is a step of its own`() {
+        type("no ti me ok")
+        assertEquals("no time ok", field.text)
+        session.undo()
+        assertEquals("no time ", field.text)
+        session.undo()
+        assertEquals("no ti me ", field.text)
+        type("ok ")
+        assertEquals("no ti me ok ", field.text)
     }
 
     @Test fun `emojis and copied texts are steps of their own`() {

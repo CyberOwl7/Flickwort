@@ -31,25 +31,30 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 
-/** The words in [memory], kept up to date. */
+/** The words that [memory] has learned, kept up to date. */
 @Composable
-fun learnedWords(memory: WordMemory): List<String> {
+fun learnedWords(memory: WordMemory) = wordsOf(memory) { it.words }
+
+/** What [choose] takes from [memory], kept up to date. */
+@Composable
+private fun wordsOf(memory: WordMemory, choose: (WordMemory) -> List<String>): List<String> {
     var words by remember {
         memory.load()
-        mutableStateOf(memory.words)
+        mutableStateOf(choose(memory))
     }
     DisposableEffect(memory) {
-        val update = { words = memory.words }
+        val update = { words = choose(memory) }
         memory.listen(update)
         onDispose { memory.stopListening(update) }
     }
     return words
 }
 
-/** Shows what Flickwort has learned, to save it or to forget it. */
+/** Shows what Flickwort has learned, to save it or to forget it, and what it never offers. */
 @Composable
 fun LearnedWordsPage(memory: WordMemory, onBack: () -> Unit) = SettingsPage(stringResource(R.string.learned_words), onBack) {
     val words = learnedWords(memory)
+    val hidden = wordsOf(memory) { it.hidden }
     var asksToForgetAll by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val saver = rememberLauncherForActivityResult(CreateDocument("text/plain")) { file: Uri? ->
@@ -74,21 +79,28 @@ fun LearnedWordsPage(memory: WordMemory, onBack: () -> Unit) = SettingsPage(stri
             }
         }
         Group {
-            for (word in words) key(word) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(word, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                    IconButton(onClick = { memory.forget(word) }) {
-                        Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.learned_words_forget, word))
-                    }
-                }
-            }
+            for (word in words) key(word) { WordRow(word, stringResource(R.string.learned_words_forget, word)) { memory.forget(word) } }
         }
+    }
+    if (hidden.isNotEmpty()) {
+        Group(stringResource(R.string.hidden_words)) {
+            for (word in hidden) key(word) { WordRow(word, stringResource(R.string.hidden_words_show, word)) { memory.show(word) } }
+        }
+        Note(stringResource(R.string.hidden_words_detail))
     }
 
     if (asksToForgetAll) {
         ForgetDialog(stringResource(R.string.learned_words_forget_all_question), { asksToForgetAll = false }, memory::forgetAll)
     }
 }
+
+/** A [word] with a button that takes it off the list. Screen readers call the button [remove]. */
+@Composable
+private fun WordRow(word: String, remove: String, onRemove: () -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(word, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        IconButton(onClick = onRemove) { Icon(painterResource(R.drawable.ic_remove), remove) }
+    }
 
 /** Asks a [question] before something is forgotten for good. */
 @Composable

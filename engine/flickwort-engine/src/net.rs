@@ -11,6 +11,8 @@
 //! word, and three layers of weights. Then what to add to the score of each word and to the first two layers, and at
 //! last the sorted words, one per line. The first is empty and stands for the start or the end of a sentence.
 
+use crate::data::Data;
+use crate::recent::Recent;
 use crate::text::{self, Token};
 
 const MAGIC: &[u8; 8] = b"TapNet01";
@@ -38,24 +40,38 @@ impl Table {
         let scale = self.scales[index];
         data[start..start + self.width].iter().map(move |&byte| f32::from(byte as i8) * scale)
     }
+
+    /// Adds the rows from `first` on to `output`, each as often as `inputs` says.
+    fn add(&self, data: &[u8], first: usize, output: &mut [f32], inputs: impl Iterator<Item = f32>) {
+        for (index, input) in inputs.enumerate() {
+            if input != 0.0 {
+                let row = self.row(data, first + index);
+                output.iter_mut().zip(row).for_each(|(output, weight)| *output += input * weight);
+            }
+        }
+    }
 }
 
 pub struct Net {
-    data: Vec<u8>,
+    data: Data,
     words: usize,
     left: usize,
     right: usize,
     /// The numbers of each word, both as a neighbor and as the word in question.
     words_table: Table,
     /// The weights of each layer, one row for each input.
-    layers: [Vec<f32>; 3],
+    layers: [Table; 3],
     bias: Vec<f32>,
     layer_biases: [Vec<f32>; 2],
     /// Where each word starts in the file, and one end.
     word_starts: Vec<u32>,
+    /// The latest places, by the text before and behind them and whether the sentence ends there. While a word is typed,
+    /// it stays in the same place.
+    places: Recent<(String, String, bool), Place, 4>,
 }
 
 /// What the words around a place in the text say about it.
+#[derive(Clone)]
 pub(crate) struct Place(Vec<f32>);
 
 /// Reads the parts of a file one after the other. All return `None` where it is too short.
@@ -69,6 +85,10 @@ impl<'a> Reader<'a> {
         Reader { data, at: 0 }
     }
 
+    pub fn at(&self) -> usize {
+        self.at
+    }
+
     pub fn is_at_end(&self) -> bool {
         self.at == self.data.len()
     }
@@ -77,7 +97,7 @@ impl<'a> Reader<'a> {
         Some(u32::from_le_bytes(self.bytes(4)?.try_into().ok()?) as usize)
     }
 
-    pub fn bytes(&mut self, count: usize) -> Option<&[u8]> {
+    pub fn bytes(&mut self, count: usize) -> Option<&'a [u8]> {
         let start = self.at;
         self.at = self.at.checked_add(count)?;
         self.data.get(start..self.at)
@@ -110,7 +130,8 @@ impl<'a> Reader<'a> {
 
 impl Net {
     /// Reads a file made by `tools/build_net.py`. Returns `None` if it is something else.
-    pub fn read(data: Vec<u8>) -> Option<Self> {
+    pub fn read(data: impl Into<Data>) -> Option<Self> {
+        let data = data.into();
         let mut reader = Reader::new(&data);
         if reader.bytes(MAGIC.len())? != MAGIC {
             return None;
@@ -120,9 +141,9 @@ impl Net {
         // after the words come one that stands for unknown ones and one for those that are not there yet
         let words_table = reader.table(words + 2, width)?;
         let layers = [
-            reader.weights(left.checked_add(right)?.checked_mul(width)?, layer)?,
-            reader.weights(layer, layer)?,
-            reader.weights(layer, width)?,
+            reader.table(left.checked_add(right)?.checked_mul(width)?, layer)?,
+            reader.table(layer, layer)?,
+            reader.table(layer, width)?,
         ];
         let bias = reader.floats(words)?;
         let layer_biases = [reader.floats(layer)?, reader.floats(layer)?];
@@ -140,6 +161,7 @@ impl Net {
             bias,
             layer_biases,
             word_starts,
+            places: Recent::default(),
             data,
         })
     }
@@ -165,6 +187,11 @@ impl Net {
     /// Looks at the place between the text `before` and the text `behind`. If the sentence `ends` after that, that says
     /// something too, otherwise more words may follow.
     pub(crate) fn place(&self, before: &str, behind: &str, ends: bool) -> Place {
+        let question = (before.to_owned(), behind.to_owned(), ends);
+        self.places.answer(question, |(before, behind, ends)| self.read_place(before, behind, *ends))
+    }
+
+    fn read_place(&self, before: &str, behind: &str, ends: bool) -> Place {
         let unknown = self.words;
         let number = |token: Token| match token {
             Token::Word(word) => self.find(&text::key(word)).unwrap_or(unknown),
@@ -193,18 +220,17 @@ impl Net {
         right.resize(self.right, if is_end { SENTENCE_EDGE } else { unknown + 1 });
         around.extend(right);
 
-        let layer = self.layer_biases[0].len();
         let mut first = self.layer_biases[0].clone();
         for (place, &word) in around.iter().enumerate() {
             let start = place * self.words_table.width;
-            add(&mut first, &self.layers[0][start * layer..], self.words_table.row(&self.data, word));
+            self.layers[0].add(&self.data, start, &mut first, self.words_table.row(&self.data, word));
         }
         first.iter_mut().for_each(|value| *value = value.max(0.0));
         let mut second = self.layer_biases[1].clone();
-        add(&mut second, &self.layers[1], first.iter().copied());
+        self.layers[1].add(&self.data, 0, &mut second, first.iter().copied());
         second.iter_mut().zip(&first).for_each(|(value, first)| *value = value.max(0.0) + first);
         let mut out = vec![0.0; self.words_table.width];
-        add(&mut out, &self.layers[2], second.iter().copied());
+        self.layers[2].add(&self.data, 0, &mut out, second.iter().copied());
         Place(out)
     }
 
@@ -222,18 +248,26 @@ impl Net {
         let largest = place.0.iter().fold(f32::MIN_POSITIVE, |largest, value| value.abs().max(largest));
         let step = largest / FINEST;
         let values: Vec<i16> = place.0.iter().map(|value| (value / step) as i16).collect();
-        let fit =
-            |row: &[u8]| -> i32 { row.iter().zip(&values).map(|(&a, &b)| i32::from(a as i8) * i32::from(b)).sum() };
         let mut logs: Vec<f32> = rows
             .zip(scales)
             .zip(&self.bias)
-            .map(|((row, scale), bias)| bias + scale * step * fit(row) as f32)
+            .map(|((row, scale), bias)| bias + scale * step * fit(row, &values) as f32)
             .collect();
         let most = logs.iter().copied().fold(f32::NEG_INFINITY, f32::max);
         let sum: f32 = logs.iter().map(|log| (log - most).exp()).sum();
         logs.iter_mut().for_each(|log| *log -= most + sum.ln());
         logs
     }
+}
+
+/// Multiplies the bytes of a row with `values` and adds everything up.
+fn fit(row: &[u8], values: &[i16]) -> i32 {
+    // in parts of a fixed size, which compilers turn into much faster code
+    let ((parts, rest), (value_parts, value_rest)) = (row.as_chunks::<16>(), values.as_chunks::<16>());
+    let add = |row: &[u8], values: &[i16]| -> i32 {
+        row.iter().zip(values).map(|(&a, &b)| i32::from(a as i8) * i32::from(b)).sum()
+    };
+    parts.iter().zip(value_parts).map(|(row, values)| add(row, values)).sum::<i32>() + add(rest, value_rest)
 }
 
 /// How much the counted words and the network each count, when a word's cost is made from them and the taps.

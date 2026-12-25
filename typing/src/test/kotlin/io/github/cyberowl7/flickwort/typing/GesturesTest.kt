@@ -168,7 +168,7 @@ class GlidingTest {
         if (it == ' ') space(now) else type(Touch(0f, 0f, now, it))
     }
 
-    private fun TypingSession.glide() = glide(emptyList(), Capitals.NONE)
+    private fun TypingSession.glide() = glides()
 
     @Test fun `a glided word can change with the next one`() {
         val session = session(GlideEngine(listOf("god", "good"), listOf("job"), revised = mapOf("god" to "good")), corrects = true)
@@ -298,7 +298,7 @@ class SpacingTest {
 
     private fun TypingSession.enter(text: String) = text.forEach { type(Touch(0f, 0f, 0, it)) }
 
-    private fun TypingSession.glide() = assertTrue(glide(emptyList(), Capitals.NONE))
+    private fun TypingSession.glide() = assertTrue(glides())
 
     @Test fun `an address bar takes words as well as addresses`() {
         val session = session(Spacing.WORDS)
@@ -351,7 +351,7 @@ class KeyTargetTest {
 
     private fun enter(text: String) = text.forEach { if (it == ' ') session.space(0) else session.type(Touch(0f, 0f, 0, it)) }
 
-    private fun glide() = assertTrue(session.glide(emptyList(), Capitals.NONE))
+    private fun glide() = assertTrue(session.glides())
 
     @Test fun `glides next to what was tapped`() {
         enter("git")
@@ -435,6 +435,66 @@ class SlidingTest {
         assertEquals("one two, ", field.text)
         assertEquals(9, field.start)
         assertEquals(9, field.end)
+    }
+
+    private val selected get() = field.text.substring(field.start, field.end)
+
+    /** Slides once and lets go. */
+    private fun select(vararg steps: Int) {
+        assertTrue(session.startSlide(selects = true))
+        steps.forEach(session::slideCursor)
+        session.endSlide()
+    }
+
+    @Test fun `selects to both sides of the cursor`() {
+        field.select(4, 4)
+        select(2, 3)
+        assertEquals("two", selected)
+        field.select(4, 4)
+        select(3, -4)
+        assertEquals("one ", selected)
+        field.select(4, 4)
+        select(3, 0)
+        assertEquals("", selected)
+        assertEquals(4, field.start)
+    }
+
+    @Test fun `another slide changes the end that moved last`() {
+        field.select(4, 4)
+        select(3)
+        select(7)
+        assertEquals("two, three", selected)
+        select(-7)
+        assertEquals("two", selected)
+        select(-5)
+        assertEquals("ne ", field.text.substring(1, 4))
+        assertEquals(2, field.start)
+        assertEquals(4, field.end)
+        select(-1)
+        assertEquals("ne ", selected)
+        select(4)
+        assertEquals("t", selected)
+    }
+
+    @Test fun `goes on from what was selected in another way`() {
+        field.select(4, 7)
+        select(1)
+        assertEquals("two,", selected)
+    }
+
+    @Test fun `a cancelled slide brings the selection back`() {
+        field.select(4, 7)
+        session.startSlide(selects = true)
+        session.slideCursor(5)
+        session.cancelSlide()
+        assertEquals("two", selected)
+    }
+
+    @Test fun `typing replaces what was selected`() {
+        field.select(4, 4)
+        select(3)
+        session.type(Touch(0f, 0f, 0, 'x'))
+        assertEquals("one x, three", field.text)
     }
 
     @Test fun `deletes the words even if the app has not told yet that they are selected`() {
@@ -549,4 +609,11 @@ class RevisitingTest {
         assertTrue(session.suggestions.isEmpty())
         assertEquals("word  a1 @me  ", field.text)
     }
+}
+
+/** Glides anywhere and returns whether that made a word. */
+internal fun TypingSession.glides(): Boolean {
+    var isWord = false
+    glide(emptyList(), Capitals.NONE) { isWord = true }
+    return isWord
 }

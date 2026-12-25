@@ -44,6 +44,8 @@ data class Key(
     val held: Char? = null,
     /** Opened when the key is held or a finger slides up from it. */
     val heldPage: Page? = null,
+    /** Forms of this letter that have no key of their own. They can be picked while the key is held. */
+    val accents: String = "",
 ) {
     val centerX get() = (left + right) / 2
     val centerY get() = (top + bottom) / 2
@@ -101,8 +103,13 @@ class KeyboardLayout(
         val top = bottom - if (isNumberRow) numberRowHeight else rowHeight
         return specs.map { spec ->
             val right = left + spec.columns * columnWidth
-            Key(spec.action, left, top, right, bottom, spec.held, spec.heldPage).also { left = right }
+            Key(spec.action, left, top, right, bottom, spec.held, spec.heldPage, accentsOf(spec.action)).also { left = right }
         }
+    }
+
+    private fun accentsOf(action: KeyAction): String {
+        val letter = (action as? KeyAction.Type)?.char?.takeIf { page == Page.LETTERS } ?: return ""
+        return ACCENTS[letter].orEmpty().filter { accent -> language.rows.none { accent in it } }
     }
 
     private fun specs(leftOfSpace: Char, hasLanguageKey: Boolean): List<List<Spec>> {
