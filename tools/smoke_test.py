@@ -257,13 +257,26 @@ def red_pixels(node):
     return count
 
 
+def message_field():
+    """The text field of the messaging app, once the questions that Android and the app ask first are answered."""
+    nodes = on_screen()
+    answers = [n for n in nodes if n.get("class") == "android.widget.Button"
+               and n.get("text", "").lower() in ("ok", "next", "allow", "got it", "skip")]
+    if answers:
+        print(f"answering {answers[0].get('text')!r}")
+        tap_node(answers[0])
+        time.sleep(1)
+        return None
+    return next((n for n in nodes if "EditText" in n.get("class") and n.get("package") == "com.android.messaging"), None)
+
+
 def check_spelling(screenshot):
     """Writes a mistake into another app, past the keyboard, and looks for the line that Android draws below it."""
     shell(f"settings put secure selected_spell_checker {SPELL_CHECKER}")
     shell("settings put secure selected_spell_checker_subtype 0")
     shell("settings put secure spell_checker_enabled 1")
     print(shell("am start -W -a android.intent.action.SENDTO -d smsto:5551234"))
-    tap_node(wait_for("a message to write", text_field))
+    tap_node(wait_for("a message to write", message_field, timeout=60))
     time.sleep(3)
     shell("input text 'we%sreceive%sit%s'")
     time.sleep(5)
