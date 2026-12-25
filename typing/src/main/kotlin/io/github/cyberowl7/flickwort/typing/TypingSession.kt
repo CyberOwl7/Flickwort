@@ -208,6 +208,20 @@ class TypingSession(
         refresh()
     }
 
+    /** Types an emoji, or a [text] that was copied. */
+    fun insert(text: String) {
+        if (text.isEmpty()) return
+        target.edit(Kind.TYPED, joins = false) {
+            val startsWord = !text.first().isWhitespace() && text.first() !in CLOSES_WORD
+            val needsSpace = (glided != null || owesSpace) && startsWord && spacing != Spacing.NONE
+            startKey()
+            endWord()
+            recent.clear()
+            target.commit(if (needsSpace) " $text" else text)
+            refresh()
+        }
+    }
+
     /** Whether [char] is the first one after a space, so that [undo] stops before it. */
     private fun startsStep(char: Char): Boolean {
         if (char.isWhitespace() || word.isNotEmpty()) return false
@@ -733,6 +747,12 @@ class TypingSession(
         private const val FINISHES_WORD = "$CLOSES_WORD\"”"
         private const val BEFORE_WORD = "\"“”„'‘([{¿¡*~…!?,;:—–"
 
+        /** Follows characters that are also shown as text otherwise, such as a heart. */
+        private const val EMOJI_STYLE = '\uFE0F'
+
+        /** Follows a number to put it on a key. */
+        private const val KEYCAP = '\u20E3'
+
         private const val ENDS_SENTENCE = ".!?…:\n"
 
         /** What ends a sentence for sure, so that its last word is judged again. */
@@ -740,7 +760,14 @@ class TypingSession(
 
         /** Whether a word after [before] is part of something longer, like a web address or a hashtag. */
         private fun isAttached(before: String) =
-            before.isNotEmpty() && !before.last().isWhitespace() && before.last() !in BEFORE_WORD
+            before.isNotEmpty() && !before.last().isWhitespace() && before.last() !in BEFORE_WORD && !endsWithEmoji(before)
+
+        /** Whether the last character of [text] is an emoji, or another one that is not for writing words. */
+        private fun endsWithEmoji(text: String): Boolean {
+            if (text.isEmpty()) return false
+            val last = text.codePointBefore(text.length)
+            return last == EMOJI_STYLE.code || last == KEYCAP.code || last > 0xFFFF && !Character.isLetterOrDigit(last)
+        }
 
         /** Returns how [typed] is to be remembered: without capitals that say nothing about the word itself. */
         private fun plainForm(typed: String, before: String): String {
@@ -757,7 +784,7 @@ class TypingSession(
             val last = text.lastOrNull() ?: return false
             return when {
                 last == '"' -> text.count { it == '"' } % 2 == 0 // it closes a quote
-                last.isLetterOrDigit() || last.isSurrogate() -> true
+                last.isLetterOrDigit() || endsWithEmoji(text) -> true
                 else -> last in "$CLOSES_WORD”…%’"
             }
         }
