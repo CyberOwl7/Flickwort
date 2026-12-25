@@ -144,7 +144,7 @@ class UndoTest {
 
     @Test fun `words deleted with a slide come back`() {
         type("one two ")
-        session.startSlide()
+        session.startSlide(deletes = true)
         session.slideWords(2)
         session.endSlide()
         assertEquals("", field.text)
