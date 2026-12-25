@@ -13,7 +13,7 @@ mod random;
 
 use std::time::{Duration, Instant};
 
-use flickwort_engine::{Capitals, Languages, Point, text};
+use flickwort_engine::{Capitals, Finished, Input, Languages, Point, text};
 use keyboard::{ENGLISH, GERMAN, HEIGHT, Language};
 use random::Random;
 
@@ -210,6 +210,62 @@ fn finds_them_without_knowing_the_language() {
     let german = replay_real(&GERMAN, Some(&ENGLISH), "German, both on", include_str!("data/swipes_de.txt"));
     assert!(english >= 0.88, "only {english} right in English");
     assert!(german >= 0.78, "only {german} right in German");
+}
+
+/// How many of 40 glides that miss the keys a little are this word.
+fn times_right(language: &Language, languages: &Languages, before: &str, word: &str) -> usize {
+    let precise = Glider { name: "precise", scatter: 0.12, aim: 0.0, cut: 0.4, wobble: 0.03 };
+    let mut random = Random(5);
+    let mut is_right = |_: &usize| {
+        let path = draw(language, &mut random, &precise, word, (0.0, 0.0)).unwrap();
+        languages.glide(&path, Capitals::None, before, 3).first().is_some_and(|found| found == word)
+    };
+    (0..40).filter(&mut is_right).count()
+}
+
+/// Far more common words are close to these, such as "lower", "apple" and "duck".
+#[test]
+fn finds_rare_and_rude_words_that_are_drawn_with_care() {
+    let (mut english, mut german) = (ENGLISH.engine(), GERMAN.engine_on(&ENGLISH));
+    let both =
+        [("", "loser"), ("you are such a ", "loser"), ("you are an ", "asshole"), ("what the ", "fuck"), ("", "fuck")];
+    let english_words = [("", "asshole"), ("you ", "cunt"), ("holy ", "shit"), ("son of a ", "bitch")];
+    let german_words = [("du ", "Arschloch"), ("du ", "Hurensohn"), ("so eine ", "Schlampe")];
+    for (before, word) in both.into_iter().chain(english_words) {
+        let right = times_right(&ENGLISH, &Languages::new(&[&english]), before, word);
+        println!("{before}{word}: {right} of 40");
+        assert!(right >= 30, "only {right} of 40 for {before}{word}");
+    }
+    for (before, word) in both.into_iter().chain(german_words) {
+        let right = times_right(&ENGLISH, &Languages::new(&[&english, &german]), before, word);
+        println!("{before}{word}: {right} of 40 with both on");
+        assert!(right >= 30, "only {right} of 40 for {before}{word} with both on");
+    }
+    english.allow_rude(false);
+    german.allow_rude(false);
+    for (before, word) in [("what the ", "fuck"), ("you are an ", "asshole"), ("du ", "Arschloch")] {
+        assert_eq!(times_right(&ENGLISH, &Languages::new(&[&english, &german]), before, word), 0, "{word}");
+    }
+}
+
+/// The next words must not bring back the common word.
+#[test]
+fn keeps_rare_words_when_the_sentence_goes_on() {
+    let engine = ENGLISH.engine();
+    let precise = Glider { name: "precise", scatter: 0.12, aim: 0.0, cut: 0.4, wobble: 0.03 };
+    let mut random = Random(5);
+    for (before, word, after) in
+        [("what a ", "loser", "he"), ("he is an ", "asshole", "and"), ("who the ", "fuck", "is")]
+    {
+        for _ in 0..20 {
+            let path = draw(&ENGLISH, &mut random, &precise, word, (0.0, 0.0)).unwrap();
+            let words = [
+                Finished { input: Input::Glide(&path), shown: word },
+                Finished { input: Input::Decided, shown: after },
+            ];
+            assert_eq!(engine.revise(&words, before, false)[0], None, "{before}{word} {after}");
+        }
+    }
 }
 
 /// Tries other recordings: `FLICKWORT_SWIPES=file.txt`, or `FLICKWORT_GERMAN_SWIPES=file.txt`.

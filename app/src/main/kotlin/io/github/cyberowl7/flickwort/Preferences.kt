@@ -130,6 +130,11 @@ class Preferences(context: Context) {
         get() = stored.getBoolean("corrects", true)
         set(value) = stored.edit { putBoolean("corrects", value) }
 
+    /** Whether swear words and other rude ones are treated like all others. If not, they are only left alone when typed. */
+    var allowsRudeWords: Boolean
+        get() = stored.getBoolean("allows_rude_words", true)
+        set(value) = stored.edit { putBoolean("allows_rude_words", value) }
+
     /** Whether to offer words before anything is typed for them, and to learn from what the user writes. */
     var offersNext: Boolean
         get() = stored.getBoolean("offers_next", true)
