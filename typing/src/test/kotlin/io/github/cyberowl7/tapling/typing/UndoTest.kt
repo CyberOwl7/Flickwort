@@ -60,6 +60,24 @@ class UndoTest {
         assertEquals("", field.text)
     }
 
+    @Test fun `emojis and copied texts are steps of their own`() {
+        type("teh")
+        session.insert("👋🏽")
+        session.insert("a copied text")
+        type(" ok")
+        session.backspace()
+        expectSteps("teh👋🏽a copied text ok", "teh👋🏽a copied text ", "teh👋🏽", "teh", "")
+    }
+
+    @Test fun `a copied text replaces the selection`() {
+        field.text = "keep this"
+        field.select(5, 9)
+        session.insert("that")
+        assertEquals("keep that", field.text)
+        session.undo()
+        assertEquals("keep this", field.text)
+    }
+
     @Test fun `text from before is never touched`() {
         field.text = "old"
         field.select(3, 3)
