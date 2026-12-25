@@ -253,7 +253,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.window?.setDecorFitsSystemWindows(false)
             view.setOnApplyWindowInsetsListener { _, insets ->
-                view.setBottomInset(insets.getInsets(WindowInsets.Type.navigationBars()).bottom)
+                // with gesture navigation, Android counts its bar with the arrow and the keyboard button as a caption bar,
+                // which is taller than the navigation bar
+                view.setBottomInset(insets.getInsets(WindowInsets.Type.navigationBars() or WindowInsets.Type.captionBar()).bottom)
                 insets
             }
         }
@@ -277,6 +279,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val lightBars = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.insetsController?.setSystemBarsAppearance(if (isDark) 0 else lightBars, lightBars)
+            val bar = WindowInsets.Type.captionBar()
+            if (look.hidesBar && Look.CAN_HIDE_BAR) window.insetsController?.hide(bar) else window.insetsController?.show(bar)
         } else {
             @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = if (isDark) 0 else View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
