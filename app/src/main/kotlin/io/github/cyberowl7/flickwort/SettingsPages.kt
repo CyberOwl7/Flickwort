@@ -201,7 +201,8 @@ fun TipsPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.tips), o
     Group {
         val tips = listOf(
             R.string.tip_glide, R.string.tip_flick, R.string.tip_accents, R.string.tip_number_pad, R.string.tip_slide_space, R.string.tip_select, R.string.tip_slide_backspace,
-            R.string.tip_undo_button, R.string.tip_undo, R.string.tip_revisit, R.string.tip_hide, R.string.tip_emoji, R.string.tip_shift, R.string.tip_comma, R.string.tip_space,
+            R.string.tip_undo_button, R.string.tip_undo, R.string.tip_revisit, R.string.tip_hide, R.string.tip_emoji, R.string.tip_emoji_search,
+            R.string.tip_shift, R.string.tip_comma, R.string.tip_space,
         )
         for (tip in tips) {
             Text(stringResource(tip), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))

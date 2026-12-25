@@ -1,0 +1,269 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package io.github.cyberowl7.flickwort.typing
+
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class EmojiFinderTest {
+    private val assets = File("../app/src/main/assets")
+    private val groups = readEmojis(File(assets, "emojis.txt").readLines().asSequence()) { true }
+    private val both = Language.entries
+    private val finder = EmojiFinder(groups, both.associateWith { File(assets, "emoji_words_${it.code}.txt").readLines() })
+
+    private fun find(query: String, languages: List<Language> = both) = finder.find(query, languages).map { it.inTone(0) }
+
+    /** [expected] has lines with a query and emojis. One of these has to be among the first ones that are on the screen. */
+    private fun check(languages: List<Language>, expected: String) {
+        val missed = expected.trimIndent().lines().mapNotNull { line ->
+            val (query, emojis) = line.split(" = ")
+            val found = find(query, languages).take(7)
+            "$query: ${found.joinToString(" ")}, not $emojis".takeIf { emojis.split(' ').none(found::contains) }
+        }
+        assertTrue(missed.isEmpty(), missed.joinToString("\n", prefix = "${missed.size} missed\n"))
+    }
+
+    private val english = """
+        heart = ❤️
+        love = ❤️ 😍 🥰
+        laugh = 😂 🤣
+        lol = 😂 🤣
+        cry = 😭 😢
+        sad = 😢 😔 ☹️
+        angry = 😡 😠
+        happy = 😊 😀 😄 😁
+        kiss = 😘 💋
+        wink = 😉
+        thumbs up = 👍
+        thumbs down = 👎
+        ok = 👌 🆗
+        clap = 👏
+        pray = 🙏
+        thanks = 🙏
+        please = 🙏 🥺
+        shrug = 🤷
+        facepalm = 🤦
+        think = 🤔
+        cool = 😎
+        party = 🎉 🥳
+        birthday = 🎂
+        happy birthday = 🎂 🎉
+        cake = 🎂 🍰
+        gift = 🎁
+        fire = 🔥
+        100 = 💯
+        star = ⭐ 🌟
+        sun = ☀️ 🌞
+        moon = 🌙
+        rain = 🌧️
+        snow = ❄️ ⛄
+        dog = 🐶 🐕
+        cat = 🐱 🐈
+        bird = 🐦
+        flower = 🌸 🌹 🌺
+        tree = 🌳 🌲
+        coffee = ☕
+        beer = 🍺 🍻
+        wine = 🍷
+        pizza = 🍕
+        burger = 🍔
+        car = 🚗
+        bike = 🚲
+        train = 🚆 🚂
+        plane = ✈️
+        house = 🏠
+        money = 💰 💵
+        phone = 📱 📞
+        computer = 💻
+        book = 📚 📖
+        music = 🎵 🎶
+        football = ⚽ 🏈
+        christmas = 🎄 🎅
+        sleep = 😴 💤
+        tired = 😴 😫 🥱
+        sick = 🤒 🤢 😷
+        vomit = 🤮
+        poop = 💩
+        ghost = 👻
+        skull = 💀
+        eyes = 👀
+        muscle = 💪
+        strong = 💪
+        wave = 👋
+        bye = 👋
+        hello = 👋
+        hug = 🤗 🫂
+        fingers crossed = 🤞
+        good luck = 🍀 🤞
+        rocket = 🚀
+        check = ✅ ✔️
+        warning = ⚠️
+        germany = 🇩🇪
+        german flag = 🇩🇪
+        flag france = 🇫🇷
+        usa = 🇺🇸
+        pride = 🏳️‍🌈
+        beach = 🏖️
+        idea = 💡
+        baby = 👶
+        eggplant = 🍆
+        hot = 🥵 🔥
+        cold = 🥶
+        shit = 💩
+    """
+
+    private val german = """
+        herz = ❤️
+        liebe = ❤️ 😍 🥰
+        lachen = 😂 🤣
+        weinen = 😭 😢
+        traurig = 😢 😔 ☹️
+        wütend = 😡 😠
+        wutend = 😡 😠
+        glücklich = 😊 😀 😄
+        kuss = 😘 💋
+        zwinkern = 😉
+        daumen hoch = 👍
+        daumen runter = 👎
+        klatschen = 👏
+        beten = 🙏
+        danke = 🙏
+        bitte = 🙏 🥺
+        keine ahnung = 🤷
+        denken = 🤔
+        nachdenken = 🤔
+        cool = 😎
+        party = 🎉 🥳
+        feiern = 🎉 🥳
+        geburtstag = 🎂
+        alles gute = 🎂 🎉 🍀
+        kuchen = 🎂 🍰
+        geschenk = 🎁
+        feuer = 🔥
+        stern = ⭐ 🌟
+        sonne = ☀️ 🌞
+        mond = 🌙
+        regen = 🌧️ ☔
+        schnee = ❄️ ⛄
+        hund = 🐶 🐕
+        katze = 🐱 🐈
+        vogel = 🐦
+        blume = 🌸 🌹 🌺
+        baum = 🌳 🌲
+        kaffee = ☕
+        bier = 🍺 🍻
+        wein = 🍷
+        pizza = 🍕
+        auto = 🚗
+        fahrrad = 🚲
+        zug = 🚆 🚂
+        bahn = 🚆 🚂
+        flugzeug = ✈️
+        haus = 🏠
+        geld = 💰 💵
+        handy = 📱
+        computer = 💻
+        buch = 📚 📖
+        musik = 🎵 🎶
+        fußball = ⚽
+        fussball = ⚽
+        weihnachten = 🎄 🎅
+        schlafen = 😴 💤
+        gute nacht = 😴 🌙 💤
+        müde = 😴 😫 🥱
+        muede = 😴 😫 🥱
+        krank = 🤒 🤢 😷
+        kotzen = 🤮
+        kacke = 💩
+        scheiße = 💩
+        geist = 👻
+        totenkopf = 💀
+        augen = 👀
+        stark = 💪
+        muskel = 💪
+        winken = 👋
+        hallo = 👋
+        tschüss = 👋
+        umarmung = 🤗 🫂
+        daumen drücken = 🤞
+        viel glück = 🍀 🤞
+        rakete = 🚀
+        haken = ✅ ✔️
+        warnung = ⚠️
+        deutschland = 🇩🇪
+        flagge österreich = 🇦🇹
+        strand = 🏖️
+        idee = 💡
+        baby = 👶
+        aubergine = 🍆
+        heiß = 🥵 🔥
+        kalt = 🥶
+        essen = 🍽️ 😋
+        arbeit = 💼 👷 🧑‍💻
+        prost = 🍻 🥂
+        affe = 🐵 🐒 🙈
+        hände = 👐 🙌 🙏 👏
+    """
+
+    @Test fun `finds what people look for in English`() = check(listOf(Language.ENGLISH), english)
+
+    @Test fun `finds what people look for in German`() = check(listOf(Language.GERMAN), german)
+
+    @Test fun `finds the same with both languages on`() {
+        check(both, english)
+        check(both, german)
+    }
+
+    @Test fun `an unfinished word is enough`() {
+        assertEquals("🎂", find("gebur").first())
+        assertEquals("🎂", find("Birthd").first())
+        assertTrue("💙" in find("blue h"))
+    }
+
+    @Test fun `typos are fine`() {
+        assertEquals("☕", find("cofee").first())
+        assertEquals("🎂", find("gebrutstag").first())
+        assertEquals("👍", find("tumbs up").first())
+        assertTrue("🎄" in find("cristmas").take(3))
+        assertEquals(emptyList(), find("qwrtzpqq"))
+    }
+
+    @Test fun `other forms of a word and parts of long ones are found`() {
+        assertTrue("🐱" in find("Katzen").take(5))
+        assertTrue("🏃" in find("running").take(3))
+        assertTrue("🍳" in find("pfanne")) // Bratpfanne
+    }
+
+    @Test fun `umlauts and capitals can be typed in any way`() {
+        val expected = find("grün")
+        assertTrue("💚" in expected)
+        for (query in listOf("GRÜN", "grun", "gru\u0308n", " grün ")) assertEquals(expected, find(query), query)
+        assertEquals("⚽", find("fussball").first())
+        assertEquals("🦔", find("igel").first())
+    }
+
+    @Test fun `only languages that are on are searched, and they can be mixed`() {
+        assertTrue("🐶" in find("hund", listOf(Language.GERMAN)).take(3))
+        assertTrue(find("hund", listOf(Language.ENGLISH)).none { it in listOf("🐶", "🐕") })
+        assertEquals("💙", find("blaues heart").first())
+    }
+
+    @Test fun `recent emojis come first among equals, in any skin tone`() {
+        val before = finder.find("heart", both)
+        val last = before.last { it.inTone(0) in listOf("🤎", "💟", "🩶") }.inTone(0)
+        assertEquals(last, finder.find("heart", both, listOf(last)).first().inTone(0))
+        val wave = finder.find("hand", both, listOf("🤚🏽")).first()
+        assertEquals("🤚", wave.inTone(0))
+        assertTrue(wave.hasTones)
+    }
+
+    @Test fun `a search without words finds nothing`() {
+        for (query in listOf("", "  ", "?")) assertEquals(emptyList(), find(query), query)
+    }
+
+    @Test fun `what the phone can't show is not found`() {
+        val some = EmojiFinder(listOf(EmojiGroup(listOf(Emoji(listOf("🐕"))))), mapOf(Language.ENGLISH to listOf("🐶\tdog face\tpet", "🐕\tdog\tpet")))
+        assertEquals(listOf("🐕"), some.find("pet", both).map { it.inTone(0) })
+    }
+}
