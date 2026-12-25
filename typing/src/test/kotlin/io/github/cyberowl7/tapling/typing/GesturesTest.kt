@@ -143,7 +143,7 @@ internal class GlideEngine(
 
     override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
     override fun suggest(touches: List<Touch>, before: String, limit: Int) = found
-    override fun revise(words: List<FinishedWord>, before: String) =
+    override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) =
         words.dropLast(1).map { word -> revised[word.shown].takeIf { word.path.isNotEmpty() } } + null
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> {
         calls += before to capitals

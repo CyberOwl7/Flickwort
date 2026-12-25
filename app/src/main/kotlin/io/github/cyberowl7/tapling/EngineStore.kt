@@ -41,10 +41,12 @@ class EngineStore private constructor(context: Context) {
     }
 
     private fun load(language: Language): NativeEngine? = try {
-        val context = "context_${language.code}.bin".takeIf { it in assets.list("").orEmpty() }
+        val files = assets.list("").orEmpty()
+        val read = { name: String -> name.takeIf { it in files }?.let { assets.open(it).use { file -> file.readBytes() } } }
         val engine = NativeEngine(
             assets.open("words_${language.code}.txt").use { it.reader().readText() },
-            context?.let { name -> assets.open(name).use { it.readBytes() } },
+            read("context_${language.code}.bin"),
+            read("net_${language.code}.bin"),
         )
         // until the keyboard is on the screen, which may never happen if only the spell checker is used
         val layout = KeyboardLayout(Page.LETTERS, WIDTH, HEIGHT, language = language)

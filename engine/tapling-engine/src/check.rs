@@ -97,7 +97,7 @@ fn check_run(
         .map(|(&(_, shown), touches)| Finished { input: Input::Taps(touches), shown })
         .collect();
     // the last word has nothing behind it that could say more
-    let mut corrections = judge.revise(&finished, &text[..start]);
+    let mut corrections = judge.revise(&finished, &text[..start], false);
     if let Some(((start, _), touches)) = words.last().zip(touches.last()) {
         corrections[words.len() - 1] = judge.suggest(touches, &text[..*start], 1, true).correction;
     }
