@@ -191,6 +191,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         if (inset == bottomInset) return
         bottomInset = inset
         requestLayout()
+        // Android can tell this while it is laying out the window, which then keeps its old size until the next time
+        post(::requestLayout)
     }
 
     /** Forgets all fingers, for example because the keyboard was closed. */
