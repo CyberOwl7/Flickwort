@@ -3,6 +3,7 @@ package io.github.cyberowl7.tapling
 
 import android.app.KeyguardManager
 import android.content.Intent
+import android.graphics.Paint
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
@@ -26,6 +27,9 @@ import io.github.cyberowl7.tapling.typing.Shift
 import io.github.cyberowl7.tapling.typing.Touch
 import io.github.cyberowl7.tapling.typing.TypingSession
 import io.github.cyberowl7.tapling.typing.toCapital
+import io.github.cyberowl7.tapling.typing.EmojiGroup
+import io.github.cyberowl7.tapling.typing.RecentEmojis
+import io.github.cyberowl7.tapling.typing.readEmojis
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
@@ -46,6 +50,18 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     private val loader = Executors.newSingleThreadExecutor()
     private val engine get() = engines[language]
     private var isDestroyed = false
+
+    private val clipboard by lazy { Clipboard(this, { preferences.remembersClips }, ::showClips) }
+
+    /** The emojis that this phone can show. Empty until they are loaded. */
+    private var emojis: List<EmojiGroup> = emptyList()
+    private val storedEmojis by lazy { StoredText(this, "recent_emojis.txt") }
+
+    /** Null as long as the stored ones can't be read. */
+    private var recentEmojis: RecentEmojis? = null
+
+    /** Whether the app asks to remember nothing, for example in private tabs. */
+    private var isPrivate = false
 
     /** Looks for mistakes, with the current language first. */
     private val proofreader by lazy {
@@ -68,10 +84,15 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         memory.listen(useLearnedWords)
         preferences.listen(showPreferences)
         applyLanguages()
+        clipboard.start()
+        loader.execute(::loadEmojis)
     }
 
     /** Settings can change while the keyboard is open below them. */
-    private val showPreferences: () -> Unit = { keyboard?.let(::applyPreferences) }
+    private val showPreferences: () -> Unit = {
+        keyboard?.let(::applyPreferences)
+        clipboard.update()
+    }
 
     private val useLearnedWords = { engines.values.forEach { it.setLearned(memory.words) } }
 
@@ -122,6 +143,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         preferences.stopListening(showPreferences)
         loader.shutdown()
         proofreader.close()
+        clipboard.stop()
         engines.keys.forEach(store::giveBack)
         engines.clear()
         super.onDestroy()
@@ -188,7 +210,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         proofreader.startField()
         keyboard?.mistakes = 0
         // some apps ask not to learn from what is typed, for example in private tabs
-        val isPrivate = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        isPrivate = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         session = TypingSession(
             target,
             engine,
@@ -208,6 +230,10 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         val view = keyboard ?: return
         applyPreferences(view)
         applyLanguages()
+        clipboard.update()
+        if (recentEmojis == null) recentEmojis = storedEmojis.read()?.let(::RecentEmojis)
+        view.panels = panels()
+        view.backLabel = if (rules.page == Page.LETTERS) "ABC" else "123"
         view.hidesPresses = rules.isPassword
         view.hasUndo = !rules.isPassword && !rules.wantsKeyPresses
         view.enterIcon = enterAction.icon
@@ -221,7 +247,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
 
     /** Whether this page can be on screen in a text field that starts with [first]. */
     private fun Page.isFor(first: Page) =
-        this == first || first == Page.LETTERS && (this == Page.SYMBOLS || this == Page.MORE_SYMBOLS)
+        this == first || isPanel && this in panels() || first == Page.LETTERS && (this == Page.SYMBOLS || this == Page.MORE_SYMBOLS)
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
@@ -328,7 +354,8 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         val session = session ?: return
         when (val action = key.action) {
             is KeyAction.Type -> type(session, action.char, x, y, timeMs)
-            is KeyAction.GoTo -> keyboard?.show(action.page)
+            is KeyAction.GoTo -> if (action.page.isPanel) openPanel(action.page) else keyboard?.show(action.page)
+            KeyAction.Back -> keyboard?.show(rules.page)
             KeyAction.NextLanguage -> {
                 preferences.language = languages[(languages.indexOf(language) + 1) % languages.size]
                 keyboard?.show(Page.LETTERS)
@@ -432,6 +459,79 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     override fun onUndo() {
         session?.undo()
         refresh()
+    }
+
+    // emojis and the clipboard
+
+    /** Runs in the background, because asking for every emoji takes a while. */
+    private fun loadEmojis() {
+        val paint = Paint()
+        val loaded = assets.open("emojis.txt").bufferedReader().useLines { readEmojis(it, paint::hasGlyph) }
+        mainThread.post {
+            emojis = loaded
+            if (keyboard?.page == Page.EMOJIS) showEmojis()
+        }
+    }
+
+    /** What can be opened here. What was copied is nobody's business while the phone is locked. */
+    private fun panels(): List<Page> {
+        val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        return listOfNotNull(Page.EMOJIS.takeIf { rules.takesEmojis }, Page.CLIPBOARD.takeIf { !isLocked })
+    }
+
+    override fun onOpenPanel() {
+        panels().firstOrNull()?.let(::openPanel)
+    }
+
+    private fun openPanel(page: Page) {
+        keyboard?.show(page)
+        if (page == Page.EMOJIS) showEmojis() else showClips()
+    }
+
+    private fun showEmojis() {
+        // the recent ones are also only for the owner of the phone
+        val recent = recentEmojis?.takeIf { Page.CLIPBOARD in panels() }?.all.orEmpty()
+        keyboard?.emojis?.show(emojis, recent, preferences.emojiTone)
+    }
+
+    override fun onEmoji(emoji: String) {
+        session?.insert(emoji)
+        shift.onTyped()
+        refresh()
+        val recent = recentEmojis?.takeIf { !isPrivate } ?: return
+        recent.use(emoji) // shown the next time, so that nothing moves below the finger
+        storedEmojis.write(recent.toString())
+    }
+
+    override fun onTone(tone: Int) {
+        preferences.emojiTone = tone
+        showEmojis()
+    }
+
+    private fun showClips() {
+        val keyboard = keyboard?.takeIf { it.page == Page.CLIPBOARD } ?: return
+        val emptyText = if (preferences.remembersClips) R.string.clipboard_empty else R.string.clipboard_empty_off
+        keyboard.clipboard.show(clipboard.choices(), emptyText)
+    }
+
+    override fun onPaste(choice: PasteChoice) {
+        session?.insert(choice.text)
+        refresh()
+    }
+
+    override fun onPin(choice: PasteChoice) {
+        clipboard.setPinned(choice, !choice.isPinned)
+        showClips()
+    }
+
+    override fun onForget(choice: PasteChoice) {
+        clipboard.forget(choice)
+        showClips()
+    }
+
+    override fun onForgetAll() {
+        clipboard.forgetUnpinned()
+        showClips()
     }
 
     private companion object {

@@ -1,12 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.tapling.typing
 
-enum class Page { LETTERS, SYMBOLS, MORE_SYMBOLS, NUMBER, PHONE, DATE_TIME }
+enum class Page {
+    LETTERS, SYMBOLS, MORE_SYMBOLS, NUMBER, PHONE, DATE_TIME,
+
+    // these have only the last row of keys, below what there is to choose from
+    EMOJIS, CLIPBOARD;
+
+    val isPanel get() = this == EMOJIS || this == CLIPBOARD
+}
 
 /** What a key does when it is tapped. */
 sealed interface KeyAction {
     data class Type(val char: Char) : KeyAction
     data class GoTo(val page: Page) : KeyAction
+
+    /** Leaves the emojis or the clipboard. */
+    data object Back : KeyAction
     data object Shift : KeyAction
     data object Backspace : KeyAction
     data object Space : KeyAction
@@ -35,6 +45,7 @@ data class Key(
  * The four rows of keys of one [page], filling [width] times [height].
  *
  * @param hasLanguageKey whether there is a key to switch to the next language, for people who type in more than one
+ * @param panels the pages without letters that the user can switch between
  */
 class KeyboardLayout(
     val page: Page,
@@ -43,6 +54,7 @@ class KeyboardLayout(
     leftOfSpace: Char = ',',
     val language: Language = Language.ENGLISH,
     hasLanguageKey: Boolean = false,
+    private val panels: List<Page> = listOf(Page.EMOJIS, Page.CLIPBOARD),
 ) {
     val rowHeight = height / ROWS
     private val columns = when (page) {
@@ -56,7 +68,7 @@ class KeyboardLayout(
 
     /** Returns the key for a tap at [x], [y]. There are no gaps: every point belongs to the closest key in its row. */
     fun keyAt(x: Float, y: Float): Key {
-        val row = rows[(y / rowHeight).toInt().coerceIn(0, ROWS - 1)]
+        val row = rows[(y / rowHeight).toInt().coerceIn(0, ROWS - 1)].ifEmpty { rows.last() }
         return row.firstOrNull { x < it.right } ?: row.last()
     }
 
@@ -100,7 +112,16 @@ class KeyboardLayout(
             Page.NUMBER -> pad("123-", "456+", "789", ",0.")
             Page.PHONE -> pad("123-", "456+", "789", "*0#")
             Page.DATE_TIME -> pad("123/", "456:", "789", "-0.")
+            Page.EMOJIS, Page.CLIPBOARD -> List(ROWS - 1) { emptyList<Spec>() } + listOf(panelRow())
         }
+    }
+
+    private fun panelRow(): List<Spec> {
+        val others = if (panels.size > 1) panels.map { Spec(KeyAction.GoTo(it)) } else emptyList()
+        return listOf(Spec(KeyAction.Back, 1.5f)) + others +
+            Spec(KeyAction.Space, columns - 4.5f - others.size) +
+            Spec(KeyAction.Backspace, 1.5f) +
+            Spec(KeyAction.Enter, 1.5f)
     }
 
     private class Spec(val action: KeyAction, val columns: Float = 1f, val held: Char? = null)

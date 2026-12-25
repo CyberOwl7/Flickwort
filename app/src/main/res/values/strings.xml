@@ -85,6 +85,27 @@
     <string name="checks_everywhere">Check spelling in every app</string>
     <string name="checks_everywhere_detail">For apps that never underline anything. The keyboard shows the number of mistakes above the keys. Tap it to go through them: pick the right word, or tap the number again to keep yours. Never in passwords.</string>
 
+    <!-- emojis and clipboard -->
+    <string-array name="emoji_groups">
+        <item>Recent</item>
+        <item>Smileys</item>
+        <item>People</item>
+        <item>Animals and nature</item>
+        <item>Food and drink</item>
+        <item>Travel and places</item>
+        <item>Activities</item>
+        <item>Objects</item>
+        <item>Symbols</item>
+        <item>Flags</item>
+    </string-array>
+    <string name="clipboard">Clipboard</string>
+    <string name="clipboard_clear">Clear</string>
+    <string name="clipboard_secret">Hidden text, tap to paste</string>
+    <string name="clipboard_empty">What you copy shows up here for an hour. Pin what you want to keep.</string>
+    <string name="clipboard_empty_off">What you copied last shows up here. Pin what you want to keep.</string>
+    <string name="remember_clips">Remember what I copy</string>
+    <string name="remember_clips_detail">Keeps what you copied in the last hour above the keys, next to the emojis. Texts you pin stay until you remove them. Nothing leaves this phone, and passwords that an app marks as secret are never kept.</string>
+
     <!-- gestures -->
     <string name="gestures">Gestures</string>
     <string name="gestures_glide">Glide typing and shortcuts</string>
@@ -121,6 +142,7 @@
     <string name="tip_slide_space">Slide along the space bar to move the cursor.</string>
     <string name="tip_slide_backspace">Slide left from backspace to delete whole words. Slide back to keep them.</string>
     <string name="tip_revisit">Tap a word you wrote earlier to see what else it could be.</string>
+    <string name="tip_emoji">Tap the smiley above the keys for emojis and for what you copied. Hold a hand or a person to choose a skin tone.</string>
     <string name="tip_comma">Hold the comma key to open Tapling.</string>
     <string name="tip_space">Hold the space bar to switch keyboards.</string>
     <string name="tip_shift">Tap shift twice for capitals only.</string>
@@ -134,7 +156,7 @@
     <string name="source_code">Source code</string>
     <string name="license">Tapling\'s license</string>
     <string name="library_licenses">Library licenses</string>
-    <string name="word_list_licenses">Word data licenses</string>
+    <string name="word_list_licenses">Word and emoji licenses</string>
 
     <!-- read aloud by screen readers -->
     <string name="keyboard">Tapling keyboard</string>

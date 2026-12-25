@@ -53,6 +53,7 @@ fun TypingPage(
         var corrects by remember { mutableStateOf(preferences.corrects) }
         var capitalizes by remember { mutableStateOf(preferences.capitalizes) }
         var makesPeriods by remember { mutableStateOf(preferences.doubleSpacePeriod) }
+        var remembersClips by remember { mutableStateOf(preferences.remembersClips) }
         var checksEverywhere by remember { mutableStateOf(preferences.checksEverywhere) }
         val words = learnedWords(memory)
         Group {
@@ -85,6 +86,12 @@ fun TypingPage(
             SwitchRow(stringResource(R.string.double_space), makesPeriods, stringResource(R.string.double_space_detail)) {
                 makesPeriods = it
                 preferences.doubleSpacePeriod = it
+            }
+        }
+        Group {
+            SwitchRow(stringResource(R.string.remember_clips), remembersClips, stringResource(R.string.remember_clips_detail)) {
+                remembersClips = it
+                preferences.remembersClips = it
             }
         }
         TryIt()
@@ -166,7 +173,7 @@ fun TipsPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.tips), o
     Group {
         val tips = listOf(
             R.string.tip_glide, R.string.tip_flick, R.string.tip_slide_space, R.string.tip_slide_backspace, R.string.tip_undo_button, R.string.tip_undo,
-            R.string.tip_revisit, R.string.tip_shift, R.string.tip_comma, R.string.tip_space,
+            R.string.tip_revisit, R.string.tip_emoji, R.string.tip_shift, R.string.tip_comma, R.string.tip_space,
         )
         for (tip in tips) {
             Text(stringResource(tip), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
