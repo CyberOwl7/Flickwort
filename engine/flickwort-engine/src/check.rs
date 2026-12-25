@@ -161,7 +161,7 @@ fn is_likely_name(word: &str) -> bool {
 
 impl Judge<'_> {
     /// Taps that hit the middle of each key of `word`.
-    fn perfect_taps(&self, word: &str) -> Vec<Touch> {
+    pub fn perfect_taps(&self, word: &str) -> Vec<Touch> {
         let tap = |typed: char| {
             let key = self.keyboard.keys.iter().find(|key| typed.to_lowercase().eq([key.0]));
             // a letter that has no key says nothing about others

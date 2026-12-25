@@ -6,6 +6,29 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+class HiddenWordsTest {
+    private val hidden = HiddenWords()
+
+    @Test fun `hides a word with and without a capital until it is shown again`() {
+        assertTrue(hidden.hide("Morgen"))
+        assertFalse(hidden.hide("morgen"))
+        assertTrue("morgen" in hidden && "MORGEN" in hidden)
+        assertEquals(listOf("Morgen"), hidden.words)
+        assertTrue(hidden.show("morgen"))
+        assertFalse(hidden.show("morgen"))
+        assertEquals("", hidden.toString())
+    }
+
+    @Test fun `survives being stored`() {
+        listOf("zebra", "Äpfel", "can't").forEach(hidden::hide)
+        val restored = HiddenWords(hidden.toString())
+        assertEquals(hidden.words, restored.words)
+        assertEquals(setOf("zebra", "Äpfel", "can't"), restored.words.toSet())
+        assertFalse(HiddenWords().hide(""))
+        assertFalse(HiddenWords().hide("a\nb"))
+    }
+}
+
 class LearnedWordsTest {
     private val learned = LearnedWords()
 

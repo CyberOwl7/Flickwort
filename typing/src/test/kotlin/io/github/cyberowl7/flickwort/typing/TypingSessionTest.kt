@@ -95,6 +95,8 @@ private class FakeEngine(
 
     override fun knows(word: String) = word in words
 
+    override fun isSlip(word: String, before: String) = word == "recieve"
+
     private fun textOf(touches: List<Touch>) = touches.joinToString("") { it.typed.toString() }
 }
 
@@ -377,6 +379,11 @@ class TypingSessionTest {
         field.text = ""
         correcting.enter("Ngozi met Eilidh, BRB. ")
         assertEquals(listOf("ngozi", "met", "Eilidh", "brb"), learner.noticed)
+    }
+
+    @Test fun `what looks like a slip is not remembered for being typed`() {
+        correcting.enter("we recieve yeet ")
+        assertEquals(listOf("we", "yeet"), learner.noticed)
     }
 
     @Test fun `parts of addresses and hashtags are left alone`() {

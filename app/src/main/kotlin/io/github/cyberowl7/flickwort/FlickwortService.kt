@@ -101,6 +101,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private val useLearnedWords = {
         engines.values.forEach {
             it.setLearned(memory.words)
+            it.setHidden(memory.hidden)
             it.habits = memory.habits
         }
     }
@@ -145,6 +146,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         if (isDestroyed || language !in requested || language in engines) return store.giveBack(language)
         engines[language] = loaded
         loaded.setLearned(memory.words)
+        loaded.setHidden(memory.hidden)
         loaded.habits = memory.habits
         letters?.let(::onLayout)
         connectEngines()
@@ -429,17 +431,19 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         val heldPage = key.heldPage
         val action = key.action
         when {
-            held != null -> session?.let {
-                it.type(Touch(key.centerX, key.centerY, 0, held))
-                shift.onTyped()
-                refresh()
-            }
+            held != null -> onPickHeld(key, held)
             heldPage != null -> keyboard?.show(heldPage)
             action == KeyAction.Space -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             action == KeyAction.Type(rules.leftOfSpace) && rules.page == Page.LETTERS -> return openSettings()
             else -> return false
         }
         return true
+    }
+
+    override fun onPickHeld(key: Key, char: Char) {
+        session?.type(Touch(key.centerX, key.centerY, 0, char))
+        shift.onTyped()
+        refresh()
     }
 
     override fun onGlide(path: List<PathPoint>) {
@@ -453,7 +457,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         refresh()
     }
 
-    override fun onSlideStart(key: Key) = session?.startSlide(deletes = key.action == KeyAction.Backspace) == true
+    override fun onSlideStart(key: Key, holdsShift: Boolean): Boolean {
+        if (key.action == KeyAction.Backspace) return session?.startSlide(deletes = true) == true
+        // not with the capital that starts a sentence, because there most people only want to move the cursor
+        val selects = holdsShift || shift.isChosen
+        if (session?.startSlide(selects = selects) != true) return false
+        if (selects) shift.onTyped()
+        return true
+    }
 
     override fun onSlide(key: Key, steps: Int, change: Int) {
         if (key.action == KeyAction.Space) session?.slideCursor(steps) else session?.slideWords(steps)
@@ -477,6 +488,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         shift.onTyped()
         refresh()
         if (isReviewing) reviewNext()
+    }
+
+    override fun canHide(suggestion: String) = memory.isLoaded && session?.canHide(suggestion) == true
+
+    override fun onHide(suggestion: String) {
+        memory.hide(suggestion)
+        session?.hide(suggestion)
+        refresh()
     }
 
     override fun onUndo() {

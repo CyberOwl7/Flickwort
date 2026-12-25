@@ -31,6 +31,8 @@ const UNLISTED: f32 = 6.0;
 pub(crate) const CAPITALS: f32 = 8.0;
 /// What an unfinished word costs, on top of the letters it lacks, compared to words that fit as they are.
 const UNFINISHED: f32 = 1.5;
+/// How much earlier to offer what was typed with a mark, like "café" for "cafe". It is hardly another word.
+const ONLY_A_MARK: f32 = 3.0;
 /// How much the sentence and how common a word is count for glides, compared to the path. Tuned with real glides.
 pub(crate) const GLIDE_SENTENCE: f32 = 1.7;
 /// The shortest text that can be two words without a space.
@@ -306,7 +308,11 @@ pub(crate) fn choose(
     limit: usize,
 ) -> Suggestions {
     let correction = correction(judges, typed, whole, before);
-    let mut offered: Vec<(f32, &Meaning)> = whole.iter().map(|meaning| (meaning.cost, meaning)).collect();
+    let only_marks = |meaning: &Meaning| {
+        meaning.key != typed.key && meaning.key.chars().map(decode::plain).eq(typed.key.chars().map(decode::plain))
+    };
+    let order = |meaning: &Meaning| meaning.cost - if only_marks(meaning) { ONLY_A_MARK } else { 0.0 };
+    let mut offered: Vec<(f32, &Meaning)> = whole.iter().map(|meaning| (order(meaning), meaning)).collect();
     offered.extend(longer.iter().map(|meaning| (meaning.cost + UNFINISHED, meaning)));
     offered.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut words: Vec<String> = correction.iter().cloned().collect();

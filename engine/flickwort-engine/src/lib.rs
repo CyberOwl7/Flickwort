@@ -15,6 +15,7 @@ mod languages;
 mod net;
 mod next;
 mod revise;
+mod slip;
 mod spelling;
 pub mod text;
 mod words;
@@ -107,6 +108,13 @@ impl Engine {
         };
         let entries = words.into_iter().filter(|word| !word.is_empty()).map(entry).collect();
         self.learned = Words::new(entries);
+    }
+
+    /// Replaces the words that the user does not want to see. They are neither offered nor changed.
+    pub fn set_hidden<'a>(&mut self, words: impl IntoIterator<Item = &'a str>) {
+        let keys: Vec<String> = words.into_iter().map(text::key).collect();
+        self.words.hide(&keys);
+        self.learned.hide(&keys);
     }
 
     /// Returns up to `limit` words for `touches`, where `before` is the text before the word being typed.

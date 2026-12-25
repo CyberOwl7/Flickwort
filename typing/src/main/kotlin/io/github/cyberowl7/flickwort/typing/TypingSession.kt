@@ -91,6 +91,12 @@ class TypingSession(
     private val history = ArrayDeque<PastWord>()
     private var slide: Slide? = null
 
+    /** What the last slide has selected, if it did, so that the next one can go on from there. */
+    private var selection: Selection? = null
+
+    /** The words that the user has hidden here, in lowercase. The engine only leaves them out of what it finds from then on. */
+    private val hidden = HashSet<String>()
+
     /** The text before the cursor after the last key. It is still here when the app has sent it and emptied the field. */
     private var latestText = ""
 
@@ -164,11 +170,18 @@ class TypingSession(
         val alternatives: List<String> = emptyList(),
     )
 
-    /** The text around the cursor when a slide began, and where that was, or null if the app doesn't say. */
-    private class Slide(val deletes: Boolean, val position: Int?, val before: String, val after: String) {
+    /**
+     * The text around the cursor when a slide began, and where that was, or null if the app doesn't say.
+     *
+     * @param anchor the other end of what the slide selects, or null if it only moves the cursor or deletes
+     */
+    private class Slide(val deletes: Boolean, val position: Int?, val before: String, val after: String, val anchor: Int? = null) {
         /** How many characters or words it has reached, for apps that don't say where the cursor is. */
         var reached = 0
     }
+
+    /** Text that is selected from [start] to [end]. The cursor is at the start if the user went [backwards]. */
+    private data class Selection(val start: Int, val end: Int, val backwards: Boolean)
 
     /** Right before the cursor, [written] was put in place of [original], in which [word] had been changed. */
     private class Undo(val written: String, val original: String, val word: String, val past: PastWord, val recent: RecentWord)
@@ -384,6 +397,16 @@ class TypingSession(
         refresh()
     }
 
+    /** Whether [suggestion] is a word that [hide] works for. What was typed is only offered to keep it. */
+    fun canHide(suggestion: String) = suggestion.none { it.isWhitespace() } && suggestion != typedWord()
+
+    /** The user never wants to see [suggestion] again. The engine must know that already. */
+    fun hide(suggestion: String) {
+        hidden += suggestion.lowercase()
+        next = null
+        refresh()
+    }
+
     /** Selects a mistake that is anywhere in the text, and offers [alternatives] for it. */
     fun review(start: Int, end: Int, alternatives: List<String>) {
         startKey()
@@ -483,18 +506,38 @@ class TypingSession(
     /**
      * A finger starts to slide to move the cursor, or to delete words if [deletes] is true. Returns false if the app
      * doesn't allow that.
+     *
+     * @param selects whether to select the text that the cursor passes. Apps that don't say where the cursor is only get
+     *   it moved.
      */
-    fun startSlide(deletes: Boolean = false): Boolean {
+    fun startSlide(deletes: Boolean = false, selects: Boolean = false): Boolean {
         startKey()
         endWord()
         target.check()
         refresh(showsNext = false) // what is slid over is not studied yet, because it may be deleted
         val position = target.cursorPosition()
+        if (selects && position != null) {
+            slide = selectingSlide(position)
+            return true
+        }
         if (position != null && target.hasSelection()) target.select(position, position)
         val before = target.textBefore(SLIDE_LENGTH)
         if (position == null && deletes && (before.isEmpty() || target.hasSelection())) return false
         slide = Slide(deletes, position, before, target.textAfter(SLIDE_LENGTH))
         return true
+    }
+
+    /** A slide that selects text, or goes on with what is selected already. [end] is the cursor or the end of that. */
+    private fun selectingSlide(end: Int): Slide {
+        val selected = if (target.hasSelection()) target.selectedText() else ""
+        val start = end - selected.length
+        val (before, after) = target.textBefore(SLIDE_LENGTH) to target.textAfter(SLIDE_LENGTH)
+        val goesBackwards = selection == Selection(start, end, backwards = true)
+        return if (goesBackwards) {
+            Slide(false, start, before, selected + after, anchor = end)
+        } else {
+            Slide(false, end, before + selected, after, anchor = start)
+        }
     }
 
     /** Puts the cursor this many [characters] after where it was when the slide began, or before if negative. */
@@ -506,7 +549,14 @@ class TypingSession(
             return
         }
         val change = if (characters < 0) -lengthOfLast(-characters, slide.before) else lengthOfFirst(characters, slide.after)
-        target.select(slide.position + change, slide.position + change)
+        select(slide, slide.position + change)
+    }
+
+    /** Puts the cursor of a [slide] at [position]. */
+    private fun select(slide: Slide, position: Int) {
+        val anchor = slide.anchor ?: position
+        target.select(minOf(anchor, position), maxOf(anchor, position))
+        selection = Selection(minOf(anchor, position), maxOf(anchor, position), backwards = position < anchor)
     }
 
     /**
@@ -540,7 +590,7 @@ class TypingSession(
 
     /** Puts everything back to where it was when the slide began. */
     fun cancelSlide() {
-        slide?.position?.let { target.select(it, it) }
+        slide?.let { if (it.position != null) select(it, it.position) }
         slide = null
     }
 
@@ -595,7 +645,8 @@ class TypingSession(
         } else {
             target.finishComposing()
             target.commit(separator)
-            if (!isAttached && engine?.knows(typed) == false) learner?.notice(plain)
+            val isNew = engine?.let { !it.knows(typed) && !it.isSlip(typed, before) } == true
+            if (!isAttached && isNew) learner?.notice(plain)
         }
         rewrite(revisions)
         separate(separator)
@@ -680,7 +731,10 @@ class TypingSession(
 
     /** The user insists on [word]. A word that is listed is only right in this sentence, and may be a slip in others. */
     private fun learn(word: String) {
-        if (engine?.knows(word) != true) learner?.learn(word)
+        if (engine?.knows(word) != true) {
+            hidden -= word.lowercase()
+            learner?.learn(word)
+        }
     }
 
     private fun remember(past: PastWord) {
@@ -699,7 +753,8 @@ class TypingSession(
         if (target.isEditing) target.textNow(STUDIED_LENGTH)?.let { latestText = it }
         if (word.isEmpty() || engine == null) {
             if (unstudied.size >= MOST_UNSTUDIED) study()
-            suggestions = glided?.words ?: reviewed ?: revisited?.alternatives ?: if (showsNext) nextWords() else emptyList()
+            val words = glided?.words ?: reviewed ?: revisited?.alternatives ?: if (showsNext) nextWords() else emptyList()
+            suggestions = words.filter { it.lowercase() !in hidden }
             return
         }
         val typed = typedWord()
