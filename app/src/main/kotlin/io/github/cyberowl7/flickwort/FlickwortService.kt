@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.InputType
 import android.text.TextUtils
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
@@ -257,12 +258,16 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             wantsCapital = ::wantsCapitalAfter,
             remembersSteps = !rules.isPassword && !rules.wantsKeyPresses,
             offersNext = { rules.isProse && preferences.offersNext },
-            isQuestion = { rules.corrects && preferences.choosesMarks && marks?.isQuestion(it) == true },
+            isQuestion = ::isQuestion,
             letters = { letters },
             glides = rules.glides,
             spacing = rules.spacing,
         )
     }
+
+    /** Whether a period behind [text] becomes a question mark. On the number pad it belongs to a number. */
+    private fun isQuestion(text: String) = rules.corrects && preferences.choosesMarks &&
+        keyboard?.page != Page.NUMBER_PAD && marks?.isQuestion(text) == true
 
     private fun keyTarget() = KeyTarget(
         write = { currentInputConnection?.commitText(it, 1) },
