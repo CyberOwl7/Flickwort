@@ -9,12 +9,14 @@ mod context;
 mod correct;
 mod decode;
 mod glide;
+mod languages;
 mod revise;
 mod spelling;
 pub mod text;
 mod words;
 
 pub use context::Context;
+pub use languages::Languages;
 pub use revise::{Finished, Input};
 pub use words::Words;
 

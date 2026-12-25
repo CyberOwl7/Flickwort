@@ -11,32 +11,15 @@
 
 mod keyboard;
 mod random;
+mod typist;
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use keyboard::{ENGLISH, Field, GERMAN, HEIGHT, Language, WIDTH};
+use keyboard::{ENGLISH, Field, GERMAN, Language};
 use random::Random;
-use tapling_engine::{Engine, Touch, text};
-
-/// How someone types.
-#[derive(Clone, Copy)]
-struct Typist {
-    /// How far taps scatter around where they are aimed, in key sizes.
-    scatter: f32,
-    /// How far off the center they aim, different for each message.
-    aim: f32,
-    /// How often a letter is left out, typed twice, or swapped with the next one.
-    slip: f32,
-    /// How often a word with a known misspelling is typed that way.
-    misspells: f32,
-    /// How often capitals and apostrophes are left out.
-    lazy: f32,
-}
-
-const CAREFUL: Typist = Typist { scatter: 0.18, aim: 0.05, slip: 0.002, misspells: 0.1, lazy: 0.3 };
-const NORMAL: Typist = Typist { scatter: 0.225, aim: 0.08, slip: 0.004, misspells: 0.3, lazy: 0.6 };
-const HASTY: Typist = Typist { scatter: 0.28, aim: 0.10, slip: 0.008, misspells: 0.3, lazy: 0.9 };
+use tapling_engine::{Engine, text};
+use typist::{CAREFUL, HASTY, NORMAL, Typist, type_word};
 
 #[derive(Default)]
 struct Score {
@@ -94,50 +77,6 @@ in_both_languages! {
     fixes_misspellings_without_a_sentence
     leaves_unusual_words_alone
     answers_in_time
-}
-
-/// Types `word` the way `typist` would, starting with a capital if the keyboard is in that state.
-fn type_word(
-    language: &Language,
-    random: &mut Random,
-    typist: &Typist,
-    word: &str,
-    aim: (f32, f32),
-    is_shifted: bool,
-) -> Vec<Touch> {
-    let mut letters: Vec<char> = word.chars().collect();
-    if random.chance(typist.lazy) {
-        letters = letters.iter().flat_map(|c| c.to_lowercase()).filter(|&c| c != '\'').collect();
-    }
-    let mut index = 0;
-    while index < letters.len() {
-        if letters.len() > 2 && random.chance(typist.slip) {
-            letters.remove(index);
-        } else if random.chance(typist.slip) {
-            letters.insert(index, letters[index]);
-            index += 1;
-        } else if index + 1 < letters.len() && random.chance(typist.slip) {
-            letters.swap(index, index + 1);
-            index += 1;
-        }
-        index += 1;
-    }
-    let mut touches = Vec::new();
-    for (index, letter) in letters.into_iter().enumerate() {
-        let (mut x, mut y) = language.center(letter);
-        let mut typed = letter;
-        if letter.is_alphabetic() {
-            x += (aim.0 + typist.scatter * random.normal()) * WIDTH;
-            y += (aim.1 + typist.scatter * random.normal()) * HEIGHT;
-            y = y.clamp(0.0, 3.0 * HEIGHT - 1.0); // below is the space bar
-            typed = language.key_at(x, y);
-        }
-        if letter.is_uppercase() || index == 0 && is_shifted {
-            typed = typed.to_uppercase().next().unwrap();
-        }
-        touches.push(Touch { x, y, time_ms: 0, typed });
-    }
-    touches
 }
 
 fn capitalized(word: &str) -> String {

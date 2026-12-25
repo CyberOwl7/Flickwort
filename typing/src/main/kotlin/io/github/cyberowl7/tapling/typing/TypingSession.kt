@@ -18,8 +18,6 @@ interface Learner {
  * @param suggests whether to collect letters into a word and suggest others for it. Must be false for passwords.
  * @param corrects whether to replace a finished word if the engine is certain that another one was meant
  * @param learner null if nothing may be remembered about what is typed here
- * @param isOtherLanguage whether another language the user types in has this word. If this language doesn't, or if the
- *   sentence is in the other one, at most the capitals of the word are corrected.
  * @param makesPeriods whether two quick spaces after a word make a period
  * @param wantsCapital whether the next word gets a capital after this text
  * @param letters the letter keys, or null as long as they are not on the screen
@@ -30,7 +28,6 @@ class TypingSession(
     private val suggests: Boolean,
     private val corrects: () -> Boolean = { false },
     private val learner: Learner? = null,
-    private val isOtherLanguage: (String) -> Boolean = { false },
     private val makesPeriods: () -> Boolean = { true },
     private val wantsCapital: (String) -> Boolean = { false },
     private val letters: () -> KeyboardLayout? = { null },
@@ -289,7 +286,7 @@ class TypingSession(
     }
 
     /**
-     * Goes on with the [engine] of another language, even in the middle of a word.
+     * Goes on with the [engine] and the keys of another language, even in the middle of a word.
      *
      * @param letters its letter keys, which may be in other places than the ones that were tapped so far
      */
@@ -410,7 +407,7 @@ class TypingSession(
         } else {
             target.finishComposing()
             target.commit(separator)
-            if (!isAttached && engine?.knows(typed) == false && !isOtherLanguage(typed)) learner?.notice(plain)
+            if (!isAttached && engine?.knows(typed) == false) learner?.notice(plain)
         }
         rewrite(revisions)
         separate(separator)
@@ -429,10 +426,7 @@ class TypingSession(
         recent += word
         if (!corrects() || recent.size == 1) return Revisions(before, emptyList())
         val changes = engine?.revise(recent.map { it.finished() }, start).orEmpty()
-        val sentence = before + word.shown
-        val changed = recent.zip(changes).filter { (word, new) ->
-            new != null && new != word.shown && isAllowed(word.typed, new, sentence)
-        }
+        val changed = recent.zip(changes).filter { (word, new) -> new != null && new != word.shown }
         val old = changed.map { (word, new) -> word.shown.also { word.shown = new!! } }
         val all = changed.zip(old) { (word, _), old ->
             Revision(word, old, start + textOf(recent.takeWhile { it !== word }))
@@ -480,17 +474,6 @@ class TypingSession(
         if (engine?.knows(word) != true) learner?.learn(word)
     }
 
-    /** Whether [typed] may be changed into [correction] in this [sentence], as far as the user's languages go. */
-    private fun isAllowed(typed: String, correction: String, sentence: String): Boolean {
-        if (typed.equals(correction, ignoreCase = true) || !isOtherLanguage(typed)) return true
-        val engine = engine ?: return false
-        if (!engine.knows(typed)) return false
-        // it is a word in both, like "god", so the words around it decide
-        val around = sentence.substringAfterLast('\n').split(' ').map { word -> word.filter { it.isLetter() || it == '\'' } }
-            .filter { it.isNotEmpty() && it != typed }.takeLast(WORDS_AROUND)
-        return around.count { !engine.knows(it) && isOtherLanguage(it) } <= around.count { engine.knows(it) && !isOtherLanguage(it) }
-    }
-
     private fun remember(past: PastWord) {
         if (past.shown == past.original) return remember(PastWord(past.shown, null, past.touches, past.alternatives))
         history.addFirst(past)
@@ -508,7 +491,7 @@ class TypingSession(
         }
         val typed = typedWord()
         val found = engine.suggest(word, before, SUGGESTIONS)
-        if (corrects() && !isAttached(before)) correction = found.correction?.takeIf { isAllowed(typed, it, before) }
+        if (corrects() && !isAttached(before)) correction = found.correction
         suggestions = (listOfNotNull(correction, typed.takeIf { correction != null }) + found.words)
             .distinct()
             .take(SUGGESTIONS)
@@ -525,7 +508,6 @@ class TypingSession(
 
         /** How many words to judge again when the next one is there. The engine looks at three at a time. */
         private const val MOST_RECENT = 4
-        private const val WORDS_AROUND = 5
 
         /** What can be between words that belong together, apart from a space. */
         private val JOINS_WORDS = setOf("", ",")
