@@ -86,18 +86,22 @@ fun LearnedWordsPage(memory: WordMemory, onBack: () -> Unit) = SettingsPage(stri
     }
 
     if (asksToForgetAll) {
-        AlertDialog(
-            onDismissRequest = { asksToForgetAll = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    memory.forgetAll()
-                    asksToForgetAll = false
-                }) { Text(stringResource(R.string.learned_words_forget_all)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { asksToForgetAll = false }) { Text(stringResource(R.string.cancel)) }
-            },
-            text = { Text(stringResource(R.string.learned_words_forget_all_question)) },
-        )
+        ForgetDialog(stringResource(R.string.learned_words_forget_all_question), { asksToForgetAll = false }, memory::forgetAll)
     }
 }
+
+/** Asks a [question] before something is forgotten for good. */
+@Composable
+fun ForgetDialog(question: String, onDismiss: () -> Unit, onForget: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    confirmButton = {
+        TextButton(onClick = {
+            onForget()
+            onDismiss()
+        }) { Text(stringResource(R.string.learned_words_forget_all)) }
+    },
+    dismissButton = {
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+    },
+    text = { Text(question) },
+)

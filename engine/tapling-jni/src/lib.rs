@@ -9,9 +9,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use jni::JNIEnv;
 use jni::errors::Result;
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JObjectArray, JString};
-use jni::sys::{jboolean, jfloat, jint, jlong, jobjectArray};
+use jni::sys::{jboolean, jfloat, jint, jlong, jobjectArray, jstring};
 use tapling_engine::{
-    Capitals, Context, Engine, Finished, Input, Keyboard, Languages, Net, Point, Touch, Verdict, Words, check,
+    Capitals, Context, Engine, Finished, Habits, Input, Keyboard, Languages, Net, Point, Touch, Verdict, Words, check,
 };
 
 /// Runs `body` without ever letting a panic reach Java. A failed call throws an exception instead.
@@ -212,13 +212,8 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_glid
         let engines = unsafe { engines(env, &handles)? };
         let languages = Languages::new(&engines);
         let path = points(env, &xs, &ys, &times)?;
-        let capitals = match capitals {
-            0 => Capitals::None,
-            1 => Capitals::First,
-            _ => Capitals::All,
-        };
         let before: String = env.get_string(&before)?.into();
-        let words = languages.glide(&path, capitals, &before, limit.max(0) as usize);
+        let words = languages.glide(&path, capitals_of(capitals), &before, limit.max(0) as usize);
         let result: JObjectArray = env.new_object_array(words.len() as i32, "java/lang/String", JObject::null())?;
         for (index, word) in words.iter().enumerate() {
             let word = env.new_string(word)?;
@@ -243,6 +238,109 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_know
         let word: String = env.get_string(&word)?.into();
         Ok(languages.knows(&word).into())
     })
+}
+
+/// Returns the words that may come next, best first. `habits` can be zero.
+///
+/// # Safety
+/// All `handles` must come from `create` and `habits` from `readHabits`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_next<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    habits: jlong,
+    before: JString<'a>,
+    capitals: jint,
+    limit: jint,
+) -> jobjectArray {
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let nothing = Habits::default();
+        let habits = unsafe { (habits as *const Habits).as_ref() }.unwrap_or(&nothing);
+        let before: String = env.get_string(&before)?.into();
+        let words = Languages::new(&engines).next(&before, habits, capitals_of(capitals), limit.max(0) as usize);
+        let result: JObjectArray = env.new_object_array(words.len() as i32, "java/lang/String", JObject::null())?;
+        for (index, word) in words.iter().enumerate() {
+            let word = env.new_string(word)?;
+            env.set_object_array_element(&result, index as i32, word)?;
+        }
+        Ok(result.into_raw())
+    })
+}
+
+/// Makes habits from what `storeHabits` returned, or empty ones.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_cyberowl7_tapling_NativeHabits_read<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    stored: JString<'a>,
+) -> jlong {
+    guard(&mut env, 0, |env| {
+        let stored: String = env.get_string(&stored)?.into();
+        Ok(Box::into_raw(Box::new(Habits::read(&stored))) as jlong)
+    })
+}
+
+/// # Safety
+/// `handle` must come from `read`, and no other thread may be changing it.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeHabits_store<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+) -> jstring {
+    let habits = unsafe { &*(handle as *const Habits) };
+    guard(&mut env, std::ptr::null_mut(), |env| Ok(env.new_string(habits.store())?.into_raw()))
+}
+
+/// Learns from a text, but only the words that were `typed`, one per line.
+///
+/// # Safety
+/// `handle` must come from `read`, and no other thread may be using it. All `engines` must come from
+/// `NativeEngine.create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeHabits_study<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    handles: JLongArray<'a>,
+    text: JString<'a>,
+    typed: JString<'a>,
+) {
+    let habits = unsafe { &mut *(handle as *mut Habits) };
+    guard(&mut env, (), |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let (text, typed): (String, String) = (env.get_string(&text)?.into(), env.get_string(&typed)?.into());
+        let typed: Vec<&str> = typed.lines().collect();
+        habits.study(&text, &typed, |word| engines.iter().any(|engine| engine.knows(word)));
+        Ok(())
+    })
+}
+
+/// # Safety
+/// `handle` must come from `read`, and no other thread may be using it.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeHabits_forget<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    word: JString<'a>,
+) {
+    let habits = unsafe { &mut *(handle as *mut Habits) };
+    guard(&mut env, (), |env| {
+        let word: String = env.get_string(&word)?.into();
+        habits.forget(&word);
+        Ok(())
+    })
+}
+
+fn capitals_of(number: jint) -> Capitals {
+    match number {
+        0 => Capitals::None,
+        1 => Capitals::First,
+        _ => Capitals::All,
+    }
 }
 
 /// The engines of all languages that someone types in, the one to expect first at the start.

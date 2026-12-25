@@ -43,6 +43,13 @@ interface SuggestionEngine {
      */
     fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String>
 
+    /**
+     * Finds up to [limit] words that may come next, best first, before anything is typed for them.
+     *
+     * @param before the text before the cursor
+     */
+    fun next(before: String, capitals: Capitals, limit: Int): List<String> = emptyList()
+
     /** Whether [word] is in the word list or one of the user's own. */
     fun knows(word: String): Boolean
 }
