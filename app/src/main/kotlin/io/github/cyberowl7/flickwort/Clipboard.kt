@@ -10,7 +10,7 @@ import android.os.SystemClock
 import io.github.cyberowl7.flickwort.typing.ClipHistory
 
 /**
- * What the user copied lately. Only pinned texts are stored, the others are gone after an hour or when the keyboard
+ * What the user copied lately. Only pinned texts are stored, and never in backups, the others are gone after an hour or when the keyboard
  * ends. What another app marks as secret, like a password manager, is never remembered.
  *
  * @param remembers whether the user wants more than the latest text

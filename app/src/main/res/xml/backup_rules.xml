@@ -3,5 +3,6 @@
 <full-backup-content>
     <include domain="file" path="learned_words.txt" />
     <include domain="file" path="hidden_words.txt" />
+    <include domain="file" path="shortcuts.txt" />
     <include domain="device_sharedpref" path="settings.xml" />
 </full-backup-content>
