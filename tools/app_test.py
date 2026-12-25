@@ -120,19 +120,22 @@ class Tests:
         try_app_field(field)
 
     def app(self, intent):
+        shell("input keyevent KEYCODE_HOME")  # so that no other text field is behind the app
         shell(f"am start -W {intent}")
         time.sleep(3)
         # contacts first asks for an account to back them up
         cancel = next((n for n in on_screen() if n.get("text").lower() == "cancel"), None)
         if cancel is not None:
             tap_node(cancel)
+            time.sleep(3)
+            shell(f"am start -W {intent}")  # that has closed the app
         try_app_field(wait_for("a text field", edit_text))
 
 
 def edit_text():
-    """The first text field of the app itself. The ones of websites have no resource id of an app."""
+    """The first text field that is the app's own and not the FIELD of a website, whose id is f."""
     fields = [n for n in dismiss_slow_launcher() if "EditText" in n.get("class")]
-    return next((n for n in fields if ":id/" in n.get("resource-id")), None)
+    return next((n for n in fields if n.get("resource-id") != "f"), None)
 
 
 def print_type():
