@@ -372,7 +372,7 @@ class KeyTargetTest {
         enter("rm old new")
         assertTrue(session.startSlide(deletes = true))
         session.slideWords(2)
-        session.endSlide(deletes = true)
+        session.endSlide()
         assertEquals("$ rm ", shown)
         target.forget()
         assertFalse(session.startSlide(deletes = true))
@@ -410,23 +410,40 @@ class SlidingTest {
     }
 
     @Test fun `deletes whole words, and nothing when sliding back`() {
-        session.startSlide()
+        session.startSlide(deletes = true)
         session.slideWords(2)
         assertEquals("two, three", field.text.substring(field.start, field.end))
         session.slideWords(1)
         session.endSlide()
         assertEquals("one two, ", field.text)
-        session.startSlide()
+        session.startSlide(deletes = true)
         session.slideWords(1)
         session.slideWords(0)
         session.endSlide()
         assertEquals("one two, ", field.text)
-        session.startSlide()
+        session.startSlide(deletes = true)
         session.slideWords(3)
         session.cancelSlide()
         assertEquals("one two, ", field.text)
         assertEquals(9, field.start)
         assertEquals(9, field.end)
+    }
+
+    @Test fun `deletes the words even if the app has not told yet that they are selected`() {
+        val late = object : TextTarget by field {
+            var isLate = false
+            override fun hasSelection() = !isLate && field.hasSelection()
+            override fun select(start: Int, end: Int) {
+                isLate = false
+                field.select(start, end)
+            }
+        }
+        val session = TypingSession(late, null, suggests = true)
+        session.startSlide(deletes = true)
+        session.slideWords(1)
+        late.isLate = true
+        session.endSlide()
+        assertEquals("one two, ", field.text)
     }
 
     @Test fun `a line break counts as a word`() {
@@ -462,7 +479,7 @@ class SlidingTest {
         session.slideWords(2)
         session.slideWords(1)
         assertEquals("one two, three", field.text)
-        session.endSlide(deletes = true)
+        session.endSlide()
         assertEquals("one two, ", field.text)
         session.startSlide(deletes = true)
         session.slideWords(2)
