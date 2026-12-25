@@ -9,6 +9,7 @@
 //! rows in single bytes: the words, what the network makes of them, and what it makes of its memory. Then what to add to
 //! that, how much each part of the memory speaks for a question, and what to add there.
 
+use crate::data::Data;
 use crate::net::{Reader, Table, add};
 use crate::text::{self, Token};
 
@@ -40,7 +41,7 @@ const BEFORE_DATES: [&str; 8] = ["am", "dem", "den", "der", "die", "vom", "zum",
 const LAST_DAY: u32 = 31;
 
 pub struct Marks {
-    data: Vec<u8>,
+    data: Data,
     rows: Table,
     memory: usize,
     /// The weights of the words and of the memory, one row for each input. Each row has the numbers for what to forget,
@@ -54,7 +55,8 @@ pub struct Marks {
 
 impl Marks {
     /// Reads a file made by `tools/build_marks.py`. Returns `None` if it is something else.
-    pub fn read(data: Vec<u8>) -> Option<Self> {
+    pub fn read(data: impl Into<Data>) -> Option<Self> {
+        let data = data.into();
         let mut reader = Reader::new(&data);
         if reader.bytes(MAGIC.len())? != MAGIC {
             return None;

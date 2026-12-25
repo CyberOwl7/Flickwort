@@ -8,6 +8,7 @@
 //! once more with the whole path, as an ideal line through all the letters.
 
 use crate::decode::{Match, plain};
+use crate::recent::Recent;
 use crate::words::{Entry, ROOT, Words};
 use crate::{Keyboard, Point};
 
@@ -135,8 +136,18 @@ impl Search<'_, '_> {
     }
 }
 
+/// The latest glides with their keyboards and what they can mean: the number of each word and what the path costs.
+pub(crate) type RecentGlides = Recent<(Vec<Point>, Keyboard), Vec<(u32, f32)>, 8>;
+
 /// Returns words for `path`, in no useful order.
 pub(crate) fn decode<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Vec<Match<'a>> {
+    let found = words.recent_glides.answer((path.to_vec(), keyboard.clone()), |(path, keyboard)| {
+        search(words, keyboard, path).into_iter().map(|found| (found.entry.number, found.taps)).collect()
+    });
+    found.into_iter().map(|(number, taps)| Match { entry: words.entry(number as usize), taps }).collect()
+}
+
+fn search<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Vec<Match<'a>> {
     let keys = Keys::new(keyboard);
     let places = path.iter().map(|point| (point.x / keyboard.key_width, point.y / keyboard.key_height * ROW));
     let places: Vec<Place> = places.filter(|place| place.0.is_finite() && place.1.is_finite()).collect();

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Builds app/src/main/assets/words_en.txt from the SCOWL word lists and wordfreq.
+"""Builds engine/words/words_en.txt from the SCOWL word lists and wordfreq.
 
 usage: build_words.py <folder with SCOWL's lists, such as /usr/share/dict/scowl> <output>
 

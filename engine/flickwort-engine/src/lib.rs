@@ -8,6 +8,7 @@
 mod check;
 mod context;
 mod correct;
+mod data;
 mod decode;
 mod glide;
 mod habits;
@@ -15,6 +16,7 @@ mod languages;
 mod marks;
 mod net;
 mod next;
+mod recent;
 mod revise;
 mod spelling;
 pub mod text;
@@ -22,6 +24,7 @@ mod words;
 
 pub use check::{Checked, Verdict, check};
 pub use context::Context;
+pub use data::Data;
 pub use habits::Habits;
 pub use languages::Languages;
 pub use marks::Marks;

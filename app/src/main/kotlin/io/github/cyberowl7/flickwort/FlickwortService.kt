@@ -17,6 +17,8 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.os.Process
+import io.github.cyberowl7.flickwort.typing.Background
 import io.github.cyberowl7.flickwort.typing.Capitals
 import io.github.cyberowl7.flickwort.typing.EmojiGroup
 import io.github.cyberowl7.flickwort.typing.Key
@@ -51,6 +53,23 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private val requested = HashSet<Language>()
     private val loader = Executors.newSingleThreadExecutor()
     private val engine get() = engines[language]
+
+    /** Where the engine works while the keys go on. */
+    private val thinker = Executors.newSingleThreadExecutor { work ->
+        Thread {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY) // the next key may need the answer
+            work.run()
+        }
+    }
+    private val background = object : Background {
+        override fun run(work: Runnable, then: () -> Unit) = thinker.execute {
+            work.run()
+            mainThread.post(then)
+        }
+
+        override fun onSuggestions() = showSuggestions()
+        override fun onTyped() = refresh()
+    }
     private var isDestroyed = false
 
     /** Null until it is loaded. */
@@ -159,7 +178,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     private fun loadMarks() {
         val loaded = try {
-            NativeMarks(assets.open("marks.bin").use { it.readBytes() })
+            assets.openFd("marks.bin").use(::NativeMarks)
         } catch (error: Exception) {
             Log.e(TAG, "no question marks", error)
             return
@@ -177,6 +196,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         memory.stopListening(useLearnedWords)
         preferences.stopListening(showPreferences)
         loader.shutdown()
+        thinker.shutdown()
         proofreader.close()
         clipboard.stop()
         engines.keys.forEach(store::giveBack)
@@ -262,6 +282,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             letters = { letters },
             glides = rules.glides,
             spacing = rules.spacing,
+            background = background,
         )
     }
 
@@ -326,13 +347,19 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Shows what follows from the text before the cursor. */
     private fun refresh() {
+        if (session?.isWaiting == true) return // the text will change in a moment, and this comes again
         shift.follow(wantsCapital())
         val view = keyboard ?: return
         view.shift = shift.state
-        view.suggestions = session?.suggestions.orEmpty()
-        view.showsCorrection = session?.correction != null
+        showSuggestions()
         view.canUndo = session?.canUndo == true
         countMistakes()
+    }
+
+    private fun showSuggestions() {
+        val view = keyboard ?: return
+        view.suggestions = session?.suggestions.orEmpty()
+        view.showsCorrection = session?.correction != null
     }
 
     private val checksSpelling get() = preferences.checksEverywhere && rules.checksSpelling
@@ -406,6 +433,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     override fun onTap(key: Key, x: Float, y: Float, timeMs: Long) {
         val session = session ?: return
+        session.settle() // what the last key did can change whether this one types a capital
         when (val action = key.action) {
             is KeyAction.Type -> type(session, action.char, x, y, timeMs)
             is KeyAction.GoTo -> if (action.page.isPanel) openPanel(action.page) else keyboard?.show(action.page)
@@ -468,14 +496,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onGlide(path: List<PathPoint>) {
+        val session = session ?: return
+        session.settle()
         val capitals = when (shift.state) {
             Shift.State.OFF -> Capitals.NONE
             Shift.State.ONCE -> Capitals.FIRST
             Shift.State.LOCKED -> Capitals.ALL
         }
-        if (session?.glide(path, capitals) != true) return
-        shift.onTyped()
-        refresh()
+        session.glide(path, capitals, onWord = shift::onTyped)
     }
 
     override fun onSlideStart(key: Key) = session?.startSlide(deletes = key.action == KeyAction.Backspace) == true

@@ -196,13 +196,22 @@ fn reweigh(net: &Net, place: &Place, meanings: &[Meaning], shares: &mut [f32]) {
 
 /// How likely each meaning of each word is, given all the others.
 fn shares(context: &Context, words: &[Candidates], start: Before) -> Vec<Vec<f32>> {
+    // looking the words up takes longer than everything else, so each one is only looked up once
+    let find = |meaning: &Meaning| {
+        let parts: Vec<Option<u32>> = meaning.key.split(' ').map(|key| context.find(key)).collect();
+        (context.find(&meaning.key), parts)
+    };
     let mut layers = vec![vec![Way { from: 0, meaning: 0, before: start, share: 1.0 }]];
     for word in words {
-        let mut ways = Vec::new();
-        for (from, way) in layers[layers.len() - 1].iter().enumerate() {
-            for (meaning, Meaning { key, taps, alone, .. }) in word.meanings.iter().enumerate() {
-                let cost = taps + alone.map_or(0.0, |alone| context.cost(&way.before, key, alone));
-                let before = key.split(' ').fold(way.before, |before, key| context.after(&before, key));
+        let numbers: Vec<(Option<u32>, Vec<Option<u32>>)> = word.meanings.iter().map(find).collect();
+        let before = &layers[layers.len() - 1];
+        let mut ways = Vec::with_capacity(before.len() * word.meanings.len());
+        for (from, way) in before.iter().enumerate() {
+            for (meaning, (Meaning { taps, alone, .. }, (number, parts))) in
+                word.meanings.iter().zip(&numbers).enumerate()
+            {
+                let cost = taps + alone.map_or(0.0, |alone| context.cost_of_word(&way.before, *number, alone));
+                let before = parts.iter().fold(way.before, |before, &part| context.after_word(&before, part));
                 // as a cost until they are all there
                 ways.push(Way { from, meaning, before, share: cost - way.share.ln() });
             }

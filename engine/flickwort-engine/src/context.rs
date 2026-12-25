@@ -11,6 +11,7 @@
 //! - for each word, the cost of falling back from it
 //! - the sorted words, one per line. The first is empty and stands for the start of a sentence
 
+use crate::data::Data;
 use crate::text::{self, Token};
 
 const MAGIC: &[u8; 8] = b"TapCtx01";
@@ -33,7 +34,7 @@ pub(crate) struct Before {
 }
 
 pub struct Context {
-    data: Vec<u8>,
+    data: Data,
     pairs: usize,
     pair_starts: usize,
     pair_entries: usize,
@@ -48,7 +49,8 @@ pub struct Context {
 
 impl Context {
     /// Reads a file made by `tools/build_context.py`. Returns `None` if it is something else.
-    pub fn read(data: Vec<u8>) -> Option<Self> {
+    pub fn read(data: impl Into<Data>) -> Option<Self> {
+        let data = data.into();
         let numbers = data.strip_prefix(MAGIC)?.get(..LENGTHS * 4)?;
         let mut lengths = numbers.as_chunks::<4>().0.iter().map(|&bytes| u32::from_le_bytes(bytes) as usize);
         let (words, text, pairs) = (lengths.next()?, lengths.next()?, lengths.next()?);
@@ -73,6 +75,7 @@ impl Context {
         let mut word_starts = vec![word_text as u32];
         word_starts.extend((word_text..end).filter(|&at| data[at] == b'\n').map(|at| at as u32 + 1));
         word_starts.push(end as u32 + 1);
+        word_starts.shrink_to_fit();
         (word_starts.len() == words + 1).then_some(Context {
             data,
             pairs,
@@ -107,7 +110,8 @@ impl Context {
         low
     }
 
-    fn find(&self, key: &str) -> Option<u32> {
+    /// The number of a word, or `None` if it is unknown.
+    pub(crate) fn find(&self, key: &str) -> Option<u32> {
         let word = |index: usize| {
             let range = self.word_starts[index] as usize..self.word_starts[index + 1] as usize - 1;
             &self.data[range]
@@ -146,7 +150,12 @@ impl Context {
 
     /// Goes on with the next word after `before`.
     pub(crate) fn after(&self, before: &Before, key: &str) -> Before {
-        self.between([before.last, self.find(key)])
+        self.after_word(before, self.find(key))
+    }
+
+    /// The same for a word that was looked up already.
+    pub(crate) fn after_word(&self, before: &Before, word: Option<u32>) -> Before {
+        self.between([before.last, word])
     }
 
     /// What two words in a row say. A word is `None` if it is unknown.
@@ -170,7 +179,11 @@ impl Context {
 
     /// The cost of `key` as the next word, where `alone` is what it costs without any context.
     pub(crate) fn cost(&self, before: &Before, key: &str, alone: f32) -> f32 {
-        let word = self.find(key);
+        self.cost_of_word(before, self.find(key), alone)
+    }
+
+    /// The same for a word that was looked up already.
+    pub(crate) fn cost_of_word(&self, before: &Before, word: Option<u32>, alone: f32) -> f32 {
         if let (Some(pair), Some(word)) = (before.pair, word) {
             let index = Self::search(0, self.contexts, |index| self.number(self.context_pairs, index) < pair);
             if index < self.contexts && self.number(self.context_pairs, index) == pair {
