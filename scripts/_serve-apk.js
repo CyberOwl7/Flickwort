@@ -22,6 +22,23 @@ function lanAddresses() {
   return out.sort((x, y) => Number(isHome(y)) - Number(isHome(x)));
 }
 
+// Browsers may ask for the headers first or download twice, so the server only stops once nobody is downloading.
+// Stopping earlier would leave a cut-off APK on the phone, which Android can't parse.
+const IDLE_MS = 15 * 1000;
+let running = 0;
+let downloaded = false;
+let isLate = false;
+let stop = null;
+
+function stopWhenIdle() {
+  clearTimeout(stop);
+  if (running > 0 || !(downloaded || isLate)) return;
+  stop = setTimeout(() => {
+    console.log(downloaded ? "\nDone, server stopped." : "\nTimed out, server stopped.");
+    process.exit(0);
+  }, downloaded ? IDLE_MS : 0);
+}
+
 const server = http.createServer((req, res) => {
   if (req.url.split("?")[0] !== "/" + NAME) {
     res.writeHead(302, { Location: "/" + NAME });
@@ -33,11 +50,20 @@ const server = http.createServer((req, res) => {
     "Content-Length": size,
     "Content-Disposition": 'attachment; filename="' + NAME + '"',
   });
-  fs.createReadStream(apk).pipe(res);
-  res.on("finish", () => {
-    console.log("\nPhone downloaded the APK. Open the downloaded file / notification on the phone and tap Install.");
-    setTimeout(() => process.exit(0), 3000);
+  if (req.method === "HEAD") return res.end();
+  running++;
+  clearTimeout(stop);
+  res.on("close", () => {
+    running--;
+    if (res.writableFinished) {
+      downloaded = true;
+      console.log("\nPhone downloaded the APK. Open the downloaded file / notification on the phone and tap Install.");
+    } else {
+      console.log("\nA download stopped before the end. If the phone doesn't try again by itself, open the link once more.");
+    }
+    stopWhenIdle();
   });
+  fs.createReadStream(apk).pipe(res);
 });
 
 server.on("error", (e) => {
@@ -54,5 +80,5 @@ server.listen(PORT, "0.0.0.0", () => {
   console.log("\nIf Windows asks about the firewall, allow Node.js on PRIVATE networks.");
   console.log("First time only: Android asks to allow your browser to install apps; allow it.");
   console.log("Waiting for the phone... (Ctrl+C to cancel; stops by itself after 10 minutes)");
-  setTimeout(() => { console.log("\nTimed out, server stopped."); process.exit(0); }, 10 * 60 * 1000);
+  setTimeout(() => { isLate = true; stopWhenIdle(); }, 10 * 60 * 1000);
 });
