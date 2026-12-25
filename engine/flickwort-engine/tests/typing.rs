@@ -5,7 +5,7 @@ mod keyboard;
 
 use std::sync::LazyLock;
 
-use flickwort_engine::{Engine, Finished, Input, Touch};
+use flickwort_engine::{Engine, Finished, Input, Languages, Touch};
 use keyboard::{ENGLISH, Field, WIDTH, Written};
 
 fn taps(text: &str) -> Vec<Touch> {
@@ -243,6 +243,50 @@ fn never_changes_a_learned_word() {
 }
 
 #[test]
+fn never_offers_a_hidden_word() {
+    let mut engine = ENGLISH.engine();
+    assert_eq!(engine.suggest(&taps("tomorro"), "see you ", 3).words[0], "tomorrow");
+    engine.set_hidden(["Tomorrow"]);
+    assert!(engine.suggest(&taps("tomorro"), "see you ", 3).words.iter().all(|word| word != "tomorrow"));
+    assert!(engine.knows("tomorrow")); // it is still a right word
+    assert_eq!(engine.suggest(&taps("tomorrow"), "see you ", 3).correction, None);
+    engine.set_hidden([]);
+    assert_eq!(engine.suggest(&taps("tomorro"), "see you ", 3).words[0], "tomorrow");
+}
+
+#[test]
+fn accents_that_were_picked_stay() {
+    for name in ["René", "Zoë", "Siân", "Núria", "Tomáš", "Bjørn", "Łukasz"] {
+        assert_eq!(correct(&format!("I met {name}")), name);
+    }
+    for word in ["café", "naïve", "crème"] {
+        assert!(ENGINE.knows(word), "{word}");
+        assert_eq!(correct(&format!("a {word}")), word);
+    }
+    assert_eq!(correct("in the cafe"), "cafe"); // many write it like that
+    assert!(ENGINE.suggest(&taps("cafe"), "in the ", 3).words.contains(&"café".to_owned()));
+    assert_eq!(correct("in the cafè"), "café");
+}
+
+#[test]
+fn tells_slips_from_words_to_learn() {
+    let languages = Languages::new(&[&*ENGINE]);
+    for (before, word) in [
+        ("we ", "recieve"),
+        ("", "Definately"),
+        ("it is ", "wierd"),
+        ("", "tommorrow"),
+        ("I ", "beleive"),
+        ("I met ", "Jonh"),
+    ] {
+        assert!(languages.is_slip(word, before), "{word}");
+    }
+    for (before, word) in [("so ", "skibidi"), ("I met ", "Eilidh"), ("I met ", "Ngozi"), ("a ", "rizzler"), ("", "")] {
+        assert!(!languages.is_slip(word, before), "{word}");
+    }
+}
+
+#[test]
 fn has_nothing_to_say_about_unknown_text() {
     assert!(suggest("").is_empty());
     assert!(suggest("a1b2").is_empty());
@@ -260,4 +304,50 @@ fn survives_strange_input() {
     }
     ENGINE.revise(&[], "", true);
     ENGINE.knows("");
+}
+
+/// What becomes of two words with a space between them that may be a slip.
+fn rejoin(text: &str) -> Option<String> {
+    let (start, second) = text.rsplit_once(' ').unwrap();
+    let (before, first) = start.split_at(start.rfind(' ').map_or(0, |space| space + 1));
+    ENGINE.rejoin(&taps(first), &keyboard::SPACE, &taps(second), before)
+}
+
+#[test]
+fn repairs_a_space_that_is_not_where_it_was_meant() {
+    let texts = [
+        ("what ti me", "time"),
+        ("Tomo rrow", "Tomorrow"),
+        ("see you tomo rrow", "tomorrow"),
+        ("this is th ecat", "the cat"),
+        ("this is thec at", "the cat"),
+        ("I dont kn ow", "know"),
+    ];
+    for (text, right) in texts {
+        assert_eq!(rejoin(text).as_deref(), Some(right), "{text}");
+    }
+}
+
+#[test]
+fn leaves_two_words_apart() {
+    for text in [
+        "I like tea",
+        "in to",
+        "we can not",
+        "to day",
+        "every one",
+        "a long",
+        "for ever",
+        "may be",
+        "some times",
+        "with Eilidh Ngozi",
+        "the b2b deal",
+        "so x y",
+        "an other",
+        "New York",
+        "MacOS is",
+        "I am",
+    ] {
+        assert_eq!(rejoin(text), None, "{text}");
+    }
 }

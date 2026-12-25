@@ -16,8 +16,11 @@ import android.text.TextUtils
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import androidx.core.graphics.ColorUtils
 import io.github.cyberowl7.flickwort.typing.Gestures
+import io.github.cyberowl7.flickwort.typing.HeldChoices
+import io.github.cyberowl7.flickwort.typing.HighTaps
 import io.github.cyberowl7.flickwort.typing.Key
 import io.github.cyberowl7.flickwort.typing.KeyAction
 import io.github.cyberowl7.flickwort.typing.KeyboardLayout
@@ -41,7 +44,15 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         /** [key] was held. Returns whether that did something, so that letting go must not count as a tap. */
         fun onHold(key: Key): Boolean
 
+        /** [char] was picked from what [key] offers while it is held. */
+        fun onPickHeld(key: Key, char: Char) = Unit
+
         fun onPick(suggestion: String)
+
+        /** Whether the user can hide [suggestion] for good by holding it. */
+        fun canHide(suggestion: String): Boolean = false
+
+        fun onHide(suggestion: String) = Unit
 
         /** The undo button was tapped, or is still being held. */
         fun onUndo()
@@ -62,8 +73,12 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         /** A finger glided along [path], measured from the top left of the keys. */
         fun onGlide(path: List<PathPoint>) = Unit
 
-        /** A finger starts to slide sideways from [key], the space bar or backspace. Returns false if it can't. */
-        fun onSlideStart(key: Key): Boolean = false
+        /**
+         * A finger starts to slide sideways from [key], the space bar or backspace. Returns false if it can't.
+         *
+         * @param holdsShift whether another finger is on the shift key
+         */
+        fun onSlideStart(key: Key, holdsShift: Boolean): Boolean = false
 
         /** The slide is now [steps] characters to the right or words to the left, which is a [change] since the last call. */
         fun onSlide(key: Key, steps: Int, change: Int) = Unit
@@ -85,6 +100,13 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private var painter = KeyPainter(palette, look.shape)
 
     var suggestions: List<String> = emptyList()
+        set(value) {
+            hiding = null
+            change(field, value) { field = it }
+        }
+
+    /** The suggestion that was held, while the strip asks whether to hide it. */
+    private var hiding: String? = null
         set(value) = change(field, value) { field = it }
 
     /** Whether the first suggestion will replace the word. The second one is then what was typed. */
@@ -174,6 +196,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private val handler = Handler(Looper.getMainLooper())
     private val presses = LinkedHashMap<Int, Press>()
 
+    /** When the last finger landed on a key. */
+    private var lastKeyMs = 0L
+
     /** A finger on the keyboard. */
     private class Press(
         var key: Key?,
@@ -190,6 +215,17 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
         /** What the finger is about to do if it moved on from a letter. */
         var kind = Stroke.Kind.TAP
+
+        /** What the finger can pick now that it has held the key, and the one it is at. */
+        var choices: HeldChoices? = null
+        var choice = 0
+
+        /** Where the finger was when the [choices] appeared, or is as long as there are none. */
+        var heldX = x
+
+        /** Whether it is on the question about [hiding] a suggestion, and whether that is the "yes". */
+        var isAnswer = false
+        var isYes = false
 
         /** How far it slid from the space bar or backspace, or null if it does not slide. */
         var slid: Int? = null
@@ -347,20 +383,27 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private fun press(pointer: Int, x: Float, y: Float, timeMs: Long) {
         val layout = layout ?: return
-        val isOnStrip = y < stripHeight
+        val isOnStrip = y < stripHeight && (hiding != null || !isForLetter(layout, x, y, timeMs))
         val key = if (isOnStrip) null else layout.keyAt(x, y - stripHeight)
         val stroke = key?.takeIf { it.letter != null || it.held != null }
             ?.let { Stroke(layout, it, gestures, PathPoint(x, y - stripHeight, timeMs)) }
         val isUndo = isOnStrip && canUndo && x < undoWidth
         val isPanelButton = isOnStrip && x >= width - panelButtonWidth
         val isReview = isOnStrip && !isPanelButton && x >= width - panelButtonWidth - reviewWidth
-        val suggestion = if (isOnStrip) suggestionAt(x) else -1
+        val isAnswer = isOnStrip && !isUndo && !isReview && !isPanelButton && hiding != null
+        val suggestion = if (isOnStrip && !isAnswer) suggestionAt(x) else -1
         val press = Press(key, suggestion, isUndo, isReview, isPanelButton, x, y - stripHeight, stroke)
+        press.isAnswer = isAnswer
+        press.isYes = isAnswer && x < undoWidth + YES_SLOTS * slotWidth
+        if (!isAnswer) hiding = null
         presses[pointer] = press
-        val doesSomething = key != null || press.suggestion >= 0 || isUndo || isReview || isPanelButton
+        if (key != null) lastKeyMs = timeMs
+        val doesSomething = key != null || press.suggestion >= 0 || isUndo || isReview || isPanelButton || isAnswer
         if (vibrates && doesSomething) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         if (clicks && doesSomething) audio.playSoundEffect(soundOf(key), SYSTEM_VOLUME)
         if (isUndo) startTimer(press, REPEAT_DELAY_MS) { repeatUndo(press) }
+        // never shorter than elsewhere in Android, because a slow tap must still pick the word
+        if (suggestion >= 0) startTimer(press, maxOf(holdTime.ms, ViewConfiguration.getLongPressTimeout().toLong())) { askToHide(press) }
         when (key?.action) {
             null -> Unit
             KeyAction.Shift -> use(press, timeMs)
@@ -369,15 +412,32 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 if (!gestures.deletesWords) use(press, timeMs)
                 startTimer(press, REPEAT_DELAY_MS) { repeat(press) }
             }
-            else -> startTimer(press, holdTime.ms) {
-                if (press.key?.let(listener::onHold) == true) {
-                    press.isUsed = true
-                    if (vibrates) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    invalidate()
-                }
-            }
+            else -> startTimer(press, holdTime.ms) { hold(press) }
         }
         invalidate()
+    }
+
+    private fun hold(press: Press) {
+        val key = press.key ?: return
+        val choices = layout?.let { HeldChoices.of(it, key, isCapital = shift != Shift.State.OFF) }
+        if (choices != null) press.choices = choices else if (listener.onHold(key)) press.isUsed = true else return
+        if (vibrates) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        invalidate()
+    }
+
+    /** Asks before a suggestion is hidden for good, because a finger can rest on it by accident. */
+    private fun askToHide(press: Press) {
+        val suggestion = suggestions.getOrNull(press.suggestion)?.takeIf(listener::canHide) ?: return
+        press.isUsed = true
+        hiding = suggestion
+        if (vibrates) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    }
+
+    /** Whether a tap above the keys was meant for the letter below it. */
+    private fun isForLetter(layout: KeyboardLayout, x: Float, y: Float, timeMs: Long): Boolean {
+        if (layout.keyAt(x, 0f).letter == null) return false // a digit is rarely meant, so it could be anything
+        val isEmpty = suggestionAt(x) < 0 && x >= undoWidth && x < width - panelButtonWidth - reviewWidth
+        return HighTaps.isForLetter((stripHeight - y) / density, timeMs - lastKeyMs, isEmpty)
     }
 
     private fun soundOf(key: Key?) = when (key?.action) {
@@ -405,6 +465,14 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private fun move(press: Press, x: Float, y: Float, timeMs: Long) {
         val old = press.key ?: return
         if (press.isUsed) return
+        press.choices?.let { choices ->
+            val choice = choices.indexAt(x - press.heldX)
+            if (choice == press.choice) return
+            press.choice = choice
+            if (vibrates) performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+            return invalidate()
+        }
+        press.heldX = x
         if (opensPage(press, old, x, y - stripHeight)) return
         if (press.slid != null || startsSlide(press, old, x, y - stripHeight)) return slide(press, old, x)
         if (press.stroke != null) {
@@ -449,7 +517,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         }
         if (!starts || abs(right) * density < abs(y - press.startY)) return false
         stopTimer(press)
-        if (!listener.onSlideStart(key)) return false
+        if (!listener.onSlideStart(key, holdsShift = presses.values.any { it.key?.action == KeyAction.Shift })) return false
         press.slid = 0
         return true
     }
@@ -470,7 +538,11 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val key = press.key
         val stroke = press.stroke
         val kind = stroke?.kindAt(timeMs)
-        if (key != null && press.slid != null) {
+        val choices = press.choices
+        if (key != null && choices != null) {
+            press.isUsed = true
+            listener.onPickHeld(key, choices.chars[press.choice])
+        } else if (key != null && press.slid != null) {
             press.isUsed = true
             listener.onSlideEnd(key, isCancelled = false)
         } else if (key != null && stroke != null && kind == Stroke.Kind.GLIDE) {
@@ -487,6 +559,10 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 press.isUndo -> listener.onUndo()
                 press.isReview -> listener.onReview()
                 press.isPanelButton -> listener.onOpenPanel()
+                press.isAnswer -> hiding?.let {
+                    hiding = null
+                    if (press.isYes) listener.onHide(it)
+                }
                 else -> suggestions.getOrNull(press.suggestion)?.let(listener::onPick)
             }
         }
@@ -533,13 +609,18 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         } else {
             if (mistakes > 0) drawMistakes(canvas)
             if (panels.isNotEmpty()) drawPanelButton(canvas)
-            drawSuggestions(canvas)
+            hiding?.let { drawQuestion(canvas, it) } ?: drawSuggestions(canvas)
         }
         val layout = layout ?: return
         val pressed = presses.values.filter { it.kind != Stroke.Kind.GLIDE }.mapNotNull { it.key }
         for (key in layout.keys) drawKey(canvas, layout, key, key in pressed || key.action == KeyAction.GoTo(page))
-        if (look.showsPopups && !hidesPresses) {
-            presses.values.lastOrNull { !it.isUsed && it.kind != Stroke.Kind.GLIDE }?.let { drawPopup(canvas, layout, it) }
+        presses.values.lastOrNull { !it.isUsed && it.kind != Stroke.Kind.GLIDE }?.let { press ->
+            val choices = press.choices
+            when {
+                // also in passwords, because nobody could pick without seeing them
+                choices != null -> drawChoices(canvas, layout, press.key ?: return@let, choices, press.choice)
+                look.showsPopups && !hidesPresses -> drawPopup(canvas, layout, press)
+            }
         }
         for (press in presses.values) {
             if (press.kind == Stroke.Kind.GLIDE && !press.isUsed) press.stroke?.let { drawTrail(canvas, it.path) }
@@ -610,6 +691,24 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             label.textSize *= (0.97f * space / label.measureText(shown)).coerceIn(SMALLEST_SUGGESTION, 1f)
             val text = TextUtils.ellipsize(shown, label, space, TextUtils.TruncateAt.MIDDLE)
             canvas.drawCentered(text.toString(), left + slotWidth / 2, stripHeight / 2, label)
+        }
+    }
+
+    /** Asks whether to hide [word], in place of the suggestions. */
+    private fun drawQuestion(canvas: Canvas, word: String) {
+        val middle = undoWidth + YES_SLOTS * slotWidth
+        val answers = listOf(resources.getString(R.string.hide_word, word) to undoWidth..middle, resources.getString(R.string.cancel) to middle..middle + slotWidth)
+        for ((index, answer) in answers.withIndex()) {
+            val (text, place) = answer
+            val isYes = index == 0
+            if (presses.values.any { it.isAnswer && it.isYes == isYes }) drawPressed(canvas, place.start, place.endInclusive)
+            label.color = if (isYes) palette.accentText else palette.faint
+            label.typeface = MEDIUM
+            label.textSize = 17 * density
+            val space = place.endInclusive - place.start - 12 * density
+            label.textSize *= (0.97f * space / label.measureText(text)).coerceIn(SMALLEST_SUGGESTION, 1f)
+            val shown = TextUtils.ellipsize(text, label, space, TextUtils.TruncateAt.MIDDLE)
+            canvas.drawCentered(shown.toString(), (place.start + place.endInclusive) / 2, stripHeight / 2, label)
         }
     }
 
@@ -701,20 +800,49 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val key = press.key ?: return
         val typed = (key.action as? KeyAction.Type)?.char ?: return
         val char = if (press.kind == Stroke.Kind.FLICK) key.held ?: typed else typed
-        val height = min(layout.rowHeight, stripHeight + 6 * density)
         val halfWidth = layout.rowHeight * 0.45f
         val x = key.centerX.coerceIn(halfWidth + 2 * density, width - halfWidth - 2 * density)
+        drawBubble(canvas, layout, key, x - halfWidth, x + halfWidth)
+        label.color = palette.text
+        label.typeface = Typeface.DEFAULT
+        label.textSize = 28 * density
+        canvas.drawCentered(show(char), x, bounds.centerY(), label)
+    }
+
+    /** Draws the background of what is shown above [key], and leaves its place in [bounds]. */
+    private fun drawBubble(canvas: Canvas, layout: KeyboardLayout, key: Key, left: Float, right: Float) {
+        val height = min(layout.rowHeight, stripHeight + 6 * density)
         val bottom = key.top + stripHeight - 2 * density
-        bounds.set(x - halfWidth, (bottom - height).coerceAtLeast(0f), x + halfWidth, bottom)
+        bounds.set(left, (bottom - height).coerceAtLeast(0f), right, bottom)
         fill.color = palette.popup
         fill.setShadowLayer(3 * density, 0f, density, 0x55000000)
         val corner = min(look.shape.corner, POPUP_CORNER) * density
         canvas.drawRoundRect(bounds, corner, corner, fill)
         fill.clearShadowLayer()
-        label.color = palette.text
-        label.typeface = Typeface.DEFAULT
-        label.textSize = 28 * density
-        canvas.drawCentered(show(char), x, bounds.centerY(), label)
+    }
+
+    /** Shows what [key] offers while it is held, with the [chosen] one marked. */
+    private fun drawChoices(canvas: Canvas, layout: KeyboardLayout, key: Key, choices: HeldChoices, chosen: Int) {
+        val half = choices.width / 2
+        val ends = listOf(choices.centerOf(0), choices.centerOf(choices.chars.lastIndex))
+        drawBubble(canvas, layout, key, (ends.min() - half).coerceAtLeast(0f), (ends.max() + half).coerceAtMost(width.toFloat()))
+        val y = bounds.centerY()
+        val top = bounds.top
+        val bottom = bounds.bottom
+        for ((index, char) in choices.chars.withIndex()) {
+            val x = choices.centerOf(index)
+            if (index == chosen) {
+                fill.color = palette.accent
+                bounds.set(x - half, top, x + half, bottom)
+                bounds.inset(2 * density, 4 * density)
+                val corner = min(look.shape.corner, POPUP_CORNER) * density
+                canvas.drawRoundRect(bounds, corner, corner, fill)
+            }
+            label.color = if (index == chosen) palette.onAccent else palette.text
+            label.typeface = Typeface.DEFAULT
+            label.textSize = 22 * density
+            canvas.drawCentered(char.toString(), x, y, label)
+        }
     }
 
     private fun show(char: Char) = if (shift == Shift.State.OFF) char.toString() else char.toCapital().toString()
@@ -756,6 +884,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         const val SYSTEM_VOLUME = -1f
 
         val STRIP_ORDER = listOf(1, 0, 2)
+
+        /** How many places of suggestions the button takes that hides one. The rest is for keeping it. */
+        const val YES_SLOTS = 2
         val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 }

@@ -65,13 +65,17 @@ private class FakeField(var text: String = "", private val sharesText: Boolean =
 
 /**
  * Knows [words], offers the first ones, and makes [corrections] and changes in [hindsight], by "word next" or
- * "word * next". The end of a sentence is a "." there.
+ * "word * next". The end of a sentence is a "." there. Two words with a space that was a slip are in [slips], by
+ * "one two".
  */
 private class FakeEngine(
     private vararg val words: String,
     private val corrections: Map<String, String> = emptyMap(),
     private val hindsight: Map<String, String> = emptyMap(),
+    private val slips: Map<String, String> = emptyMap(),
 ) : SuggestionEngine {
+    val spaces = mutableListOf<Touch>()
+
     val calls = mutableListOf<Pair<String, String>>()
     var lastTouches = emptyList<Touch>()
 
@@ -85,6 +89,11 @@ private class FakeEngine(
         return Suggestions((listOfNotNull(correction) + words).distinct().take(limit), correction)
     }
 
+    override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? {
+        spaces += space
+        return slips["${textOf(first)} ${textOf(second)}"]
+    }
+
     override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) = words.indices.map { index ->
         val typed = textOf(words[index].touches)
         val next = words.drop(index + 1).map { it.shown } + listOfNotNull(".".takeIf { ends })
@@ -95,12 +104,18 @@ private class FakeEngine(
 
     override fun knows(word: String) = word in words
 
+    override fun isSlip(word: String, before: String) = word == "recieve"
+
     private fun textOf(touches: List<Touch>) = touches.joinToString("") { it.typed.toString() }
 }
 
 private class FakeLearner : Learner {
     val learned = mutableListOf<String>()
     val noticed = mutableListOf<String>()
+
+    override fun unnotice(word: String) {
+        noticed -= word
+    }
 
     override fun learn(word: String) {
         learned += word
@@ -379,6 +394,11 @@ class TypingSessionTest {
         assertEquals(listOf("ngozi", "met", "Eilidh", "brb"), learner.noticed)
     }
 
+    @Test fun `what looks like a slip is not remembered for being typed`() {
+        correcting.enter("we recieve yeet ")
+        assertEquals(listOf("we", "yeet"), learner.noticed)
+    }
+
     @Test fun `parts of addresses and hashtags are left alone`() {
         for (text in listOf("#teh ", "@teh ", "www.teh ", "well-teh ", "/teh ", "teh@", "teh/", "teh-")) {
             field.text = ""
@@ -539,5 +559,57 @@ class TypingSessionTest {
         assertEquals("their soon the ", field.all)
         session.backspace()
         assertEquals(1, field.backspacePresses)
+    }
+
+    private val slips = mapOf("ti me" to "time", "th ecat" to "the cat")
+
+    @Test fun `joins a word that a space has split`() {
+        val learner = FakeLearner()
+        val engine = FakeEngine("me", "time", slips = slips)
+        val session = TypingSession(field, engine, suggests = true, corrects = { true }, learner = learner)
+        session.enter("no ti")
+        session.space(now, 40f, 50f)
+        assertEquals(listOf("no", "ti"), learner.noticed)
+        session.enter("me")
+        assertEquals("no ti me", field.all)
+        session.enter(", ok")
+        assertEquals("no time, ok", field.all)
+        assertEquals(Touch(40f, 50f, 5000, ' '), engine.spaces.last { it.x == 40f })
+        assertEquals(listOf("no"), learner.noticed)
+    }
+
+    @Test fun `moves a space that came too early`() {
+        val session = TypingSession(field, FakeEngine("the", "cat", slips = slips), suggests = true, corrects = { true })
+        session.enter("see th ecat ")
+        assertEquals("see the cat ", field.all)
+    }
+
+    @Test fun `backspace brings a wrong space back and it stays`() {
+        val learner = FakeLearner()
+        val engine = FakeEngine("me", "time", slips = slips)
+        val session = TypingSession(field, engine, suggests = true, corrects = { true }, learner = learner)
+        session.enter("ti me ")
+        session.backspace()
+        assertEquals("ti me ", field.all)
+        assertEquals(listOf("ti"), learner.learned)
+        session.enter("ok ")
+        assertEquals("ti me ok ", field.all)
+    }
+
+    @Test fun `only looks at single spaces that were typed`() {
+        val session = TypingSession(field, FakeEngine("time", slips = slips), suggests = true, corrects = { true })
+        for (text in listOf("ti, me ", "ti  me ", "ti\nme ", "ti. me ")) {
+            field.text = ""
+            text.forEach { if (it == '\n') session.newLine() else session.enter(it.toString()) }
+            assertEquals(text, field.all)
+            session.newLine()
+        }
+        val careful = TypingSession(FakeField(), FakeEngine("time", slips = slips), suggests = true)
+        careful.enter("ti me ")
+        field.text = ""
+        session.enter("t")
+        session.pick("ti")
+        session.enter("me ")
+        assertEquals("ti me ", field.all)
     }
 }

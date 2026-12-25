@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.flickwort
 
+import android.content.res.AssetFileDescriptor
 import io.github.cyberowl7.flickwort.typing.Capitals
 import io.github.cyberowl7.flickwort.typing.FinishedWord
 import io.github.cyberowl7.flickwort.typing.Key
+import io.github.cyberowl7.flickwort.typing.KeyAction
 import io.github.cyberowl7.flickwort.typing.PathPoint
 import io.github.cyberowl7.flickwort.typing.SuggestionEngine
 import io.github.cyberowl7.flickwort.typing.Suggestions
@@ -35,13 +37,30 @@ data class CheckedWord(
 /**
  * The Rust engine. Several threads can ask at the same time, but whoever changes it has to wait until they are done.
  *
- * @param words lines of a word, a tab, and its frequency, as in `words_en.txt`
+ * It reads its data right from the files instead of copying them into memory, so they must not be compressed. They can be
+ * closed as soon as the engine is there.
+ *
+ * @param words the words and how common they are, as in `words_en.bin`
  * @param context how often words follow each other, as in `context_en.bin`, or null to look only at the word itself
  * @param net the network that judges a word by the words around it, as in `net_en.bin`, or null to go by [context] alone
  */
-class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : SuggestionEngine, AutoCloseable {
-    private var handle = create(words, context, net)
+class NativeEngine(
+    words: AssetFileDescriptor,
+    context: AssetFileDescriptor?,
+    net: AssetFileDescriptor?,
+) : SuggestionEngine, AutoCloseable {
+    private var handle = listOf(words, context, net).let { files ->
+        create(
+            IntArray(files.size) { files[it]?.parcelFileDescriptor?.fd ?: NO_FILE },
+            LongArray(files.size) { files[it]?.startOffset ?: 0 },
+            LongArray(files.size) { files[it]?.length ?: 0 },
+        )
+    }
     private val lock = ReentrantReadWriteLock()
+
+    init {
+        check(handle != 0L) { "the words are unreadable" }
+    }
 
     /**
      * The engines of the other languages that the user types in. Every word can be in any of them, and the text tells which
@@ -56,12 +75,16 @@ class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : Sugges
 
     override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = lock.write {
         check(handle != 0L)
-        val letters = keys.filter { it.letter != null }
+        // a digit can be hit instead of the letter below it
+        val chars = keys.mapNotNull { key ->
+            val char = (key.action as? KeyAction.Type)?.char?.takeIf { it.isLetterOrDigit() }
+            char?.let { it to key }
+        }
         setKeyboard(
             handle,
-            letters.joinToString("") { it.letter.toString() },
-            FloatArray(letters.size) { letters[it].centerX },
-            FloatArray(letters.size) { letters[it].centerY },
+            chars.joinToString("") { (char, _) -> char.toString() },
+            FloatArray(chars.size) { chars[it].second.centerX },
+            FloatArray(chars.size) { chars[it].second.centerY },
             keyWidth,
             keyHeight,
         )
@@ -73,9 +96,20 @@ class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : Sugges
         setLearned(handle, words.joinToString("\n"))
     }
 
+    /** Replaces the words that the user does not want to see. They are neither offered nor changed. */
+    fun setHidden(words: List<String>) = lock.write {
+        check(handle != 0L)
+        setHidden(handle, words.joinToString("\n"))
+    }
+
     override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions = withOthers { handles ->
         val found = suggest(handles, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
         Suggestions(found.drop(1).filterNotNull(), correction = found[0])
+    }
+
+    override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? = withOthers { handles ->
+        val all = first + space + second
+        rejoin(handles, first.size, typed(all), xs(all), ys(all), times(all), before)
     }
 
     override fun revise(words: List<FinishedWord>, before: String, ends: Boolean): List<String?> = withOthers { handles ->
@@ -108,6 +142,8 @@ class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : Sugges
     }
 
     override fun knows(word: String): Boolean = withOthers { handles -> knows(handles, word) }
+
+    override fun isSlip(word: String, before: String): Boolean = withOthers { handles -> isSlip(handles, word, before) }
 
     private inline fun <T> withOthers(ask: (LongArray) -> T): T = reading(listOf(this) + others) { handles ->
         check(handle != 0L)
@@ -171,8 +207,14 @@ class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : Sugges
         @JvmStatic
         private external fun check(handles: LongArray, text: String, limit: Int): Array<Any>
 
+        private const val NO_FILE = -1
+
+        /**
+         * Takes a part of three open files each, for the words, the context and the network. The last two can be [NO_FILE].
+         * Returns zero if the first one has no words.
+         */
         @JvmStatic
-        private external fun create(words: String, context: ByteArray?, net: ByteArray?): Long
+        private external fun create(files: IntArray, starts: LongArray, lengths: LongArray): Long
 
         @JvmStatic
         private external fun destroy(handle: Long)
@@ -183,11 +225,24 @@ class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : Sugges
         @JvmStatic
         private external fun setLearned(handle: Long, words: String)
 
+        @JvmStatic
+        private external fun setHidden(handle: Long, words: String)
+
         /** Returns the correction, or null if there is none, and then the words to offer. */
         @JvmStatic
         private external fun suggest(
             handles: LongArray, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String, limit: Int,
         ): Array<String?>
+
+        /**
+         * Returns what two words should be if the space between them was a slip, or null.
+         *
+         * @param firstLength how many of the taps are the first word. The next one is the space.
+         */
+        @JvmStatic
+        private external fun rejoin(
+            handles: LongArray, firstLength: Int, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String,
+        ): String?
 
         /**
          * Returns for each word what it should be, or null if it can stay.
@@ -213,5 +268,8 @@ class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : Sugges
 
         @JvmStatic
         private external fun knows(handles: LongArray, word: String): Boolean
+
+        @JvmStatic
+        private external fun isSlip(handles: LongArray, word: String, before: String): Boolean
     }
 }

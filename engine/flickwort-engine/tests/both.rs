@@ -188,6 +188,8 @@ fn knows_the_words_of_both() {
     let engines = [ENGLISH.engine(), GERMAN.engine()];
     let both = Languages::new(&[&engines[0], &engines[1]]);
     assert!(both.knows("tomorrow") && both.knows("übermorgen") && !both.knows("tomorrgen"));
+    assert!(both.is_slip("tomorow", "see you ") && both.is_slip("warscheinlich", "sehr "));
+    assert!(!both.is_slip("Dönerteller", "ein "));
     assert_eq!(both.suggest(&[], "", 3).words.len(), 0);
     assert!(both.revise(&[], "", true).is_empty());
     assert!(both.glide(&[], Capitals::None, "", 3).is_empty());

@@ -31,6 +31,12 @@ class LearnedWords(stored: String = "") {
     /** The user typed [word], which is in no word list, and left it. Returns whether it is learned now. */
     fun notice(word: String) = word.length > 1 && add(word, (seen[word.lowercase()]?.times ?: 0) + 1)
 
+    /** One of the times that [word] was noticed does not count. */
+    fun unnotice(word: String) {
+        val old = seen[word.lowercase()]?.takeIf { it.times < ENOUGH } ?: return
+        if (old.times > 1) seen[word.lowercase()] = Seen(old.word, old.times - 1) else forget(word)
+    }
+
     private fun add(word: String, times: Int): Boolean {
         if (!isWord(word)) return false
         val old = seen.remove(word.lowercase())

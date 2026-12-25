@@ -27,6 +27,15 @@ interface SuggestionEngine {
     fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions
 
     /**
+     * Reads two words again to find out whether the space between them was a slip: inside a word as in "ti me", or a
+     * letter too early or too late as in "th ecat".
+     *
+     * @param before the text before the first one
+     * @return what both should be, which is one word or two, or null if they are fine
+     */
+    fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? = null
+
+    /**
      * Judges the last words of a sentence again, after the last one of them has been finished.
      *
      * @param before the text before the first one
@@ -52,4 +61,12 @@ interface SuggestionEngine {
 
     /** Whether [word] is in the word list or one of the user's own. */
     fun knows(word: String): Boolean
+
+    /**
+     * Whether [word], which the engine does not know, is probably a mistake for a common word. Then it is not worth
+     * learning, however often it is typed.
+     *
+     * @param before the text before the word
+     */
+    fun isSlip(word: String, before: String): Boolean = false
 }

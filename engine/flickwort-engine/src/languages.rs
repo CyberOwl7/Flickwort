@@ -12,7 +12,7 @@ use crate::text::{self, Token};
 use crate::{Capitals, Engine, Finished, Input, Point, Suggestions, Touch};
 
 /// How often the next word is in another language.
-const SWITCH: f32 = 0.02;
+pub(crate) const SWITCH: f32 = 0.02;
 /// The same for a new sentence.
 const SWITCH_BETWEEN_SENTENCES: f32 = 0.15;
 /// How likely the first language is where there is no text yet.
@@ -43,7 +43,7 @@ impl<'a> Languages<'a> {
         if let [judge] = &self.judges[..] {
             return judge.suggest(touches, before_text, limit, false);
         }
-        let typed = Typed::new(touches);
+        let typed = Typed::new(touches, self.judges[0].keyboard);
         if touches.is_empty() || typed.is_code {
             return Suggestions::default();
         }

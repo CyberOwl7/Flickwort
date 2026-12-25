@@ -10,7 +10,7 @@ Under the Apache License 2.0, at the end of this page:
 - JSpecify, Copyright The JSpecify Authors (https://github.com/jspecify/jspecify)
 - Rust's standard library, Copyright The Rust Project Developers (https://github.com/rust-lang/rust), with the crates it
   uses. Among them are compiler-builtins, libm, hashbrown, gimli, addr2line, miniz_oxide and rustc-demangle.
-- The Rust crates jni, jni-sys, cesu8, cfg-if, log and thiserror (https://crates.io), Copyright their contributors
+- The Rust crates jni, jni-sys, cesu8, cfg-if, libc, log, memmap2 and thiserror (https://crates.io), Copyright their contributors
 
 
 Under the MIT License:

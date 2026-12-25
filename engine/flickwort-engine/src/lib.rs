@@ -8,6 +8,7 @@
 mod check;
 mod context;
 mod correct;
+mod data;
 mod decode;
 mod glide;
 mod habits;
@@ -15,13 +16,17 @@ mod languages;
 mod marks;
 mod net;
 mod next;
+mod recent;
+mod rejoin;
 mod revise;
+mod slip;
 mod spelling;
 pub mod text;
 mod words;
 
 pub use check::{Checked, Verdict, check};
 pub use context::Context;
+pub use data::Data;
 pub use habits::Habits;
 pub use languages::Languages;
 pub use marks::Marks;
@@ -61,12 +66,20 @@ pub enum Capitals {
     All,
 }
 
-/// The centers of the letter keys, in the same units as [`Touch`].
+/// The centers of the letter keys, in the same units as [`Touch`]. If there are digits above them, those can be here
+/// too. Then a digit in a word may be a slip.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Keyboard {
     pub keys: Vec<(char, f32, f32)>,
     pub key_width: f32,
     pub key_height: f32,
+}
+
+impl Keyboard {
+    /// Where the row of letters above the space bar is.
+    fn lowest(&self) -> f32 {
+        self.keys.iter().map(|key| key.2).fold(f32::MIN, f32::max)
+    }
 }
 
 /// What the taps may mean.
@@ -111,6 +124,13 @@ impl Engine {
         self.learned = Words::new(entries);
     }
 
+    /// Replaces the words that the user does not want to see. They are neither offered nor changed.
+    pub fn set_hidden<'a>(&mut self, words: impl IntoIterator<Item = &'a str>) {
+        let keys: Vec<String> = words.into_iter().map(text::key).collect();
+        self.words.hide(&keys);
+        self.learned.hide(&keys);
+    }
+
     /// Returns up to `limit` words for `touches`, where `before` is the text before the word being typed.
     pub fn suggest(&self, touches: &[Touch], before: &str, limit: usize) -> Suggestions {
         self.judge().suggest(touches, before, limit, false)
@@ -121,6 +141,12 @@ impl Engine {
     /// be what was typed, to take back a correction. The last word is only judged if the sentence `ends` after it.
     pub fn revise(&self, words: &[Finished], before: &str, ends: bool) -> Vec<Option<String>> {
         self.judge().revise(words, before, ends)
+    }
+
+    /// Reads two words again as if the `space` between them was a slip, like "ti me" or "th ecat". `before` is the text
+    /// before the first one. Returns what to put in place of both, or `None` if they can stay two words as they are.
+    pub fn rejoin(&self, first: &[Touch], space: &Touch, second: &[Touch], before: &str) -> Option<String> {
+        Languages::new(&[self]).rejoin(first, space, second, before)
     }
 
     /// Returns up to `limit` words that gliding along `path` can mean, best first.

@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.UserManager
 import android.util.AtomicFile
 import android.util.Log
+import io.github.cyberowl7.flickwort.typing.HiddenWords
 import io.github.cyberowl7.flickwort.typing.LearnedWords
 import io.github.cyberowl7.flickwort.typing.Learner
 import java.io.File
@@ -22,7 +23,9 @@ import java.util.concurrent.Executors
  */
 class WordMemory private constructor(private val context: Context) : Learner {
     private var learned: LearnedWords? = null
+    private var unwanted = HiddenWords()
     private val file by lazy { AtomicFile(File(context.filesDir, "learned_words.txt")) }
+    private val hiddenFile by lazy { AtomicFile(File(context.filesDir, "hidden_words.txt")) }
 
     /** Tells more about the user than single words, so backups leave it out, see data_extraction_rules.xml. */
     private val habitsFile by lazy { AtomicFile(File(context.filesDir, "habits.txt")) }
@@ -31,6 +34,12 @@ class WordMemory private constructor(private val context: Context) : Learner {
 
     /** The learned words in alphabetical order. */
     val words get() = learned?.words.orEmpty()
+
+    /** The words that the user does not want to see, in alphabetical order. */
+    val hidden get() = unwanted.words
+
+    /** Whether the words are known, so that they can change. */
+    val isLoaded get() = learned != null
 
     /** What the user writes after what, or null as long as that is unknown. */
     var habits: NativeHabits? = null
@@ -44,26 +53,20 @@ class WordMemory private constructor(private val context: Context) : Learner {
     fun load(): Boolean {
         if (learned != null) return true
         if (!context.getSystemService(UserManager::class.java).isUserUnlocked) return false
-        val stored = try {
-            file.readFully().decodeToString()
-        } catch (_: FileNotFoundException) {
-            ""
+        try {
+            unwanted = HiddenWords(read(hiddenFile))
+            learned = LearnedWords(read(file))
         } catch (error: IOException) {
-            Log.e(TAG, "the learned words are unreadable", error)
+            Log.e(TAG, "the user's words are unreadable", error)
             return false
         }
-        learned = LearnedWords(stored)
         loadHabits()
         listeners.forEach { it() }
         return true
     }
 
     private fun loadHabits() = try {
-        val stored = try {
-            habitsFile.readFully().decodeToString()
-        } catch (_: FileNotFoundException) {
-            ""
-        }
+        val stored = read(habitsFile)
         habits = NativeHabits(stored)
         hasHabits = stored.isNotEmpty()
     } catch (error: IOException) {
@@ -91,7 +94,7 @@ class WordMemory private constructor(private val context: Context) : Learner {
 
     private fun storeHabits(habits: NativeHabits) = writer.execute { write(habitsFile, habits.toString()) }
 
-    /** Calls [listener] whenever [words] change, until [stopListening]. */
+    /** Calls [listener] whenever [words] or [hidden] change, until [stopListening]. */
     fun listen(listener: () -> Unit) {
         listeners += listener
     }
@@ -100,9 +103,20 @@ class WordMemory private constructor(private val context: Context) : Learner {
         listeners -= listener
     }
 
-    override fun learn(word: String) = change { it.learn(word) }
+    override fun learn(word: String) {
+        val wasHidden = unwanted.show(word) // the user has changed their mind
+        if (wasHidden) storeHidden()
+        change { it.learn(word) || wasHidden }
+    }
 
-    override fun notice(word: String) = change { it.notice(word) }
+    override fun notice(word: String) {
+        if (word !in unwanted) change { it.notice(word) }
+    }
+
+    override fun unnotice(word: String) = change {
+        it.unnotice(word)
+        false
+    }
 
     fun forget(word: String) {
         habits?.takeIf { hasHabits }?.let {
@@ -113,6 +127,25 @@ class WordMemory private constructor(private val context: Context) : Learner {
             it.forget(word)
             true
         }
+    }
+
+    /** Never offers [word] again, and forgets it if it was learned. */
+    fun hide(word: String) {
+        if (learned == null || !unwanted.hide(word)) return
+        storeHidden()
+        forget(word)
+    }
+
+    /** Offers [word] again that was hidden. */
+    fun show(word: String) {
+        if (!unwanted.show(word)) return
+        storeHidden()
+        listeners.forEach { it() }
+    }
+
+    private fun storeHidden() {
+        val text = unwanted.toString()
+        writer.execute { write(hiddenFile, text) }
     }
 
     fun forgetAll() = change {
@@ -127,6 +160,13 @@ class WordMemory private constructor(private val context: Context) : Learner {
         val text = learned.toString()
         writer.execute { write(file, text) }
         if (isDifferent) listeners.forEach { it() }
+    }
+
+    /** Returns what is in [file], or an empty text if there is no such file yet. */
+    private fun read(file: AtomicFile) = try {
+        file.readFully().decodeToString()
+    } catch (_: FileNotFoundException) {
+        ""
     }
 
     private fun write(file: AtomicFile, text: String) {

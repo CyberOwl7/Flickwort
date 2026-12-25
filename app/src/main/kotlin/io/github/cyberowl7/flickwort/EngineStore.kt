@@ -9,7 +9,7 @@ import io.github.cyberowl7.flickwort.typing.Language
 import io.github.cyberowl7.flickwort.typing.Page
 import java.util.concurrent.Executors
 
-/** Shares the engines between the keyboard and the spell checker, because each takes a lot of memory. */
+/** Shares the engines between the keyboard and the spell checker, because each has to be loaded. */
 class EngineStore private constructor(context: Context) {
     private class Shared(val engine: NativeEngine) {
         var users = 0
@@ -20,7 +20,7 @@ class EngineStore private constructor(context: Context) {
     private val closer = Executors.newSingleThreadExecutor()
 
     /**
-     * Returns the engine of [language], until [giveBack] is called once for it. Loading can take a second, so this is not
+     * Returns the engine of [language], until [giveBack] is called once for it. This reads files, so it is not
      * for the main thread. Returns null if the engine can't be loaded.
      */
     @Synchronized
@@ -42,12 +42,10 @@ class EngineStore private constructor(context: Context) {
 
     private fun load(language: Language): NativeEngine? = try {
         val files = assets.list("").orEmpty()
-        val read = { name: String -> if (name in files) assets.open(name).use { it.readBytes() } else null }
-        val engine = NativeEngine(
-            assets.open("words_${language.code}.txt").use { it.reader().readText() },
-            read("context_${language.code}.bin"),
-            read("net_${language.code}.bin"),
-        )
+        val open = { kind: String -> "${kind}_${language.code}.bin".takeIf { it in files }?.let(assets::openFd) }
+        val engine = assets.openFd("words_${language.code}.bin").use { words ->
+            open("context").use { context -> open("net").use { net -> NativeEngine(words, context, net) } }
+        }
         // until the keyboard is on the screen, which may never happen if only the spell checker is used
         val layout = KeyboardLayout(Page.LETTERS, WIDTH, HEIGHT, language = language)
         engine.setKeyboard(layout.keys, layout.columnWidth, layout.rowHeight)

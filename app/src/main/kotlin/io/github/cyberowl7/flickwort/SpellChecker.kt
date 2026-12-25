@@ -25,14 +25,19 @@ class SpellChecker : SpellCheckerService() {
     /** The engines that are in use, and the user's own words that they know. Guarded by [lock]. */
     private val engines = HashMap<Language, NativeEngine>()
     private var learned = emptyList<String>()
+    private var hidden = emptyList<String>()
     private var isDestroyed = false
     private val lock = Any()
 
     private val useLearnedWords = {
-        val words = memory.words
+        val (words, unwanted) = memory.words to memory.hidden
         synchronized(lock) {
             learned = words
-            engines.values.forEach { it.setLearned(words) }
+            hidden = unwanted
+            engines.values.forEach {
+                it.setLearned(words)
+                it.setHidden(unwanted)
+            }
         }
     }
 
@@ -79,6 +84,7 @@ class SpellChecker : SpellCheckerService() {
                 return other
             }
             borrowed.setLearned(learned)
+            borrowed.setHidden(hidden)
             engines[language] = borrowed
             return borrowed
         }

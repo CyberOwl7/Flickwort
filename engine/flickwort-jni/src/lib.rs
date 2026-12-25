@@ -5,14 +5,16 @@
 //! at a time and never after `destroy`.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
+#[cfg(unix)]
+use std::{fs::File, mem::ManuallyDrop, os::fd::FromRawFd};
 
 use flickwort_engine::{
-    Capitals, Context, Engine, Finished, Habits, Input, Keyboard, Languages, Marks, Net, Point, Touch, Verdict, Words,
-    check,
+    Capitals, Context, Data, Engine, Finished, Habits, Input, Keyboard, Languages, Marks, Net, Point, Touch, Verdict,
+    Words, check,
 };
 use jni::JNIEnv;
 use jni::errors::Result;
-use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JObjectArray, JString};
+use jni::objects::{JClass, JFloatArray, JIntArray, JLongArray, JObject, JObjectArray, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong, jobjectArray, jstring};
 
 /// Runs `body` without ever letting a panic reach Java. A failed call throws an exception instead.
@@ -27,20 +29,28 @@ fn guard<T>(env: &mut JNIEnv, fallback: T, body: impl FnOnce(&mut JNIEnv) -> Res
     fallback
 }
 
+/// Makes an engine from parts of open files: the words, the context and the network. The last two can be [`NO_FILE`].
+/// Returns zero if there are no words in the first one.
+///
+/// # Safety
+/// The files must be open, and nobody may change them as long as the engine exists.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_create<'a>(
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_create<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
-    words: JString<'a>,
-    context: JByteArray<'a>,
-    net: JByteArray<'a>,
+    files: JIntArray<'a>,
+    starts: JLongArray<'a>,
+    lengths: JLongArray<'a>,
 ) -> jlong {
     guard(&mut env, 0, |env| {
-        let words: String = env.get_string(&words)?.into();
+        let mut descriptors = [NO_FILE; 3];
+        env.get_int_array_region(&files, 0, &mut descriptors)?;
+        let (starts, lengths) = (longs(env, &starts)?, longs(env, &lengths)?);
+        let file = |index: usize| unsafe { map(descriptors[index], starts[index], lengths[index]) };
+        let Some(words) = file(0).and_then(Words::read) else { return Ok(0) };
         // without a context, or with one from another version, words are judged on their own
-        let context = if context.is_null() { None } else { Context::read(env.convert_byte_array(&context)?) };
-        let net = if net.is_null() { None } else { Net::read(env.convert_byte_array(&net)?) };
-        Ok(Box::into_raw(Box::new(Engine::new(Words::parse(&words), context, net))) as jlong)
+        let (context, net) = (file(1).and_then(Context::read), file(2).and_then(Net::read));
+        Ok(Box::into_raw(Box::new(Engine::new(words, context, net))) as jlong)
     })
 }
 
@@ -97,6 +107,25 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_se
     })
 }
 
+/// Takes the words that the user does not want to see, one per line.
+///
+/// # Safety
+/// `handle` must come from `create`, and no other thread may be using it.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_setHidden<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    words: JString<'a>,
+) {
+    let engine = unsafe { &mut *(handle as *mut Engine) };
+    guard(&mut env, (), |env| {
+        let words: String = env.get_string(&words)?.into();
+        engine.set_hidden(words.lines());
+        Ok(())
+    })
+}
+
 /// Returns the correction, or null if there is none, and then the words to offer.
 ///
 /// # Safety
@@ -130,6 +159,36 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_su
             env.set_object_array_element(&result, index as i32 + 1, word)?;
         }
         Ok(result.into_raw())
+    })
+}
+
+/// Returns what the last two words should be if the space between them was a slip, or null if it was not. The space is the
+/// tap after those of the first word, and the rest are those of the second one.
+///
+/// # Safety
+/// All `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_rejoin<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    first_length: jint,
+    typed: JString<'a>,
+    xs: JFloatArray<'a>,
+    ys: JFloatArray<'a>,
+    times: JLongArray<'a>,
+    before: JString<'a>,
+) -> jstring {
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let languages = Languages::new(&engines);
+        let touches = touches(env, &typed, &xs, &ys, &times)?;
+        let before: String = env.get_string(&before)?.into();
+        let Some((first, rest)) = touches.split_at_checked(first_length.max(0) as usize) else {
+            return Ok(std::ptr::null_mut());
+        };
+        let joined = rest.split_first().and_then(|(space, second)| languages.rejoin(first, space, second, &before));
+        joined.map_or(Ok(std::ptr::null_mut()), |text| Ok(env.new_string(text)?.into_raw()))
     })
 }
 
@@ -241,6 +300,25 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_kn
     })
 }
 
+/// Whether an unknown word is probably a mistake for a common one.
+///
+/// # Safety
+/// All `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_isSlip<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    word: JString<'a>,
+    before: JString<'a>,
+) -> jboolean {
+    guard(&mut env, 0, |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let (word, before): (String, String) = (env.get_string(&word)?.into(), env.get_string(&before)?.into());
+        Ok(Languages::new(&engines).is_slip(&word, &before).into())
+    })
+}
+
 /// Returns the words that may come next, best first. `habits` can be zero.
 ///
 /// # Safety
@@ -336,15 +414,20 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeHabits_fo
     })
 }
 
-/// Returns zero if `data` is not a file for this version.
+/// Returns zero if that part of `file` is not for this version.
+///
+/// # Safety
+/// The file must be open, and nobody may change it as long as the result exists.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_cyberowl7_flickwort_NativeMarks_create<'a>(
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeMarks_create<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
-    data: JByteArray<'a>,
+    file: jint,
+    start: jlong,
+    length: jlong,
 ) -> jlong {
-    guard(&mut env, 0, |env| {
-        let marks = Marks::read(env.convert_byte_array(&data)?);
+    guard(&mut env, 0, |_| {
+        let marks = unsafe { map(file, start, length) }.and_then(Marks::read);
         Ok(marks.map_or(0, |marks| Box::into_raw(Box::new(marks)) as jlong))
     })
 }
@@ -376,6 +459,30 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeMarks_isQ
         let text: String = env.get_string(&text)?.into();
         Ok(marks.is_question(&text).into())
     })
+}
+
+/// Stands for a file that there is none of.
+const NO_FILE: jint = -1;
+
+/// Maps a part of an open file, which can be closed after that.
+///
+/// # Safety
+/// `file` must be open or [`NO_FILE`], and nobody may change it as long as the result is used.
+#[cfg(unix)]
+unsafe fn map(file: jint, start: jlong, length: jlong) -> Option<Data> {
+    if file == NO_FILE {
+        return None;
+    }
+    // borrowed without closing it, because it belongs to Java
+    let file = ManuallyDrop::new(unsafe { File::from_raw_fd(file) });
+    // a file that can't be mapped is as good as none
+    unsafe { Data::map(&file, start.max(0) as u64, length.max(0) as usize) }.ok()
+}
+
+/// Android is a Unix. This is only here so that everything can be compiled for the tests on Windows.
+#[cfg(not(unix))]
+unsafe fn map(_file: jint, _start: jlong, _length: jlong) -> Option<Data> {
+    None
 }
 
 fn capitals_of(number: jint) -> Capitals {
