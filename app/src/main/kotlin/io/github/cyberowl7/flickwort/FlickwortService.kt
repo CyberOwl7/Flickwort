@@ -20,6 +20,8 @@ import android.view.inputmethod.InputMethodManager
 import android.os.Process
 import io.github.cyberowl7.flickwort.typing.Background
 import io.github.cyberowl7.flickwort.typing.Capitals
+import io.github.cyberowl7.flickwort.typing.Emoji
+import io.github.cyberowl7.flickwort.typing.EmojiFinder
 import io.github.cyberowl7.flickwort.typing.EmojiGroup
 import io.github.cyberowl7.flickwort.typing.Key
 import io.github.cyberowl7.flickwort.typing.KeyAction
@@ -27,10 +29,12 @@ import io.github.cyberowl7.flickwort.typing.KeyTarget
 import io.github.cyberowl7.flickwort.typing.KeyboardLayout
 import io.github.cyberowl7.flickwort.typing.Language
 import io.github.cyberowl7.flickwort.typing.Learner
+import io.github.cyberowl7.flickwort.typing.OwnField
 import io.github.cyberowl7.flickwort.typing.Page
 import io.github.cyberowl7.flickwort.typing.PathPoint
 import io.github.cyberowl7.flickwort.typing.RecentEmojis
 import io.github.cyberowl7.flickwort.typing.Shift
+import io.github.cyberowl7.flickwort.typing.Spacing
 import io.github.cyberowl7.flickwort.typing.Touch
 import io.github.cyberowl7.flickwort.typing.TypingSession
 import io.github.cyberowl7.flickwort.typing.readEmojis
@@ -84,6 +88,20 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** Null as long as the stored ones can't be read. */
     private var recentEmojis: RecentEmojis? = null
 
+    /** Null until someone opens the emojis, because most of the time nobody searches. */
+    private var emojiFinder: EmojiFinder? = null
+    private var wantsFinder = false
+
+    /** The emoji search, while it is open. */
+    private var search: EmojiSearch? = null
+
+    /** Typing in the emoji search. */
+    private class EmojiSearch(val field: OwnField, val session: TypingSession, val recent: List<String>) {
+        /** What the emojis on the screen were found for, or null if there are none yet. */
+        var shown: String? = null
+        var found: List<Emoji>? = null
+    }
+
     /** Whether the app asks to remember nothing, for example in private tabs. */
     private var isPrivate = false
 
@@ -104,6 +122,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private var target: ConnectionTarget? = null
     private var keyTarget: KeyTarget? = null
     private var session: TypingSession? = null
+
+    /** Where the keys type: in the text field, or in the emoji search. */
+    private val typing get() = search?.session ?: session
 
     override fun onCreate() {
         super.onCreate()
@@ -155,9 +176,15 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         requested -= unused
         val closing = unused.filter { engines.remove(it) != null }
         connectEngines()
-        if (language != oldLanguage) session?.switchTo(engine, letters)
+        if (language != oldLanguage) switchSessions()
         // only now, because the session has used the old engine until here
         closing.forEach(store::giveBack)
+    }
+
+    /** Goes on with the engine of the current language. */
+    private fun switchSessions() {
+        session?.switchTo(engine, letters)
+        search?.session?.switchTo(engine, letters)
     }
 
     /** Lets the user type in all [languages] at once. The current one only says where the letters are. */
@@ -181,7 +208,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         useHabits()
         letters?.let(::onLayout)
         connectEngines()
-        if (language == this.language) session?.switchTo(loaded, letters)
+        if (language == this.language) switchSessions()
         refresh()
     }
 
@@ -218,6 +245,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     // the window
 
     override fun onCreateInputView(): View {
+        endSearch()
         val view = KeyboardView(this, this)
         view.setOnApplyWindowInsetsListener { _, insets ->
             view.setBottomInset(
@@ -320,6 +348,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         view.hasUndo = !rules.isPassword && !rules.wantsKeyPresses
         view.enterIcon = enterAction.icon
         // an app can restart typing at any moment, which should not take the user back to the letters
+        if (!restarting || !rules.takesEmojis) endSearch()
         if (!restarting || view.page.isFor(rules.page).not()) {
             shift.reset()
             view.show(rules.page, rules.leftOfSpace)
@@ -335,6 +364,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         keyboard?.cancelPresses()
+        endSearch()
         session?.finish()
         proofreader.cancel()
     }
@@ -357,7 +387,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Shows what follows from the text before the cursor. */
     private fun refresh() {
-        if (session?.isWaiting == true) return // the text will change in a moment, and this comes again
+        if (typing?.isWaiting == true) return // the text will change in a moment, and this comes again
+        if (search != null) return showSearch()
         shift.follow(wantsCapital())
         val view = keyboard ?: return
         view.shift = shift.state
@@ -442,7 +473,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onTap(key: Key, x: Float, y: Float, timeMs: Long) {
-        val session = session ?: return
+        val session = typing ?: return
         session.settle() // what the last key did can change whether this one types a capital
         when (val action = key.action) {
             is KeyAction.Type -> type(session, action.char, x, y, timeMs)
@@ -464,7 +495,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
                 // numbers often come in groups, so the pad stays
                 if (rules.page == Page.LETTERS && keyboard?.page != Page.NUMBER_PAD) keyboard?.show(Page.LETTERS)
             }
-            KeyAction.Enter -> enter(session)
+            KeyAction.Enter -> if (search != null) pickFirst() else enter(session)
         }
         refresh()
     }
@@ -505,13 +536,13 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onPickHeld(key: Key, char: Char) {
-        session?.type(Touch(key.centerX, key.centerY, 0, char))
+        typing?.type(Touch(key.centerX, key.centerY, 0, char))
         shift.onTyped()
         refresh()
     }
 
     override fun onGlide(path: List<PathPoint>) {
-        val session = session ?: return
+        val session = typing ?: return
         session.settle()
         val capitals = when (shift.state) {
             Shift.State.OFF -> Capitals.NONE
@@ -522,20 +553,20 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onSlideStart(key: Key, holdsShift: Boolean): Boolean {
-        if (key.action == KeyAction.Backspace) return session?.startSlide(deletes = true) == true
+        if (key.action == KeyAction.Backspace) return typing?.startSlide(deletes = true) == true
         // not with the capital that starts a sentence, because there most people only want to move the cursor
         val selects = holdsShift || shift.isChosen
-        if (session?.startSlide(selects = selects) != true) return false
+        if (typing?.startSlide(selects = selects) != true) return false
         if (selects) shift.onTyped()
         return true
     }
 
     override fun onSlide(key: Key, steps: Int, change: Int) {
-        if (key.action == KeyAction.Space) session?.slideCursor(steps) else session?.slideWords(steps)
+        if (key.action == KeyAction.Space) typing?.slideCursor(steps) else typing?.slideWords(steps)
     }
 
     override fun onSlideEnd(key: Key, isCancelled: Boolean) {
-        if (isCancelled) session?.cancelSlide() else session?.endSlide()
+        if (isCancelled) typing?.cancelSlide() else typing?.endSlide()
         refresh()
     }
 
@@ -592,12 +623,80 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private fun openPanel(page: Page) {
         keyboard?.show(page)
         if (page == Page.EMOJIS) showEmojis() else showClips()
+        if (page == Page.EMOJIS) loadFinder()
     }
 
+    /** The recent emojis, which are only for the owner of the phone. */
+    private fun recentForOwner() = recentEmojis?.takeIf { Page.CLIPBOARD in panels() }?.all.orEmpty()
+
     private fun showEmojis() {
-        // the recent ones are also only for the owner of the phone
-        val recent = recentEmojis?.takeIf { Page.CLIPBOARD in panels() }?.all.orEmpty()
-        keyboard?.emojis?.show(emojis, recent, preferences.emojiTone)
+        keyboard?.emojis?.show(emojis, recentForOwner(), preferences.emojiTone)
+    }
+
+    /** Gets ready for a search, unless that has begun already. */
+    private fun loadFinder() {
+        if (wantsFinder) return
+        wantsFinder = true
+        loader.execute {
+            mainThread.post {
+                val shown = emojis // loaded by now, because the loader does one thing after the other
+                if (!isDestroyed) loader.execute { useFinder(EmojiFinder(shown, Language.entries.associateWith(::readEmojiWords))) }
+            }
+        }
+    }
+
+    private fun useFinder(loaded: EmojiFinder) = mainThread.post {
+        emojiFinder = loaded
+        if (search != null) showSearch()
+    }
+
+    private fun readEmojiWords(language: Language) = assets.open("emoji_words_${language.code}.txt").bufferedReader().readLines()
+
+    override fun onSearch() {
+        val field = OwnField()
+        val session = TypingSession(
+            field, engine, suggests = false, remembersSteps = false, letters = { letters }, glides = true, spacing = Spacing.WORDS,
+            background = background,
+        )
+        search = EmojiSearch(field, session, recentForOwner())
+        shift.reset()
+        keyboard?.isSearching = true
+        keyboard?.show(Page.LETTERS)
+        refresh()
+    }
+
+    /** Shows what was typed into the emoji search, and the emojis for that. Before anything is typed, these are the recent ones. */
+    private fun showSearch() {
+        val search = search ?: return
+        val view = keyboard ?: return
+        shift.follow(false)
+        view.shift = shift.state
+        val query = search.field.text
+        val isNew = query != search.shown
+        if (isNew) {
+            search.found = if (query.isBlank()) search.recent.map { Emoji(listOf(it)) } else emojiFinder?.find(query, languages, search.recent)
+            search.shown = query.takeIf { search.found != null }
+        }
+        view.emojiSearch.show(search.field, search.found, preferences.emojiTone, isNew)
+    }
+
+    /** Types the best emoji that was found and goes back to the text. Without a query, it only goes back. */
+    private fun pickFirst() {
+        val search = search ?: return
+        if (search.field.text.isNotBlank()) onEmoji(search.found?.firstOrNull()?.inTone(preferences.emojiTone) ?: return)
+        onLeaveSearch(toText = true)
+    }
+
+    override fun onLeaveSearch(toText: Boolean) {
+        endSearch()
+        if (toText) keyboard?.show(rules.page) else openPanel(Page.EMOJIS)
+        refresh()
+    }
+
+    private fun endSearch() {
+        search?.session?.leave()
+        search = null
+        keyboard?.isSearching = false
     }
 
     override fun onEmoji(emoji: String) {
@@ -611,7 +710,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     override fun onTone(tone: Int) {
         preferences.emojiTone = tone
-        showEmojis()
+        if (search != null) showSearch() else showEmojis()
     }
 
     private fun showClips() {

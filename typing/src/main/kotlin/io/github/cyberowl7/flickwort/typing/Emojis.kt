@@ -8,6 +8,9 @@ class Emoji(private val variants: List<String>) {
     /** The emoji in skin tone [tone], from 1 to [TONES]. 0 is the yellow one. */
     fun inTone(tone: Int) = variants.getOrElse(tone) { variants.first() }
 
+    /** Whether it is one of [others] in any skin tone. */
+    fun isIn(others: Set<String>) = variants.any(others::contains)
+
     companion object {
         const val TONES = 5
     }
