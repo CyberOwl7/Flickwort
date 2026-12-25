@@ -49,13 +49,13 @@ impl Score {
 }
 
 /// Looks up every word of `line` before it is there.
-fn guess(languages: &Languages, habits: &Habits, line: &str, score: &mut Score) {
+fn guess(languages: &Languages, line: &str, score: &mut Score) {
     let mut before = String::new();
     for word in line.split_whitespace() {
         let key = text::key(word.trim_matches(|c: char| !c.is_alphanumeric()));
         if !key.is_empty() {
             let start = Instant::now();
-            let words = languages.next(&before, habits, Capitals::None, OFFERED);
+            let words = languages.next(&before, Capitals::None, OFFERED);
             score.time += start.elapsed();
             score.words += 1;
             score.first += usize::from(words.first().is_some_and(|first| text::key(first) == key));
@@ -101,15 +101,14 @@ fn people(language: &Language, file: &str) -> Option<(Score, Score)> {
 }
 
 fn person(engine: &Engine, lines: &[&str]) -> (Score, Score) {
-    let languages = Languages::new(&[engine]);
-    let (nothing, mut habits) = (Habits::default(), Habits::default());
+    let mut habits = Habits::default();
     let mut scores = (Score::default(), Score::default());
     let tested = lines.len() * 3 / 4;
     for (index, line) in lines.iter().enumerate() {
         // every other sentence is enough to look at
         if index >= tested && index % 2 == 0 {
-            guess(&languages, &nothing, line, &mut scores.0);
-            guess(&languages, &habits, line, &mut scores.1);
+            guess(&Languages::new(&[engine]), line, &mut scores.0);
+            guess(&Languages::new(&[engine]).with_habits(&habits), line, &mut scores.1);
         }
         study(&mut habits, engine, line);
     }
@@ -127,11 +126,10 @@ fn learns_what_people_write() {
 #[test]
 fn offers_the_next_word_of_messages() {
     let (english, german) = (ENGLISH.engine(), GERMAN.engine_on(&ENGLISH));
-    let nothing = Habits::default();
     for (language, engine) in [(&ENGLISH, &english), (&GERMAN, &german)] {
         for engines in [&[engine][..], &[&english, &german]] {
             let mut score = Score::default();
-            language.messages.lines().for_each(|line| guess(&Languages::new(engines), &nothing, line, &mut score));
+            language.messages.lines().for_each(|line| guess(&Languages::new(engines), line, &mut score));
             score.show(&format!("{} messages, {} on", language.name, engines.len()));
             assert!(score.share() > 25.0, "{:.1}%", score.share());
         }

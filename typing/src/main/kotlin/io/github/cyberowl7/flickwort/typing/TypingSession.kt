@@ -386,7 +386,8 @@ class TypingSession(
         }
         val context = if (needsSpace) "$text " else text
         // the text field could not know about the space, or that the start of the word is what counts
-        val atLeast = if ((needsSpace || replaced != null) && capitals == Capitals.NONE && wantsCapital(context)) Capitals.FIRST else capitals
+        val startsElsewhere = needsSpace || replaced != null
+        val atLeast = if (startsElsewhere && capitals == Capitals.NONE && wantsCapital(context)) Capitals.FIRST else capitals
         // a word that is being typed is finished first, which can change the ones before
         val earlier = if (word.isEmpty()) recentIn(text) else emptyList()
         val (finished, start) = earlier.map { it.finished() } to text.removeSuffix(textOf(earlier))
