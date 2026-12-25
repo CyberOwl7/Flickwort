@@ -162,6 +162,36 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_su
     })
 }
 
+/// Returns what the last two words should be if the space between them was a slip, or null if it was not. The space is the
+/// tap after those of the first word, and the rest are those of the second one.
+///
+/// # Safety
+/// All `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_rejoin<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    first_length: jint,
+    typed: JString<'a>,
+    xs: JFloatArray<'a>,
+    ys: JFloatArray<'a>,
+    times: JLongArray<'a>,
+    before: JString<'a>,
+) -> jstring {
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let languages = Languages::new(&engines);
+        let touches = touches(env, &typed, &xs, &ys, &times)?;
+        let before: String = env.get_string(&before)?.into();
+        let Some((first, rest)) = touches.split_at_checked(first_length.max(0) as usize) else {
+            return Ok(std::ptr::null_mut());
+        };
+        let joined = rest.split_first().and_then(|(space, second)| languages.rejoin(first, space, second, &before));
+        joined.map_or(Ok(std::ptr::null_mut()), |text| Ok(env.new_string(text)?.into_raw()))
+    })
+}
+
 /// Returns for each finished word what it should be, or null if it can stay as it is.
 ///
 /// Each word has a part of the points: first as many as `tap_counts` says, then as many as `path_counts` says.

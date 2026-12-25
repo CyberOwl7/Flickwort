@@ -12,6 +12,9 @@ interface Learner {
     /** The user typed [word], which is in no word list, and left it that way. */
     fun notice(word: String)
 
+    /** What was passed to [notice] turned out to be only a part of a word. */
+    fun unnotice(word: String) = Unit
+
     /** The user is done with [text], in which they typed [words] themselves. */
     fun study(text: String, words: List<String>) = Unit
 }
@@ -154,6 +157,12 @@ class TypingSession(
         /** Whether the user made clear that it is right. */
         var isDecided = touches.isEmpty() && path.isEmpty()
 
+        /** The tap on the space bar right after it, or null if something else follows. */
+        var space: Touch? = null
+
+        /** What the learner was told about it. */
+        var noticed: String? = null
+
         fun finished() = if (isDecided) FinishedWord(shown) else FinishedWord(shown, touches, path)
     }
 
@@ -206,15 +215,25 @@ class TypingSession(
     /** Text that is selected from [start] to [end]. The cursor is at the start if the user went [backwards]. */
     private data class Selection(val start: Int, val end: Int, val backwards: Boolean)
 
+    /** A finished word, with [touches], that is followed by [space] and that [before] is the text before. */
+    private class Doubtful(val touches: List<Touch>, val space: Touch, val before: String) {
+        /** What it and the word after it should be if the space is a slip, or null if it is not. */
+        fun rejoin(engine: SuggestionEngine, second: List<Touch>) = engine.rejoin(touches, space, second, before)
+    }
+
     /**
      * Right before the cursor, [written] was put in place of [original].
      *
-     * @param change the word that was changed there, or null if it was only the mark behind the sentence
+     * @param change what was changed there, or null if it was only the mark behind the sentence
      */
     private class Undo(val written: String, val original: String, val change: Change?)
 
-    /** What [word] was before Flickwort changed it: [recent], and [past] if it is brought back. */
-    private class Change(val word: String, val past: PastWord, val recent: RecentWord)
+    /**
+     * The [words] as they were typed before Flickwort changed them, and what to remember if they are brought back.
+     *
+     * @param recent the word that this was, or null if two words were joined
+     */
+    private class Change(val words: List<String>, val past: PastWord, val recent: RecentWord?)
 
     /** Types the character of [touch], which already has the right case. */
     fun type(touch: Touch) {
@@ -232,17 +251,23 @@ class TypingSession(
     /** Runs [key], which finishes the word being typed with [separator], as soon as it is known what that changes. */
     private fun finishing(separator: String, key: () -> Unit) {
         val engine = engine
-        if (engine == null || word.isEmpty() || !corrects()) return key()
+        if (engine == null || word.isEmpty()) return key()
         val (before, touches, typed) = Triple(before, word.toList(), typedWord())
         val earlier = recentIn(before)
         val (words, start) = earlier.map { it.finished() } to before.removeSuffix(textOf(earlier))
-        val ends = endsJudged(separator)
+        val doubtful = doubtfulIn(before)
+        val (corrects, ends) = corrects() to endsJudged(separator)
+        // the same questions as in refresh(), finishWord(), finishRejoined() and judge()
         questions.prepare(engine, { prepared ->
-            // the same questions as in refresh(), finishWord() and judge()
-            val shown = correctionIn(prepared.suggest(touches, before, SUGGESTIONS), before) ?: typed
-            if (shown == typed && !isAttached(before)) isNew(prepared, typed, before)
-            val own = finished(typed, shown, separator, touches, before).finished()
-            if (words.isNotEmpty() || ends) prepared.revise(words + own, start, ends)
+            val found = correctionIn(prepared.suggest(touches, before, SUGGESTIONS), before).takeIf { corrects }
+            val joined = if (corrects) doubtful?.rejoin(prepared, touches) else null
+            val all = if (joined != null) {
+                words.dropLast(1) + rejoinedWords(joined, separator).map { it.finished() }
+            } else {
+                if (found == null && !isAttached(before)) isNew(prepared, typed, before)
+                words + finished(typed, found ?: typed, separator, touches, before).finished()
+            }
+            if (corrects && (all.size > 1 || ends)) prepared.revise(all, start, ends)
         }, key)
     }
 
@@ -384,17 +409,23 @@ class TypingSession(
         }
     }
 
-    /** Types a space, or turns the last one into a period if there were two quickly after each other. */
-    fun space(timeMs: Long) {
+    /**
+     * Types a space, or turns the last one into a period if there were two quickly after each other.
+     *
+     * @param x where the space bar was hit, which can tell that a letter was meant
+     */
+    fun space(timeMs: Long, x: Float = Float.NaN, y: Float = Float.NaN) {
         settle()
-        finishing(" ") { addSpace(timeMs) }
+        finishing(" ") { addSpace(Touch(x, y, timeMs, ' ')) }
     }
 
-    private fun addSpace(timeMs: Long) = target.edit(Kind.TYPED, joins = true) {
+    private fun addSpace(touch: Touch) = target.edit(Kind.TYPED, joins = true) {
+        val timeMs = touch.timeMs
         val lastMs = lastSpaceMs
         startKey()
         if (word.isNotEmpty()) {
             finishWord(" ")
+            recent.lastOrNull()?.space = touch
             lastSpaceMs = timeMs
         } else {
             val before = target.textBefore(2)
@@ -455,14 +486,17 @@ class TypingSession(
             target.mark()
             target.deleteBefore(undo.written.length)
             target.commit(undo.original)
-            undo.change?.let { change ->
-                remember(change.past)
-                change.recent.shown = change.recent.typed
-                change.recent.isDecided = true
-                learn(change.word)
+            val change = undo.change
+            change?.let {
+                remember(it.past)
+                it.words.forEach(::learn)
             }
             undos += others
-            keepsRecent = true
+            change?.recent?.let {
+                it.shown = it.typed
+                it.isDecided = true
+            }
+            keepsRecent = change == null || change.recent != null
         } else if (word.isNotEmpty()) {
             word.removeAt(word.lastIndex)
             target.compose(typedWord())
@@ -764,11 +798,13 @@ class TypingSession(
      * @return the text before the cursor after that
      */
     private fun finishWord(separator: String): String {
+        val touches = word.toList()
+        val joined = engine?.takeIf { corrects() }?.let { doubtfulIn(before)?.rejoin(it, touches) }
+        if (joined != null) return finishRejoined(joined, separator)
         questions.answer()
         val typed = typedWord()
         val shown = correction ?: typed
         val plain = plainForm(typed, before)
-        val touches = word.toList()
         val finished = finished(typed, shown, separator, touches, before)
         val revisions = add(finished, before)
         word.clear()
@@ -776,11 +812,14 @@ class TypingSession(
         if (shown != typed) {
             target.mark(separator, corrected = listOf(plain))
             target.commit(shown + separator)
-            undos += Undo(shown + separator, typed + separator, Change(plain, PastWord(typed, shown, touches), finished))
+            undos += Undo(shown + separator, typed + separator, Change(listOf(plain), PastWord(typed, shown, touches), finished))
         } else {
             target.finishComposing()
             target.commit(separator)
-            if (!isAttached(before) && engine?.let { isNew(it, typed, before) } == true) learner?.notice(plain)
+            if (!isAttached(before) && engine?.let { isNew(it, typed, before) } == true) {
+                learner?.notice(plain)
+                finished.noticed = plain
+            }
         }
         rewrite(revisions)
         separate(separator)
@@ -792,6 +831,52 @@ class TypingSession(
 
     /** The [recent] words if they are still at the end of the text [before]. If not, something else has changed it. */
     private fun recentIn(before: String): List<RecentWord> = if (before.endsWith(textOf(recent))) recent.toList() else emptyList()
+
+    /** The word that ends the text [before], if the space behind it may be a slip. */
+    private fun doubtfulIn(before: String): Doubtful? {
+        val first = recentIn(before).lastOrNull()?.takeIf { !it.isDecided } ?: return null
+        val space = first.space ?: return null
+        return Doubtful(first.touches, space, before.dropLast(first.shown.length + first.separator.length))
+    }
+
+    /** The words of [text], which replaces two words and is followed by [separator]. */
+    private fun rejoinedWords(text: String, separator: String): List<RecentWord> {
+        val words = text.split(' ')
+        return words.mapIndexed { index, word -> RecentWord(word, word, if (index < words.lastIndex) " " else separator) }
+    }
+
+    /**
+     * Ends the word being typed with [separator], and puts [text] in place of it and the word before.
+     *
+     * @return the text before the cursor after that
+     */
+    private fun finishRejoined(text: String, separator: String): String {
+        val first = recent.removeLast()
+        val second = typedWord()
+        val old = first.shown + first.separator + second
+        val start = before.dropLast(first.shown.length + first.separator.length)
+        // the first one may have been corrected before, and that was not what the user wanted either
+        val typed = listOfNotNull(plainForm(first.typed, start).takeIf { first.shown == first.typed }, plainForm(second, before))
+        first.noticed?.let { learner?.unnotice(it) }
+        word.clear()
+        target.finishComposing()
+        target.mark(separator, corrected = typed)
+        target.deleteBefore(old.length)
+        target.commit(text + separator)
+        undos += Undo(text + separator, old + separator, Change(typed, PastWord(second, null), recent = null))
+
+        val words = rejoinedWords(text, separator)
+        words.dropLast(1).forEach { word ->
+            remember(PastWord(word.shown, first.shown))
+            recent += word
+        }
+        val last = words.last()
+        remember(PastWord(last.shown, if (words.size == 1) old else second))
+        val revisions = add(last, start + text.dropLast(last.shown.length))
+        rewrite(revisions)
+        separate(separator)
+        return revisions.before + last.shown + separator
+    }
 
     /**
      * Adds [word] to the [recent] ones and judges those again, now that it follows them. The text field still has to be
@@ -858,7 +943,7 @@ class TypingSession(
             // when this one is undone, the ones before it have been, and the ones behind it have not
             val rest = textOf(recent.dropWhile { it !== word }).removePrefix(word.shown)
             val past = PastWord(word.typed, word.shown, word.touches)
-            undos += Undo(word.shown + rest, word.typed + rest, Change(plainForm(word.typed, revision.before), past, word))
+            undos += Undo(word.shown + rest, word.typed + rest, Change(listOf(plainForm(word.typed, revision.before)), past, word))
         }
         while (recent.size > MOST_RECENT) recent.removeFirst()
     }
@@ -866,7 +951,10 @@ class TypingSession(
     /** Remembers that [separator] is behind the last word. Anything but a space or a comma ends what belongs together. */
     private fun separate(separator: String) {
         if (separator.trimEnd(' ') !in JOINS_WORDS || separator.count { it == ' ' } > 1) return recent.clear()
-        recent.lastOrNull()?.separator = separator
+        recent.lastOrNull()?.let {
+            it.separator = separator
+            it.space = null
+        }
     }
 
     /** The user insists on [word]. A word that is listed is only right in this sentence, and may be a slip in others. */

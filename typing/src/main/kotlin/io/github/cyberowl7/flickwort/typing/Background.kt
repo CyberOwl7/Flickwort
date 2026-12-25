@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.flickwort.typing
 
+import java.util.Optional
 import java.util.concurrent.FutureTask
 
 /** Lets the engine work in another thread, so that the keys never have to wait for it. */
@@ -106,9 +107,14 @@ private class RememberingEngine(private val engine: SuggestionEngine) : Suggesti
     private val revisions = HashMap<Any, List<String?>>()
     private val glides = HashMap<Any, List<String>>()
     private val slips = HashMap<Any, Boolean>()
+    private val joined = HashMap<Any, Optional<String>>()
 
     override fun suggest(touches: List<Touch>, before: String, limit: Int) =
         suggestions.getOrPut(Triple(touches.toList(), before, limit)) { engine.suggest(touches, before, limit) }
+
+    override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? = joined
+        .getOrPut(listOf(first, space, second, before)) { Optional.ofNullable(engine.rejoin(first, space, second, before)) }
+        .orElse(null)
 
     override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) =
         revisions.getOrPut(Triple(words, before, ends)) { engine.revise(words, before, ends) }

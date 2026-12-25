@@ -452,7 +452,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             }
             KeyAction.Backspace -> session.backspace()
             KeyAction.Space -> {
-                session.space(timeMs)
+                session.space(timeMs, x, y)
                 // numbers often come in groups, so the pad stays
                 if (rules.page == Page.LETTERS && keyboard?.page != Page.NUMBER_PAD) keyboard?.show(Page.LETTERS)
             }
@@ -462,7 +462,10 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun type(session: TypingSession, char: Char, x: Float, y: Float, timeMs: Long) {
-        session.type(Touch(x, y, timeMs, if (shift.isOn) char.toCapital() else char))
+        // on the other pages, the place says nothing about the letters
+        val isOnLetters = keyboard?.page == Page.LETTERS
+        val touch = Touch(if (isOnLetters) x else Float.NaN, if (isOnLetters) y else Float.NaN, timeMs, char)
+        session.type(if (shift.isOn) touch.copy(typed = char.toCapital()) else touch)
         shift.onTyped()
     }
 

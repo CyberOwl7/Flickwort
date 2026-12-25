@@ -38,6 +38,12 @@ pub(crate) const GLIDE_SENTENCE: f32 = 1.7;
 /// The shortest text that can be two words without a space.
 const SHORTEST_SPLIT: usize = 4;
 
+/// What a missing space costs in addition if the context has never seen the two words together.
+const NEW_PAIR: f32 = 3.0;
+
+/// Shorter words than this only count around a missing space if the context has seen the two together.
+const SHORTEST_NEW: usize = 3;
+
 /// Everything the engine knows, for judging one word.
 #[derive(Clone, Copy)]
 pub(crate) struct Judge<'a> {
@@ -82,8 +88,9 @@ pub(crate) struct Typed {
 }
 
 impl Typed {
-    pub fn new(touches: &[Touch]) -> Self {
-        Self::of(touches.iter().map(|touch| touch.typed).collect())
+    pub fn new(touches: &[Touch], keyboard: &Keyboard) -> Self {
+        let typed = Self::of(touches.iter().map(|touch| touch.typed).collect());
+        Typed { is_code: typed.is_code && !has_slipped_digits(touches, keyboard), ..typed }
     }
 
     pub fn of(text: String) -> Self {
@@ -109,6 +116,26 @@ impl Typed {
             word.to_owned()
         }
     }
+}
+
+/// Whether all that makes `touches` more than a word are digits above the letters that may have been hit by mistake.
+fn has_slipped_digits(touches: &[Touch], keyboard: &Keyboard) -> bool {
+    let is_letter = |touch: &&Touch| touch.typed.is_alphabetic() || text::is_apostrophe(touch.typed);
+    let is_slip = |touch: &Touch| {
+        // the ones that were typed another way have no place among the keys, or that of a letter
+        let key = keyboard.keys.iter().find(|key| key.0 == touch.typed && key.0.is_ascii_digit());
+        key.is_some_and(|key| {
+            let (dx, dy) = ((touch.x - key.1) / keyboard.key_width, (touch.y - key.2) / keyboard.key_height);
+            dx.abs() <= 0.6 && dy.abs() <= 0.6
+        })
+    };
+    let letters = touches.iter().filter(is_letter).count();
+    let digits = touches.len() - letters;
+    // two in a row are a number
+    if touches.windows(2).any(|pair| !is_letter(&&pair[0]) && !is_letter(&&pair[1])) {
+        return false;
+    }
+    letters >= 2 && digits <= 1 + letters / 5 && touches.iter().filter(|touch| !is_letter(touch)).all(is_slip)
 }
 
 impl Judge<'_> {
@@ -158,7 +185,7 @@ impl Judge<'_> {
 
     /// What the taps may mean. A word that is not finished can also be the start of a longer one.
     pub fn suggest(&self, touches: &[Touch], before_text: &str, limit: usize, is_finished: bool) -> Suggestions {
-        let typed = Typed::new(touches);
+        let typed = Typed::new(touches, self.keyboard);
         if touches.is_empty() || typed.is_code {
             return Suggestions::default();
         }
@@ -273,15 +300,35 @@ impl Judge<'_> {
             }
         }
         if taps.len() >= SHORTEST_SPLIT {
-            for split in decode::split(self.words, taps) {
+            let capital = typed.text.chars().skip(1).position(char::is_uppercase).map(|index| index + 1);
+            // an unfinished word costs a little for each letter that is missing
+            let one_word = whole.iter().chain(&longer).filter(|meaning| meaning.alone.is_some());
+            let is_exact = !typed.is_mixed && !decode::may_be_split(taps, one_word.map(|meaning| meaning.taps));
+            let is_compound = self.words.is_compound(&typed.key);
+            for split in decode::split(self.words, taps, is_exact) {
                 let [first, second] = split.words;
                 let between = self.before(first.key);
-                // words that are never next to each other are more likely the parts of a longer one
-                if self.context.is_some_and(|context| !context.knows_pair(&between, second.key)) {
-                    continue;
+                let is_known = self.context.is_none_or(|context| context.knows_pair(&between, second.key));
+                if !is_known {
+                    // two words that never follow each other are more likely one word that isn't listed
+                    let is_short =
+                        |entry: &Entry| entry.key.chars().count() < SHORTEST_NEW && !matches!(entry.key, "a" | "i");
+                    let is_one_word = split.is_missing && self.words.joins_words() && !typed.is_mixed;
+                    if is_compound || is_one_word || [first, second].iter().any(is_short) {
+                        continue;
+                    }
                 }
-                let text = format!("{} {}", self.write(before, first).0, self.write(&between, second).0);
-                let cost = split.taps + self.cost(before, first) + self.cost(&between, second);
+                let new = if is_known { 0.0 } else { NEW_PAIR };
+                let mut second_text = self.write(&between, second).0;
+                // a capital in the middle can only be where the second word starts
+                if typed.is_mixed {
+                    if capital != Some(split.start) {
+                        continue;
+                    }
+                    second_text = text::capitalized(&second_text);
+                }
+                let text = format!("{} {second_text}", self.write(before, first).0);
+                let cost = split.taps + self.cost(before, first) + self.cost(&between, second) + new;
                 whole.push(Meaning {
                     key: format!("{} {}", first.key, second.key),
                     text,
@@ -358,7 +405,7 @@ pub(crate) fn offer_glided(
 
 /// What to change the typed word into, if that is certain enough.
 fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], before: &str) -> Option<String> {
-    if typed.is_code || typed.is_mixed {
+    if typed.is_code {
         return None;
     }
     if typed.key.chars().count() == 1 {
@@ -374,7 +421,7 @@ fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], before: &str) 
     let cost = |meaning: &Meaning| if is_typed(meaning) { meaning.cost } else { meaning.cost + penalty };
     let best = whole.iter().min_by(|a, b| cost(a).total_cmp(&cost(b)))?;
     let known = best.entry.as_ref()?;
-    if known.hidden || may_be_name && best.key.contains(' ') {
+    if known.hidden || may_be_name && best.key.contains(' ') || typed.is_mixed && !best.key.contains(' ') {
         return None;
     }
     let text = typed.match_case(&best.text);
@@ -392,6 +439,13 @@ fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], before: &str) 
     let (length, other_length) = (typed.key.chars().count(), best.key.chars().count());
     if length.abs_diff(other_length) > (length / 2).max(2) {
         return None;
+    }
+    // among digits, only a letter just below is likely: "k8s" is not "kids"
+    if typed.text.contains(|c: char| c.is_ascii_digit()) {
+        let letters = best.key.chars().filter(|&c| !text::is_apostrophe(c)).count();
+        if letters != typed.text.chars().filter(|&c| !text::is_apostrophe(c)).count() {
+            return None;
+        }
     }
     let needed = if judges.iter().any(|judge| judge.words.is_kept(&typed.key)) {
         SURE_OF_KEPT

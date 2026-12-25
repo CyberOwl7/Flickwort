@@ -84,7 +84,7 @@ impl Judge<'_> {
         let shown = text::key(word.shown);
         let before = self.before(before_text);
         let typed = match word.input {
-            Input::Taps(touches) => Typed::new(touches),
+            Input::Taps(touches) => Typed::new(touches, self.keyboard),
             _ => Typed::of(word.shown.to_owned()),
         };
         let is_open =
