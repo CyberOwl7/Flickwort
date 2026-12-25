@@ -71,6 +71,8 @@
     <string name="shows_held_detail">Flicking down on a letter types them either way, and so does holding it.</string>
     <string name="shows_popups">Enlarge the pressed letter</string>
     <string name="shows_popups_detail">Never in passwords.</string>
+    <string name="hides_bar">Hide the bar below the keys</string>
+    <string name="hides_bar_detail">Removes the arrow and the keyboard button that Android shows there. Go back to close the keyboard, and hold the space bar to switch keyboards. Only with gesture navigation.</string>
     <string name="reset_look">Back to the original look</string>
 
     <!-- typing -->
