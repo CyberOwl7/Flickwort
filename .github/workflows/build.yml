@@ -63,7 +63,9 @@ jobs:
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: python3 tools/smoke_test.py app/build/outputs/apk/preview/app-preview.apk screenshots
+          script: |
+            python3 tools/smoke_test.py app/build/outputs/apk/preview/app-preview.apk screenshots
+            python3 tools/app_test.py app/build/outputs/apk/preview/app-preview.apk screenshots
       - name: Collect the APK and screenshots
         if: success()
         run: |
