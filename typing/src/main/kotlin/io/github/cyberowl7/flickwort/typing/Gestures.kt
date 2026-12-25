@@ -15,6 +15,8 @@ data class Gestures(
     val movesCursor: Boolean = false,
     /** Sliding left from backspace deletes words. */
     val deletesWords: Boolean = false,
+    /** Sliding up from the key for symbols opens the number pad. */
+    val opensNumberPad: Boolean = false,
 )
 
 /** A place that a gliding finger passed, in keyboard pixels. */
@@ -89,6 +91,9 @@ object Slides {
     /** Taps can slip this far on such wide keys. */
     const val CURSOR_START = 18f
     const val DELETE_START = 24f
+
+    /** Short enough for a quick flick. */
+    const val PAD_START = 18f
 
     private const val PER_CHARACTER = 9f
     private const val FAST_FROM = 60f

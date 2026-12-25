@@ -25,6 +25,8 @@ data class Look(
     val showsHeld: Boolean = true,
     /** Whether a large copy of the pressed letter is shown. */
     val showsPopups: Boolean = true,
+    /** Whether there is always a row of digits above the letters. */
+    val showsNumberRow: Boolean = false,
 ) {
     companion object {
         val ROW_HEIGHTS = 46..70 step 4
@@ -59,6 +61,7 @@ class Preferences(context: Context) {
                 rowHeight = rowHeight() ?: default.rowHeight,
                 showsHeld = stored.getBoolean("shows_held", default.showsHeld),
                 showsPopups = stored.getBoolean("shows_popups", default.showsPopups),
+                showsNumberRow = stored.getBoolean("shows_number_row", default.showsNumberRow),
             )
         }
         set(value) = stored.edit {
@@ -70,6 +73,7 @@ class Preferences(context: Context) {
             if (value.rowHeight == Look().rowHeight) remove(ROW_HEIGHT) else putInt(ROW_HEIGHT, value.rowHeight)
             putBoolean("shows_held", value.showsHeld)
             putBoolean("shows_popups", value.showsPopups)
+            putBoolean("shows_number_row", value.showsNumberRow)
         }
 
     /** The height that the user chose, or null. Earlier versions also stored their default, along with every other choice. */
@@ -96,12 +100,14 @@ class Preferences(context: Context) {
             flicks = stored.getBoolean("flicks", true),
             movesCursor = stored.getBoolean("moves_cursor", true),
             deletesWords = stored.getBoolean("deletes_words", true),
+            opensNumberPad = stored.getBoolean("opens_number_pad", true),
         )
         set(value) = stored.edit {
             putBoolean("glides", value.glides)
             putBoolean("flicks", value.flicks)
             putBoolean("moves_cursor", value.movesCursor)
             putBoolean("deletes_words", value.deletesWords)
+            putBoolean("opens_number_pad", value.opensNumberPad)
         }
 
     /** Whether sentences start with a capital by themselves, where the text field wants that. */
