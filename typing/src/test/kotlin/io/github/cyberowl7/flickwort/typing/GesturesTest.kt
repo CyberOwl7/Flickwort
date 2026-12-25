@@ -244,6 +244,103 @@ class GlidingTest {
     }
 }
 
+/** Gliding with the cursor in or at a word that is already there. */
+class GlideOverWordTest {
+    /** Glides "new" and then "one" where the | is in [text]. Returns the text after the first one, also with a |. */
+    private fun glide(text: String, spacing: Spacing = Spacing.SENTENCES, then: TypingSession.(CursorField) -> Unit = {}): String {
+        val field = CursorField(text.replace("|", ""), text.indexOf('|'))
+        val session = TypingSession(
+            field, GlideEngine(listOf("new", "now"), listOf("one")), suggests = true, corrects = { true }, spacing = spacing,
+        )
+        session.revisit()
+        assertTrue(session.glides())
+        val result = marked(field)
+        session.then(field)
+        return result
+    }
+
+    private fun marked(field: CursorField) = field.text.replaceRange(field.start, field.end, "|")
+
+    @Test fun `replaces the word that the cursor is in`() {
+        assertEquals("a new| b", glide("a he|lp b"))
+        assertEquals("a new|", glide("a hel|p"))
+        assertEquals("new|, b", glide("d|on't, b"))
+        assertEquals("well-new| b", glide("well-kn|own b"))
+        assertEquals("see www.new|.com", glide("see www.exa|mple.com"))
+        assertEquals("new|@b.c", glide("jo|hn@b.c", Spacing.NONE))
+    }
+
+    @Test fun `replaces a word right after the cursor if there is no gap before it`() {
+        assertEquals("new| b", glide("|help b"))
+        assertEquals("a\nnew| b", glide("a\n|help b"))
+        assertEquals("(new|)", glide("(|help)"))
+    }
+
+    @Test fun `adds a word between two others`() {
+        assertEquals("a help new| b", glide("a help| b"))
+        assertEquals("a new| help b", glide("a |help b"))
+        assertEquals("a - new| help", glide("a - |help"))
+        assertEquals("a help new|", glide("a help|"))
+    }
+
+    @Test fun `goes on behind the new word`() {
+        glide("a he|lp b") { field ->
+            glides()
+            assertEquals("a new one| b", marked(field))
+        }
+    }
+
+    @Test fun `undo brings the old word back`() {
+        for (text in listOf("a he|lp b", "|help", "a new|ly b")) {
+            glide(text) { field ->
+                undo()
+                assertEquals(text, marked(field))
+            }
+        }
+    }
+
+    @Test fun `backspace takes the new word away to try again`() {
+        glide("a he|lp b") { field ->
+            backspace()
+            assertEquals("a | b", marked(field))
+            glides()
+            assertEquals("a one| b", marked(field))
+        }
+    }
+
+    @Test fun `offers other words for the glide, and the old one later`() {
+        glide("a he|lp b") { field ->
+            assertEquals(listOf("new", "now"), suggestions)
+            finish()
+            field.select(3, 3)
+            revisit()
+            assertEquals("help", suggestions.first())
+        }
+        glide("a he|lp b") { field ->
+            pick("now")
+            assertTrue(field.text.startsWith("a now "))
+        }
+    }
+
+    @Test fun `gets the capital of the word at the start of a sentence`() {
+        val engine = GlideEngine(listOf("New"))
+        val session = TypingSession(CursorField("Ok. Help me", 6), engine, suggests = true, wantsCapital = { it.endsWith(". ") })
+        session.glides()
+        assertEquals("Ok. " to Capitals.FIRST, engine.calls.single())
+    }
+
+    @Test fun `leaves text alone that is too long for a word`() {
+        val long = "x".repeat(60)
+        assertTrue(long in glide("$long|$long").replace("|", ""))
+    }
+
+    @Test fun `replaces a selection`() {
+        val field = CursorField("a help b", 2, 6)
+        TypingSession(field, GlideEngine(listOf("new")), suggests = true).glides()
+        assertEquals("a new b", field.text)
+    }
+}
+
 /** Text where Flickwort should not add every space that a sentence would get. */
 class SpacingTest {
     private val field = CursorField("")
