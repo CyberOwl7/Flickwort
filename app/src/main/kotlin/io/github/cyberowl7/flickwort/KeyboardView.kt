@@ -708,11 +708,14 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             }
             label.typeface = if (index == 0) MEDIUM else Typeface.DEFAULT
             label.textSize = 17 * density
-            val shown = if (showsCorrection && index == 1) "“$word”" else word
+            val line = word.replace('\n', ' ') // a shortcut can stand for more than one
+            val shown = if (showsCorrection && index == 1) "“$line”" else line
             val space = slotWidth - 12 * density
             // A little smaller is easier to read than a gap in the word. Letters are not exactly as wide as computed.
             label.textSize *= (0.97f * space / label.measureText(shown)).coerceIn(SMALLEST_SUGGESTION, 1f)
-            val text = TextUtils.ellipsize(shown, label, space, TextUtils.TruncateAt.MIDDLE)
+            // what a shortcut stands for is known by its beginning
+            val cut = if (' ' in line) TextUtils.TruncateAt.END else TextUtils.TruncateAt.MIDDLE
+            val text = TextUtils.ellipsize(shown, label, space, cut)
             canvas.drawCentered(text.toString(), left + slotWidth / 2, stripHeight / 2, label)
         }
     }

@@ -41,6 +41,7 @@ enum class Screen(val parent: Screen?) {
     LANGUAGES(HOME),
     TYPING(HOME),
     LEARNED_WORDS(TYPING),
+    SHORTCUTS(TYPING),
     GESTURES(HOME),
     TOUCH(HOME),
     TIPS(HOME),
@@ -70,6 +71,7 @@ class MainActivity : ComponentActivity() {
         setup = findSetup()
         val preferences = Preferences(this)
         val memory = WordMemory.of(this)
+        val shortcuts = ShortcutMemory.of(this)
         setContent {
             var look by remember { mutableStateOf(preferences.look) }
             var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
@@ -108,8 +110,9 @@ class MainActivity : ComponentActivity() {
                                     back,
                                 )
                                 Screen.LANGUAGES -> LanguagesPage(preferences, back)
-                                Screen.TYPING -> TypingPage(preferences, memory, checksSpelling, back) { screen = Screen.LEARNED_WORDS }
+                                Screen.TYPING -> TypingPage(preferences, memory, shortcuts, checksSpelling, back) { screen = it }
                                 Screen.LEARNED_WORDS -> LearnedWordsPage(memory, back)
+                                Screen.SHORTCUTS -> ShortcutsPage(shortcuts, back)
                                 Screen.GESTURES -> GesturesPage(preferences, back)
                                 Screen.TOUCH -> TouchPage(preferences, back)
                                 Screen.TIPS -> TipsPage(back)

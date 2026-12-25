@@ -46,6 +46,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private val preferences by lazy { Preferences(this) }
     private val store by lazy { EngineStore.of(this) }
     private val memory by lazy { WordMemory.of(this) }
+    private val shortcuts by lazy { ShortcutMemory.of(this) }
     private val mainThread = Handler(Looper.getMainLooper())
     private val shift = Shift()
 
@@ -129,6 +130,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     override fun onCreate() {
         super.onCreate()
         memory.load()
+        shortcuts.load()
         memory.listen(useLearnedWords)
         preferences.listen(showPreferences)
         applyLanguages()
@@ -140,6 +142,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** Settings can change while the keyboard is open below them. */
     private val showPreferences: () -> Unit = {
         keyboard?.let(::applyPreferences)
+        useHabits()
         clipboard.update()
     }
 
@@ -147,8 +150,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         engines.values.forEach {
             it.setLearned(memory.words)
             it.setHidden(memory.hidden)
-            it.habits = memory.habits
         }
+        useHabits()
+    }
+
+    /** Lets what the user writes decide what is offered, unless they don't want that or this is no text field for prose. */
+    private fun useHabits() {
+        val habits = memory.habits.takeIf { rules.isProse && preferences.offersNext }
+        engines.values.forEach { it.habits = habits }
     }
 
     private val learner by lazy {
@@ -198,7 +207,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         engines[language] = loaded
         loaded.setLearned(memory.words)
         loaded.setHidden(memory.hidden)
-        loaded.habits = memory.habits
+        useHabits()
         letters?.let(::onLayout)
         connectEngines()
         if (language == this.language) switchSessions()
@@ -290,6 +299,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     private fun startSession(info: EditorInfo) {
         rules = FieldRules.of(info.inputType)
+        useHabits()
         enterAction = if (rules.wantsKeyPresses) EnterAction.KEY_PRESS else EnterAction.of(info.imeOptions, rules.isMultiLine)
         target = if (rules.wantsKeyPresses) null else ConnectionTarget(info, { currentInputConnection }, ::sendDownUpKeyEvents)
         keyTarget = if (rules.wantsKeyPresses) keyTarget() else null
@@ -298,6 +308,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         session?.leave()
         // some apps ask not to learn from what is typed, for example in private tabs
         isPrivate = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        // like the clipboard, they are nobody's business while the phone is locked
+        val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         session = TypingSession(
             target ?: keyTarget ?: return,
             engine,
@@ -313,6 +325,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             glides = rules.glides,
             spacing = rules.spacing,
             background = background,
+            shortcuts = { if (isLocked) null else shortcuts.expand(it) },
+            expands = { rules.isProse },
         )
     }
 
@@ -329,6 +343,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         memory.load() // the phone may have been unlocked since
+        shortcuts.load()
         val view = keyboard ?: return
         applyPreferences(view)
         applyLanguages()

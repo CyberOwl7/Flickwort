@@ -69,7 +69,7 @@ class NativeEngine(
     @Volatile
     var others: List<NativeEngine> = emptyList()
 
-    /** What the user tends to write, or null to offer only what anyone may write next. */
+    /** What the user tends to write, or null to offer only what anyone may write. It changes no corrections. */
     @Volatile
     var habits: NativeHabits? = null
 
@@ -102,8 +102,8 @@ class NativeEngine(
         setHidden(handle, words.joinToString("\n"))
     }
 
-    override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions = withOthers { handles ->
-        val found = suggest(handles, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
+    override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions = withHabits { handles, habits ->
+        val found = suggest(handles, habits, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
         Suggestions(found.drop(1).filterNotNull(), correction = found[0])
     }
 
@@ -136,14 +136,18 @@ class NativeEngine(
         glide(handles, xs, ys, times, capitals.ordinal, before, limit).toList()
     }
 
-    override fun next(before: String, capitals: Capitals, limit: Int): List<String> {
-        val ask = { habits: Long -> withOthers { next(it, habits, before, capitals.ordinal, limit).toList() } }
-        return habits?.reading(ask) ?: ask(0)
+    override fun next(before: String, capitals: Capitals, limit: Int): List<String> = withHabits { handles, habits ->
+        next(handles, habits, before, capitals.ordinal, limit).toList()
     }
 
     override fun knows(word: String): Boolean = withOthers { handles -> knows(handles, word) }
 
     override fun isSlip(word: String, before: String): Boolean = withOthers { handles -> isSlip(handles, word, before) }
+
+    private fun <T> withHabits(ask: (LongArray, Long) -> T): T {
+        val askAll = { habits: Long -> withOthers { handles -> ask(handles, habits) } }
+        return habits.let { if (it == null) askAll(0) else it.reading(askAll) }
+    }
 
     private inline fun <T> withOthers(ask: (LongArray) -> T): T = reading(listOf(this) + others) { handles ->
         check(handle != 0L)
@@ -228,10 +232,15 @@ class NativeEngine(
         @JvmStatic
         private external fun setHidden(handle: Long, words: String)
 
-        /** Returns the correction, or null if there is none, and then the words to offer. */
+        /**
+         * Returns the correction, or null if there is none, and then the words to offer.
+         *
+         * @param habits the handle of [NativeHabits], or zero
+         */
         @JvmStatic
         private external fun suggest(
-            handles: LongArray, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String, limit: Int,
+            handles: LongArray, habits: Long, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String,
+            limit: Int,
         ): Array<String?>
 
         /**
