@@ -168,10 +168,13 @@ def try_gestures(keyboard, value, space=" "):
     keyboard.slide("backspace", right=-1)
     expect(value, "hello ")
     keyboard.slide(" ", right=-1.5)  # to somewhere in the word
+    keyboard.glide("friend")
+    expect(value, "friend ")  # in place of all of it
+    keyboard.slide(" ", right=-1.5)
     keyboard.type("x")
     text = value().replace("\xa0", " ").lower()
     print(f"text field: {text!r}")
-    assert len(text) == 7 and "x" in text[:-1], f"the cursor did not move: {text!r}"
+    assert len(text) == 8 and "x" in text[:-1], f"the cursor did not move: {text!r}"
 
 
 def try_app_field(field):

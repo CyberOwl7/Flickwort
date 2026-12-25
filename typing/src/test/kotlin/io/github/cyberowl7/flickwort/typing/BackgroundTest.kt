@@ -167,6 +167,13 @@ class BackgroundTest {
         session.undo()
         background.finish()
         assertEquals("abcde, abcdex fgx. a bcx glided3 glided3 dex? glided3y glided3y glided3y abxy\n", field.text)
+        session.finish()
+        field.select(2, 2) // inside the first word
+        session.revisit()
+        background.finish()
+        session.glide(path, Capitals.NONE)
+        background.finish()
+        assertEquals("glided3, abcdex ", field.text.take(16))
         assertEquals(0, engine.interruptions)
     }
 
