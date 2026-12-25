@@ -17,20 +17,21 @@ import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import io.github.cyberowl7.flickwort.typing.Capitals
+import io.github.cyberowl7.flickwort.typing.EmojiGroup
 import io.github.cyberowl7.flickwort.typing.Key
 import io.github.cyberowl7.flickwort.typing.KeyAction
 import io.github.cyberowl7.flickwort.typing.KeyTarget
 import io.github.cyberowl7.flickwort.typing.KeyboardLayout
 import io.github.cyberowl7.flickwort.typing.Language
+import io.github.cyberowl7.flickwort.typing.Learner
 import io.github.cyberowl7.flickwort.typing.Page
 import io.github.cyberowl7.flickwort.typing.PathPoint
+import io.github.cyberowl7.flickwort.typing.RecentEmojis
 import io.github.cyberowl7.flickwort.typing.Shift
 import io.github.cyberowl7.flickwort.typing.Touch
 import io.github.cyberowl7.flickwort.typing.TypingSession
-import io.github.cyberowl7.flickwort.typing.toCapital
-import io.github.cyberowl7.flickwort.typing.EmojiGroup
-import io.github.cyberowl7.flickwort.typing.RecentEmojis
 import io.github.cyberowl7.flickwort.typing.readEmojis
+import io.github.cyberowl7.flickwort.typing.toCapital
 import java.util.concurrent.Executors
 
 /** The keyboard, as Android sees it. */
@@ -97,7 +98,18 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         clipboard.update()
     }
 
-    private val useLearnedWords = { engines.values.forEach { it.setLearned(memory.words) } }
+    private val useLearnedWords = {
+        engines.values.forEach {
+            it.setLearned(memory.words)
+            it.habits = memory.habits
+        }
+    }
+
+    private val learner by lazy {
+        object : Learner by memory {
+            override fun study(text: String, words: List<String>) = memory.study(engines.values.toList(), text, words)
+        }
+    }
 
     /** Follows the language settings: loads the words that are needed, shows the right keys and goes on typing. */
     private fun applyLanguages() {
@@ -133,6 +145,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         if (isDestroyed || language !in requested || language in engines) return store.giveBack(language)
         engines[language] = loaded
         loaded.setLearned(memory.words)
+        loaded.habits = memory.habits
         letters?.let(::onLayout)
         connectEngines()
         if (language == this.language) session?.switchTo(loaded, letters)
@@ -141,6 +154,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     override fun onDestroy() {
         isDestroyed = true
+        session?.leave()
         session = null
         memory.stopListening(useLearnedWords)
         preferences.stopListening(showPreferences)
@@ -211,6 +225,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         keyTarget = if (rules.wantsKeyPresses) keyTarget() else null
         proofreader.startField()
         keyboard?.mistakes = 0
+        session?.leave()
         // some apps ask not to learn from what is typed, for example in private tabs
         isPrivate = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         session = TypingSession(
@@ -219,9 +234,10 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             rules.suggests,
             corrects = { rules.corrects && preferences.corrects },
             makesPeriods = { rules.isProse && preferences.doubleSpacePeriod },
-            learner = memory.takeIf { rules.isProse && !isPrivate },
+            learner = learner.takeIf { rules.isProse && !isPrivate },
             wantsCapital = ::wantsCapitalAfter,
             remembersSteps = !rules.isPassword && !rules.wantsKeyPresses,
+            offersNext = { rules.isProse && preferences.offersNext },
             letters = { letters },
             glides = rules.glides,
             spacing = rules.spacing,
@@ -252,6 +268,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             shift.reset()
             view.show(rules.page, rules.leftOfSpace)
         }
+        session?.start()
         refresh()
     }
 
@@ -268,6 +285,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     override fun onFinishInput() {
         super.onFinishInput()
+        session?.leave()
         session = null
         target = null
         keyTarget = null

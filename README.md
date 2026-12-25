@@ -4,12 +4,13 @@ A clean Android keyboard that stays out of your way, written from scratch.
 
 - **Four rows of keys, three suggestions, undo, and one button for emojis and the clipboard.** Nothing else.
 - **Fixes typos, not you.** Flickwort weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins. The next words can also show that an earlier one was a slip, as in "a god job". Backspace right after brings yours back.
+- **Knows what comes next.** After a word, Flickwort offers three words that may follow, and learns from what you write which ones you use. It only keeps words that it knows, never numbers or codes, and nothing from passwords or private tabs. You can turn this off or start over under Typing.
 - **Tap or glide.** Draw a line through the letters of a word without lifting your finger. The sentence helps to pick the right word, and spaces come by themselves.
 - **Gestures instead of extra buttons.** Slide along the space bar to move the cursor, slide left from backspace to delete whole words, flick down on a letter for the symbol in its corner, and tap an earlier word to see what else it could be. Each can be turned off.
 - **Checks spelling everywhere.** Flickwort is also a spell checker for Android. It underlines misspelled words in the text fields of other apps, and right words in the wrong place, as in "a god job". It reads each sentence in the language it is in, and works with any keyboard. For apps that never underline anything, the keyboard itself can count the mistakes and take you through them.
 - **Undo.** The arrow above the keys takes back the last word, correction or deletion, and then the ones before.
 - **Emojis and what you copied.** All emojis of your phone, with the ones you use at the front. Next to them is what you copied in the last hour, and the texts you pinned. Only pinned texts are stored, passwords that an app marks as secret are never remembered, and nothing shows while the phone is locked. You can turn the history off.
-- **Everything runs on your phone.** Flickwort has no internet permission, so it cannot send what you type anywhere. Android only copies your learned words and settings into backups or to a new phone if you allow it.
+- **Everything runs on your phone.** Flickwort has no internet permission, so it cannot send what you type anywhere. Android only copies your learned words and settings into backups or to a new phone if you allow it, and never what the next words are learned from.
 - **All your languages at once.** Turn on English and German, and type either of them, or both in one sentence. Flickwort notices which language each word is in. A globe key next to the space bar changes the letters on the keys.
 - **Looks the way you like.** 12 themes, one of them made from your wallpaper, and 6 key designs. Each has a light and a dark side, following the system or fixed.
 
@@ -61,6 +62,8 @@ tools/app_test.py <apk> <folder>    # tries the same in websites, an address bar
 `cargo test --release --test both -- --nocapture` types English, German and sentences that mix them while both languages are on, and compares that with an engine that was told the language.
 
 `cargo test --release --test gliding -- --nocapture` types with glides, with simulated paths and with 1,000 real ones from [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org). The tests fail if the right word is the first choice in fewer than 9 of 10 real English glides or 8 of 10 German ones. `tools/swipes.py` prepares more of that collection for `FLICKWORT_SWIPES`.
+
+`cargo test --release --test next -- --nocapture` counts how often the next word of a message is among the three that are offered. To see how much learning helps, name files with what several people wrote in `FLICKWORT_PEOPLE_EN` and `FLICKWORT_PEOPLE_DE`, as described in the test.
 
 The data in `app/src/main/assets` comes from scripts in `tools`, which need Python and the packages named in them:
 

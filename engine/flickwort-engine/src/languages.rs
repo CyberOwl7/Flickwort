@@ -20,7 +20,7 @@ const FIRST: f32 = 0.6;
 
 /// The engines of the languages that someone types in. All of them need to know the keyboard that is on the screen.
 pub struct Languages<'a> {
-    judges: Vec<Judge<'a>>,
+    pub(crate) judges: Vec<Judge<'a>>,
 }
 
 /// How a text reads in each of the languages.
@@ -110,6 +110,11 @@ impl<'a> Languages<'a> {
     pub fn knows(&self, word: &str) -> bool {
         let key = text::key(word);
         self.judges.iter().any(|judge| judge.is_listed(&key))
+    }
+
+    /// How likely each language is for the word after `text`, as a cost.
+    pub(crate) fn leans(&self, text: &str) -> Vec<f32> {
+        if self.judges.len() == 1 { vec![0.0] } else { self.read(text).leans }
     }
 
     /// Goes through `text` and weighs after each word which language it is in.

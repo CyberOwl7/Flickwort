@@ -50,6 +50,10 @@ class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : Sugges
     @Volatile
     var others: List<NativeEngine> = emptyList()
 
+    /** What the user tends to write, or null to offer only what anyone may write next. */
+    @Volatile
+    var habits: NativeHabits? = null
+
     override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = lock.write {
         check(handle != 0L)
         val letters = keys.filter { it.letter != null }
@@ -98,6 +102,11 @@ class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : Sugges
         glide(handles, xs, ys, times, capitals.ordinal, before, limit).toList()
     }
 
+    override fun next(before: String, capitals: Capitals, limit: Int): List<String> {
+        val ask = { habits: Long -> withOthers { next(it, habits, before, capitals.ordinal, limit).toList() } }
+        return habits?.reading(ask) ?: ask(0)
+    }
+
     override fun knows(word: String): Boolean = withOthers { handles -> knows(handles, word) }
 
     private inline fun <T> withOthers(ask: (LongArray) -> T): T = reading(listOf(this) + others) { handles ->
@@ -142,7 +151,7 @@ class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : Sugges
         }
 
         /** Asks several engines at once, while nobody can change them. Those that were closed are left out. */
-        private inline fun <T> reading(engines: List<NativeEngine>, ask: (LongArray) -> T): T {
+        internal inline fun <T> reading(engines: List<NativeEngine>, ask: (LongArray) -> T): T {
             // always in the same order, so that two threads never wait for each other
             val locks = engines.sortedBy(System::identityHashCode).map { it.lock.readLock() }
             locks.forEach { it.lock() }
@@ -197,6 +206,10 @@ class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : Sugges
         private external fun glide(
             handles: LongArray, xs: FloatArray, ys: FloatArray, times: LongArray, capitals: Int, before: String, limit: Int,
         ): Array<String>
+
+        /** @param habits the handle of [NativeHabits], or zero */
+        @JvmStatic
+        private external fun next(handles: LongArray, habits: Long, before: String, capitals: Int, limit: Int): Array<String>
 
         @JvmStatic
         private external fun knows(handles: LongArray, word: String): Boolean

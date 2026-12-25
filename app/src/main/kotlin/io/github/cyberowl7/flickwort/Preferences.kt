@@ -119,6 +119,11 @@ class Preferences(context: Context) {
         get() = stored.getBoolean("corrects", true)
         set(value) = stored.edit { putBoolean("corrects", value) }
 
+    /** Whether to offer words before anything is typed for them, and to learn from what the user writes. */
+    var offersNext: Boolean
+        get() = stored.getBoolean("offers_next", true)
+        set(value) = stored.edit { putBoolean("offers_next", value) }
+
     /** Whether the keyboard looks for mistakes itself, for apps that no spell checker works in. */
     var checksEverywhere: Boolean
         get() = stored.getBoolean("checks_everywhere", false)

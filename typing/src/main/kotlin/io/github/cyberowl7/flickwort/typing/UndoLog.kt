@@ -60,6 +60,10 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
 
     private val steps = ArrayDeque<Step>()
     private var edit: Edit? = null
+
+    /** Whether an [edit] is going on. */
+    var isEditing = false
+        private set
     private var composingLength = 0
 
     val canUndo get() = steps.isNotEmpty()
@@ -79,9 +83,11 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
             if (app.hasSelection() && selected.isEmpty()) forget()
         }
         try {
+            isEditing = true
             app.batch(edits)
             mark()
         } finally {
+            isEditing = false
             edit = null
         }
     }
@@ -194,6 +200,12 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
     /** During an [edit], this is always the text from before it. */
     override fun textBefore(length: Int) =
         edit?.takeIf { length <= WINDOW }?.textBefore?.takeLast(length) ?: app.textBefore(length)
+
+    /**
+     * Returns up to [length] characters before the cursor, also with what the [edit] that is going on has changed so far.
+     * Null if that is unknown until the edit is over.
+     */
+    fun textNow(length: Int): String? = if (isEditing) edit?.new?.takeLast(length) else app.textBefore(length)
 
     override fun deleteBefore(length: Int) {
         edit?.replaceLast(length, "")
