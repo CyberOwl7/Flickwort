@@ -113362,6 +113362,7 @@ flickte	1.72
 Flickten	-0.23
 flickten	1.36
 Flickwerk	2.21
+Flickwort	1.00
 Flickzeug	1.73
 Flieder	2.99
 Flieg	1.97
@@ -324532,7 +324533,6 @@ tapferste	2.05
 tapfersten	2.30
 Tapferster	-0.27
 tapferster	1.01
-Tapling	1.00
 tappe	2.41
 tappen	3.00
 Tappst	0.13

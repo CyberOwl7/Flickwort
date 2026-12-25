@@ -1,4 +1,4 @@
-Tapling contains parts of these libraries, besides its own code.
+Flickwort contains parts of these libraries, besides its own code.
 
 
 Under the Apache License 2.0, at the end of this page:

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tapling must never request android.permission.INTERNET: what people type stays on their phone. -->
+<!-- Flickwort must never request android.permission.INTERNET: what people type stays on their phone. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
@@ -12,10 +12,10 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Tapling">
+        android:theme="@style/Theme.Flickwort">
 
         <service
-            android:name=".TaplingService"
+            android:name=".FlickwortService"
             android:directBootAware="true"
             android:exported="true"
             android:permission="android.permission.BIND_INPUT_METHOD">
