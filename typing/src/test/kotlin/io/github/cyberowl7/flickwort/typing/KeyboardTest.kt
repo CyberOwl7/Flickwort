@@ -4,6 +4,7 @@ package io.github.cyberowl7.flickwort.typing
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class KeyboardLayoutTest {
@@ -63,6 +64,52 @@ class KeyboardLayoutTest {
     @Test fun `German has its own letters and order`() {
         val layout = KeyboardLayout(Page.LETTERS, 1100f, 800f, language = Language.GERMAN)
         assertEquals("qwertzuiopüasdfghjklöäyxcvbnmß", layout.keys.mapNotNull { it.letter }.joinToString(""))
+    }
+
+    @Test fun `a number row is above all letters and symbols, and the other keys fill the rest`() {
+        for (language in Language.entries) for (page in Page.entries) {
+            val layout = KeyboardLayout(page, 1080f, 960f, language = language, hasNumberRow = true)
+            for (key in layout.keys) {
+                assertEquals(key, layout.keyAt(key.centerX, key.centerY), "$language $page")
+                assertTrue(key.left >= -0.01f && key.right <= 1080.01f && key.top >= -0.01f && key.bottom <= 960.01f, "$page $key")
+            }
+            assertEquals(layout.keys.size, layout.keys.map { it.action }.toSet().size, "$language $page")
+            assertEquals(960f, layout.keys.last().bottom, 0.01f, "$language $page")
+            assertEquals(layout.lastRowTop, layout.keys.last().top, 0.01f, "$language $page")
+            if (page !in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS)) continue
+            val digits = layout.keys.take(10)
+            assertEquals("1234567890", digits.map { (it.action as KeyAction.Type).char }.joinToString(""), "$language $page")
+            assertEquals(0f, digits.first().left, 0.01f, "$language $page")
+            assertEquals(1080f, digits.last().right, 0.01f, "$language $page")
+            assertTrue(digits.all { it.bottom < layout.rowHeight }, "$language $page")
+        }
+    }
+
+    @Test fun `the last row stays where it is on every page with a number row`() {
+        val tops = Page.entries.filter { it.isPanel || it in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS) }
+            .map { KeyboardLayout(it, 1080f, 960f, hasNumberRow = true).lastRowTop }
+        assertEquals(1, tops.toSet().size)
+    }
+
+    @Test fun `letters hold no digits below a number row, and nothing twice`() {
+        for (language in Language.entries) {
+            val letters = KeyboardLayout(Page.LETTERS, 1000f, 800f, language = language, hasNumberRow = true).keys.filter { it.letter != null }
+            val held = letters.map { assertNotNull(it.held, "$language $it") }
+            assertTrue(held.none { it.isDigit() }, "$language")
+            assertEquals(held.size, held.toSet().size, "$language")
+        }
+    }
+
+    @Test fun `the number pad is behind the key for symbols, and leads back`() {
+        for (page in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS)) {
+            val opening = KeyboardLayout(page, 1000f, 800f).keys.single { it.heldPage != null }
+            assertEquals(Page.NUMBER_PAD, opening.heldPage)
+            assertEquals(0f, opening.left)
+        }
+        val pad = KeyboardLayout(Page.NUMBER_PAD, 1000f, 800f)
+        assertEquals(KeyAction.Back, pad.keyAt(1f, 799f).action)
+        val types = pad.keys.mapNotNull { (it.action as? KeyAction.Type)?.char }
+        assertTrue(types.containsAll("0123456789,.+-".toList()))
     }
 
     @Test fun `every letter has a capital`() {
