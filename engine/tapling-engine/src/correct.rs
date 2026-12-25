@@ -382,6 +382,11 @@ fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], before: &str) 
     if judges.iter().any(|judge| judge.learned.find(&typed.key).is_some()) {
         return None; // the user wants it that way
     }
+    // a word far shorter or longer does not explain the letters, however well it fits the sentence: "qqqqqqq" is no "I"
+    let (length, other_length) = (typed.key.chars().count(), best.key.chars().count());
+    if length.abs_diff(other_length) > (length / 2).max(2) {
+        return None;
+    }
     let needed = if judges.iter().any(|judge| judge.words.is_kept(&typed.key)) {
         SURE_OF_KEPT
     } else if judges.iter().any(|judge| judge.is_listed(&typed.key)) {
