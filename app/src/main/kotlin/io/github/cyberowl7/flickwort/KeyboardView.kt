@@ -37,7 +37,7 @@ import kotlin.math.min
 /** Draws the keyboard and the suggestions above it, and turns touches into key presses. */
 @SuppressLint("ViewConstructor") // only made in code
 class KeyboardView(context: Context, private val listener: Listener) : View(context) {
-    interface Listener : EmojiPanel.Listener, ClipboardPanel.Listener {
+    interface Listener : EmojiSearchPanel.Listener, ClipboardPanel.Listener {
         /** [key] was tapped at [x], [y], measured from the top left of the keys. */
         fun onTap(key: Key, x: Float, y: Float, timeMs: Long)
 
@@ -65,6 +65,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
         override fun onEmoji(emoji: String) = Unit
         override fun onTone(tone: Int) = Unit
+        override fun onSearch() = Unit
+        override fun onLeaveSearch(toText: Boolean) = Unit
         override fun onPaste(choice: PasteChoice) = Unit
         override fun onPin(choice: PasteChoice) = Unit
         override fun onForget(choice: PasteChoice) = Unit
@@ -91,6 +93,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private val density = resources.displayMetrics.density
     private val stripHeight = STRIP_HEIGHT * density
+
+    /** Where the keys begin. The emoji search has two strips above them. */
+    private val keysTop get() = if (isSearching) 2 * stripHeight else stripHeight
     private var bottomInset = 0
     private var layout: KeyboardLayout? = null
 
@@ -142,6 +147,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         set(value) {
             field = value
             emojis.holdMs = value.ms
+            emojiSearch.holdMs = value.ms
         }
     var gestures = Gestures()
 
@@ -150,9 +156,23 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     var page = Page.LETTERS
         private set
 
+    /** Whether the keys type into the [emojiSearch], which takes the place of the suggestions. */
+    var isSearching = false
+        set(value) {
+            if (value == field) return
+            cancelPresses()
+            field = value
+            emojiSearch.reset()
+            requestLayout()
+            placeKeys()
+        }
+
     /** What the key to leave a panel says. */
     var backLabel = "ABC"
-        set(value) = change(field, value) { field = it }
+        set(value) {
+            emojiSearch.backLabel = value
+            change(field, value) { field = it }
+        }
     private var leftOfSpace = ','
     private var language = Language.ENGLISH
     private var hasLanguageKey = false
@@ -166,13 +186,15 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         }
     }
     val emojis = EmojiPanel(context, panelHost, listener)
+    val emojiSearch = EmojiSearchPanel(context, panelHost, listener)
     val clipboard = ClipboardPanel(context, panelHost, listener)
 
-    /** What is above the last row of keys now, if it is not the others. */
+    /** What is above the last row of keys now, or above all of them, if it is not other keys or the suggestions. */
     private val panel
-        get() = when (page) {
-            Page.EMOJIS -> emojis
-            Page.CLIPBOARD -> clipboard
+        get() = when {
+            isSearching -> emojiSearch
+            page == Page.EMOJIS -> emojis
+            page == Page.CLIPBOARD -> clipboard
             else -> null
         }
 
@@ -260,7 +282,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         cancelPresses()
         this.page = page
         this.leftOfSpace = leftOfSpace
-        panel?.reset()
+        if (!isSearching) panel?.reset()
         placeKeys()
     }
 
@@ -298,7 +320,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val rowHeight = look.rowHeight * density * if (isLandscape) LANDSCAPE_SCALE else 1f
-        val height = stripHeight + rowHeight * KeyboardLayout.rows(look.showsNumberRow) + BOTTOM_PADDING * density + bottomInset
+        val height = keysTop + rowHeight * KeyboardLayout.rows(look.showsNumberRow) + BOTTOM_PADDING * density + bottomInset
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), height.toInt())
     }
 
@@ -306,12 +328,12 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private fun placeKeys() {
         cancelPresses()
-        val height = height - stripHeight - BOTTOM_PADDING * density - bottomInset
+        val height = height - keysTop - BOTTOM_PADDING * density - bottomInset
         if (width == 0 || height <= 0) return
         val layout = KeyboardLayout(page, width.toFloat(), height, leftOfSpace, language, hasLanguageKey, panels, look.showsNumberRow)
         this.layout = layout
         listener.onLayout(layout)
-        panel?.place(width.toFloat(), stripHeight, stripHeight + layout.lastRowTop)
+        panel?.place(width.toFloat(), stripHeight, if (isSearching) keysTop else keysTop + layout.lastRowTop)
         invalidate()
     }
 
@@ -331,7 +353,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 // (a copy, because finishing a press can change the page, which forgets all presses)
                 presses.values.toList().forEach { finish(it, event.eventTime) }
                 finishPanel()
-                if (isOnPanel(event.getX(index), event.getY(index))) {
+                if (isOnPanel(event.getX(index), event.getY(index), event.eventTime)) {
                     panelPointer = event.getPointerId(index)
                     panel?.down(event, event.getX(index), event.getY(index))
                 } else {
@@ -344,7 +366,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 press.stroke?.takeIf { !press.isUsed }?.let { stroke ->
                     // Android delivers several places at once
                     for (past in 0 until event.historySize) {
-                        val y = event.getHistoricalY(index, past) - stripHeight
+                        val y = event.getHistoricalY(index, past) - keysTop
                         stroke.moveTo(PathPoint(event.getHistoricalX(index, past), y, event.getHistoricalEventTime(past)))
                     }
                 }
@@ -365,10 +387,11 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     }
 
     /** Whether the [panel] handles touches at [x], [y]. The undo button stays where it is above the clipboard. */
-    private fun isOnPanel(x: Float, y: Float): Boolean {
+    private fun isOnPanel(x: Float, y: Float, timeMs: Long): Boolean {
         val layout = layout ?: return false
+        if (isSearching) return y < keysTop && !isForLetter(layout, x, y, timeMs)
         if (panel == null || page == Page.CLIPBOARD && y < stripHeight && x < undoWidth) return false
-        return y < stripHeight + layout.lastRowTop
+        return y < keysTop + layout.lastRowTop
     }
 
     private fun finishPanel() {
@@ -383,16 +406,16 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private fun press(pointer: Int, x: Float, y: Float, timeMs: Long) {
         val layout = layout ?: return
-        val isOnStrip = y < stripHeight && (hiding != null || !isForLetter(layout, x, y, timeMs))
-        val key = if (isOnStrip) null else layout.keyAt(x, y - stripHeight)
+        val isOnStrip = y < keysTop && (hiding != null || !isForLetter(layout, x, y, timeMs))
+        val key = if (isOnStrip) null else layout.keyAt(x, y - keysTop)
         val stroke = key?.takeIf { it.letter != null || it.held != null }
-            ?.let { Stroke(layout, it, gestures, PathPoint(x, y - stripHeight, timeMs)) }
+            ?.let { Stroke(layout, it, gestures, PathPoint(x, y - keysTop, timeMs)) }
         val isUndo = isOnStrip && canUndo && x < undoWidth
         val isPanelButton = isOnStrip && x >= width - panelButtonWidth
         val isReview = isOnStrip && !isPanelButton && x >= width - panelButtonWidth - reviewWidth
         val isAnswer = isOnStrip && !isUndo && !isReview && !isPanelButton && hiding != null
         val suggestion = if (isOnStrip && !isAnswer) suggestionAt(x) else -1
-        val press = Press(key, suggestion, isUndo, isReview, isPanelButton, x, y - stripHeight, stroke)
+        val press = Press(key, suggestion, isUndo, isReview, isPanelButton, x, y - keysTop, stroke)
         press.isAnswer = isAnswer
         press.isYes = isAnswer && x < undoWidth + YES_SLOTS * slotWidth
         if (!isAnswer) hiding = null
@@ -436,8 +459,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     /** Whether a tap above the keys was meant for the letter below it. */
     private fun isForLetter(layout: KeyboardLayout, x: Float, y: Float, timeMs: Long): Boolean {
         if (layout.keyAt(x, 0f).letter == null) return false // a digit is rarely meant, so it could be anything
-        val isEmpty = suggestionAt(x) < 0 && x >= undoWidth && x < width - panelButtonWidth - reviewWidth
-        return HighTaps.isForLetter((stripHeight - y) / density, timeMs - lastKeyMs, isEmpty)
+        val isEmpty = panel == null && suggestionAt(x) < 0 && x >= undoWidth && x < width - panelButtonWidth - reviewWidth
+        return HighTaps.isForLetter((keysTop - y) / density, timeMs - lastKeyMs, isEmpty)
     }
 
     private fun soundOf(key: Key?) = when (key?.action) {
@@ -473,10 +496,10 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             return invalidate()
         }
         press.heldX = x
-        if (opensPage(press, old, x, y - stripHeight)) return
-        if (press.slid != null || startsSlide(press, old, x, y - stripHeight)) return slide(press, old, x)
+        if (opensPage(press, old, x, y - keysTop)) return
+        if (press.slid != null || startsSlide(press, old, x, y - keysTop)) return slide(press, old, x)
         if (press.stroke != null) {
-            press.stroke.moveTo(PathPoint(x, y - stripHeight, timeMs))
+            press.stroke.moveTo(PathPoint(x, y - keysTop, timeMs))
             press.kind = press.stroke.kindAt(timeMs)
             if (press.kind != Stroke.Kind.TAP) {
                 stopTimer(press)
@@ -485,13 +508,13 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         }
         val slack = SLIDE_SLACK * density
         val stays = x > old.left - slack && x < old.right + slack &&
-            y - stripHeight > old.top - slack && y - stripHeight < old.bottom + slack
+            y - keysTop > old.top - slack && y - keysTop < old.bottom + slack
         if (stays) return // keep the point that was hit first, because it says most about what was meant
-        val key = layout?.keyAt(x, y - stripHeight) ?: return
+        val key = layout?.keyAt(x, y - keysTop) ?: return
         if (key == old || key.action == KeyAction.Shift || key.action == KeyAction.Backspace) return
         press.key = key
         press.x = x
-        press.y = y - stripHeight
+        press.y = y - keysTop
         stopTimer(press)
         invalidate()
     }
@@ -602,7 +625,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     override fun onDraw(canvas: Canvas) {
         painter.drawBackground(canvas, width.toFloat(), height.toFloat())
-        if (hasUndo && page != Page.EMOJIS) drawUndo(canvas)
+        if (hasUndo && page != Page.EMOJIS && !isSearching) drawUndo(canvas)
         val panel = panel
         if (panel != null) {
             panel.draw(canvas, painter, palette)
@@ -714,11 +737,11 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private fun drawKey(canvas: Canvas, layout: KeyboardLayout, key: Key, isPressed: Boolean) {
         val action = key.action
-        bounds.set(key.left, key.top + stripHeight, key.right, key.bottom + stripHeight)
+        bounds.set(key.left, key.top + keysTop, key.right, key.bottom + keysTop)
         bounds.inset(KeyPainter.GAP_X * density, KeyPainter.GAP_Y * density)
         val kind = action.kind
         val x = key.centerX
-        val y = key.centerY + stripHeight + painter.drawKey(canvas, bounds, kind, isPressed, density)
+        val y = key.centerY + keysTop + painter.drawKey(canvas, bounds, kind, isPressed, density)
         val color = painter.labelColor(kind, isPressed)
         when (action) {
             is KeyAction.Type -> {
@@ -757,7 +780,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 canvas.drawCentered(backLabel, x, y, label)
             }
             KeyAction.Backspace -> icons.draw(canvas, R.drawable.ic_backspace, x, y, color)
-            KeyAction.Enter -> icons.draw(canvas, enterIcon, x, y, color)
+            KeyAction.Enter -> icons.draw(canvas, if (isSearching) R.drawable.ic_done else enterIcon, x, y, color)
             KeyAction.NextLanguage -> icons.draw(canvas, R.drawable.ic_language, x, y, color)
             KeyAction.Space -> if (page == Page.NUMBER_PAD) {
                 icons.draw(canvas, R.drawable.ic_space, x, y, color)
@@ -791,7 +814,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             if (fresh <= 0) break
             trail.strokeWidth = 7 * fresh * density
             val (from, to) = path[index - 1] to path[index]
-            canvas.drawLine(from.x, from.y + stripHeight, to.x, to.y + stripHeight, trail)
+            canvas.drawLine(from.x, from.y + keysTop, to.x, to.y + keysTop, trail)
         }
         canvas.restore()
     }
@@ -812,7 +835,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     /** Draws the background of what is shown above [key], and leaves its place in [bounds]. */
     private fun drawBubble(canvas: Canvas, layout: KeyboardLayout, key: Key, left: Float, right: Float) {
         val height = min(layout.rowHeight, stripHeight + 6 * density)
-        val bottom = key.top + stripHeight - 2 * density
+        val bottom = key.top + keysTop - 2 * density
         bounds.set(left, (bottom - height).coerceAtLeast(0f), right, bottom)
         fill.color = palette.popup
         fill.setShadowLayer(3 * density, 0f, density, 0x55000000)
