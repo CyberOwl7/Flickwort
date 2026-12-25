@@ -2,6 +2,7 @@
 package io.github.cyberowl7.flickwort
 
 import android.content.Intent
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +53,7 @@ fun TypingPage(
         var corrects by remember { mutableStateOf(preferences.corrects) }
         var capitalizes by remember { mutableStateOf(preferences.capitalizes) }
         var makesPeriods by remember { mutableStateOf(preferences.doubleSpacePeriod) }
+        var remembersClips by remember { mutableStateOf(preferences.remembersClips) }
         var checksEverywhere by remember { mutableStateOf(preferences.checksEverywhere) }
         val words = learnedWords(memory)
         Group {
@@ -84,6 +86,12 @@ fun TypingPage(
             SwitchRow(stringResource(R.string.double_space), makesPeriods, stringResource(R.string.double_space_detail)) {
                 makesPeriods = it
                 preferences.doubleSpacePeriod = it
+            }
+        }
+        Group {
+            SwitchRow(stringResource(R.string.remember_clips), remembersClips, stringResource(R.string.remember_clips_detail)) {
+                remembersClips = it
+                preferences.remembersClips = it
             }
         }
         TryIt()
@@ -165,7 +173,7 @@ fun TipsPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.tips), o
     Group {
         val tips = listOf(
             R.string.tip_glide, R.string.tip_flick, R.string.tip_slide_space, R.string.tip_slide_backspace, R.string.tip_undo_button, R.string.tip_undo,
-            R.string.tip_revisit, R.string.tip_shift, R.string.tip_comma, R.string.tip_space,
+            R.string.tip_revisit, R.string.tip_emoji, R.string.tip_shift, R.string.tip_comma, R.string.tip_space,
         )
         for (tip in tips) {
             Text(stringResource(tip), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
@@ -174,24 +182,38 @@ fun TipsPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.tips), o
 }
 
 @Composable
-fun AboutPage(onBack: () -> Unit, onOpenLicenses: () -> Unit) = SettingsPage(stringResource(R.string.about), onBack) {
+fun AboutPage(
+    preferences: Preferences,
+    onBack: () -> Unit,
+    onOpen: (Screen) -> Unit,
+) = SettingsPage(stringResource(R.string.about), onBack) {
     val context = LocalContext.current
+    var allowsBackup by remember { mutableStateOf(preferences.allowsBackup) }
     Note(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
     Note(stringResource(R.string.about_privacy))
+    Group {
+        SwitchRow(stringResource(R.string.allow_backup), allowsBackup, stringResource(R.string.allow_backup_detail)) {
+            allowsBackup = it
+            preferences.allowsBackup = it
+        }
+    }
     Group {
         LinkRow(stringResource(R.string.source_code), SOURCE.removePrefix("https://")) {
             // there may be no browser
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, SOURCE.toUri())) }
         }
-        LinkRow(stringResource(R.string.word_list_licenses), onClick = onOpenLicenses)
+        LinkRow(stringResource(R.string.license)) { onOpen(Screen.GPL) }
+        LinkRow(stringResource(R.string.library_licenses)) { onOpen(Screen.LIBRARY_LICENSES) }
+        LinkRow(stringResource(R.string.word_list_licenses)) { onOpen(Screen.WORD_LICENSES) }
     }
 }
 
+/** @param names the files in assets/licenses to show, without their ending */
 @Composable
-fun LicensesPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.word_list_licenses), onBack) {
+fun LicensesPage(@StringRes title: Int, names: List<String>, onBack: () -> Unit) = SettingsPage(stringResource(title), onBack) {
     val context = LocalContext.current
-    val licenses = remember {
-        listOf("scowl", "frequencies", "context", "german").map { name ->
+    val licenses = remember(names) {
+        names.map { name ->
             context.assets.open("licenses/$name.txt").use { it.reader().readText() }
         }
     }

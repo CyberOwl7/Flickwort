@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android may copy from version 12 on. Backup.kt makes sure that it only does if the user allows it. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="learned_words.txt" />
+        <include domain="device_sharedpref" path="settings.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="learned_words.txt" />
+        <include domain="device_sharedpref" path="settings.xml" />
+    </device-transfer>
+</data-extraction-rules>

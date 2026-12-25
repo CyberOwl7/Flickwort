@@ -30,10 +30,11 @@ interface SuggestionEngine {
      * Judges the last words of a sentence again, after the last one of them has been finished.
      *
      * @param before the text before the first one
+     * @param ends whether the sentence ends after the last word. Otherwise the last word always stays.
      * @return for each word what it should be, or null if it can stay as it is. That can be what was typed, to take back
-     *   a correction. The last word always stays.
+     *   a correction.
      */
-    fun revise(words: List<FinishedWord>, before: String): List<String?>
+    fun revise(words: List<FinishedWord>, before: String, ends: Boolean): List<String?>
 
     /**
      * Finds up to [limit] words that gliding along [path] can mean, best first.

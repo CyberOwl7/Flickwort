@@ -124,6 +124,21 @@ class Preferences(context: Context) {
         get() = stored.getBoolean("checks_everywhere", false)
         set(value) = stored.edit { putBoolean("checks_everywhere", value) }
 
+    /** Whether the texts that were copied in the last hour can still be pasted, and not only the latest. */
+    var remembersClips: Boolean
+        get() = stored.getBoolean("remembers_clips", true)
+        set(value) = stored.edit { putBoolean("remembers_clips", value) }
+
+    /** The skin tone of all emojis that have one, from 1 to 5, or 0 for yellow. */
+    var emojiTone: Int
+        get() = stored.getInt("emoji_tone", 0)
+        set(value) = stored.edit { putInt("emoji_tone", value) }
+
+    /** Whether Android may copy the learned words and these settings into backups and to a new phone. */
+    var allowsBackup: Boolean
+        get() = stored.getBoolean("allows_backup", false)
+        set(value) = stored.edit { putBoolean("allows_backup", value) }
+
     /** The languages the user types in, never empty. Until they choose, English and the languages of the phone. */
     var languages: List<Language>
         get() {

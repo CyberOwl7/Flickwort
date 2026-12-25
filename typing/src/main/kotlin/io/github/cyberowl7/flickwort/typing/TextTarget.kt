@@ -39,6 +39,9 @@ interface TextTarget {
     /** Selects the text between two positions, or puts the cursor there if they are the same. */
     fun select(start: Int, end: Int)
 
+    /** Moves the cursor with arrow keys, to the left if [characters] is negative. For apps that don't say where it is. */
+    fun pressArrows(characters: Int)
+
     /** Deletes [length] characters before the cursor. */
     fun deleteBefore(length: Int)
 

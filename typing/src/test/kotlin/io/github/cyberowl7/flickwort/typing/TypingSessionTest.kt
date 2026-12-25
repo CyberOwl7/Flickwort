@@ -45,6 +45,7 @@ private class FakeField(var text: String = "", private val sharesText: Boolean =
     override fun cursorPosition(): Int? = null
     override fun expectedPosition(): Int? = null
     override fun select(start: Int, end: Int) = error("there is no position to start from")
+    override fun pressArrows(characters: Int) = Unit
     override fun deleteAfter(length: Int) = check(length == 0)
     override fun deleteBefore(length: Int) {
         check(composing.isEmpty())
@@ -62,7 +63,10 @@ private class FakeField(var text: String = "", private val sharesText: Boolean =
     }
 }
 
-/** Knows [words], offers the first ones, and makes [corrections] and changes in [hindsight], by "word next" or "word * next". */
+/**
+ * Knows [words], offers the first ones, and makes [corrections] and changes in [hindsight], by "word next" or
+ * "word * next". The end of a sentence is a "." there.
+ */
 private class FakeEngine(
     private vararg val words: String,
     private val corrections: Map<String, String> = emptyMap(),
@@ -81,9 +85,9 @@ private class FakeEngine(
         return Suggestions((listOfNotNull(correction) + words).distinct().take(limit), correction)
     }
 
-    override fun revise(words: List<FinishedWord>, before: String) = words.indices.map { index ->
+    override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) = words.indices.map { index ->
         val typed = textOf(words[index].touches)
-        val next = words.drop(index + 1).map { it.shown }
+        val next = words.drop(index + 1).map { it.shown } + listOfNotNull(".".takeIf { ends })
         next.getOrNull(0)?.let { hindsight["$typed $it"] } ?: next.getOrNull(1)?.let { hindsight["$typed * $it"] }
     }
 
@@ -146,6 +150,28 @@ class TypingSessionTest {
         assertEquals("hello!? ", field.all)
         session.enter("ok")
         assertEquals("hello!? ok", field.all)
+    }
+
+    @Test fun `an emoji or a copied text leaves the word before it alone`() {
+        session.enter("helo")
+        session.insert("😀")
+        session.insert("")
+        assertEquals("helo😀", field.all)
+        assertTrue(session.suggestions.isEmpty())
+        session.enter(" ")
+        session.insert("two words")
+        assertEquals("helo😀 two words", field.all)
+    }
+
+    @Test fun `a word right after an emoji is corrected like any other`() {
+        val engine = FakeEngine("hello", corrections = mapOf("helo" to "hello"))
+        for (before in listOf("😀", "❤️", "👋🏽", "1️⃣")) {
+            val field = FakeField()
+            val session = TypingSession(field, engine, suggests = true, corrects = { true })
+            session.insert(before)
+            session.enter("helo ")
+            assertEquals("${before}hello ", field.all)
+        }
     }
 
     @Test fun `punctuation leaves a typed space alone`() {
@@ -449,6 +475,38 @@ class TypingSessionTest {
         assertEquals(listOf("jib"), learner.learned) // "god" is listed, and can be a slip elsewhere
         session.enter("done ")
         assertEquals("a god jib done done ", field.all)
+    }
+
+    @Test fun `the end of a sentence settles its last word`() {
+        val engine = FakeEngine("god", hindsight = mapOf("god ." to "good", "jib ." to "job"))
+        val session = TypingSession(field, engine, suggests = true, corrects = { true }, learner = learner)
+        session.enter("so god.")
+        assertEquals("so good.", field.all)
+        session.backspace()
+        assertEquals("so god.", field.all)
+        session.enter(" a god!")
+        assertEquals("so god. a good!", field.all)
+    }
+
+    @Test fun `a full stop after a space or two spaces settle the last word too`() {
+        val engine = FakeEngine("god", hindsight = mapOf("god ." to "good"))
+        val session = TypingSession(field, engine, suggests = true, corrects = { true }, learner = learner)
+        session.enter("so god")
+        session.space(100_000)
+        assertEquals("so god ", field.all)
+        session.space(100_200)
+        assertEquals("so good. ", field.all)
+        session.enter("a god ?")
+        assertEquals("so good. a good ?", field.all)
+        session.enter(" god")
+        session.newLine()
+        assertEquals("so good. a good ? good\n", field.all)
+    }
+
+    @Test fun `the end of a sentence leaves words alone without correction`() {
+        val engine = FakeEngine("god", hindsight = mapOf("god ." to "good"))
+        TypingSession(field, engine, suggests = true, corrects = { false }).enter("so god. god ? god ")
+        assertEquals("so god. god ? god ", field.all)
     }
 
     @Test fun `a picked word settles the one before`() {

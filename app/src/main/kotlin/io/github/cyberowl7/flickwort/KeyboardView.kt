@@ -8,7 +8,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.graphics.drawable.Drawable
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
@@ -35,7 +34,7 @@ import kotlin.math.min
 /** Draws the keyboard and the suggestions above it, and turns touches into key presses. */
 @SuppressLint("ViewConstructor") // only made in code
 class KeyboardView(context: Context, private val listener: Listener) : View(context) {
-    interface Listener {
+    interface Listener : EmojiPanel.Listener, ClipboardPanel.Listener {
         /** [key] was tapped at [x], [y], measured from the top left of the keys. */
         fun onTap(key: Key, x: Float, y: Float, timeMs: Long)
 
@@ -49,6 +48,16 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
         /** The number of mistakes was tapped. */
         fun onReview()
+
+        /** The button for the first of [panels] was tapped. */
+        fun onOpenPanel() = Unit
+
+        override fun onEmoji(emoji: String) = Unit
+        override fun onTone(tone: Int) = Unit
+        override fun onPaste(choice: PasteChoice) = Unit
+        override fun onPin(choice: PasteChoice) = Unit
+        override fun onForget(choice: PasteChoice) = Unit
+        override fun onForgetAll() = Unit
 
         /** A finger glided along [path], measured from the top left of the keys. */
         fun onGlide(path: List<PathPoint>) = Unit
@@ -93,6 +102,14 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     /** How many mistakes are in the text. The number is only shown if there are any. */
     var mistakes = 0
         set(value) = change(field, value) { field = it }
+
+    /** What can be opened with the button at the right end of the suggestions. Without any, there is no button. */
+    var panels = listOf(Page.EMOJIS, Page.CLIPBOARD)
+        set(value) {
+            if (value == field) return
+            field = value
+            placeKeys()
+        }
     var shift = Shift.State.OFF
         set(value) = change(field, value) { field = it }
     var enterIcon = R.drawable.ic_enter
@@ -100,15 +117,45 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     var vibrates = true
     var clicks = false
     var holdTime = HoldTime.NORMAL
+        set(value) {
+            field = value
+            emojis.holdMs = value.ms
+        }
     var gestures = Gestures()
 
     /** Whether what is typed must stay secret, so that no large copy of the pressed letter may be shown. */
     var hidesPresses = false
     var page = Page.LETTERS
         private set
+
+    /** What the key to leave a panel says. */
+    var backLabel = "ABC"
+        set(value) = change(field, value) { field = it }
     private var leftOfSpace = ','
     private var language = Language.ENGLISH
     private var hasLanguageKey = false
+
+    private val panelHost = object : Panel.Host {
+        override fun redraw() = postInvalidateOnAnimation()
+
+        override fun onTouched(isHold: Boolean) {
+            if (vibrates) performHapticFeedback(if (isHold) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.KEYBOARD_TAP)
+            if (clicks && !isHold) audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, SYSTEM_VOLUME)
+        }
+    }
+    val emojis = EmojiPanel(context, panelHost, listener)
+    val clipboard = ClipboardPanel(context, panelHost, listener)
+
+    /** What is above the last row of keys now, if it is not the others. */
+    private val panel
+        get() = when (page) {
+            Page.EMOJIS -> emojis
+            Page.CLIPBOARD -> clipboard
+            else -> null
+        }
+
+    /** The finger that is on the [panel], or null. */
+    private var panelPointer: Int? = null
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
@@ -121,7 +168,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         strokeCap = Paint.Cap.ROUND
     }
     private val bounds = RectF()
-    private val icons = HashMap<Int, Drawable>()
+    private val icons = Icons(context)
 
     private val audio by lazy { context.getSystemService(AudioManager::class.java) }
     private val handler = Handler(Looper.getMainLooper())
@@ -133,6 +180,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val suggestion: Int,
         val isUndo: Boolean,
         val isReview: Boolean,
+        val isPanelButton: Boolean,
         var x: Float,
         var y: Float,
         val stroke: Stroke?,
@@ -173,8 +221,10 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     fun show(page: Page, leftOfSpace: Char = this.leftOfSpace) {
         if (page == this.page && leftOfSpace == this.leftOfSpace) return
+        cancelPresses()
         this.page = page
         this.leftOfSpace = leftOfSpace
+        panel?.reset()
         placeKeys()
     }
 
@@ -191,12 +241,16 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         if (inset == bottomInset) return
         bottomInset = inset
         requestLayout()
+        // Android can tell this while it is laying out the window, which then keeps its old size until the next time
+        post(::requestLayout)
     }
 
     /** Forgets all fingers, for example because the keyboard was closed. */
     fun cancelPresses() {
         val cancelled = presses.values.toList()
         presses.clear()
+        panelPointer = null
+        panel?.cancel()
         for (press in cancelled) {
             stopTimer(press)
             val key = press.key
@@ -218,8 +272,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         cancelPresses()
         val height = height - stripHeight - BOTTOM_PADDING * density - bottomInset
         if (width == 0 || height <= 0) return
-        layout = KeyboardLayout(page, width.toFloat(), height, leftOfSpace, language, hasLanguageKey)
+        layout = KeyboardLayout(page, width.toFloat(), height, leftOfSpace, language, hasLanguageKey, panels)
             .also(listener::onLayout)
+        panel?.place(width.toFloat(), stripHeight, stripHeight + height * (KeyboardLayout.ROWS - 1) / KeyboardLayout.ROWS)
         invalidate()
     }
 
@@ -238,9 +293,16 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 // when typing fast, the next finger lands before the last one lifts
                 // (a copy, because finishing a press can change the page, which forgets all presses)
                 presses.values.toList().forEach { finish(it, event.eventTime) }
-                press(event.getPointerId(index), event.getX(index), event.getY(index), event.eventTime)
+                finishPanel()
+                if (isOnPanel(event.getX(index), event.getY(index))) {
+                    panelPointer = event.getPointerId(index)
+                    panel?.down(event, event.getX(index), event.getY(index))
+                } else {
+                    press(event.getPointerId(index), event.getX(index), event.getY(index), event.eventTime)
+                }
             }
             MotionEvent.ACTION_MOVE -> for (index in 0 until event.pointerCount) {
+                if (event.getPointerId(index) == panelPointer) panel?.move(event, event.getX(index), event.getY(index))
                 val press = presses[event.getPointerId(index)] ?: continue
                 press.stroke?.takeIf { !press.isUsed }?.let { stroke ->
                     // Android delivers several places at once
@@ -253,6 +315,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 val index = event.actionIndex
+                if (event.getPointerId(index) == panelPointer) finishPanel()
                 presses.remove(event.getPointerId(index))?.let {
                     move(it, event.getX(index), event.getY(index), event.eventTime)
                     finish(it, event.eventTime)
@@ -264,6 +327,23 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         return true
     }
 
+    /** Whether the [panel] handles touches at [x], [y]. The undo button stays where it is above the clipboard. */
+    private fun isOnPanel(x: Float, y: Float): Boolean {
+        val layout = layout ?: return false
+        if (panel == null || page == Page.CLIPBOARD && y < stripHeight && x < undoWidth) return false
+        return y < stripHeight + layout.rowHeight * (KeyboardLayout.ROWS - 1)
+    }
+
+    private fun finishPanel() {
+        val pointer = panelPointer ?: return
+        panelPointer = null
+        panel?.up(pointer)
+    }
+
+    override fun computeScroll() {
+        panel?.animate()
+    }
+
     private fun press(pointer: Int, x: Float, y: Float, timeMs: Long) {
         val layout = layout ?: return
         val isOnStrip = y < stripHeight
@@ -271,10 +351,12 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val stroke = key?.takeIf { it.letter != null }
             ?.let { Stroke(layout, it, gestures, PathPoint(x, y - stripHeight, timeMs)) }
         val isUndo = isOnStrip && canUndo && x < undoWidth
-        val isReview = isOnStrip && x >= width - reviewWidth
-        val press = Press(key, if (isOnStrip) suggestionAt(x) else -1, isUndo, isReview, x, y - stripHeight, stroke)
+        val isPanelButton = isOnStrip && x >= width - panelButtonWidth
+        val isReview = isOnStrip && !isPanelButton && x >= width - panelButtonWidth - reviewWidth
+        val suggestion = if (isOnStrip) suggestionAt(x) else -1
+        val press = Press(key, suggestion, isUndo, isReview, isPanelButton, x, y - stripHeight, stroke)
         presses[pointer] = press
-        val doesSomething = key != null || press.suggestion >= 0 || isUndo || isReview
+        val doesSomething = key != null || press.suggestion >= 0 || isUndo || isReview || isPanelButton
         if (vibrates && doesSomething) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         if (clicks && doesSomething) audio.playSoundEffect(soundOf(key), SYSTEM_VOLUME)
         if (isUndo) startTimer(press, REPEAT_DELAY_MS) { repeatUndo(press) }
@@ -390,6 +472,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             when {
                 press.isUndo -> listener.onUndo()
                 press.isReview -> listener.onReview()
+                press.isPanelButton -> listener.onOpenPanel()
                 else -> suggestions.getOrNull(press.suggestion)?.let(listener::onPick)
             }
         }
@@ -411,14 +494,16 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         press.timer = null
     }
 
-    // The best suggestion is in the middle, where it is easiest to reach. Undo is at the left end, and mistakes are at the right.
+    // The best suggestion is in the middle, where it is easiest to reach. Undo is at the left end. At the right end is
+    // the button for the panels, and before it the mistakes.
 
     private val undoWidth get() = if (hasUndo) UNDO_WIDTH * density else 0f
     private val reviewWidth get() = if (mistakes > 0) REVIEW_WIDTH * density else 0f
-    private val slotWidth get() = (width - undoWidth - reviewWidth) / STRIP_ORDER.size
+    private val panelButtonWidth get() = if (panels.isNotEmpty()) PANEL_BUTTON_WIDTH * density else 0f
+    private val slotWidth get() = (width - undoWidth - reviewWidth - panelButtonWidth) / STRIP_ORDER.size
 
     private fun suggestionAt(x: Float): Int {
-        if (x < undoWidth || x >= width - reviewWidth) return -1
+        if (panel != null || x < undoWidth || x >= width - panelButtonWidth - reviewWidth) return -1
         val slot = ((x - undoWidth) / slotWidth).toInt().coerceIn(STRIP_ORDER.indices)
         return STRIP_ORDER[slot].takeIf { it < suggestions.size } ?: -1
     }
@@ -427,12 +512,18 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     override fun onDraw(canvas: Canvas) {
         painter.drawBackground(canvas, width.toFloat(), height.toFloat())
-        if (hasUndo) drawUndo(canvas)
-        if (mistakes > 0) drawMistakes(canvas)
-        drawSuggestions(canvas)
+        if (hasUndo && page != Page.EMOJIS) drawUndo(canvas)
+        val panel = panel
+        if (panel != null) {
+            panel.draw(canvas, painter, palette)
+        } else {
+            if (mistakes > 0) drawMistakes(canvas)
+            if (panels.isNotEmpty()) drawPanelButton(canvas)
+            drawSuggestions(canvas)
+        }
         val layout = layout ?: return
         val pressed = presses.values.filter { it.kind != Stroke.Kind.GLIDE }.mapNotNull { it.key }
-        for (key in layout.keys) drawKey(canvas, layout, key, key in pressed)
+        for (key in layout.keys) drawKey(canvas, layout, key, key in pressed || key.action == KeyAction.GoTo(page))
         if (look.showsPopups && !hidesPresses) {
             presses.values.lastOrNull { !it.isUsed && it.kind != Stroke.Kind.GLIDE }?.let { drawPopup(canvas, layout, it) }
         }
@@ -444,19 +535,27 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private fun drawUndo(canvas: Canvas) {
         if (presses.values.any { it.isUndo }) drawPressed(canvas, 0f, undoWidth)
         val color = if (canUndo) palette.faint else ColorUtils.setAlphaComponent(palette.faint, DIMMED_ALPHA)
-        drawIcon(canvas, undoWidth / 2, stripHeight / 2, color, R.drawable.ic_undo)
+        icons.draw(canvas, R.drawable.ic_undo, undoWidth / 2, stripHeight / 2, color)
     }
+
+    private fun drawPanelButton(canvas: Canvas) {
+        val left = width - panelButtonWidth
+        if (presses.values.any { it.isPanelButton }) drawPressed(canvas, left, width.toFloat())
+        icons.draw(canvas, iconOf(panels.first()), left + panelButtonWidth / 2, stripHeight / 2, palette.faint)
+    }
+
+    private fun iconOf(panel: Page) = if (panel == Page.EMOJIS) R.drawable.ic_emoji else R.drawable.ic_clipboard
 
     /** Draws the number of mistakes with the wavy line that spell checkers use. */
     private fun drawMistakes(canvas: Canvas) {
-        val left = width - reviewWidth
-        if (presses.values.any { it.isReview }) drawPressed(canvas, left, width.toFloat())
+        val left = width - panelButtonWidth - reviewWidth
+        if (presses.values.any { it.isReview }) drawPressed(canvas, left, left + reviewWidth)
         label.color = palette.text
         label.typeface = MEDIUM
         label.textSize = 17 * density
         val x = left + reviewWidth / 2
         val text = if (mistakes > MOST_MISTAKES) "$MOST_MISTAKES+" else mistakes.toString()
-        drawCentered(canvas, text, x, stripHeight / 2 - 2 * density)
+        canvas.drawCentered(text, x, stripHeight / 2 - 2 * density, label)
         wave.color = if (ColorUtils.calculateLuminance(palette.backgroundEnd) > 0.5) MISTAKE_ON_LIGHT else MISTAKE_ON_DARK
         wave.strokeWidth = 1.5f * density
         val step = 3 * density
@@ -492,8 +591,11 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             label.typeface = if (index == 0) MEDIUM else Typeface.DEFAULT
             label.textSize = 17 * density
             val shown = if (showsCorrection && index == 1) "“$word”" else word
-            val text = TextUtils.ellipsize(shown, label, slotWidth - 16 * density, TextUtils.TruncateAt.MIDDLE)
-            drawCentered(canvas, text.toString(), left + slotWidth / 2, stripHeight / 2)
+            val space = slotWidth - 12 * density
+            // A little smaller is easier to read than a gap in the word. Letters are not exactly as wide as computed.
+            label.textSize *= (0.97f * space / label.measureText(shown)).coerceIn(SMALLEST_SUGGESTION, 1f)
+            val text = TextUtils.ellipsize(shown, label, space, TextUtils.TruncateAt.MIDDLE)
+            canvas.drawCentered(text.toString(), left + slotWidth / 2, stripHeight / 2, label)
         }
     }
 
@@ -510,36 +612,44 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 label.color = color
                 label.typeface = Typeface.DEFAULT
                 label.textSize = min(layout.rowHeight * 0.42f, 24 * density)
-                drawCentered(canvas, show(action.char), x, y)
+                canvas.drawCentered(show(action.char), x, y, label)
                 key.held?.takeIf { look.showsHeld }?.let {
                     label.color = palette.faint
                     label.textSize = 10 * density
                     val inset = if (look.shape == KeyShape.ROUND) 9 else 7
-                    drawCentered(canvas, it.toString(), bounds.right - inset * density, bounds.top + 9 * density)
+                    canvas.drawCentered(it.toString(), bounds.right - inset * density, bounds.top + 9 * density, label)
                 }
             }
-            is KeyAction.GoTo -> {
+            is KeyAction.GoTo -> if (action.page.isPanel) {
+                icons.draw(canvas, iconOf(action.page), x, y, color)
+            } else {
                 label.color = color
                 label.typeface = MEDIUM
                 label.textSize = 14 * density
-                drawCentered(canvas, nameOf(action.page), x, y)
+                canvas.drawCentered(nameOf(action.page), x, y, label)
             }
-            KeyAction.Shift -> drawIcon(
-                canvas, x, y, color,
-                when (shift) {
+            KeyAction.Shift -> {
+                val icon = when (shift) {
                     Shift.State.OFF -> R.drawable.ic_shift
                     Shift.State.ONCE -> R.drawable.ic_shift_on
                     Shift.State.LOCKED -> R.drawable.ic_shift_locked
-                },
-            )
-            KeyAction.Backspace -> drawIcon(canvas, x, y, color, R.drawable.ic_backspace)
-            KeyAction.Enter -> drawIcon(canvas, x, y, color, enterIcon)
-            KeyAction.NextLanguage -> drawIcon(canvas, x, y, color, R.drawable.ic_language)
+                }
+                icons.draw(canvas, icon, x, y, color)
+            }
+            KeyAction.Back -> {
+                label.color = color
+                label.typeface = MEDIUM
+                label.textSize = 14 * density
+                canvas.drawCentered(backLabel, x, y, label)
+            }
+            KeyAction.Backspace -> icons.draw(canvas, R.drawable.ic_backspace, x, y, color)
+            KeyAction.Enter -> icons.draw(canvas, enterIcon, x, y, color)
+            KeyAction.NextLanguage -> icons.draw(canvas, R.drawable.ic_language, x, y, color)
             KeyAction.Space -> if (hasLanguageKey) {
                 label.color = palette.faint
                 label.typeface = Typeface.DEFAULT
                 label.textSize = 14 * density
-                drawCentered(canvas, language.ownName, x, y)
+                canvas.drawCentered(language.ownName, x, y, label)
             }
         }
     }
@@ -577,7 +687,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         label.color = palette.text
         label.typeface = Typeface.DEFAULT
         label.textSize = 28 * density
-        drawCentered(canvas, show(char), x, bounds.centerY())
+        canvas.drawCentered(show(char), x, bounds.centerY(), label)
     }
 
     private fun show(char: Char) = if (shift == Shift.State.OFF) char.toString() else char.toCapital().toString()
@@ -588,27 +698,17 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         else -> "ABC"
     }
 
-    private fun drawCentered(canvas: Canvas, text: String, x: Float, y: Float) =
-        canvas.drawText(text, x, y - (label.ascent() + label.descent()) / 2, label)
-
-    private fun drawIcon(canvas: Canvas, x: Float, y: Float, color: Int, id: Int) {
-        val icon = icons.getOrPut(id) { context.getDrawable(id)!!.mutate() }
-        val half = (ICON_SIZE * density / 2).toInt()
-        icon.setTint(color)
-        icon.setBounds(x.toInt() - half, y.toInt() - half, x.toInt() + half, y.toInt() + half)
-        icon.draw(canvas)
-    }
-
     private companion object {
         // sizes in dp
         const val STRIP_HEIGHT = 48
         const val UNDO_WIDTH = 48
         const val REVIEW_WIDTH = 48
+        const val PANEL_BUTTON_WIDTH = 48
         const val BOTTOM_PADDING = 4
         const val POPUP_CORNER = 12f
-        const val ICON_SIZE = 23
         const val SLIDE_SLACK = 8
 
+        const val SMALLEST_SUGGESTION = 0.8f
         const val LANDSCAPE_SCALE = 40f / 54
 
         const val REPEAT_DELAY_MS = 400L

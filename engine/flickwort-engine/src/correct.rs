@@ -3,6 +3,7 @@
 
 use crate::context::{Before, Context};
 use crate::decode::{self, Tap};
+use crate::net::{Mix, Net};
 use crate::words::{Entry, Words};
 use crate::{Capitals, Keyboard, Point, Suggestions, Touch, glide, text};
 
@@ -41,6 +42,7 @@ pub(crate) struct Judge<'a> {
     pub words: &'a Words,
     pub learned: &'a Words,
     pub context: Option<&'a Context>,
+    pub net: Option<&'a Net>,
     pub keyboard: &'a Keyboard,
 }
 
@@ -160,8 +162,9 @@ impl Judge<'_> {
         }
         let taps: Vec<Tap> = touches.iter().map(|touch| Tap::new(self.keyboard, touch)).collect();
         let before = self.before(before_text);
-        let (whole, longer) = self.meanings(&typed, &taps, &before);
-        let longer = if is_finished { Vec::new() } else { longer };
+        let (mut whole, longer) = self.meanings(&typed, &taps, &before);
+        let mut longer = if is_finished { Vec::new() } else { longer };
+        self.weigh_sentence(before_text, &mut whole, &mut longer);
 
         choose(&[*self], &typed, &whole, &longer, before_text, limit)
     }
@@ -169,24 +172,47 @@ impl Judge<'_> {
     /// The words that a glide can mean, best first. There is no literal text to keep, so the best one always wins.
     pub fn glide(&self, path: &[Point], capitals: Capitals, before_text: &str, limit: usize) -> Vec<String> {
         let before = self.before(before_text);
-        let mut found = self.glided_words(path, &before);
+        let mut found = self.glided_words(path, &before, before_text);
         found.sort_by(|a, b| a.0.total_cmp(&b.0));
         let written = found.into_iter().map(|(_, entry)| self.write(&before, entry));
         offer_glided(written, capitals, limit)
     }
 
-    /// The words that a glide can mean and what each costs, in no useful order.
-    pub fn glided_words(&self, path: &[Point], before: &Before) -> Vec<(f32, Entry<'_>)> {
+    /// The words that a glide can mean and what each costs, in no useful order. `before` is what `before_text` says.
+    pub fn glided_words(&self, path: &[Point], before: &Before, before_text: &str) -> Vec<(f32, Entry<'_>)> {
         let mut found: Vec<(f32, Entry)> = Vec::new();
+        let mut sentence: Vec<f32> = Vec::new();
         for words in [self.learned, self.words] {
             for word in glide::decode(words, self.keyboard, path) {
                 // learned words come first
                 if !word.entry.hidden && !found.iter().any(|other| other.1.key == word.entry.key) {
-                    found.push((word.taps + GLIDE_SENTENCE * self.cost(before, word.entry), word.entry));
+                    found.push((word.taps, word.entry));
+                    sentence.push(self.cost(before, word.entry));
                 }
             }
         }
+        if let Some(net) = self.net {
+            let place = net.place(before_text, "", false);
+            let costs: Vec<(&str, f32, f32)> =
+                found.iter().zip(&sentence).map(|((_, entry), &cost)| (entry.key, cost, 0.0)).collect();
+            sentence = net.mix(&place, &costs, Mix::GLIDE);
+        }
+        for ((cost, _), sentence) in found.iter_mut().zip(sentence) {
+            *cost += GLIDE_SENTENCE * sentence;
+        }
         found
+    }
+
+    /// Lets the network say how well the meanings of the word after `before_text` fit there. Nothing follows them yet.
+    pub fn weigh_sentence(&self, before_text: &str, whole: &mut [Meaning], longer: &mut [Meaning]) {
+        let Some(net) = self.net else { return };
+        let place = net.place(before_text, "", false);
+        for meanings in [whole, longer] {
+            let costs: Vec<(&str, f32, f32)> =
+                meanings.iter().map(|meaning| (meaning.key.as_str(), meaning.cost, meaning.taps)).collect();
+            let costs = net.mix(&place, &costs, Mix::TYPING);
+            meanings.iter_mut().zip(costs).for_each(|(meaning, cost)| meaning.cost = cost);
+        }
     }
 
     /// Everything the taps can mean: whole words, including what was literally typed, and unfinished ones.
@@ -355,6 +381,11 @@ fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], before: &str) 
     }
     if judges.iter().any(|judge| judge.learned.find(&typed.key).is_some()) {
         return None; // the user wants it that way
+    }
+    // a word far shorter or longer does not explain the letters, however well it fits the sentence: "qqqqqqq" is no "I"
+    let (length, other_length) = (typed.key.chars().count(), best.key.chars().count());
+    if length.abs_diff(other_length) > (length / 2).max(2) {
+        return None;
     }
     let needed = if judges.iter().any(|judge| judge.words.is_kept(&typed.key)) {
         SURE_OF_KEPT

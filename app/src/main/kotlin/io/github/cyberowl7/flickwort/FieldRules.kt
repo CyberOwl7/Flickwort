@@ -4,6 +4,7 @@ package io.github.cyberowl7.flickwort
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import io.github.cyberowl7.flickwort.typing.Page
+import io.github.cyberowl7.flickwort.typing.Spacing
 
 /** What kind of typing a text field needs. */
 data class FieldRules(
@@ -12,6 +13,11 @@ data class FieldRules(
     val leftOfSpace: Char = ',',
     /** Whether to suggest words. Never true for passwords. */
     val suggests: Boolean = false,
+    /** Whether words can be glided. Never true for passwords. */
+    val glides: Boolean = suggests,
+    /** Whether people write sentences here, so that new words are worth learning and two spaces make a period. */
+    val isProse: Boolean = false,
+    val spacing: Spacing = if (isProse) Spacing.SENTENCES else Spacing.WORDS,
     /** Whether words may be corrected. Not where people write names or look things up. */
     val corrects: Boolean = false,
     /**
@@ -24,6 +30,9 @@ data class FieldRules(
     val wantsKeyPresses: Boolean = false,
     val isMultiLine: Boolean = false,
 ) {
+    /** Whether emojis make sense here. */
+    val takesEmojis get() = page == Page.LETTERS && !isPassword
+
     companion object {
         private val UNCORRECTED = setOf(
             InputType.TYPE_TEXT_VARIATION_PERSON_NAME,
@@ -43,7 +52,7 @@ data class FieldRules(
                 InputType.TYPE_CLASS_DATETIME -> FieldRules(Page.DATE_TIME)
                 InputType.TYPE_CLASS_TEXT -> ofText(inputType, variation)
                 // TYPE_NULL and anything Android may add
-                else -> FieldRules(Page.LETTERS, wantsKeyPresses = true)
+                else -> FieldRules(Page.LETTERS, glides = true, wantsKeyPresses = true)
             }
         }
 
@@ -54,14 +63,18 @@ data class FieldRules(
             val isEmail = variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
                 variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
             val isAddress = variation == InputType.TYPE_TEXT_VARIATION_URI
-            val suggestsItself = inputType and InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE != 0
-            val wantsNone = inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0
-            val suggests = !isPassword && !isEmail && !isAddress && !suggestsItself && !wantsNone
+            // Browsers ask for no suggestions wherever a website has turned autofill off, even in a chat, and chat apps
+            // suggest names themselves. If they still ask for corrections, it is text like any other.
+            val optsOut = inputType and (InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
+            val wantsCorrections = inputType and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT != 0
+            val isProse = !isPassword && !isEmail && !isAddress && (!optsOut || wantsCorrections)
             return FieldRules(
                 page = Page.LETTERS,
                 leftOfSpace = if (isEmail) '@' else if (isAddress) '/' else ',',
-                suggests = suggests,
-                corrects = suggests && variation !in UNCORRECTED,
+                suggests = !isPassword,
+                isProse = isProse,
+                spacing = if (isEmail) Spacing.NONE else if (isProse) Spacing.SENTENCES else Spacing.WORDS,
+                corrects = isProse && variation !in UNCORRECTED,
                 checksSpelling = !isPassword && !isEmail && !isAddress,
                 isPassword = isPassword,
                 isMultiLine = inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0,

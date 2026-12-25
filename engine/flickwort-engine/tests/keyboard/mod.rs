@@ -2,7 +2,7 @@
 //! The keyboards and the data that ship in the app, for tests that type.
 #![allow(dead_code)] // each test file uses a part of this
 
-use flickwort_engine::{Context, Engine, Finished, Input, Keyboard, Languages, Suggestions, Touch, Words};
+use flickwort_engine::{Context, Engine, Finished, Input, Keyboard, Languages, Net, Suggestions, Touch, Words};
 
 /// A key of the English keyboard. Others have the same total width.
 pub const WIDTH: f32 = 100.0;
@@ -16,6 +16,7 @@ pub struct Language {
     key_width: f32,
     words: &'static str,
     context: &'static [u8],
+    net: &'static [u8],
     pub messages: &'static str,
     /// Misspellings that people make, and what they mean by them.
     pub misspellings: &'static str,
@@ -31,6 +32,7 @@ pub const ENGLISH: Language = Language {
     key_width: WIDTH,
     words: include_str!("../../../../app/src/main/assets/words_en.txt"),
     context: include_bytes!("../../../../app/src/main/assets/context_en.bin"),
+    net: include_bytes!("../../../../app/src/main/assets/net_en.bin"),
     messages: include_str!("../data/messages_en.txt"),
     misspellings: include_str!("../data/misspellings_en.txt"),
     unusual: include_str!("../data/unusual_en.txt"),
@@ -43,6 +45,7 @@ pub const GERMAN: Language = Language {
     key_width: WIDTH * 10.0 / 11.0,
     words: include_str!("../../../../app/src/main/assets/words_de.txt"),
     context: include_bytes!("../../../../app/src/main/assets/context_de.bin"),
+    net: include_bytes!("../../../../app/src/main/assets/net_de.bin"),
     messages: include_str!("../data/messages_de.txt"),
     misspellings: include_str!("../data/misspellings_de.txt"),
     unusual: include_str!("../data/unusual_de.txt"),
@@ -61,12 +64,20 @@ impl Language {
         Keyboard { keys, key_width: self.key_width, key_height: HEIGHT }
     }
 
-    /// The engine as the app sets it up, or with the context file that is named to try another one.
+    /// The engine as the app sets it up, or with the files that are named to try others:
+    /// `FLICKWORT_ENGLISH_CONTEXT=context.bin` or `FLICKWORT_GERMAN_NET=net.bin`. `none` leaves the file out.
     pub fn engine(&self) -> Engine {
-        let path = std::env::var(format!("FLICKWORT_{}_CONTEXT", self.name.to_uppercase()));
-        let context = path.map_or(self.context.to_vec(), |path| std::fs::read(path).expect("the file is readable"));
-        let context = Context::read(context).expect("the context file is readable");
-        let mut engine = Engine::new(Words::parse(self.words), Some(context));
+        let file = |kind: &str, shipped: &[u8]| {
+            let path = std::env::var(format!("FLICKWORT_{}_{kind}", self.name.to_uppercase()));
+            match path.as_deref() {
+                Ok("none") => None,
+                Ok(path) => Some(std::fs::read(path).expect("the file is readable")),
+                Err(_) => Some(shipped.to_vec()),
+            }
+        };
+        let context = file("CONTEXT", self.context).map(|context| Context::read(context).expect("a context file"));
+        let net = file("NET", self.net).map(|net| Net::read(net).expect("a network"));
+        let mut engine = Engine::new(Words::parse(self.words), context, net);
         engine.set_keyboard(self.keyboard());
         engine
     }
@@ -105,7 +116,7 @@ impl Language {
 /// One language, or several at once.
 pub trait Speller {
     fn suggest(&self, touches: &[Touch], before: &str) -> Suggestions;
-    fn revise(&self, words: &[Finished], before: &str) -> Vec<Option<String>>;
+    fn revise(&self, words: &[Finished], before: &str, ends: bool) -> Vec<Option<String>>;
 }
 
 impl Speller for Engine {
@@ -113,8 +124,8 @@ impl Speller for Engine {
         self.suggest(touches, before, 3)
     }
 
-    fn revise(&self, words: &[Finished], before: &str) -> Vec<Option<String>> {
-        self.revise(words, before)
+    fn revise(&self, words: &[Finished], before: &str, ends: bool) -> Vec<Option<String>> {
+        self.revise(words, before, ends)
     }
 }
 
@@ -123,8 +134,8 @@ impl Speller for Languages<'_> {
         self.suggest(touches, before, 3)
     }
 
-    fn revise(&self, words: &[Finished], before: &str) -> Vec<Option<String>> {
-        self.revise(words, before)
+    fn revise(&self, words: &[Finished], before: &str, ends: bool) -> Vec<Option<String>> {
+        self.revise(words, before, ends)
     }
 }
 
@@ -159,12 +170,21 @@ impl Field {
         let typed = touches.iter().map(|touch| touch.typed).collect();
         let shown = engine.suggest(&touches, &self.before(self.words.len())).correction.unwrap_or(typed);
         self.words.push(Written { touches, shown });
+        self.revise(engine, false)
+    }
+
+    /// Ends the sentence after the last word, as a full stop does. Returns the words that this changed.
+    pub fn end(&mut self, engine: &impl Speller) -> Vec<(usize, String)> {
+        self.revise(engine, true)
+    }
+
+    fn revise(&mut self, engine: &impl Speller, ends: bool) -> Vec<(usize, String)> {
         let first = self.words.len().saturating_sub(REVISED);
         let finished: Vec<Finished> = self.words[first..]
             .iter()
             .map(|word| Finished { input: Input::Taps(&word.touches), shown: &word.shown })
             .collect();
-        let revised = engine.revise(&finished, &self.before(first));
+        let revised = engine.revise(&finished, &self.before(first), ends);
         let changes = revised.into_iter().enumerate().filter_map(|(index, change)| Some((first + index, change?)));
         changes.map(|(index, change)| (index, std::mem::replace(&mut self.words[index].shown, change))).collect()
     }
@@ -172,9 +192,20 @@ impl Field {
 
 /// Types `text` into an empty field and returns what is there in the end.
 pub fn write(language: &Language, engine: &impl Speller, text: &str) -> String {
+    type_words(language, engine, text).text()
+}
+
+/// The same, when a full stop ends the sentence. The full stop is left out of what is returned.
+pub fn write_sentence(language: &Language, engine: &impl Speller, text: &str) -> String {
+    let mut field = type_words(language, engine, text);
+    field.end(engine);
+    field.text()
+}
+
+fn type_words(language: &Language, engine: &impl Speller, text: &str) -> Field {
     let mut field = Field::default();
     for word in text.split(' ') {
         field.finish(engine, language.taps(word));
     }
-    field.text()
+    field
 }

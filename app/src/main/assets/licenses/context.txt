@@ -1,10 +1,13 @@
-How likely words follow each other, in context_en.bin and context_de.bin, was counted in these texts. For Flickwort the
-counts were reduced and written in another form.
+How likely words follow each other, in context_en.bin and context_de.bin, was counted in these texts, and the small
+networks in net_en.bin and net_de.bin learned from them how well a word fits the words around it. For Flickwort the counts
+were reduced and written in another form.
 
 - English and German sentences from Tatoeba (https://tatoeba.org), under CC BY 2.0 FR
   (https://creativecommons.org/licenses/by/2.0/fr/).
 - English transcripts of videos that their makers published under CC BY 4.0
   (https://creativecommons.org/licenses/by/4.0/), from the YouTube part of the Common Pile
   (https://huggingface.co/datasets/common-pile/youtube_filtered), which lists every video and its channel.
+- English chat messages from the logs of Ubuntu's chat channels (https://irclogs.ubuntu.com), which are in the public
+  domain, from the Common Pile (https://huggingface.co/datasets/common-pile/ubuntu_irc_filtered).
 - German transcripts of speech from MOSEL (https://huggingface.co/datasets/FBK-MT/mosel) under CC BY 4.0, as collected
   in German Commons (https://huggingface.co/datasets/coral-nlp/german-commons).
