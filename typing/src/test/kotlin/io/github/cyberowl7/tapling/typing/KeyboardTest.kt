@@ -50,6 +50,16 @@ class KeyboardLayoutTest {
         }
     }
 
+    @Test fun `panels only have the last row, and keys to switch if there is something to switch to`() {
+        fun actions(vararg panels: Page) = KeyboardLayout(Page.CLIPBOARD, 1000f, 800f, panels = panels.toList()).keys.map { it.action }
+        val common = listOf(KeyAction.Space, KeyAction.Backspace, KeyAction.Enter)
+        assertEquals(listOf(KeyAction.Back) + common, actions(Page.CLIPBOARD))
+        val both = listOf(KeyAction.GoTo(Page.EMOJIS), KeyAction.GoTo(Page.CLIPBOARD))
+        assertEquals(listOf(KeyAction.Back) + both + common, actions(Page.EMOJIS, Page.CLIPBOARD))
+        val layout = KeyboardLayout(Page.EMOJIS, 1000f, 800f)
+        assertEquals(KeyAction.Back, layout.keyAt(1f, 1f).action)
+    }
+
     @Test fun `German has its own letters and order`() {
         val layout = KeyboardLayout(Page.LETTERS, 1100f, 800f, language = Language.GERMAN)
         assertEquals("qwertzuiopüasdfghjklöäyxcvbnmß", layout.keys.mapNotNull { it.letter }.joinToString(""))

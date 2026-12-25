@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.tapling
 
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.Drawable
 import androidx.annotation.StringRes
 import androidx.core.graphics.ColorUtils
 import io.github.cyberowl7.tapling.typing.KeyAction
@@ -33,6 +35,28 @@ val KeyAction.kind get() = when (this) {
     KeyAction.Space -> KeyKind.SPACE
     is KeyAction.Type -> KeyKind.LETTER
     else -> KeyKind.FUNCTION
+}
+
+/** Draws [text] around [x], [y]. The [paint] says how it is aligned to the sides. */
+fun Canvas.drawCentered(text: String, x: Float, y: Float, paint: Paint) =
+    drawText(text, x, y - (paint.ascent() + paint.descent()) / 2, paint)
+
+/** Draws icons in any color. */
+class Icons(private val context: Context) {
+    private val density = context.resources.displayMetrics.density
+    private val loaded = HashMap<Int, Drawable>()
+
+    fun draw(canvas: Canvas, id: Int, x: Float, y: Float, color: Int) {
+        val icon = loaded.getOrPut(id) { context.getDrawable(id)!!.mutate() }
+        val half = (SIZE * density / 2).toInt()
+        icon.setTint(color)
+        icon.setBounds(x.toInt() - half, y.toInt() - half, x.toInt() + half, y.toInt() + half)
+        icon.draw(canvas)
+    }
+
+    private companion object {
+        const val SIZE = 23 // in dp
+    }
 }
 
 /** Draws the background and the keys without their labels, for the keyboard and for small pictures of it. */
