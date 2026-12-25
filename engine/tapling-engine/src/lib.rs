@@ -11,6 +11,7 @@ mod correct;
 mod decode;
 mod glide;
 mod languages;
+mod net;
 mod revise;
 mod spelling;
 pub mod text;
@@ -19,6 +20,7 @@ mod words;
 pub use check::{Checked, Verdict, check};
 pub use context::Context;
 pub use languages::Languages;
+pub use net::Net;
 pub use revise::{Finished, Input};
 pub use words::Words;
 
@@ -76,13 +78,14 @@ pub struct Engine {
     words: Words,
     learned: Words,
     context: Option<Context>,
+    net: Option<Net>,
     keyboard: Keyboard,
 }
 
 impl Engine {
     /// Makes an engine from a word list. Without `context` it only looks at the word itself.
-    pub fn new(words: Words, context: Option<Context>) -> Self {
-        Engine { words, learned: Words::default(), context, keyboard: Keyboard::default() }
+    pub fn new(words: Words, context: Option<Context>, net: Option<Net>) -> Self {
+        Engine { words, learned: Words::default(), context, net, keyboard: Keyboard::default() }
     }
 
     pub fn set_keyboard(&mut self, keyboard: Keyboard) {
@@ -109,10 +112,10 @@ impl Engine {
     }
 
     /// Judges the last words of a sentence again, after the last one of them has been finished. `before` is the text
-    /// before the first one. Returns for each word but the last what it should be, or `None` if it can stay as it is.
-    /// That can also be what was typed, to take back a correction.
-    pub fn revise(&self, words: &[Finished], before: &str) -> Vec<Option<String>> {
-        self.judge().revise(words, before)
+    /// before the first one. Returns for each word what it should be, or `None` if it can stay as it is. That can also
+    /// be what was typed, to take back a correction. The last word is only judged if the sentence `ends` after it.
+    pub fn revise(&self, words: &[Finished], before: &str, ends: bool) -> Vec<Option<String>> {
+        self.judge().revise(words, before, ends)
     }
 
     /// Returns up to `limit` words that gliding along `path` can mean, best first.
@@ -126,6 +129,12 @@ impl Engine {
     }
 
     fn judge(&self) -> Judge<'_> {
-        Judge { words: &self.words, learned: &self.learned, context: self.context.as_ref(), keyboard: &self.keyboard }
+        Judge {
+            words: &self.words,
+            learned: &self.learned,
+            context: self.context.as_ref(),
+            net: self.net.as_ref(),
+            keyboard: &self.keyboard,
+        }
     }
 }

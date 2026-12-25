@@ -11,7 +11,7 @@ use jni::errors::Result;
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JObjectArray, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong, jobjectArray};
 use tapling_engine::{
-    Capitals, Context, Engine, Finished, Input, Keyboard, Languages, Point, Touch, Verdict, Words, check,
+    Capitals, Context, Engine, Finished, Input, Keyboard, Languages, Net, Point, Touch, Verdict, Words, check,
 };
 
 /// Runs `body` without ever letting a panic reach Java. A failed call throws an exception instead.
@@ -32,12 +32,14 @@ pub extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_create<'a>(
     _class: JClass<'a>,
     words: JString<'a>,
     context: JByteArray<'a>,
+    net: JByteArray<'a>,
 ) -> jlong {
     guard(&mut env, 0, |env| {
         let words: String = env.get_string(&words)?.into();
         // without a context, or with one from another version, words are judged on their own
         let context = if context.is_null() { None } else { Context::read(env.convert_byte_array(&context)?) };
-        Ok(Box::into_raw(Box::new(Engine::new(Words::parse(&words), context))) as jlong)
+        let net = if net.is_null() { None } else { Net::read(env.convert_byte_array(&net)?) };
+        Ok(Box::into_raw(Box::new(Engine::new(Words::parse(&words), context, net))) as jlong)
     })
 }
 
@@ -149,6 +151,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_revi
     ys: JFloatArray<'a>,
     times: JLongArray<'a>,
     before: JString<'a>,
+    ends: jboolean,
 ) -> jobjectArray {
     guard(&mut env, std::ptr::null_mut(), |env| {
         let engines = unsafe { engines(env, &handles)? };
@@ -177,7 +180,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_revi
             })
             .collect();
         let before: String = env.get_string(&before)?.into();
-        let changes = languages.revise(&words, &before);
+        let changes = languages.revise(&words, &before, ends != 0);
         let result: JObjectArray = env.new_object_array(changes.len() as i32, "java/lang/String", JObject::null())?;
         for (index, change) in changes.iter().enumerate() {
             if let Some(change) = change {
