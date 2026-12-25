@@ -148,7 +148,7 @@ class TypingSession(
     )
 
     /** The text around the cursor when a slide began, and where that was, or null if the app doesn't say. */
-    private class Slide(val position: Int?, val before: String, val after: String) {
+    private class Slide(val deletes: Boolean, val position: Int?, val before: String, val after: String) {
         /** How many characters or words it has reached, for apps that don't say where the cursor is. */
         var reached = 0
     }
@@ -433,7 +433,7 @@ class TypingSession(
         if (position != null && target.hasSelection()) target.select(position, position)
         val before = target.textBefore(SLIDE_LENGTH)
         if (position == null && deletes && (before.isEmpty() || target.hasSelection())) return false
-        slide = Slide(position, before, target.textAfter(SLIDE_LENGTH))
+        slide = Slide(deletes, position, before, target.textAfter(SLIDE_LENGTH))
         return true
     }
 
@@ -460,17 +460,19 @@ class TypingSession(
         target.select(slide.position - lengthOfLastWords(words, slide.before), slide.position)
     }
 
-    /** The finger was lifted. Deletes the words that [slideWords] has reached if it [deletes], if there are any. */
-    fun endSlide(deletes: Boolean = false) {
+    /** The finger was lifted. Deletes the words that [slideWords] has reached, if there are any. */
+    fun endSlide() {
         val ended = slide ?: return
         slide = null
-        if (ended.position == null) {
-            val length = lengthOfLastWords(ended.reached, ended.before)
-            if (deletes && length > 0) target.edit(Kind.DELETED, joins = false) { target.deleteBefore(length) }
-        } else if (target.hasSelection()) {
-            target.edit(Kind.DELETED, joins = false) { target.commit("") }
+        val length = if (ended.deletes) lengthOfLastWords(ended.reached, ended.before) else 0
+        if (length == 0) {
+            if (ended.position != null) revisit()
         } else {
-            revisit()
+            // selected again, because a late report from the app can say that nothing is
+            if (ended.position != null) target.select(ended.position - length, ended.position)
+            target.edit(Kind.DELETED, joins = false) {
+                if (ended.position != null) target.commit("") else target.deleteBefore(length)
+            }
         }
         refresh()
     }

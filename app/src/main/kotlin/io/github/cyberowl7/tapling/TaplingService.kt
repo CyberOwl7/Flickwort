@@ -412,7 +412,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onSlideEnd(key: Key, isCancelled: Boolean) {
-        if (isCancelled) session?.cancelSlide() else session?.endSlide(deletes = key.action == KeyAction.Backspace)
+        if (isCancelled) session?.cancelSlide() else session?.endSlide()
         refresh()
     }
 
