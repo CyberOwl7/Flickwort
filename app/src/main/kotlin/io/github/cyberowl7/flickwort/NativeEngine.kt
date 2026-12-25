@@ -176,7 +176,7 @@ class NativeEngine(
         fun check(engines: List<NativeEngine>, text: String, limit: Int): List<CheckedWord> {
             val result = reading(engines) { handles ->
                 if (handles.isEmpty()) return emptyList()
-                check(handles, text, limit)
+                check(handles, text.wellFormed(), limit)
             }
             val numbers = result[0] as IntArray
             val suggestions = result[1] as Array<*>

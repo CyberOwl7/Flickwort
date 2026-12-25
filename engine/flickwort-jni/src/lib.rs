@@ -397,6 +397,8 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeHabits_st
     })
 }
 
+/// Forgets everything about `words`, one per line.
+///
 /// # Safety
 /// `handle` must come from `read`, and no other thread may be using it.
 #[unsafe(no_mangle)]
@@ -404,12 +406,12 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeHabits_fo
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
     handle: jlong,
-    word: JString<'a>,
+    words: JString<'a>,
 ) {
     let habits = unsafe { &mut *(handle as *mut Habits) };
     guard(&mut env, (), |env| {
-        let word: String = env.get_string(&word)?.into();
-        habits.forget(&word);
+        let words: String = env.get_string(&words)?.into();
+        habits.forget(words.lines());
         Ok(())
     })
 }

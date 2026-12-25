@@ -5,7 +5,7 @@
 //! it. The past fades: what someone writes these days counts more than what they wrote long ago. Only words that are in
 //! a word list or were learned are kept, never numbers, codes or anything else that could be a secret.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
 use crate::text::{self, Token};
@@ -150,12 +150,16 @@ impl Habits {
         }
     }
 
-    /// Forgets everything about `word`.
-    pub fn forget(&mut self, word: &str) {
-        let Some(&number) = self.numbers.get(&text::key(word)) else { return };
+    /// Forgets everything about `words`.
+    pub fn forget<'a>(&mut self, words: impl IntoIterator<Item = &'a str>) {
+        let numbers: HashSet<u32> =
+            words.into_iter().filter_map(|word| self.numbers.get(&text::key(word)).copied()).collect();
+        if numbers.is_empty() {
+            return;
+        }
         self.after.retain(|row, uses| {
-            uses.retain(|used| used.word != number);
-            !row.contains(&number) && !uses.is_empty()
+            uses.retain(|used| !numbers.contains(&used.word));
+            !row.iter().any(|number| numbers.contains(number)) && !uses.is_empty()
         });
         self.renumber();
     }
@@ -315,9 +319,11 @@ mod tests {
         let read = Habits::read(&stored);
         assert_eq!(followers(&read, "see you "), ["soon"]);
         assert_eq!(read.store().len(), stored.len());
-        habits.forget("You");
+        habits.forget(["You", "unknown"]);
         assert!(!habits.store().contains("you"));
         assert_eq!(followers(&habits, "don't "), ["call"]);
+        habits.forget(["see", "call"]);
+        assert!(["see", "call"].iter().all(|word| !habits.store().contains(word)));
         assert!(Habits::read("").is_empty());
         assert!(Habits::read("7\n. .\tx nan 1\ta\t\nx\n* * *\ty 1 1\n").is_empty());
     }
