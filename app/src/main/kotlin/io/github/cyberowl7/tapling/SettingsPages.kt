@@ -175,10 +175,21 @@ fun TipsPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.tips), o
 }
 
 @Composable
-fun AboutPage(onBack: () -> Unit, onOpen: (Screen) -> Unit) = SettingsPage(stringResource(R.string.about), onBack) {
+fun AboutPage(
+    preferences: Preferences,
+    onBack: () -> Unit,
+    onOpen: (Screen) -> Unit,
+) = SettingsPage(stringResource(R.string.about), onBack) {
     val context = LocalContext.current
+    var allowsBackup by remember { mutableStateOf(preferences.allowsBackup) }
     Note(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
     Note(stringResource(R.string.about_privacy))
+    Group {
+        SwitchRow(stringResource(R.string.allow_backup), allowsBackup, stringResource(R.string.allow_backup_detail)) {
+            allowsBackup = it
+            preferences.allowsBackup = it
+        }
+    }
     Group {
         LinkRow(stringResource(R.string.source_code), SOURCE.removePrefix("https://")) {
             // there may be no browser
