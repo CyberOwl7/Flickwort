@@ -126,15 +126,16 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_se
     })
 }
 
-/// Returns the correction, or null if there is none, and then the words to offer.
+/// Returns the correction, or null if there is none, and then the words to offer. `habits` can be zero.
 ///
 /// # Safety
-/// All `handles` must come from `create`, and no other thread may be changing them.
+/// All `handles` must come from `create` and `habits` from `read`, and no other thread may be changing them.
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_suggest<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
     handles: JLongArray<'a>,
+    habits: jlong,
     typed: JString<'a>,
     xs: JFloatArray<'a>,
     ys: JFloatArray<'a>,
@@ -144,7 +145,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_su
 ) -> jobjectArray {
     guard(&mut env, std::ptr::null_mut(), |env| {
         let engines = unsafe { engines(env, &handles)? };
-        let languages = Languages::new(&engines);
+        let languages = unsafe { languages(&engines, habits) };
         let touches = touches(env, &typed, &xs, &ys, &times)?;
         let before: String = env.get_string(&before)?.into();
         let suggestions = languages.suggest(&touches, &before, limit.max(0) as usize);
@@ -322,7 +323,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_is
 /// Returns the words that may come next, best first. `habits` can be zero.
 ///
 /// # Safety
-/// All `handles` must come from `create` and `habits` from `readHabits`, and no other thread may be changing them.
+/// All `handles` must come from `create` and `habits` from `read`, and no other thread may be changing them.
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_next<'a>(
     mut env: JNIEnv<'a>,
@@ -335,10 +336,9 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_ne
 ) -> jobjectArray {
     guard(&mut env, std::ptr::null_mut(), |env| {
         let engines = unsafe { engines(env, &handles)? };
-        let nothing = Habits::default();
-        let habits = unsafe { (habits as *const Habits).as_ref() }.unwrap_or(&nothing);
+        let languages = unsafe { languages(&engines, habits) };
         let before: String = env.get_string(&before)?.into();
-        let words = Languages::new(&engines).next(&before, habits, capitals_of(capitals), limit.max(0) as usize);
+        let words = languages.next(&before, capitals_of(capitals), limit.max(0) as usize);
         let result: JObjectArray = env.new_object_array(words.len() as i32, "java/lang/String", JObject::null())?;
         for (index, word) in words.iter().enumerate() {
             let word = env.new_string(word)?;
@@ -490,6 +490,18 @@ fn capitals_of(number: jint) -> Capitals {
         0 => Capitals::None,
         1 => Capitals::First,
         _ => Capitals::All,
+    }
+}
+
+/// The languages of `engines`, for the person with these `habits`, which can be zero.
+///
+/// # Safety
+/// `habits` must come from `read`, and no other thread may be changing it.
+unsafe fn languages<'a>(engines: &[&'a Engine], habits: jlong) -> Languages<'a> {
+    let languages = Languages::new(engines);
+    match unsafe { (habits as *const Habits).as_ref() } {
+        Some(habits) => languages.with_habits(habits),
+        None => languages,
     }
 }
 
