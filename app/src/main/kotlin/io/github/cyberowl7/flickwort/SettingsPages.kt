@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +56,10 @@ fun TypingPage(
         var makesPeriods by remember { mutableStateOf(preferences.doubleSpacePeriod) }
         var remembersClips by remember { mutableStateOf(preferences.remembersClips) }
         var checksEverywhere by remember { mutableStateOf(preferences.checksEverywhere) }
+        var offersNext by remember { mutableStateOf(preferences.offersNext) }
         val words = learnedWords(memory)
+        var hasHabits by remember { mutableStateOf(memory.hasHabits) }
+        var asksToForget by rememberSaveable { mutableStateOf(false) }
         Group {
             SwitchRow(stringResource(R.string.correct), corrects, stringResource(R.string.correct_detail)) {
                 corrects = it
@@ -67,6 +71,15 @@ fun TypingPage(
                 else pluralStringResource(R.plurals.learned_words_count, words.size, words.size),
                 onClick = onOpenWords,
             )
+        }
+        Group {
+            SwitchRow(stringResource(R.string.next_words), offersNext, stringResource(R.string.next_words_detail)) {
+                offersNext = it
+                preferences.offersNext = it
+            }
+            if (hasHabits) {
+                LinkRow(stringResource(R.string.forget_habits), stringResource(R.string.forget_habits_detail)) { asksToForget = true }
+            }
         }
         Group {
             LinkRow(
@@ -95,6 +108,13 @@ fun TypingPage(
             }
         }
         TryIt()
+
+        if (asksToForget) {
+            ForgetDialog(stringResource(R.string.forget_habits_question), onDismiss = { asksToForget = false }) {
+                memory.forgetHabits()
+                hasHabits = false
+            }
+        }
     }
 
 @Composable

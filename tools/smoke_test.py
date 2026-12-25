@@ -583,6 +583,19 @@ def main(apk, folder):
         expect("He did a god ")
         screenshot("17-undo")
 
+        for _ in range(3):
+            select_all()
+            keyboard.tap("backspace")
+            keyboard.type("we feed purple penguins ")
+        select_all()  # what was typed is learned when the cursor moves
+        keyboard.tap("backspace")
+        keyboard.type("we feed purple ")
+        screenshot("18-next-words")
+        keyboard.pick_best_suggestion()
+        expect("We feed purple penguins ")  # nobody else writes that
+        keyboard.undo()
+        expect("We feed purple ")
+
         select_all()
         keyboard.tap("backspace")
         keyboard.type("wir treffen uns morgrn after wrok ")
