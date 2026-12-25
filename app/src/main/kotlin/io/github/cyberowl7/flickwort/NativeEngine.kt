@@ -102,6 +102,12 @@ class NativeEngine(
         setHidden(handle, words.joinToString("\n"))
     }
 
+    /** Whether to treat rude words like all others. Until this is called they are neither offered nor changed. */
+    fun allowRude(allowed: Boolean) = lock.write {
+        check(handle != 0L)
+        allowRude(handle, allowed)
+    }
+
     override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions = withHabits { handles, habits ->
         val found = suggest(handles, habits, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
         Suggestions(found.drop(1).filterNotNull(), correction = found[0])
@@ -231,6 +237,9 @@ class NativeEngine(
 
         @JvmStatic
         private external fun setHidden(handle: Long, words: String)
+
+        @JvmStatic
+        private external fun allowRude(handle: Long, allowed: Boolean)
 
         /**
          * Returns the correction, or null if there is none, and then the words to offer.

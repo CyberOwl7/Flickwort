@@ -17,6 +17,8 @@
     <string name="languages_detail">Turn on all the languages you type in, and mix them as you like. Flickwort notices which one each word is in. The globe key next to the space bar only changes the letters on the keys.</string>
     <string name="correct">Correct words as I type</string>
     <string name="correct_detail">Flickwort changes a finished word only when it is certain what you meant. Press backspace right after to get your word back. Flickwort then leaves it alone from now on.</string>
+    <string name="rude_words">Allow swear words</string>
+    <string name="rude_words_detail">Suggests, corrects and glides to rude words like any other. When this is off, Flickwort never offers them, but still leaves them alone when you type them.</string>
     <string name="learned_words">Learned words</string>
     <string name="learned_words_none">None yet. Flickwort learns words that you put back after a correction, and unknown ones that you type three times, unless they look like a slip. They stay on this phone unless you save them to a file or allow backups under About.</string>
     <string name="learned_words_forget">Forget %s</string>

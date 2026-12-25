@@ -97,6 +97,7 @@ pub struct Suggestions {
 pub struct Engine {
     words: Words,
     learned: Words,
+    allows_rude: bool,
     context: Option<Context>,
     net: Option<Net>,
     keyboard: Keyboard,
@@ -105,7 +106,7 @@ pub struct Engine {
 impl Engine {
     /// Makes an engine from a word list. Without `context` it only looks at the word itself.
     pub fn new(words: Words, context: Option<Context>, net: Option<Net>) -> Self {
-        Engine { words, learned: Words::default(), context, net, keyboard: Keyboard::default() }
+        Engine { words, learned: Words::default(), allows_rude: false, context, net, keyboard: Keyboard::default() }
     }
 
     pub fn set_keyboard(&mut self, keyboard: Keyboard) {
@@ -115,15 +116,24 @@ impl Engine {
     /// Replaces the user's own words. They are never changed, and are offered like common words.
     pub fn set_learned<'a>(&mut self, words: impl IntoIterator<Item = &'a str>) {
         let entry = |word: &'a str| {
-            let listed = self.words.find(&text::key(word));
+            let key = text::key(word);
+            let listed = self.words.find(&key);
             Word {
                 text: word,
                 cost: cost_of(LEARNED_ZIPF).min(listed.map_or(f32::INFINITY, |listed| listed.cost)),
-                hidden: listed.is_some_and(|listed| listed.hidden),
+                offered: self.words.offered(&key),
             }
         };
         let entries = words.into_iter().filter(|word| !word.is_empty()).map(entry).collect();
         self.learned = Words::new(entries);
+        self.learned.allow_rude(self.allows_rude);
+    }
+
+    /// Whether to treat rude words like all others. Until this is called they are neither offered nor changed.
+    pub fn allow_rude(&mut self, allowed: bool) {
+        self.allows_rude = allowed;
+        self.words.allow_rude(allowed);
+        self.learned.allow_rude(allowed);
     }
 
     /// Replaces the words that the user does not want to see. They are neither offered nor changed.
