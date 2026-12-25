@@ -110,4 +110,11 @@ class FieldRulesTest {
         )
         for (inputType in others) assertFalse(FieldRules.of(inputType).checksSpelling)
     }
+
+    @Test fun `emojis are offered where people write, not in passwords and numbers`() {
+        assertTrue(FieldRules.of(text).takesEmojis)
+        assertTrue(FieldRules.of(InputType.TYPE_NULL).takesEmojis)
+        assertFalse(FieldRules.of(text or InputType.TYPE_TEXT_VARIATION_PASSWORD).takesEmojis)
+        assertFalse(FieldRules.of(InputType.TYPE_CLASS_NUMBER).takesEmojis)
+    }
 }

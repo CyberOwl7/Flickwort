@@ -30,6 +30,9 @@ data class FieldRules(
     val wantsKeyPresses: Boolean = false,
     val isMultiLine: Boolean = false,
 ) {
+    /** Whether emojis make sense here. */
+    val takesEmojis get() = page == Page.LETTERS && !isPassword
+
     companion object {
         private val UNCORRECTED = setOf(
             InputType.TYPE_TEXT_VARIATION_PERSON_NAME,

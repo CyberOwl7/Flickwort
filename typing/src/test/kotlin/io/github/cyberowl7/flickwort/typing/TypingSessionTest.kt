@@ -152,6 +152,28 @@ class TypingSessionTest {
         assertEquals("hello!? ok", field.all)
     }
 
+    @Test fun `an emoji or a copied text leaves the word before it alone`() {
+        session.enter("helo")
+        session.insert("😀")
+        session.insert("")
+        assertEquals("helo😀", field.all)
+        assertTrue(session.suggestions.isEmpty())
+        session.enter(" ")
+        session.insert("two words")
+        assertEquals("helo😀 two words", field.all)
+    }
+
+    @Test fun `a word right after an emoji is corrected like any other`() {
+        val engine = FakeEngine("hello", corrections = mapOf("helo" to "hello"))
+        for (before in listOf("😀", "❤️", "👋🏽", "1️⃣")) {
+            val field = FakeField()
+            val session = TypingSession(field, engine, suggests = true, corrects = { true })
+            session.insert(before)
+            session.enter("helo ")
+            assertEquals("${before}hello ", field.all)
+        }
+    }
+
     @Test fun `punctuation leaves a typed space alone`() {
         session.enter("ok :)")
         assertEquals("ok :)", field.all)
