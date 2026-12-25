@@ -40,6 +40,11 @@ fn write(text: &str) -> String {
     keyboard::write(&ENGLISH, &*ENGINE, text)
 }
 
+/// What becomes of a whole sentence, once a full stop ends it.
+fn write_sentence(text: &str) -> String {
+    keyboard::write_sentence(&ENGLISH, &*ENGINE, text)
+}
+
 #[test]
 fn leaves_right_words_alone() {
     for word in ["the", "hello", "keyboard", "tomorrow", "you", "of", "a", "were", "well", "don't", "I'm"] {
@@ -119,6 +124,38 @@ fn later_words_change_earlier_ones() {
     }
 }
 
+/// Words further away than the two before and after count too.
+#[test]
+fn the_whole_sentence_counts() {
+    let slips = [
+        ("Can you send me the file form yesterday", "Can you send me the file from yesterday"),
+        ("Thanks for you help", "Thanks for your help"),
+        ("I hope you have a grate day", "I hope you have a great day"),
+        ("I think we should meat tomorrow", "I think we should meet tomorrow"),
+    ];
+    for (typed, right) in slips {
+        assert_eq!(write(typed), right);
+        assert_eq!(write(right), right);
+    }
+}
+
+#[test]
+fn the_end_of_a_sentence_settles_its_last_word() {
+    let slips = [
+        ("I'm going to bed know", "I'm going to bed now"),
+        ("Can you call me when you get hone", "Can you call me when you get home"),
+        ("I was thinking we could go to the beech", "I was thinking we could go to the beach"),
+    ];
+    for (typed, right) in slips {
+        assert_eq!(write(typed), typed, "more could follow");
+        assert_eq!(write_sentence(typed), right);
+        assert_eq!(write_sentence(right), right);
+    }
+    for text in ["I can't wait to see you", "The meeting has been moved to Monday", "Is it okay if I bring a friend"] {
+        assert_eq!(write_sentence(text), text);
+    }
+}
+
 #[test]
 fn leaves_right_sentences_alone() {
     for text in [
@@ -142,6 +179,7 @@ fn never_revises_what_the_user_has_decided() {
         ENGINE.revise(
             &[Finished { input, shown: "god" }, Finished { input: Input::Taps(&job), shown: "job" }],
             "He did a ",
+            false,
         )
     };
     assert_eq!(revise(Input::Taps(&god)), [Some("good".to_owned()), None]);
@@ -151,7 +189,9 @@ fn never_revises_what_the_user_has_decided() {
 #[test]
 fn types_what_the_smoke_test_expects() {
     assert_eq!(correct("I see teh"), "the");
-    assert_eq!(correct("I see teh teh see you their"), "there");
+    // a real word stays until more of the sentence is there
+    assert_eq!(correct("I see teh teh see you their"), "their");
+    assert_eq!(reconsider("I see teh teh see you their went"), "there");
     assert_eq!(correct("I see teh teh see you there went too"), "too");
     assert_eq!(reconsider("I see teh teh see you there went too the"), "to");
 }
@@ -216,8 +256,8 @@ fn survives_strange_input() {
     ENGINE.suggest(&taps("emoji 🙂 and ß"), "🙂", 3);
     ENGINE.suggest(&taps("'''"), "' '", 0);
     for input in [Input::Taps(&[nan; 3]), Input::Taps(&[]), Input::Glide(&[]), Input::Decided] {
-        ENGINE.revise(&[Finished { input, shown: "'" }, Finished { input, shown: "" }], "'");
+        ENGINE.revise(&[Finished { input, shown: "'" }, Finished { input, shown: "" }], "'", true);
     }
-    ENGINE.revise(&[], "");
+    ENGINE.revise(&[], "", true);
     ENGINE.knows("");
 }

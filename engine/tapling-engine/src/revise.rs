@@ -10,6 +10,7 @@ use crate::correct::{
     starts_sentence,
 };
 use crate::decode::Tap;
+use crate::net::{Mix, Net, Place};
 use crate::{Point, Touch, glide, text};
 
 /// How sure it must be to change a word into another one.
@@ -53,7 +54,8 @@ struct Candidates {
 }
 
 impl Judge<'_> {
-    pub fn revise(&self, words: &[Finished], before_text: &str) -> Vec<Option<String>> {
+    /// Judges the words again. The last one is only judged if the sentence `ends` after it.
+    pub fn revise(&self, words: &[Finished], before_text: &str, ends: bool) -> Vec<Option<String>> {
         let mut changes = vec![None; words.len()];
         let Some(context) = self.context else { return changes };
         let mut texts = vec![before_text.to_owned()];
@@ -62,8 +64,16 @@ impl Judge<'_> {
         }
         let candidates: Vec<Candidates> =
             words.iter().zip(&texts).map(|(word, before)| self.candidates(word, before)).collect();
-        let shares = shares(context, &candidates, context.before(before_text));
-        for index in 0..words.len().saturating_sub(1) {
+        let mut shares = shares(context, &candidates, context.before(before_text));
+        let judged = if ends { words.len() } else { words.len().saturating_sub(1) };
+        if let Some(net) = self.net {
+            for index in 0..judged {
+                let behind = texts[words.len()].strip_prefix(texts[index + 1].as_str()).unwrap_or_default();
+                let place = net.place(&texts[index], behind, ends);
+                reweigh(net, &place, &candidates[index].meanings, &mut shares[index]);
+            }
+        }
+        for index in 0..judged {
             let change = self.judge_finished(&candidates[index], &shares[index], &texts[index]);
             changes[index] = change.filter(|text| text != words[index].shown);
         }
@@ -169,6 +179,19 @@ impl Judge<'_> {
         };
         (share >= needed).then(|| typed.match_case(&written.map_or_else(|| best.text.clone(), |written| written.0)))
     }
+}
+
+/// Lets the network have its say about how likely the meanings of one word are.
+fn reweigh(net: &Net, place: &Place, meanings: &[Meaning], shares: &mut [f32]) {
+    let costs: Vec<(&str, f32, f32)> = meanings
+        .iter()
+        .zip(&*shares)
+        .map(|(meaning, share)| (meaning.key.as_str(), -share.max(f32::MIN_POSITIVE).ln(), meaning.taps))
+        .collect();
+    let costs = net.mix(place, &costs, Mix::FINISHED);
+    let best = costs.iter().copied().fold(f32::INFINITY, f32::min);
+    let total: f32 = costs.iter().map(|cost| (best - cost).exp()).sum();
+    shares.iter_mut().zip(costs).for_each(|(share, cost)| *share = (best - cost).exp() / total);
 }
 
 /// How likely each meaning of each word is, given all the others.
