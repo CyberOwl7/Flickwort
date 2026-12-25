@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The same key in one color, with the F and its leaf cut out. -->
+<!-- The same key as an outline. Android replaces the color. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M39,29 H69 A10,10 0 0 1 79,39 V67 A10,10 0 0 1 69,77 H39 A10,10 0 0 1 29,67 V39 A10,10 0 0 1 39,29 Z M40,61.1 V50.5 C40,41 45.5,36.5 54.5,36.5 C62.5,36.5 68.5,36 74,32 C72.5,41.5 66,45.5 56,45.5 C51,45.5 48.5,47.5 48.5,52 V61.1 A6.5,6.5 0 1 1 40,61.1 Z M52,58.5 C53.5,51.5 59.5,48.3 67.5,49.5 C64.5,57 59,60 52,58.5 Z" />
+    <path android:strokeColor="#46B27F" android:strokeWidth="3.5" android:pathData="M39,30.75 H69 A8.25,8.25 0 0 1 77.25,39 V69 A8.25,8.25 0 0 1 69,77.25 H39 A8.25,8.25 0 0 1 30.75,69 V39 A8.25,8.25 0 0 1 39,30.75 Z" />
+    <group android:pivotX="55.9" android:pivotY="52.3" android:scaleX="0.8" android:scaleY="0.8" android:translateX="-1.9" android:translateY="1.7">
+        <path android:fillColor="#46B27F" android:pathData="M40,61.1 V50.5 C40,41 45.5,36.5 54.5,36.5 C62.5,36.5 68.5,36 74,32 C72.5,41.5 66,45.5 56,45.5 C51,45.5 48.5,47.5 48.5,52 V61.1 A6.5,6.5 0 1 1 40,61.1 Z" />
+        <path android:fillColor="#46B27F" android:pathData="M52,58.5 C53.5,51.5 59.5,48.3 67.5,49.5 C64.5,57 59,60 52,58.5 Z" />
+    </group>
 </vector>
