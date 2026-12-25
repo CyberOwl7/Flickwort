@@ -77,6 +77,14 @@
     </plurals>
     <string name="learned_words_detail">Tapling never corrects these words. They never leave this phone unless you save them to a file.</string>
 
+    <!-- spell checker -->
+    <string name="spell_checker">Spell checker</string>
+    <string name="spell_checker_detail">Underlines mistakes in the text fields of other apps, in all your languages. Choose Tapling in Android\'s settings.</string>
+    <string name="spell_checker_on">Tapling underlines mistakes in your text. Tap a marked word to see what it could be.</string>
+
+    <string name="checks_everywhere">Check spelling in every app</string>
+    <string name="checks_everywhere_detail">For apps that never underline anything. The keyboard shows the number of mistakes above the keys. Tap it to go through them: pick the right word, or tap the number again to keep yours. Never in passwords.</string>
+
     <!-- gestures -->
     <string name="gestures">Gestures</string>
     <string name="gestures_glide">Glide typing and shortcuts</string>
@@ -116,6 +124,7 @@
     <string name="tip_comma">Hold the comma key to open Tapling.</string>
     <string name="tip_space">Hold the space bar to switch keyboards.</string>
     <string name="tip_shift">Tap shift twice for capitals only.</string>
+    <string name="tip_undo_button">Tap the arrow above the keys to take back the last word, correction or deletion. Hold it to go further back.</string>
     <string name="tip_undo">Press backspace right after a correction to undo it.</string>
     <string name="about">About</string>
     <string name="about_version">Version %s, free software under the GNU GPL 3.0</string>
@@ -128,4 +137,6 @@
     <string name="keyboard_preview">Preview of the keyboard</string>
 
     <string name="subtype_all_languages">All languages</string>
+    <string name="subtype_english" translatable="false">English</string>
+    <string name="subtype_german" translatable="false">Deutsch</string>
 </resources>

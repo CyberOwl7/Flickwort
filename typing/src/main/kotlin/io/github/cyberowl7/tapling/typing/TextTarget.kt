@@ -24,8 +24,17 @@ interface TextTarget {
 
     fun hasSelection(): Boolean
 
+    /** Returns the selected text, or an empty string if there is none or the app doesn't say. */
+    fun selectedText(): String
+
     /** Where the cursor or the end of the selection is in the whole text, or null if the app doesn't say. */
     fun cursorPosition(): Int?
+
+    /**
+     * The same as far as it is known without asking the app. That takes no time and is already right while the app is
+     * still busy with the latest edits.
+     */
+    fun expectedPosition(): Int?
 
     /** Selects the text between two positions, or puts the cursor there if they are the same. */
     fun select(start: Int, end: Int)

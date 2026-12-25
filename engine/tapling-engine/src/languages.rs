@@ -6,7 +6,7 @@
 //! the other language only has to be a little clearer, and all meanings in all languages compete with each other.
 
 use crate::context::Before;
-use crate::correct::{GLIDE_SENTENCE, Judge, Known, Meaning, Typed, UNLISTED, choose, offer_glided};
+use crate::correct::{GLIDE_SENTENCE, Judge, Known, Meaning, Typed, choose, offer_glided};
 use crate::decode::Tap;
 use crate::text::{self, Token};
 use crate::{Capitals, Engine, Finished, Input, Point, Suggestions, Touch};
@@ -41,7 +41,7 @@ impl<'a> Languages<'a> {
     /// Works like [`Engine::suggest`], with words of all languages.
     pub fn suggest(&self, touches: &[Touch], before_text: &str, limit: usize) -> Suggestions {
         if let [judge] = &self.judges[..] {
-            return judge.suggest(touches, before_text, limit);
+            return judge.suggest(touches, before_text, limit, false);
         }
         let typed = Typed::new(touches);
         if touches.is_empty() || typed.is_code {
@@ -189,7 +189,7 @@ fn switched(shares: &[f32], switch: f32) -> Vec<f32> {
 /// The cost of a word that is there, in one language.
 fn cost_of(judge: &Judge, before: &Before, key: &str) -> f32 {
     let entry = judge.find(key).or_else(|| key.strip_suffix("'s").and_then(|owner| judge.find(owner)));
-    entry.map_or_else(|| UNLISTED + judge.words.spelling.cost(key), |entry| judge.cost(before, entry))
+    entry.map_or_else(|| judge.cost_of_unlisted(key), |entry| judge.cost(before, entry))
 }
 
 /// Makes one meaning of those that are the same word in several languages.
