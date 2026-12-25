@@ -16,6 +16,8 @@ mod languages;
 mod marks;
 mod net;
 mod next;
+mod offer;
+mod outlook;
 mod recent;
 mod rejoin;
 mod revise;
@@ -133,7 +135,7 @@ impl Engine {
 
     /// Returns up to `limit` words for `touches`, where `before` is the text before the word being typed.
     pub fn suggest(&self, touches: &[Touch], before: &str, limit: usize) -> Suggestions {
-        self.judge().suggest(touches, before, limit, false)
+        Languages::new(&[self]).suggest(touches, before, limit)
     }
 
     /// Judges the last words of a sentence again, after the last one of them has been finished. `before` is the text

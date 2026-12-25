@@ -175,18 +175,22 @@ impl Habits {
     }
 
     /// Changes how likely each word is after `before`, from how likely it is for anyone to how likely it is for this
-    /// person.
+    /// person. Each word can only be there once.
     pub(crate) fn adapt<'a>(&self, before: Before, words: impl Iterator<Item = (&'a str, &'a mut f32)>) {
-        let rows = rows(before).map(|row| {
-            let uses = row.and_then(|row| self.after.get(&row)).map_or(&[][..], Vec::as_slice);
-            (uses, uses.iter().map(|used| self.weight(used)).sum::<f32>())
-        });
-        for (key, likely) in words {
-            let word = self.numbers.get(key);
-            for ((uses, total), worth) in rows.iter().zip(WORTH) {
-                let used = word.and_then(|word| uses.iter().find(|used| used.word == *word));
-                *likely = (used.map_or(0.0, |used| self.weight(used)) + worth * *likely) / (total + worth);
+        let mut words: Vec<(Option<u32>, &mut f32)> =
+            words.map(|(key, likely)| (self.numbers.get(key).copied(), likely)).collect();
+        words.sort_unstable_by_key(|word| word.0);
+        for (row, worth) in rows(before).into_iter().zip(WORTH) {
+            let mut total = worth;
+            words.iter_mut().for_each(|(_, likely)| **likely *= worth);
+            for used in row.and_then(|row| self.after.get(&row)).into_iter().flatten() {
+                let weight = self.weight(used);
+                total += weight;
+                if let Ok(index) = words.binary_search_by_key(&Some(used.word), |word| word.0) {
+                    *words[index].1 += weight;
+                }
             }
+            words.iter_mut().for_each(|(_, likely)| **likely /= total);
         }
     }
 

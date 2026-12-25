@@ -142,6 +142,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** Settings can change while the keyboard is open below them. */
     private val showPreferences: () -> Unit = {
         keyboard?.let(::applyPreferences)
+        useHabits()
         clipboard.update()
     }
 
@@ -149,8 +150,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         engines.values.forEach {
             it.setLearned(memory.words)
             it.setHidden(memory.hidden)
-            it.habits = memory.habits
         }
+        useHabits()
+    }
+
+    /** Lets what the user writes decide what is offered, unless they don't want that or this is no text field for prose. */
+    private fun useHabits() {
+        val habits = memory.habits.takeIf { rules.isProse && preferences.offersNext }
+        engines.values.forEach { it.habits = habits }
     }
 
     private val learner by lazy {
@@ -200,7 +207,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         engines[language] = loaded
         loaded.setLearned(memory.words)
         loaded.setHidden(memory.hidden)
-        loaded.habits = memory.habits
+        useHabits()
         letters?.let(::onLayout)
         connectEngines()
         if (language == this.language) switchSessions()
@@ -292,6 +299,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     private fun startSession(info: EditorInfo) {
         rules = FieldRules.of(info.inputType)
+        useHabits()
         enterAction = if (rules.wantsKeyPresses) EnterAction.KEY_PRESS else EnterAction.of(info.imeOptions, rules.isMultiLine)
         target = if (rules.wantsKeyPresses) null else ConnectionTarget(info, { currentInputConnection }, ::sendDownUpKeyEvents)
         keyTarget = if (rules.wantsKeyPresses) keyTarget() else null
