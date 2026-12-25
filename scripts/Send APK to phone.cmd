@@ -1,6 +1,6 @@
 @echo off
-rem Sends the newest APK to your phone: installs it over USB, or shares it over Wi-Fi. Builds it first when the code
-rem changed since.
+rem Sends the newest APK to your phone: installs it over USB, or shares it over Wi-Fi. Makes a new one first when
+rem the code changed since.
 setlocal
 rem cmd reads this file while it runs, and getting the latest commits may rewrite it. A block is read as a whole.
 (
