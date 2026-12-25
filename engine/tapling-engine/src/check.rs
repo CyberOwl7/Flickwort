@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Checks the spelling of text that is already written, however it was typed.
+//!
+//! Every sentence is read in the language it fits best. A word is marked if no language has it, or if the sentence
+//! shows that another one was meant, like "god" in "a god job". For that each word counts as typed with perfect taps.
+
+use std::ops::Range;
+
+use crate::correct::{Judge, Typed};
+use crate::revise::{Finished, Input};
+use crate::text::{self, Token};
+use crate::{Engine, Touch};
+
+/// How much more likely another language must make a sentence than the first one.
+const OTHER_LANGUAGE: f32 = 2.0;
+/// How much the rest of the text counts for the language of a sentence. It decides about short ones like "Super!".
+const REST_OF_TEXT: f32 = 0.2;
+/// How many words to each side show which language a word is in, if it is in a word list of both.
+const WORDS_AROUND: usize = 4;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    Right,
+    /// Not a word, or not written like this.
+    Misspelled,
+    /// A word, but not the one that was meant here.
+    WrongWord,
+}
+
+/// A word of a text that was checked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Checked {
+    /// Where it is in the text, in bytes.
+    pub range: Range<usize>,
+    pub verdict: Verdict,
+    /// What it could be instead, best first. Empty for right words.
+    pub suggestions: Vec<String>,
+    /// Whether the first suggestion is certain.
+    pub is_certain: bool,
+}
+
+/// Words in a row, with nothing like a number between them.
+type Run<'a> = Vec<(usize, &'a str)>;
+
+/// Checks all words of `text`, with up to `limit` suggestions for each. The first one of `engines` has the language
+/// that is most likely. Words with digits and addresses are left out.
+pub fn check(engines: &[&Engine], text: &str, limit: usize) -> Vec<Checked> {
+    let judges: Vec<Judge> = engines.iter().map(|engine| engine.judge()).collect();
+    let sentences = sentences(text);
+    let costs: Vec<Vec<f32>> =
+        sentences.iter().map(|runs| judges.iter().map(|judge| judge.cost_of_sentence(runs)).collect()).collect();
+    let mut checked = Vec::new();
+    for (runs, costs_here) in sentences.iter().zip(&costs) {
+        let cost = |language: usize| {
+            let everywhere: f32 = costs.iter().map(|costs| costs[language]).sum();
+            let other = if language == 0 { 0.0 } else { OTHER_LANGUAGE };
+            costs_here[language] + REST_OF_TEXT * (everywhere - costs_here[language]) + other
+        };
+        let Some(language) = (0..judges.len()).min_by(|&a, &b| cost(a).total_cmp(&cost(b))) else { break };
+        for run in runs {
+            check_run(&judges, language, text, run, limit, &mut checked);
+        }
+    }
+    checked
+}
+
+fn sentences(text: &str) -> Vec<Vec<Run<'_>>> {
+    let mut sentences = vec![vec![Vec::new()]];
+    for token in text::tokens(text) {
+        let runs = sentences.last_mut().expect("there is always a sentence");
+        match token {
+            Token::Word(word) => {
+                let start = word.as_ptr() as usize - text.as_ptr() as usize;
+                runs.last_mut().expect("there is always a run").push((start, word));
+            }
+            Token::Other => runs.push(Vec::new()),
+            Token::Break => sentences.push(vec![Vec::new()]),
+        }
+    }
+    sentences
+}
+
+fn check_run(
+    judges: &[Judge],
+    language: usize,
+    text: &str,
+    words: &[(usize, &str)],
+    limit: usize,
+    checked: &mut Vec<Checked>,
+) {
+    let Some(&(start, _)) = words.first() else { return };
+    let judge = &judges[language];
+    let touches: Vec<Vec<Touch>> = words.iter().map(|(_, word)| judge.perfect_taps(word)).collect();
+    let finished: Vec<Finished> = words
+        .iter()
+        .zip(&touches)
+        .map(|(&(_, shown), touches)| Finished { input: Input::Taps(touches), shown })
+        .collect();
+    // the last word has nothing behind it that could say more
+    let mut corrections = judge.revise(&finished, &text[..start]);
+    if let Some(((start, _), touches)) = words.last().zip(touches.last()) {
+        corrections[words.len() - 1] = judge.suggest(touches, &text[..*start], 1, true).correction;
+    }
+    let keys: Vec<String> = words.iter().map(|(_, word)| text::key(word)).collect();
+    let is_only_in = |index: usize, is_here: bool| {
+        judges
+            .iter()
+            .enumerate()
+            .all(|(other, judge)| judge.is_listed(&keys[index]) == (is_here == (other == language)))
+    };
+    for (index, &(start, word)) in words.iter().enumerate() {
+        let key = &keys[index];
+        let is_known = judge.is_word(key);
+        let is_foreign = judges.iter().enumerate().any(|(other, judge)| other != language && judge.is_listed(key));
+        let around = (index.saturating_sub(WORDS_AROUND)..(index + WORDS_AROUND + 1).min(words.len()))
+            .filter(|&other| other != index);
+        let is_in_other_language = || {
+            is_foreign
+                && (!is_known
+                    || around.clone().filter(|&other| is_only_in(other, false)).count()
+                        > around.clone().filter(|&other| is_only_in(other, true)).count())
+        };
+        // a curly apostrophe is not a mistake, and the suggestions get one too
+        let is_curly = word.contains('’');
+        let as_in_text = |suggestion: String| if is_curly { suggestion.replace('\'', "’") } else { suggestion };
+        let correction = corrections[index]
+            .take()
+            .map(as_in_text)
+            .filter(|correction| correction != word && (text::key(correction) == *key || !is_in_other_language()));
+        let before = &text[..start];
+        let verdict = match &correction {
+            // "haus" is always wrong, but "essen" and "Essen" both exist
+            Some(correction) if text::key(correction) == *key => {
+                let has_other = judge.find(key).is_some_and(|entry| entry.other().is_some());
+                if has_other { Verdict::WrongWord } else { Verdict::Misspelled }
+            }
+            // hidden words include common mistakes, like "dont"
+            Some(_) if judge.is_listed(key) && judge.find(key).is_none_or(|entry| !entry.hidden) => Verdict::WrongWord,
+            Some(_) => Verdict::Misspelled,
+            None if is_known || is_foreign || is_likely_name(word) => Verdict::Right,
+            None => Verdict::Misspelled,
+        };
+        let is_certain = correction.is_some();
+        let mut suggestions: Vec<String> = correction.into_iter().collect();
+        if verdict != Verdict::Right {
+            for other in judge.suggest(&touches[index], before, limit, true).words.into_iter().map(as_in_text) {
+                if suggestions.len() < limit && other != word && !suggestions.contains(&other) {
+                    suggestions.push(other);
+                }
+            }
+        }
+        checked.push(Checked { range: start..start + word.len(), verdict, suggestions, is_certain });
+    }
+}
+
+/// Whether an unknown word that nothing else is certain about may be a name, an abbreviation or a single letter.
+fn is_likely_name(word: &str) -> bool {
+    let typed = Typed::of(word.to_owned());
+    typed.key.chars().count() == 1 || typed.starts_upper || typed.is_mixed
+}
+
+impl Judge<'_> {
+    /// Taps that hit the middle of each key of `word`.
+    fn perfect_taps(&self, word: &str) -> Vec<Touch> {
+        let tap = |typed: char| {
+            let key = self.keyboard.keys.iter().find(|key| typed.to_lowercase().eq([key.0]));
+            // a letter that has no key says nothing about others
+            let (x, y) = key.map_or((f32::NAN, f32::NAN), |key| (key.1, key.2));
+            Touch { x, y, time_ms: 0, typed: if text::is_apostrophe(typed) { '\'' } else { typed } }
+        };
+        word.chars().map(tap).collect()
+    }
+
+    /// What it costs to write a sentence in this language. High if it is in another one.
+    fn cost_of_sentence(&self, runs: &[Run]) -> f32 {
+        let mut cost = 0.0;
+        for run in runs {
+            let mut before = self.before("");
+            for (_, word) in run {
+                let key = text::key(word);
+                cost += match self.find(&key) {
+                    Some(entry) => self.cost(&before, entry),
+                    None => self.cost_of_unlisted(&key),
+                };
+                before = self.context.map(|context| context.after(&before, &key)).unwrap_or_default();
+            }
+        }
+        cost
+    }
+
+    /// Whether `key` is listed or made of words that are.
+    fn is_word(&self, key: &str) -> bool {
+        self.is_listed(key) || self.words.is_compound(key)
+    }
+}

@@ -5,6 +5,7 @@
 //! weighs three things: how well a word fits the taps, how common it is, and how well it fits the sentence. What was
 //! literally typed takes part as well. It is only changed when another word is far more likely than everything else.
 
+mod check;
 mod context;
 mod correct;
 mod decode;
@@ -14,6 +15,7 @@ mod spelling;
 pub mod text;
 mod words;
 
+pub use check::{Checked, Verdict, check};
 pub use context::Context;
 pub use revise::{Finished, Input};
 pub use words::Words;
@@ -101,7 +103,7 @@ impl Engine {
 
     /// Returns up to `limit` words for `touches`, where `before` is the text before the word being typed.
     pub fn suggest(&self, touches: &[Touch], before: &str, limit: usize) -> Suggestions {
-        self.judge().suggest(touches, before, limit)
+        self.judge().suggest(touches, before, limit, false)
     }
 
     /// Judges the last words of a sentence again, after the last one of them has been finished. `before` is the text

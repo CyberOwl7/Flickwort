@@ -38,12 +38,21 @@ fun LanguagesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(s
     Note(stringResource(R.string.languages_detail))
 }
 
+/** @param checksSpelling whether Tapling is the phone's spell checker, or null if that is unknown */
 @Composable
-fun TypingPage(preferences: Preferences, memory: WordMemory, onBack: () -> Unit, onOpenWords: () -> Unit) =
+fun TypingPage(
+    preferences: Preferences,
+    memory: WordMemory,
+    checksSpelling: Boolean?,
+    onBack: () -> Unit,
+    onOpenWords: () -> Unit,
+) =
     SettingsPage(stringResource(R.string.typing), onBack) {
+        val context = LocalContext.current
         var corrects by remember { mutableStateOf(preferences.corrects) }
         var capitalizes by remember { mutableStateOf(preferences.capitalizes) }
         var makesPeriods by remember { mutableStateOf(preferences.doubleSpacePeriod) }
+        var checksEverywhere by remember { mutableStateOf(preferences.checksEverywhere) }
         val words = learnedWords(memory)
         Group {
             SwitchRow(stringResource(R.string.correct), corrects, stringResource(R.string.correct_detail)) {
@@ -56,6 +65,16 @@ fun TypingPage(preferences: Preferences, memory: WordMemory, onBack: () -> Unit,
                 else pluralStringResource(R.plurals.learned_words_count, words.size, words.size),
                 onClick = onOpenWords,
             )
+        }
+        Group {
+            LinkRow(
+                stringResource(R.string.spell_checker),
+                stringResource(if (checksSpelling == true) R.string.spell_checker_on else R.string.spell_checker_detail),
+            ) { SpellChecker.openSettings(context) }
+            SwitchRow(stringResource(R.string.checks_everywhere), checksEverywhere, stringResource(R.string.checks_everywhere_detail)) {
+                checksEverywhere = it
+                preferences.checksEverywhere = it
+            }
         }
         Group {
             SwitchRow(stringResource(R.string.capitalize), capitalizes, stringResource(R.string.capitalize_detail)) {

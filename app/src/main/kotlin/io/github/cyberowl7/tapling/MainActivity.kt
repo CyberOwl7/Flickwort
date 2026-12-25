@@ -53,6 +53,7 @@ enum class Screen(val parent: Screen?) {
 /** Setting up Tapling, and its settings. */
 class MainActivity : ComponentActivity() {
     private var setup by mutableStateOf(Setup.ENABLE)
+    private var checksSpelling by mutableStateOf<Boolean?>(null)
     private val inputMethods by lazy { getSystemService(InputMethodManager::class.java) }
 
     /** The keyboard picker can close a moment before the choice is stored. */
@@ -105,7 +106,7 @@ class MainActivity : ComponentActivity() {
                                     back,
                                 )
                                 Screen.LANGUAGES -> LanguagesPage(preferences, back)
-                                Screen.TYPING -> TypingPage(preferences, memory, back) { screen = Screen.LEARNED_WORDS }
+                                Screen.TYPING -> TypingPage(preferences, memory, checksSpelling, back) { screen = Screen.LEARNED_WORDS }
                                 Screen.LEARNED_WORDS -> LearnedWordsPage(memory, back)
                                 Screen.GESTURES -> GesturesPage(preferences, back)
                                 Screen.TOUCH -> TouchPage(preferences, back)
@@ -125,6 +126,7 @@ class MainActivity : ComponentActivity() {
         val choice = Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD)
         contentResolver.registerContentObserver(choice, false, choiceObserver)
         setup = findSetup()
+        checksSpelling = SpellChecker.isChosen(this)
     }
 
     override fun onStop() {
@@ -135,7 +137,9 @@ class MainActivity : ComponentActivity() {
     /** Also called when the keyboard picker or Android's settings are closed. */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) setup = findSetup()
+        if (!hasFocus) return
+        setup = findSetup()
+        checksSpelling = SpellChecker.isChosen(this)
     }
 
     private fun enable() = startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))

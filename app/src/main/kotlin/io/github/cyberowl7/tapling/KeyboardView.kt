@@ -47,6 +47,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         /** The undo button was tapped, or is still being held. */
         fun onUndo()
 
+        /** The number of mistakes was tapped. */
+        fun onReview()
+
         /** A finger glided along [path], measured from the top left of the keys. */
         fun onGlide(path: List<PathPoint>) = Unit
 
@@ -86,6 +89,10 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     /** Whether there is something to undo. If not, the button is dimmed. */
     var canUndo = false
         set(value) = change(field, value) { field = it }
+
+    /** How many mistakes are in the text. The number is only shown if there are any. */
+    var mistakes = 0
+        set(value) = change(field, value) { field = it }
     var shift = Shift.State.OFF
         set(value) = change(field, value) { field = it }
     var enterIcon = R.drawable.ic_enter
@@ -109,6 +116,10 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
+    private val wave = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
     private val bounds = RectF()
     private val icons = HashMap<Int, Drawable>()
 
@@ -121,6 +132,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         var key: Key?,
         val suggestion: Int,
         val isUndo: Boolean,
+        val isReview: Boolean,
         var x: Float,
         var y: Float,
         val stroke: Stroke?,
@@ -259,9 +271,10 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val stroke = key?.takeIf { it.letter != null }
             ?.let { Stroke(layout, it, gestures, PathPoint(x, y - stripHeight, timeMs)) }
         val isUndo = isOnStrip && canUndo && x < undoWidth
-        val press = Press(key, if (isOnStrip) suggestionAt(x) else -1, isUndo, x, y - stripHeight, stroke)
+        val isReview = isOnStrip && x >= width - reviewWidth
+        val press = Press(key, if (isOnStrip) suggestionAt(x) else -1, isUndo, isReview, x, y - stripHeight, stroke)
         presses[pointer] = press
-        val doesSomething = key != null || press.suggestion >= 0 || isUndo
+        val doesSomething = key != null || press.suggestion >= 0 || isUndo || isReview
         if (vibrates && doesSomething) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         if (clicks && doesSomething) audio.playSoundEffect(soundOf(key), SYSTEM_VOLUME)
         if (isUndo) startTimer(press, REPEAT_DELAY_MS) { repeatUndo(press) }
@@ -374,7 +387,11 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             use(press, timeMs)
         } else {
             press.isUsed = true
-            if (press.isUndo) listener.onUndo() else suggestions.getOrNull(press.suggestion)?.let(listener::onPick)
+            when {
+                press.isUndo -> listener.onUndo()
+                press.isReview -> listener.onReview()
+                else -> suggestions.getOrNull(press.suggestion)?.let(listener::onPick)
+            }
         }
     }
 
@@ -394,13 +411,14 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         press.timer = null
     }
 
-    // The best suggestion is in the middle, where it is easiest to reach. Undo is at the left end.
+    // The best suggestion is in the middle, where it is easiest to reach. Undo is at the left end, and mistakes are at the right.
 
     private val undoWidth get() = if (hasUndo) UNDO_WIDTH * density else 0f
-    private val slotWidth get() = (width - undoWidth) / STRIP_ORDER.size
+    private val reviewWidth get() = if (mistakes > 0) REVIEW_WIDTH * density else 0f
+    private val slotWidth get() = (width - undoWidth - reviewWidth) / STRIP_ORDER.size
 
     private fun suggestionAt(x: Float): Int {
-        if (x < undoWidth) return -1
+        if (x < undoWidth || x >= width - reviewWidth) return -1
         val slot = ((x - undoWidth) / slotWidth).toInt().coerceIn(STRIP_ORDER.indices)
         return STRIP_ORDER[slot].takeIf { it < suggestions.size } ?: -1
     }
@@ -410,6 +428,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     override fun onDraw(canvas: Canvas) {
         painter.drawBackground(canvas, width.toFloat(), height.toFloat())
         if (hasUndo) drawUndo(canvas)
+        if (mistakes > 0) drawMistakes(canvas)
         drawSuggestions(canvas)
         val layout = layout ?: return
         val pressed = presses.values.filter { it.kind != Stroke.Kind.GLIDE }.mapNotNull { it.key }
@@ -426,6 +445,27 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         if (presses.values.any { it.isUndo }) drawPressed(canvas, 0f, undoWidth)
         val color = if (canUndo) palette.faint else ColorUtils.setAlphaComponent(palette.faint, DIMMED_ALPHA)
         drawIcon(canvas, undoWidth / 2, stripHeight / 2, color, R.drawable.ic_undo)
+    }
+
+    /** Draws the number of mistakes with the wavy line that spell checkers use. */
+    private fun drawMistakes(canvas: Canvas) {
+        val left = width - reviewWidth
+        if (presses.values.any { it.isReview }) drawPressed(canvas, left, width.toFloat())
+        label.color = palette.text
+        label.typeface = MEDIUM
+        label.textSize = 17 * density
+        val x = left + reviewWidth / 2
+        val text = if (mistakes > MOST_MISTAKES) "$MOST_MISTAKES+" else mistakes.toString()
+        drawCentered(canvas, text, x, stripHeight / 2 - 2 * density)
+        wave.color = if (ColorUtils.calculateLuminance(palette.backgroundEnd) > 0.5) MISTAKE_ON_LIGHT else MISTAKE_ON_DARK
+        wave.strokeWidth = 1.5f * density
+        val step = 3 * density
+        val y = stripHeight / 2 + 11 * density
+        for (index in -4 until 4) {
+            val isUp = index % 2 == 0
+            val (from, to) = if (isUp) y to y - step else y - step to y
+            canvas.drawLine(x + index * step, from, x + (index + 1) * step, to, wave)
+        }
     }
 
     /** Highlights a part of the strip above the keys. */
@@ -563,6 +603,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         // sizes in dp
         const val STRIP_HEIGHT = 48
         const val UNDO_WIDTH = 48
+        const val REVIEW_WIDTH = 48
         const val BOTTOM_PADDING = 4
         const val POPUP_CORNER = 12f
         const val ICON_SIZE = 23
@@ -576,6 +617,10 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         /** Slow enough to stop in time, because a step can be a whole word. */
         const val UNDO_REPEAT_MS = 250L
         const val DIMMED_ALPHA = 90
+
+        const val MOST_MISTAKES = 99
+        const val MISTAKE_ON_LIGHT = 0xFFC5221F.toInt()
+        const val MISTAKE_ON_DARK = 0xFFF28B82.toInt()
 
         const val TRAIL_MS = 450f
         const val TRAIL_ALPHA = 170

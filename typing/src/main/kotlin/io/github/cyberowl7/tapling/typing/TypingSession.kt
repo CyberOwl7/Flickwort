@@ -64,6 +64,9 @@ class TypingSession(
     /** The finished word that the cursor was put in, if nothing was typed since. */
     private var revisited: Revisited? = null
 
+    /** What the selected mistake could be instead, if nothing was typed since [review]. */
+    private var reviewed: List<String>? = null
+
     /** How the latest words came to be, the last one first. Only kept until the user leaves the text field. */
     private val history = ArrayDeque<PastWord>()
     private var slide: Slide? = null
@@ -78,6 +81,9 @@ class TypingSession(
     /** What the word being typed will be changed into when it is finished. */
     var correction: String? = null
         private set
+
+    /** Whether a mistake is selected, so that [pick] replaces it. */
+    val isReviewing get() = reviewed != null
 
     /** Whether there is something that [undo] can take back. */
     val canUndo get() = target.canUndo
@@ -280,7 +286,12 @@ class TypingSession(
     fun pick(suggestion: String) = target.edit(Kind.TYPED, joins = false) {
         val glided = glided
         val revisited = revisited
+        val isReviewing = isReviewing
         startKey(keepsGlided = true)
+        if (isReviewing) {
+            target.commit(suggestion) // the mistake is selected
+            return@edit refresh()
+        }
         this.glided = null
         val typed = typedWord()
         if (revisited != null) {
@@ -300,6 +311,22 @@ class TypingSession(
         target.commit("$suggestion ")
         addedSpace = true
         rewrite(revisions)
+        refresh()
+    }
+
+    /** Selects a mistake that is anywhere in the text, and offers [alternatives] for it. */
+    fun review(start: Int, end: Int, alternatives: List<String>) {
+        startKey()
+        endWord()
+        target.select(start, end)
+        reviewed = alternatives.take(SUGGESTIONS)
+        refresh()
+    }
+
+    /** Leaves the last mistake and puts the cursor at [position]. */
+    fun endReview(position: Int) {
+        startKey()
+        target.select(position, position)
         refresh()
     }
 
@@ -414,6 +441,7 @@ class TypingSession(
         broughtBack.forEach(::learn)
         broughtBack = emptyList()
         revisited = null
+        reviewed = null
         addedSpace = false
         lastSpaceMs = NEVER
         undos.clear()
@@ -544,7 +572,7 @@ class TypingSession(
         val engine = engine
         correction = null
         if (word.isEmpty() || engine == null) {
-            suggestions = glided?.words ?: revisited?.alternatives ?: emptyList()
+            suggestions = glided?.words ?: reviewed ?: revisited?.alternatives ?: emptyList()
             return
         }
         val typed = typedWord()
