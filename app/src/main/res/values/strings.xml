@@ -130,6 +130,8 @@
     <string name="about_version">Version %s, free software under the GNU GPL 3.0</string>
     <string name="about_privacy">Tapling has no internet access, so what you type stays on this phone.</string>
     <string name="source_code">Source code</string>
+    <string name="license">Tapling\'s license</string>
+    <string name="library_licenses">Library licenses</string>
     <string name="word_list_licenses">Word data licenses</string>
 
     <!-- read aloud by screen readers -->

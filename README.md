@@ -34,7 +34,7 @@ Preview builds are signed with a key that is public in this repository, so only 
 | `typing` | What key presses do to the text. Kotlin without Android, so its tests run anywhere |
 | `engine` | Turns taps and glides into ranked words. Rust, called through a thin JNI layer |
 
-The scripts in `scripts/` do the usual jobs with one click, on their own or from [RepoDeck](https://github.com/CyberOwl7/repodeck). Double-click the `.cmd` files on Windows. On Linux and macOS run the `.sh` files, which need PowerShell 7.
+The scripts in `scripts/` do the usual jobs with one click. Double-click the `.cmd` files on Windows. On Linux and macOS run the `.sh` files, which need PowerShell 7.
 
 | Script | What it does |
 | --- | --- |
@@ -69,4 +69,4 @@ The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from 
 
 ## License
 
-Tapling is free software under the [GNU General Public License v3.0](LICENSE). The word data has [its own sources and terms](app/src/main/assets/licenses).
+Tapling is free software under the [GNU General Public License v3.0](LICENSE). The word data and the libraries in the app have [their own sources and terms](app/src/main/assets/licenses).
