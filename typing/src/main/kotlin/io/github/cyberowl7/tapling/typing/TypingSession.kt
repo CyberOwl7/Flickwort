@@ -13,6 +13,18 @@ interface Learner {
     fun notice(word: String)
 }
 
+/** Which spaces Tapling adds by itself. */
+enum class Spacing {
+    /** Between words and after punctuation. */
+    SENTENCES,
+
+    /** Only between words, because a period can be in the middle of something, like in a web address. */
+    WORDS,
+
+    /** None, like in an email address. */
+    NONE,
+}
+
 /**
  * Typing in one text field, from the moment it gets the keyboard until it loses it.
  *
@@ -25,6 +37,7 @@ interface Learner {
  * @param wantsCapital whether the next word gets a capital after this text
  * @param remembersSteps whether [undo] can take back what is typed. Must be false for passwords.
  * @param letters the letter keys, or null as long as they are not on the screen
+ * @param glides whether to guess words from glides. Must be false for passwords.
  */
 class TypingSession(
     field: TextTarget,
@@ -37,6 +50,8 @@ class TypingSession(
     private val wantsCapital: (String) -> Boolean = { false },
     remembersSteps: Boolean = true,
     private val letters: () -> KeyboardLayout? = { null },
+    private val glides: Boolean = suggests,
+    private val spacing: Spacing = Spacing.SENTENCES,
 ) {
     private val target = UndoLog(field, remembersSteps)
 
@@ -56,6 +71,9 @@ class TypingSession(
 
     /** Whether the last thing typed was a space that Tapling added by itself, after a picked suggestion. */
     private var addedSpace = false
+
+    /** Whether the last thing typed was a picked suggestion that has no space after it yet. */
+    private var owesSpace = false
     private var lastSpaceMs = NEVER
 
     /** The word that was glided last, if nothing was typed since. The text field still shows it as being typed. */
@@ -132,8 +150,11 @@ class TypingSession(
         val alternatives: List<String> = emptyList(),
     )
 
-    /** The text around the cursor when a slide began, and where that was. */
-    private class Slide(val position: Int, val before: String, val after: String)
+    /** The text around the cursor when a slide began, and where that was, or null if the app doesn't say. */
+    private class Slide(val position: Int?, val before: String, val after: String) {
+        /** How many characters or words it has reached, for apps that don't say where the cursor is. */
+        var reached = 0
+    }
 
     /** Right before the cursor, [written] was put in place of [original], in which [word] had been changed. */
     private class Undo(val written: String, val original: String, val word: String, val past: PastWord, val recent: RecentWord)
@@ -143,7 +164,7 @@ class TypingSession(
         val belongsToWord = touch.typed.isLetterOrDigit() || touch.typed == '\'' && word.isNotEmpty()
         val hadAddedSpace = addedSpace
         // a letter after a glided word starts the next one
-        val needsSpace = glided != null && touch.typed.isLetterOrDigit()
+        val needsSpace = (glided != null || owesSpace) && touch.typed.isLetterOrDigit() && spacing != Spacing.NONE
         startKey()
         if (suggests && belongsToWord) {
             if (word.isEmpty()) before = target.textBefore(CONTEXT_LENGTH) + if (needsSpace) " " else ""
@@ -164,8 +185,9 @@ class TypingSession(
                 separate("${touch.typed} ")
                 addedSpace = true // still the same one
             } else {
-                target.commit(touch.typed.toString())
-                separate(recent.lastOrNull()?.separator.orEmpty() + touch.typed)
+                val text = if (needsSpace) " ${touch.typed}" else touch.typed.toString()
+                target.commit(text)
+                separate(recent.lastOrNull()?.separator.orEmpty() + text)
             }
         }
         refresh()
@@ -184,9 +206,13 @@ class TypingSession(
      * @return whether there is such a word
      */
     fun glide(path: List<PathPoint>, capitals: Capitals): Boolean {
-        val engine = engine?.takeIf { suggests } ?: return false
+        val engine = engine?.takeIf { glides } ?: return false
         val text = if (word.isEmpty()) target.textBefore(CONTEXT_LENGTH) else before + (correction ?: typedWord())
-        val needsSpace = word.isNotEmpty() || needsSpaceAfter(text)
+        val needsSpace = when (spacing) {
+            Spacing.SENTENCES -> word.isNotEmpty() || needsSpaceAfter(text)
+            Spacing.WORDS -> text.isNotEmpty() && (text.last().isLetterOrDigit() || text.last().isSurrogate())
+            Spacing.NONE -> false
+        }
         val context = if (needsSpace) "$text " else text
         // the text field could not know about the space
         val atLeast = if (needsSpace && capitals == Capitals.NONE && wantsCapital(context)) Capitals.FIRST else capitals
@@ -195,9 +221,11 @@ class TypingSession(
         target.edit(Kind.TYPED, joins = word.isNotEmpty()) {
             startKey()
             var textBefore = context
-            if (word.isNotEmpty()) {
+            if (word.isNotEmpty() && needsSpace) {
                 textBefore = finishWord(" ")
                 target.mark(kind = Kind.TYPED)
+            } else if (word.isNotEmpty()) {
+                endWord()
             } else if (needsSpace) {
                 target.commit(" ")
                 separate(" ")
@@ -306,10 +334,16 @@ class TypingSession(
         remember(PastWord(suggestion, glided?.words?.first() ?: typed, word.toList(), others))
         if (correction != null && suggestion == typed) learn(plainForm(typed, before))
         if (glided != null) recent.removeLastOrNull() // it is added again
-        val revisions = add(RecentWord(suggestion, suggestion, " "), glided?.before ?: before) // the user has decided
+        val separator = if (spacing == Spacing.SENTENCES) " " else ""
+        val revisions = add(RecentWord(suggestion, suggestion, separator), glided?.before ?: before) // the user has decided
         word.clear()
-        target.commit("$suggestion ")
-        addedSpace = true
+        if (spacing == Spacing.SENTENCES) {
+            target.commit("$suggestion ")
+            addedSpace = true
+        } else {
+            target.commit(suggestion)
+            owesSpace = true
+        }
         rewrite(revisions)
         refresh()
     }
@@ -392,39 +426,61 @@ class TypingSession(
         }
     }
 
-    /** A finger starts to slide to move the cursor or to delete words. Returns false if the app doesn't allow that. */
-    fun startSlide(): Boolean {
+    /**
+     * A finger starts to slide to move the cursor, or to delete words if [deletes] is true. Returns false if the app
+     * doesn't allow that.
+     */
+    fun startSlide(deletes: Boolean = false): Boolean {
         finish()
-        val position = target.cursorPosition() ?: return false
-        if (target.hasSelection()) target.select(position, position)
-        slide = Slide(position, target.textBefore(SLIDE_LENGTH), target.textAfter(SLIDE_LENGTH))
+        val position = target.cursorPosition()
+        if (position != null && target.hasSelection()) target.select(position, position)
+        val before = target.textBefore(SLIDE_LENGTH)
+        if (position == null && deletes && (before.isEmpty() || target.hasSelection())) return false
+        slide = Slide(position, before, target.textAfter(SLIDE_LENGTH))
         return true
     }
 
     /** Puts the cursor this many [characters] after where it was when the slide began, or before if negative. */
     fun slideCursor(characters: Int) {
         val slide = slide ?: return
+        if (slide.position == null) {
+            target.pressArrows(characters - slide.reached)
+            slide.reached = characters
+            return
+        }
         val change = if (characters < 0) -lengthOfLast(-characters, slide.before) else lengthOfFirst(characters, slide.after)
         target.select(slide.position + change, slide.position + change)
     }
 
-    /** Selects this many [words] before where the cursor was when the slide began. */
+    /**
+     * Selects this many [words] before where the cursor was when the slide began. If the app doesn't say where that is,
+     * they are only deleted in the end.
+     */
     fun slideWords(words: Int) {
         val slide = slide ?: return
+        slide.reached = words
+        if (slide.position == null) return
         target.select(slide.position - lengthOfLastWords(words, slide.before), slide.position)
     }
 
-    /** The finger was lifted. Deletes the words that [slideWords] has selected, if there are any. */
-    fun endSlide() {
-        slide ?: return
+    /** The finger was lifted. Deletes the words that [slideWords] has reached if it [deletes], if there are any. */
+    fun endSlide(deletes: Boolean = false) {
+        val ended = slide ?: return
         slide = null
-        if (target.hasSelection()) target.edit(Kind.DELETED, joins = false) { target.commit("") } else revisit()
+        if (ended.position == null) {
+            val length = lengthOfLastWords(ended.reached, ended.before)
+            if (deletes && length > 0) target.edit(Kind.DELETED, joins = false) { target.deleteBefore(length) }
+        } else if (target.hasSelection()) {
+            target.edit(Kind.DELETED, joins = false) { target.commit("") }
+        } else {
+            revisit()
+        }
         refresh()
     }
 
     /** Puts everything back to where it was when the slide began. */
     fun cancelSlide() {
-        slide?.let { target.select(it.position, it.position) }
+        slide?.position?.let { target.select(it, it) }
         slide = null
     }
 
@@ -443,6 +499,7 @@ class TypingSession(
         revisited = null
         reviewed = null
         addedSpace = false
+        owesSpace = false
         lastSpaceMs = NEVER
         undos.clear()
     }

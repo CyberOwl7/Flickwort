@@ -18,6 +18,7 @@ import android.view.inputmethod.InputMethodManager
 import io.github.cyberowl7.tapling.typing.Capitals
 import io.github.cyberowl7.tapling.typing.Key
 import io.github.cyberowl7.tapling.typing.KeyAction
+import io.github.cyberowl7.tapling.typing.KeyTarget
 import io.github.cyberowl7.tapling.typing.KeyboardLayout
 import io.github.cyberowl7.tapling.typing.Language
 import io.github.cyberowl7.tapling.typing.Page
@@ -27,7 +28,6 @@ import io.github.cyberowl7.tapling.typing.Touch
 import io.github.cyberowl7.tapling.typing.TypingSession
 import io.github.cyberowl7.tapling.typing.toCapital
 import java.util.concurrent.Executors
-import kotlin.math.abs
 
 /** The keyboard, as Android sees it. */
 class TaplingService : InputMethodService(), KeyboardView.Listener {
@@ -59,7 +59,10 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
 
     private var rules = FieldRules.of(InputType.TYPE_NULL)
     private var enterAction = EnterAction.KEY_PRESS
+
+    /** The text field, or null if the app only takes key presses. */
     private var target: ConnectionTarget? = null
+    private var keyTarget: KeyTarget? = null
     private var session: TypingSession? = null
 
     override fun onCreate() {
@@ -148,8 +151,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         view.vibrates = preferences.vibrate
         view.clicks = preferences.clicks
         view.holdTime = preferences.holdTime
-        // words are only guessed where they are suggested, never in passwords
-        view.gestures = preferences.gestures.let { it.copy(glides = it.glides && rules.suggests) }
+        view.gestures = preferences.gestures.let { it.copy(glides = it.glides && rules.glides) }
         val window = window.window ?: return
         @Suppress("DEPRECATION") // still needed before Android 15
         window.navigationBarColor = view.palette.backgroundEnd
@@ -175,25 +177,33 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     private fun startSession(info: EditorInfo) {
         rules = FieldRules.of(info.inputType)
         enterAction = if (rules.wantsKeyPresses) EnterAction.KEY_PRESS else EnterAction.of(info.imeOptions, rules.isMultiLine)
-        val target = ConnectionTarget(info, { currentInputConnection }, { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) })
-        this.target = target
+        target = if (rules.wantsKeyPresses) null else ConnectionTarget(info, { currentInputConnection }, ::sendDownUpKeyEvents)
+        keyTarget = if (rules.wantsKeyPresses) keyTarget() else null
         proofreader.startField()
         keyboard?.mistakes = 0
         // some apps ask not to learn from what is typed, for example in private tabs
         val isPrivate = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         session = TypingSession(
-            target,
+            target ?: keyTarget ?: return,
             engine,
             rules.suggests,
             corrects = { rules.corrects && preferences.corrects },
-            makesPeriods = { preferences.doubleSpacePeriod },
-            learner = memory.takeIf { !isPrivate },
+            makesPeriods = { rules.isProse && preferences.doubleSpacePeriod },
+            learner = memory.takeIf { rules.isProse && !isPrivate },
             wantsCapital = ::wantsCapitalAfter,
             remembersSteps = !rules.isPassword && !rules.wantsKeyPresses,
             letters = { letters },
             isOtherLanguage = { word -> engines.any { (other, engine) -> other != language && engine.knows(word) } },
+            glides = rules.glides,
+            spacing = rules.spacing,
         )
     }
+
+    private fun keyTarget() = KeyTarget(
+        write = { currentInputConnection?.commitText(it, 1) },
+        pressBackspace = { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) },
+        pressArrow = { isLeft -> sendDownUpKeyEvents(if (isLeft) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) },
+    )
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
@@ -227,6 +237,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         super.onFinishInput()
         session = null
         target = null
+        keyTarget = null
     }
 
     override fun onUpdateSelection(oldStart: Int, oldEnd: Int, start: Int, end: Int, composingStart: Int, composingEnd: Int) {
@@ -332,7 +343,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
                 keyboard?.shift = shift.state
                 return // the user's choice comes before the text field's
             }
-            KeyAction.Backspace -> if (rules.wantsKeyPresses) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) else session.backspace()
+            KeyAction.Backspace -> session.backspace()
             KeyAction.Space -> {
                 session.space(timeMs)
                 if (rules.page == Page.LETTERS) keyboard?.show(Page.LETTERS)
@@ -352,6 +363,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         val action = customAction ?: enterAction.editorAction
         if (enterAction == EnterAction.NEW_LINE && customAction == null) return session.newLine()
         session.finish()
+        keyTarget?.forget()
         if (action != null) {
             currentInputConnection?.performEditorAction(action)
         } else {
@@ -386,24 +398,14 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         refresh()
     }
 
-    override fun onSlideStart(key: Key): Boolean {
-        val session = session ?: return false
-        return if (rules.wantsKeyPresses) key.action == KeyAction.Space else session.startSlide()
-    }
+    override fun onSlideStart(key: Key) = session?.startSlide(deletes = key.action == KeyAction.Backspace) == true
 
     override fun onSlide(key: Key, steps: Int, change: Int) {
-        when {
-            // no text to move in, but a terminal knows what arrow keys are
-            rules.wantsKeyPresses -> repeat(abs(change)) {
-                sendDownUpKeyEvents(if (change < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
-            }
-            key.action == KeyAction.Space -> session?.slideCursor(steps)
-            else -> session?.slideWords(steps)
-        }
+        if (key.action == KeyAction.Space) session?.slideCursor(steps) else session?.slideWords(steps)
     }
 
     override fun onSlideEnd(key: Key, isCancelled: Boolean) {
-        if (isCancelled) session?.cancelSlide() else session?.endSlide()
+        if (isCancelled) session?.cancelSlide() else session?.endSlide(deletes = key.action == KeyAction.Backspace)
         refresh()
     }
 

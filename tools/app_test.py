@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Tries Tapling's features in text fields of other apps on a running emulator: in websites, in the address bar of the
+browser, and in a few apps that come with Android.
+
+usage: app_test.py <apk> <screenshot folder> [package of a browser, instead of Android's test browser]
+"""
+import json
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from smoke_test import (
+    IME, PACKAGE, Keyboard, adb, crashes, dismiss_slow_launcher, keyboard_shown, on_screen, select_all, shell, tap_node,
+    wait_for,
+)
+
+PORT = 8765
+TEST_BROWSER = "org.chromium.webview_shell"
+FIELDS = {
+    "text": "<input id=f>",
+    "no autofill": "<input id=f autocomplete=off>",
+    "search": "<input id=f type=search autocomplete=off>",
+    "address": "<input id=f type=url>",
+    "email": "<input id=f type=email>",
+    "long text": "<textarea id=f></textarea>",
+    "chat": "<div id=f contenteditable></div>",
+    "password": "<input id=f type=password>",
+}
+PAGE = """<!doctype html><meta name=viewport content="width=device-width">
+<style>#f { display: block; box-sizing: border-box; width: 100%; height: 30vh; font-size: 20px; border: 1px solid }</style>
+FIELD
+<script>
+const field = document.getElementById("f")
+const tell = () => fetch("/value", { method: "POST", body: JSON.stringify([field.value ?? field.innerText, document.activeElement === field]) })
+for (const event of ["input", "focus"]) field.addEventListener(event, tell)
+tell()
+</script>"""
+
+
+class Website(BaseHTTPRequestHandler):
+    """Serves a page for each of the FIELDS, and hears from it what is in the field."""
+
+    value, focused, loaded = None, False, False
+
+    def do_GET(self):
+        name = self.path.strip("/").replace("-", " ")
+        self.send_response(200 if name in FIELDS else 404)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(PAGE.replace("FIELD", FIELDS.get(name, "")).encode())
+
+    def do_POST(self):
+        Website.value, Website.focused = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        Website.loaded = True
+        self.send_response(204)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+class Tests:
+    def __init__(self, folder, browser):
+        self.folder, self.browser = folder, browser
+        self.failures = []
+
+    def run(self, name, test):
+        print(f"=== {name}")
+        try:
+            test()
+        except Exception as error:  # the other apps are still worth trying
+            print(f"FAILED: {error}")
+            self.failures.append(f"{name}: {error}")
+            path = self.folder / f"failed-{name.replace(' ', '-')}.png"
+            path.write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+            for node in on_screen():
+                if node.get("text") or node.get("content-desc") or "EditText" in node.get("class"):
+                    print("   ", node.get("package"), node.get("class"), node.get("bounds"), repr(node.get("text") or node.get("content-desc")))
+
+    def open_page(self, name):
+        Website.loaded, Website.focused = False, False
+        shell(f"am start -a android.intent.action.VIEW -d http://localhost:{PORT}/{name.replace(' ', '-')} {self.browser}")
+        wait_for("the page", lambda: Website.loaded, timeout=60)
+
+    def website(self, name):
+        self.open_page(name)
+        width, height = map(int, shell("wm size").split()[-1].split("x"))
+
+        def focus():
+            if not Website.focused:
+                shell(f"input tap {width // 2} {height // 4}")
+                time.sleep(2)
+            return Website.focused and keyboard_shown()
+
+        wait_for("the keyboard", focus)
+        time.sleep(2)
+        keyboard = Keyboard()
+        print_type()
+        if name == "password":
+            keyboard.glide("hello")
+            expect(lambda: Website.value, "")  # nothing guesses words in a password
+            keyboard.type("ab")
+            return expect(lambda: Website.value, "ab")
+        try_gestures(keyboard, lambda: Website.value, space="" if name == "email" else " ")
+        if name in ("no autofill", "long text", "chat"):
+            select_all()
+            keyboard.tap("backspace")
+            keyboard.type("i see teh ")
+            expect(lambda: Website.value, "i see the ")
+
+    def address_bar(self):
+        self.open_page("text")
+        field = wait_for("the address bar", edit_text)
+        try_app_field(field)
+
+    def app(self, intent):
+        shell(f"am start -W {intent}")
+        time.sleep(3)
+        try_app_field(wait_for("a text field", edit_text))
+
+
+def edit_text():
+    """The first text field of the app itself. The ones of websites have no resource id of an app."""
+    fields = [n for n in dismiss_slow_launcher() if "EditText" in n.get("class")]
+    return next((n for n in fields if ":id/" in n.get("resource-id")), None)
+
+
+def print_type():
+    lines = [line.strip() for line in shell("dumpsys input_method").splitlines() if "inputType=" in line]
+    print("asks for", lines[0] if lines else "?")
+
+
+def expect(value, expected):
+    """Compares without capitals, which are up to the app, and takes a no-break space for a space."""
+    def matches():
+        return value().replace("\xa0", " ").rstrip("\n").lower() == expected
+
+    try:
+        wait_for(repr(expected), matches, timeout=5)
+    except AssertionError:
+        raise AssertionError(f"expected {expected!r}, got {value()!r}") from None
+    print(f"text field: {value()!r}")
+
+
+def try_gestures(keyboard, value, space=" "):
+    keyboard.glide("hello")
+    expect(value, "hello")
+    keyboard.glide("friend")
+    expect(value, f"hello{space}friend")
+    keyboard.tap("backspace")
+    expect(value, f"hello{space}")
+    if not space:
+        return
+    keyboard.glide("friend")
+    keyboard.slide("backspace", right=-1)
+    expect(value, "hello ")
+    keyboard.slide(" ", right=-0.8)  # to somewhere in the word
+    keyboard.slide("e", down=0.9, ms=80)
+    text = value().lower()
+    print(f"text field: {text!r}")
+    assert len(text) == 7 and "3" in text[:-1], f"the cursor did not move: {text!r}"
+
+
+def try_app_field(field):
+    tap_node(field)
+    wait_for("the keyboard", keyboard_shown)
+    time.sleep(2)
+    select_all()
+    keyboard = Keyboard()
+    print_type()
+    keyboard.tap("backspace")
+    time.sleep(1)
+    try_gestures(keyboard, lambda: edit_text().get("text"))
+
+
+def main(apk, folder, browser=TEST_BROWSER):
+    sys.stdout.reconfigure(line_buffering=True)  # shows in the build log right away
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    adb("install", "-r", apk)
+    shell(f"pm clear {PACKAGE}")
+    shell(f"ime enable {IME}")
+    shell(f"ime set {IME}")
+    shell("settings put global hide_error_dialogs 1")
+    shell("settings put secure show_ime_with_hard_keyboard 1")
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), Website)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    adb("reverse", f"tcp:{PORT}", f"tcp:{PORT}")
+
+    tests = Tests(folder, browser)
+    for name in FIELDS:
+        tests.run(name, lambda: tests.website(name))
+    tests.run("address bar", tests.address_bar)
+    if browser == TEST_BROWSER:
+        tests.run("settings", lambda: tests.app("-a android.settings.APP_SEARCH_SETTINGS"))
+        tests.run("messages", lambda: tests.app("-a android.intent.action.SENDTO -d sms:5551234"))
+        tests.run("contacts", lambda: tests.app("-a android.intent.action.INSERT -t vnd.android.cursor.dir/contact"))
+    if crashes():
+        tests.failures.append("\n".join(crashes()))
+    assert not tests.failures, "these failed:\n" + "\n".join(tests.failures)
+    print("everything works in every app")
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

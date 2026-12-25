@@ -130,6 +130,7 @@ internal class CursorField(var text: String, var start: Int = text.length, var e
     }
 
     override fun pressBackspace() = Unit
+    override fun pressArrows(characters: Int) = select(start + characters, start + characters)
     override fun batch(edits: () -> Unit) = edits()
 }
 
@@ -280,6 +281,114 @@ class GlidingTest {
     }
 }
 
+/** Text where Tapling should not add every space that a sentence would get. */
+class SpacingTest {
+    private val field = CursorField("")
+    private val engine = GlideEngine(listOf("hello", "hells"), listOf("there"), found = Suggestions(listOf("github")))
+
+    private fun session(spacing: Spacing) = TypingSession(field, engine, suggests = true, spacing = spacing)
+
+    private fun TypingSession.enter(text: String) = text.forEach { type(Touch(0f, 0f, 0, it)) }
+
+    private fun TypingSession.glide() = assertTrue(glide(emptyList(), Capitals.NONE))
+
+    @Test fun `an address bar takes words as well as addresses`() {
+        val session = session(Spacing.WORDS)
+        session.glide()
+        session.glide()
+        assertEquals("hello there", field.text)
+        session.enter(".c")
+        assertEquals("hello there.c", field.text)
+    }
+
+    @Test fun `a glide after the period of an address belongs to it`() {
+        val session = session(Spacing.WORDS)
+        session.enter("www.")
+        session.glide()
+        assertEquals("www.hello", field.text)
+    }
+
+    @Test fun `a picked word can become an address`() {
+        val session = session(Spacing.WORDS)
+        session.enter("gith")
+        session.pick("github")
+        session.enter(".com")
+        assertEquals("github.com", field.text)
+        session.pick("com")
+        session.enter("a")
+        assertEquals("github.com a", field.text)
+    }
+
+    @Test fun `an email address never gets a space`() {
+        val session = session(Spacing.NONE)
+        session.enter("jo")
+        session.glide()
+        session.enter("n")
+        session.pick("n")
+        session.enter("a")
+        session.glide()
+        assertEquals("johellonathere", field.text)
+    }
+}
+
+class KeyTargetTest {
+    /** What a terminal shows. */
+    private var shown = ""
+    private var arrows = ""
+    private val target = KeyTarget({ shown += it }, { shown = shown.dropLast(1) }, { arrows += if (it) "<" else ">" })
+    private val engine = GlideEngine(listOf("commit", "comment"), listOf("all"))
+    private val session = TypingSession(
+        target, engine, suggests = false, remembersSteps = false, glides = true, spacing = Spacing.WORDS,
+    )
+
+    private fun enter(text: String) = text.forEach { if (it == ' ') session.space(0) else session.type(Touch(0f, 0f, 0, it)) }
+
+    private fun glide() = assertTrue(session.glide(emptyList(), Capitals.NONE))
+
+    @Test fun `glides next to what was tapped`() {
+        enter("git")
+        assertTrue(session.suggestions.isEmpty())
+        glide()
+        glide()
+        enter("x -a")
+        assertEquals("git commit all x -a", shown)
+    }
+
+    @Test fun `replaces and deletes a glided word`() {
+        enter("git ")
+        glide()
+        session.pick("comment")
+        assertEquals("git comment", shown)
+        glide()
+        assertEquals("git comment all", shown)
+        session.backspace()
+        assertEquals("git comment ", shown)
+        session.backspace()
+        assertEquals("git comment", shown)
+    }
+
+    @Test fun `deletes whole words that were typed, and single characters otherwise`() {
+        shown = "$ "
+        enter("rm old new")
+        assertTrue(session.startSlide(deletes = true))
+        session.slideWords(2)
+        session.endSlide(deletes = true)
+        assertEquals("$ rm ", shown)
+        target.forget()
+        assertFalse(session.startSlide(deletes = true))
+        session.backspace()
+        assertEquals("$ rm", shown)
+    }
+
+    @Test fun `moves with arrow keys`() {
+        session.startSlide()
+        session.slideCursor(-2)
+        session.slideCursor(1)
+        session.endSlide()
+        assertEquals("<<>>>", arrows)
+    }
+}
+
 class SlidingTest {
     private val field = CursorField("one two, three")
     private val session = TypingSession(field, null, suggests = true)
@@ -327,11 +436,40 @@ class SlidingTest {
         assertEquals(5, TypingSession.lengthOfLastWords(1, "a two  "))
     }
 
-    @Test fun `does nothing where the app hides its text`() {
-        val hidden = object : TextTarget by field {
-            override fun cursorPosition(): Int? = null
-        }
-        assertFalse(TypingSession(hidden, null, suggests = true).startSlide())
+    /** The same text field, in an app that doesn't say where the cursor is. */
+    private val hidden = object : TextTarget by field {
+        override fun cursorPosition(): Int? = null
+        override fun select(start: Int, end: Int) = error("nobody knows where that is")
+    }
+
+    @Test fun `uses arrow keys where the app doesn't say where the cursor is`() {
+        val session = TypingSession(hidden, null, suggests = true)
+        field.select(5, 5)
+        assertTrue(session.startSlide())
+        session.slideCursor(-2)
+        session.slideCursor(-3)
+        assertEquals(2, field.start)
+        session.slideCursor(1)
+        session.endSlide()
+        assertEquals(6, field.start)
+        assertEquals("one two, three", field.text)
+    }
+
+    @Test fun `deletes words at the end of the slide where the app doesn't say where the cursor is`() {
+        val session = TypingSession(hidden, null, suggests = true)
+        field.select(field.text.length, field.text.length)
+        assertTrue(session.startSlide(deletes = true))
+        session.slideWords(2)
+        session.slideWords(1)
+        assertEquals("one two, three", field.text)
+        session.endSlide(deletes = true)
+        assertEquals("one two, ", field.text)
+        session.startSlide(deletes = true)
+        session.slideWords(2)
+        session.cancelSlide()
+        assertEquals("one two, ", field.text)
+        field.select(0, 0)
+        assertFalse(session.startSlide(deletes = true)) // nothing there to delete
     }
 }
 
