@@ -399,9 +399,9 @@ def main(apk, folder):
         keyboard.type("teh ")
         expect("I see teh teh ")  # learned from the undo
         keyboard.type("see you their ")
-        expect("I see teh teh see you there ")  # the sentence decides between two real words
+        expect("I see teh teh see you their ")  # a real word stays until more of the sentence is there
         keyboard.type("went too ")
-        expect("I see teh teh see you there went too ")
+        expect("I see teh teh see you there went too ")  # the sentence decides between two real words
         keyboard.type("the ")
         expect("I see teh teh see you there went to the ")  # and the next word can settle the one before
         print(shell(f"dumpsys meminfo {PACKAGE} | grep -E 'TOTAL (PSS|RSS)|Native Heap|Java Heap'"))
