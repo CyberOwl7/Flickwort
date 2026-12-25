@@ -249,18 +249,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     override fun onCreateInputView(): View {
         endSearch()
         val view = KeyboardView(this, this)
-        view.setOnApplyWindowInsetsListener { _, insets ->
-            view.setBottomInset(
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    insets.getInsets(WindowInsets.Type.navigationBars()).bottom
-                } else {
-                    @Suppress("DEPRECATION")
-                    insets.systemWindowInsetBottom
-                },
-            )
-            insets
+        // before Android 11, the window leaves room for the navigation bar itself
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.window?.setDecorFitsSystemWindows(false)
+            view.setOnApplyWindowInsetsListener { _, insets ->
+                view.setBottomInset(insets.getInsets(WindowInsets.Type.navigationBars()).bottom)
+                insets
+            }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) window.window?.setDecorFitsSystemWindows(false)
         keyboard = view
         applyPreferences(view)
         view.setLanguage(language, switches = languages.size > 1)
