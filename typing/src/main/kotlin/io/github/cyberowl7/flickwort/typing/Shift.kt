@@ -12,6 +12,9 @@ class Shift {
 
     val isOn get() = state != State.OFF
 
+    /** Whether it is on because the user wants it, and not because a sentence starts here. */
+    val isChosen get() = state == State.LOCKED || state == State.ONCE && chosenByUser
+
     /** The shift key was tapped. Two quick taps lock it. */
     fun tap(timeMs: Long) {
         val isDoubleTap = lastTapMs != Long.MIN_VALUE && timeMs - lastTapMs <= DOUBLE_TAP_MS

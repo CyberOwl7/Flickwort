@@ -91,6 +91,12 @@ class NativeEngine(
         setLearned(handle, words.joinToString("\n"))
     }
 
+    /** Replaces the words that the user does not want to see. They are neither offered nor changed. */
+    fun setHidden(words: List<String>) = lock.write {
+        check(handle != 0L)
+        setHidden(handle, words.joinToString("\n"))
+    }
+
     override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions = withOthers { handles ->
         val found = suggest(handles, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
         Suggestions(found.drop(1).filterNotNull(), correction = found[0])
@@ -126,6 +132,8 @@ class NativeEngine(
     }
 
     override fun knows(word: String): Boolean = withOthers { handles -> knows(handles, word) }
+
+    override fun isSlip(word: String, before: String): Boolean = withOthers { handles -> isSlip(handles, word, before) }
 
     private inline fun <T> withOthers(ask: (LongArray) -> T): T = reading(listOf(this) + others) { handles ->
         check(handle != 0L)
@@ -207,6 +215,9 @@ class NativeEngine(
         @JvmStatic
         private external fun setLearned(handle: Long, words: String)
 
+        @JvmStatic
+        private external fun setHidden(handle: Long, words: String)
+
         /** Returns the correction, or null if there is none, and then the words to offer. */
         @JvmStatic
         private external fun suggest(
@@ -237,5 +248,8 @@ class NativeEngine(
 
         @JvmStatic
         private external fun knows(handles: LongArray, word: String): Boolean
+
+        @JvmStatic
+        private external fun isSlip(handles: LongArray, word: String, before: String): Boolean
     }
 }

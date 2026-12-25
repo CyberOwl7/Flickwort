@@ -52,4 +52,12 @@ interface SuggestionEngine {
 
     /** Whether [word] is in the word list or one of the user's own. */
     fun knows(word: String): Boolean
+
+    /**
+     * Whether [word], which the engine does not know, is probably a mistake for a common word. Then it is not worth
+     * learning, however often it is typed.
+     *
+     * @param before the text before the word
+     */
+    fun isSlip(word: String, before: String): Boolean = false
 }

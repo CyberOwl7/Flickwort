@@ -3,6 +3,8 @@ package io.github.cyberowl7.flickwort.typing
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** Offers "next" and "words" after any text, corrects "teh", and remembers what it was asked. */
 private object NextEngine : SuggestionEngine {
@@ -57,6 +59,26 @@ class NextWordsTest {
         assertEquals("so ", NextEngine.asked.last())
         type("on. ")
         assertEquals(listOf("Next", "Words"), session.suggestions)
+    }
+
+    @Test fun `a hidden word is not offered again`() {
+        type("so ")
+        assertTrue(session.canHide("words"))
+        session.hide("Words")
+        assertEquals(listOf("next"), session.suggestions)
+        type("on ")
+        assertEquals(listOf("next"), session.suggestions)
+        session.glide(emptyList(), Capitals.NONE)
+        session.hide("glide")
+        assertEquals(listOf("glided"), session.suggestions)
+        assertEquals("so on glided", field.text)
+    }
+
+    @Test fun `what was typed is no suggestion to hide`() {
+        type("teh")
+        assertFalse(session.canHide("teh"))
+        assertTrue(session.canHide("the"))
+        assertFalse(session.canHide("two words"))
     }
 
     @Test fun `offers nothing in the middle of something or if it is off`() {

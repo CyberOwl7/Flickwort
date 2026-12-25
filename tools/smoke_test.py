@@ -160,6 +160,24 @@ class Keyboard:
         shell(f"input swipe {x} {y} {x} {y} 1000")
         time.sleep(1)
 
+    def hold_and_slide(self, key, columns):
+        """Holds a key until its accents show, and slides to one of them."""
+        x, y = self.position(key)
+        x2 = int(x + columns * (self.right - self.left) / max(map(len, ROWS[self.language])))
+        shell(f"input motionevent DOWN {x} {y}; sleep 1; input motionevent MOVE {x2} {y}; input motionevent UP {x2} {y}")
+        time.sleep(1)
+
+    def hold_best_suggestion(self):
+        x, y = (self.left + self.right) // 2, int(self.top + self.strip_height / 2)
+        shell(f"input swipe {x} {y} {x} {y} 1500")
+        time.sleep(1)
+
+    def answer(self, hides):
+        """Answers whether to hide the suggestion that was held."""
+        share = 0.35 if hides else 0.8
+        x = self.left + self.undo_width + share * (self.right - self.left - 2 * self.undo_width)
+        shell(f"input tap {int(x)} {int(self.top + self.strip_height / 2)}")
+        time.sleep(1)
 
     def glide(self, word):
         """Draws straight lines from letter to letter."""
@@ -349,6 +367,46 @@ def check_in_keyboard(screenshot):
     expect("we receive it and their cat ")
     keyboard.type("ok")
     expect("we receive it and their cat ok")  # the cursor went back to the end
+
+
+def check_accents(keyboard):
+    select_all()
+    keyboard.tap("backspace")
+    keyboard.type("in the caf")
+    keyboard.hold_and_slide("e", 1)
+    keyboard.type(" ")
+    expect("In the café ")
+    keyboard.hold("e")
+    expect("In the café 3")  # what the corner shows is still the first choice
+
+
+def check_hiding(keyboard, screenshot):
+    select_all()
+    keyboard.tap("backspace")
+    keyboard.type("tomorro")
+    keyboard.hold_best_suggestion()
+    screenshot("30-hide-question")
+    keyboard.answer(hides=False)
+    expect("Tomorro")
+    keyboard.hold_best_suggestion()
+    keyboard.answer(hides=True)
+    screenshot("31-hidden")
+    keyboard.type(" ")
+    expect("Tomorro ")  # it is no longer corrected to the hidden word
+
+
+def check_selecting(keyboard, screenshot):
+    select_all()
+    keyboard.tap("backspace")
+    keyboard.type("one two")
+    keyboard.tap("shift")
+    keyboard.slide(" ", right=-4)
+    screenshot("32-selected")
+    keyboard.tap("backspace")
+    time.sleep(1)
+    left = text_field().get("text")
+    print(f"left after deleting the selection: {left!r}")
+    assert left and "One two".startswith(left) and len(left) < len("One two") - 1, left
 
 
 def check_emojis(keyboard, screenshot):
@@ -659,6 +717,9 @@ def main(apk, folder):
 
         check_emojis(keyboard, screenshot)
         check_clipboard(keyboard, screenshot)
+        check_accents(keyboard)
+        check_hiding(keyboard, screenshot)
+        check_selecting(keyboard, screenshot)
         check_numbers(keyboard, screenshot)
 
         shell("cmd uimode night yes")

@@ -18,11 +18,15 @@
     <string name="correct">Correct words as I type</string>
     <string name="correct_detail">Flickwort changes a finished word only when it is certain what you meant. Press backspace right after to get your word back. Flickwort then leaves it alone from now on.</string>
     <string name="learned_words">Learned words</string>
-    <string name="learned_words_none">None yet. Flickwort learns words that you put back after a correction, and unknown ones that you type three times. They stay on this phone unless you save them to a file or allow backups under About.</string>
+    <string name="learned_words_none">None yet. Flickwort learns words that you put back after a correction, and unknown ones that you type three times, unless they look like a slip. They stay on this phone unless you save them to a file or allow backups under About.</string>
     <string name="learned_words_forget">Forget %s</string>
     <string name="learned_words_save">Save to a file</string>
     <string name="learned_words_forget_all">Forget all</string>
     <string name="learned_words_forget_all_question">Forget all learned words? This cannot be undone.</string>
+    <string name="hidden_words">Hidden suggestions</string>
+    <string name="hidden_words_detail">Flickwort never offers these words. To hide one more, hold it above the keys.</string>
+    <string name="hidden_words_show">Offer %s again</string>
+    <string name="hide_word">Hide “%s”</string>
     <string name="learned_words_not_saved">The file could not be saved</string>
     <string name="next_words">Suggest the next word</string>
     <string name="next_words_detail">Offers words before you type them, and learns from what you write which ones you use. That stays on this phone and is never in backups.</string>
@@ -64,7 +68,7 @@
     <string name="shows_number_row">Always show the number row</string>
     <string name="shows_number_row_detail">Puts 1 to 0 above the letters. The first row of letters then holds more symbols instead of the digits.</string>
     <string name="shows_held">Show numbers and symbols on letters</string>
-    <string name="shows_held_detail">Holding a letter or flicking down on it types them either way.</string>
+    <string name="shows_held_detail">Flicking down on a letter types them either way, and so does holding it.</string>
     <string name="shows_popups">Enlarge the pressed letter</string>
     <string name="shows_popups_detail">Never in passwords.</string>
     <string name="reset_look">Back to the original look</string>
@@ -124,7 +128,7 @@
     <string name="flick">Flick down for numbers and symbols</string>
     <string name="flick_detail">Types what the corner of a letter shows.</string>
     <string name="slide_space">Slide on space to move the cursor</string>
-    <string name="slide_space_detail">The further you slide, the faster it goes.</string>
+    <string name="slide_space_detail">The further you slide, the faster it goes. With shift on, it selects text.</string>
     <string name="slide_backspace">Slide left from backspace to delete words</string>
     <string name="slide_backspace_detail">The words are marked first and deleted when you let go. Slide back to keep them.</string>
     <string name="slide_symbols">Slide up on \?123 for the number pad</string>
@@ -144,16 +148,19 @@
     <string name="hold_time_short">Short</string>
     <string name="hold_time_normal">Normal</string>
     <string name="hold_time_long">Long</string>
-    <string name="hold_time_detail">How long to hold a key for its number and other extras.</string>
+    <string name="hold_time_detail">How long to hold a key for its number, accented letters and other extras.</string>
 
     <!-- tips and about -->
     <string name="tips">Tips</string>
     <string name="tip_glide">Glide from letter to letter to type a word. Spaces come by themselves.</string>
     <string name="tip_flick">Flick down on a letter, or hold it, for the number or symbol in its corner.</string>
+    <string name="tip_accents">Hold a letter and slide to an accented one, such as é or ñ.</string>
     <string name="tip_number_pad">Flick up on the \?123 key, or hold it, for a number pad. ABC takes you back.</string>
     <string name="tip_slide_space">Slide along the space bar to move the cursor.</string>
+    <string name="tip_select">Tap shift, then slide along the space bar to select text.</string>
     <string name="tip_slide_backspace">Slide left from backspace to delete whole words. Slide back to keep them.</string>
     <string name="tip_revisit">Tap a word you wrote earlier to see what else it could be.</string>
+    <string name="tip_hide">Hold a suggestion you never want to see again to hide it.</string>
     <string name="tip_emoji">Tap the smiley above the keys for emojis and for what you copied. Hold a hand or a person to choose a skin tone.</string>
     <string name="tip_comma">Hold the comma key to open Flickwort.</string>
     <string name="tip_space">Hold the space bar to switch keyboards.</string>
@@ -164,7 +171,7 @@
     <string name="about_version">Version %s, free software under the GNU GPL 3.0</string>
     <string name="about_privacy">Flickwort has no internet access, so what you type stays on this phone.</string>
     <string name="allow_backup">Include in backups</string>
-    <string name="allow_backup_detail">Lets Android copy your learned words and settings to a new phone, and into its cloud backup if that is encrypted with your screen lock.</string>
+    <string name="allow_backup_detail">Lets Android copy your learned and hidden words and your settings to a new phone, and into its cloud backup if that is encrypted with your screen lock.</string>
     <string name="source_code">Source code</string>
     <string name="license">Flickwort\'s license</string>
     <string name="library_licenses">Library licenses</string>
