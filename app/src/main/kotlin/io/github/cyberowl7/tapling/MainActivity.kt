@@ -45,7 +45,9 @@ enum class Screen(val parent: Screen?) {
     TOUCH(HOME),
     TIPS(HOME),
     ABOUT(HOME),
-    LICENSES(ABOUT);
+    GPL(ABOUT),
+    LIBRARY_LICENSES(ABOUT),
+    WORD_LICENSES(ABOUT);
 
     val depth: Int get() = if (parent == null) 0 else parent.depth + 1
 }
@@ -111,8 +113,14 @@ class MainActivity : ComponentActivity() {
                                 Screen.GESTURES -> GesturesPage(preferences, back)
                                 Screen.TOUCH -> TouchPage(preferences, back)
                                 Screen.TIPS -> TipsPage(back)
-                                Screen.ABOUT -> AboutPage(back) { screen = Screen.LICENSES }
-                                Screen.LICENSES -> LicensesPage(back)
+                                Screen.ABOUT -> AboutPage(back) { screen = it }
+                                Screen.GPL -> LicensesPage(R.string.license, listOf("gpl"), back)
+                                Screen.LIBRARY_LICENSES -> LicensesPage(R.string.library_licenses, listOf("libraries", "apache"), back)
+                                Screen.WORD_LICENSES -> LicensesPage(
+                                    R.string.word_list_licenses,
+                                    listOf("scowl", "frequencies", "context", "german"),
+                                    back,
+                                )
                             }
                         }
                     }

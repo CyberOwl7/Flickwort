@@ -9,7 +9,7 @@ A clean Android keyboard that stays out of your way, written from scratch.
 - **Checks spelling everywhere.** Tapling is also a spell checker for Android. It underlines misspelled words in the text fields of other apps, and right words in the wrong place, as in "a god job". It reads each sentence in the language it is in, and works with any keyboard. For apps that never underline anything, the keyboard itself can count the mistakes and take you through them.
 - **Undo.** The arrow above the keys takes back the last word, correction or deletion, and then the ones before.
 - **Everything runs on your phone.** Tapling has no internet permission, so what you type cannot leave the device.
-- **One tap to switch languages.** With more than one turned on, a globe key next to the space bar changes the letters and the suggestions, even in the middle of a word.
+- **All your languages at once.** Turn on English and German, and type either of them, or both in one sentence. Tapling notices which language each word is in. A globe key next to the space bar changes the letters on the keys.
 - **Looks the way you like.** 12 themes, one of them made from your wallpaper, and 6 key designs. Each has a light and a dark side, following the system or fixed.
 
 Tapling is a keyboard for English and German with suggestions, auto-correction and glide typing.
@@ -34,7 +34,7 @@ Preview builds are signed with a key that is public in this repository, so only 
 | `typing` | What key presses do to the text. Kotlin without Android, so its tests run anywhere |
 | `engine` | Turns taps and glides into ranked words. Rust, called through a thin JNI layer |
 
-The scripts in `scripts/` do the usual jobs with one click, on their own or from [RepoDeck](https://github.com/CyberOwl7/repodeck). Double-click the `.cmd` files on Windows. On Linux and macOS run the `.sh` files, which need PowerShell 7.
+The scripts in `scripts/` do the usual jobs with one click. Double-click the `.cmd` files on Windows. On Linux and macOS run the `.sh` files, which need PowerShell 7.
 
 | Script | What it does |
 | --- | --- |
@@ -57,7 +57,9 @@ tools/app_test.py <apk> <folder>    # tries the same in websites, an address bar
 
 `cargo test --release --test replay -- --nocapture` types whole messages with simulated mistakes and prints how many are fixed and how many words are changed wrongly. The tests fail if fewer than 80% of the typos are fixed or 3% of the changes are wrong.
 
-`cargo test --release --test gliding -- --nocapture` does the same for glides, with simulated paths and with 1,000 real ones from [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org). The tests fail if the right word is the first choice in fewer than 9 of 10 real English glides or 8 of 10 German ones. `tools/swipes.py` prepares more of that collection for `TAPLING_SWIPES`.
+`cargo test --release --test both -- --nocapture` types English, German and sentences that mix them while both languages are on, and compares that with an engine that was told the language.
+
+`cargo test --release --test gliding -- --nocapture` types with glides, with simulated paths and with 1,000 real ones from [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org). The tests fail if the right word is the first choice in fewer than 9 of 10 real English glides or 8 of 10 German ones. `tools/swipes.py` prepares more of that collection for `TAPLING_SWIPES`.
 
 The data in `app/src/main/assets` comes from scripts in `tools`, which need Python and the packages named in them:
 
@@ -68,4 +70,4 @@ The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from 
 
 ## License
 
-Tapling is free software under the [GNU General Public License v3.0](LICENSE). The word data has [its own sources and terms](app/src/main/assets/licenses).
+Tapling is free software under the [GNU General Public License v3.0](LICENSE). The word data and the libraries in the app have [their own sources and terms](app/src/main/assets/licenses).

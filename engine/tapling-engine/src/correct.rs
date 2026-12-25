@@ -36,6 +36,7 @@ pub(crate) const GLIDE_SENTENCE: f32 = 1.7;
 const SHORTEST_SPLIT: usize = 4;
 
 /// Everything the engine knows, for judging one word.
+#[derive(Clone, Copy)]
 pub(crate) struct Judge<'a> {
     pub words: &'a Words,
     pub learned: &'a Words,
@@ -60,7 +61,7 @@ pub(crate) struct Known {
     pub hidden: bool,
     /// How likely it is that the word is written this way in this sentence, and not the other way.
     pub sure: f32,
-    other: Option<String>,
+    pub other: Option<String>,
 }
 
 /// How the user typed the word.
@@ -162,57 +163,30 @@ impl Judge<'_> {
         let (whole, longer) = self.meanings(&typed, &taps, &before);
         let longer = if is_finished { Vec::new() } else { longer };
 
-        let correction = self.correction(&typed, &whole, before_text);
-        let mut offered: Vec<(f32, &Meaning)> = whole.iter().map(|meaning| (meaning.cost, meaning)).collect();
-        offered.extend(longer.iter().map(|meaning| (meaning.cost + UNFINISHED, meaning)));
-        offered.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut words: Vec<String> = correction.iter().cloned().collect();
-        for (_, meaning) in offered {
-            let Some(known) = meaning.entry.as_ref().filter(|known| !known.hidden) else { continue };
-            let other = known.other.as_ref().filter(|_| meaning.key == typed.key && known.sure < 1.0 - WORTH_OFFERING);
-            for text in std::iter::once(&meaning.text).chain(other) {
-                let text = typed.match_case(text);
-                if words.len() < limit && text != typed.text && !words.contains(&text) {
-                    words.push(text);
-                }
-            }
-        }
-        words.truncate(limit);
-        Suggestions { words, correction }
+        choose(&[*self], &typed, &whole, &longer, before_text, limit)
     }
 
     /// The words that a glide can mean, best first. There is no literal text to keep, so the best one always wins.
     pub fn glide(&self, path: &[Point], capitals: Capitals, before_text: &str, limit: usize) -> Vec<String> {
         let before = self.before(before_text);
+        let mut found = self.glided_words(path, &before);
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let written = found.into_iter().map(|(_, entry)| self.write(&before, entry));
+        offer_glided(written, capitals, limit)
+    }
+
+    /// The words that a glide can mean and what each costs, in no useful order.
+    pub fn glided_words(&self, path: &[Point], before: &Before) -> Vec<(f32, Entry<'_>)> {
         let mut found: Vec<(f32, Entry)> = Vec::new();
         for words in [self.learned, self.words] {
             for word in glide::decode(words, self.keyboard, path) {
                 // learned words come first
                 if !word.entry.hidden && !found.iter().any(|other| other.1.key == word.entry.key) {
-                    found.push((word.taps + GLIDE_SENTENCE * self.cost(&before, word.entry), word.entry));
+                    found.push((word.taps + GLIDE_SENTENCE * self.cost(before, word.entry), word.entry));
                 }
             }
         }
-        found.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut words: Vec<String> = Vec::new();
-        for (_, entry) in found {
-            let (text, known) = self.write(&before, entry);
-            let other = known.other.filter(|_| known.sure < 1.0 - WORTH_OFFERING);
-            for text in std::iter::once(text).chain(other) {
-                let text = match capitals {
-                    Capitals::None => text,
-                    Capitals::First => text::capitalized(&text),
-                    Capitals::All => upper(&text),
-                };
-                if words.len() < limit && !words.contains(&text) {
-                    words.push(text);
-                }
-            }
-            if words.len() >= limit {
-                break;
-            }
-        }
-        words
+        found
     }
 
     /// Everything the taps can mean: whole words, including what was literally typed, and unfinished ones.
@@ -292,47 +266,104 @@ impl Judge<'_> {
         }
         (whole, longer)
     }
+}
 
-    /// What to change the typed word into, if that is certain enough.
-    fn correction(&self, typed: &Typed, whole: &[Meaning], before: &str) -> Option<String> {
-        if typed.is_code || typed.is_mixed {
-            return None;
+/// Decides what to offer and what to change among everything that the taps can mean.
+///
+/// `judges` are the languages that it may be in.
+pub(crate) fn choose(
+    judges: &[Judge],
+    typed: &Typed,
+    whole: &[Meaning],
+    longer: &[Meaning],
+    before: &str,
+    limit: usize,
+) -> Suggestions {
+    let correction = correction(judges, typed, whole, before);
+    let mut offered: Vec<(f32, &Meaning)> = whole.iter().map(|meaning| (meaning.cost, meaning)).collect();
+    offered.extend(longer.iter().map(|meaning| (meaning.cost + UNFINISHED, meaning)));
+    offered.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut words: Vec<String> = correction.iter().cloned().collect();
+    for (_, meaning) in offered {
+        let Some(known) = meaning.entry.as_ref().filter(|known| !known.hidden) else { continue };
+        let other = known.other.as_ref().filter(|_| meaning.key == typed.key && known.sure < 1.0 - WORTH_OFFERING);
+        for text in std::iter::once(&meaning.text).chain(other) {
+            let text = typed.match_case(text);
+            if words.len() < limit && text != typed.text && !words.contains(&text) {
+                words.push(text);
+            }
         }
-        if typed.key.chars().count() == 1 {
-            // people do write single letters, and the only word they often get wrong is "I"
-            return (typed.text == "i" && self.find("i")?.text() == "I").then(|| "I".to_owned());
-        }
-        let is_typed = |meaning: &Meaning| meaning.key == typed.key;
-        // a capital says nothing where the sentence starts, because the keyboard puts it there
-        let explains_capital = starts_sentence(before);
-        let may_be_name = typed.is_upper || typed.starts_upper && !explains_capital;
-        let penalty = if may_be_name { CAPITALS } else { 0.0 };
-        let cost = |meaning: &Meaning| if is_typed(meaning) { meaning.cost } else { meaning.cost + penalty };
-        let best = whole.iter().min_by(|a, b| cost(a).total_cmp(&cost(b)))?;
-        let known = best.entry.as_ref()?;
-        if known.hidden || may_be_name && best.key.contains(' ') {
-            return None;
-        }
-        let text = typed.match_case(&best.text);
-        if text == typed.text {
-            return None;
-        }
-        if is_typed(best) {
-            // only the capitals change, and those are the same however sure the rest is
-            return (known.sure >= SURE_OF_CAPITAL && share(whole, cost(best), cost) >= SURE_OF_TYPED).then_some(text);
-        }
-        if self.learned.find(&typed.key).is_some() {
-            return None; // the user wants it that way
-        }
-        let needed = if self.words.is_kept(&typed.key) {
-            SURE_OF_KEPT
-        } else if self.is_listed(&typed.key) {
-            SURE_OF_OTHER_WORD
-        } else {
-            SURE
-        };
-        (share(whole, cost(best), cost) >= needed).then_some(text)
     }
+    words.truncate(limit);
+    Suggestions { words, correction }
+}
+
+/// The first words to offer for a glide, from all it can mean, best first.
+pub(crate) fn offer_glided(
+    found: impl IntoIterator<Item = (String, Known)>,
+    capitals: Capitals,
+    limit: usize,
+) -> Vec<String> {
+    let mut words: Vec<String> = Vec::new();
+    for (text, known) in found {
+        if words.len() >= limit {
+            break;
+        }
+        let other = known.other.filter(|_| known.sure < 1.0 - WORTH_OFFERING);
+        for text in std::iter::once(text).chain(other) {
+            let text = match capitals {
+                Capitals::None => text,
+                Capitals::First => text::capitalized(&text),
+                Capitals::All => upper(&text),
+            };
+            if words.len() < limit && !words.contains(&text) {
+                words.push(text);
+            }
+        }
+    }
+    words
+}
+
+/// What to change the typed word into, if that is certain enough.
+fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], before: &str) -> Option<String> {
+    if typed.is_code || typed.is_mixed {
+        return None;
+    }
+    if typed.key.chars().count() == 1 {
+        // people do write single letters, and the only word they often get wrong is "I"
+        let is_pronoun = |meaning: &Meaning| meaning.key == typed.key && meaning.text == "I";
+        return (typed.text == "i" && whole.iter().any(is_pronoun)).then(|| "I".to_owned());
+    }
+    let is_typed = |meaning: &Meaning| meaning.key == typed.key;
+    // a capital says nothing where the sentence starts, because the keyboard puts it there
+    let explains_capital = starts_sentence(before);
+    let may_be_name = typed.is_upper || typed.starts_upper && !explains_capital;
+    let penalty = if may_be_name { CAPITALS } else { 0.0 };
+    let cost = |meaning: &Meaning| if is_typed(meaning) { meaning.cost } else { meaning.cost + penalty };
+    let best = whole.iter().min_by(|a, b| cost(a).total_cmp(&cost(b)))?;
+    let known = best.entry.as_ref()?;
+    if known.hidden || may_be_name && best.key.contains(' ') {
+        return None;
+    }
+    let text = typed.match_case(&best.text);
+    if text == typed.text {
+        return None;
+    }
+    if is_typed(best) {
+        // only the capitals change, and those are the same however sure the rest is
+        return (known.sure >= SURE_OF_CAPITAL && share(whole, cost(best), cost) >= SURE_OF_TYPED).then_some(text);
+    }
+    if judges.iter().any(|judge| judge.learned.find(&typed.key).is_some()) {
+        return None; // the user wants it that way
+    }
+    let needed = if judges.iter().any(|judge| judge.words.is_kept(&typed.key)) {
+        SURE_OF_KEPT
+    } else if judges.iter().any(|judge| judge.is_listed(&typed.key)) {
+        SURE_OF_OTHER_WORD
+    } else {
+        SURE
+    };
+    (share(whole, cost(best), cost) >= needed).then_some(text)
 }
 
 /// `word` in capitals only.
