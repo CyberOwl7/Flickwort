@@ -2,12 +2,21 @@
 package io.github.cyberowl7.flickwort.typing
 
 enum class Page {
-    LETTERS, SYMBOLS, MORE_SYMBOLS, NUMBER, PHONE, DATE_TIME,
+    LETTERS, SYMBOLS, MORE_SYMBOLS,
+
+    /** Large digits with what often goes with them, for a text field that takes any text. */
+    NUMBER_PAD,
+
+    // for text fields that only take these
+    NUMBER, PHONE, DATE_TIME,
 
     // these have only the last row of keys, below what there is to choose from
     EMOJIS, CLIPBOARD;
 
     val isPanel get() = this == EMOJIS || this == CLIPBOARD
+
+    /** Whether there can be a row of digits above the other keys. The remaining pages have large digits or none. */
+    internal val takesNumberRow get() = this == LETTERS || this == SYMBOLS || this == MORE_SYMBOLS
 }
 
 /** What a key does when it is tapped. */
@@ -15,7 +24,7 @@ sealed interface KeyAction {
     data class Type(val char: Char) : KeyAction
     data class GoTo(val page: Page) : KeyAction
 
-    /** Leaves the emojis or the clipboard. */
+    /** Leaves the emojis, the clipboard or the number pad. */
     data object Back : KeyAction
     data object Shift : KeyAction
     data object Backspace : KeyAction
@@ -33,6 +42,8 @@ data class Key(
     val bottom: Float,
     /** Typed when the key is held or flicked down. Shown small in its corner. */
     val held: Char? = null,
+    /** Opened when the key is held or a finger slides up from it. */
+    val heldPage: Page? = null,
 ) {
     val centerX get() = (left + right) / 2
     val centerY get() = (top + bottom) / 2
@@ -42,9 +53,10 @@ data class Key(
 }
 
 /**
- * The four rows of keys of one [page], filling [width] times [height].
+ * The rows of keys of one [page], filling [width] times [height].
  *
  * @param hasLanguageKey whether there is a key to switch to the next language, for people who type in more than one
+ * @param hasNumberRow whether there is a row of digits above the letters and symbols
  * @param panels the pages without letters that the user can switch between
  */
 class KeyboardLayout(
@@ -55,59 +67,82 @@ class KeyboardLayout(
     val language: Language = Language.ENGLISH,
     hasLanguageKey: Boolean = false,
     private val panels: List<Page> = listOf(Page.EMOJIS, Page.CLIPBOARD),
+    private val hasNumberRow: Boolean = false,
 ) {
-    val rowHeight = height / ROWS
+    /** The height of every row but the one with the digits, which is lower. */
+    val rowHeight = height / if (page == Page.NUMBER_PAD || page in PADS) ROWS.toFloat() else rows(hasNumberRow)
+
+    /** Where the last row begins, and what is above it on the pages without other keys ends. */
+    val lastRowTop = height - rowHeight
+    private val numberRowHeight = if (hasNumberRow && page.takesNumberRow) rowHeight * NUMBER_ROW else 0f
     private val columns = when (page) {
         in PADS -> PAD_COLUMNS
+        Page.NUMBER_PAD -> NUMBER_PAD_COLUMNS
         Page.LETTERS -> language.rows.maxOf { it.length }
         else -> SYMBOL_COLUMNS
     }
     val columnWidth = width / columns
+    private val rowCount = if (numberRowHeight > 0) ROWS + 1 else ROWS
     private val rows: List<List<Key>> = specs(leftOfSpace, hasLanguageKey).mapIndexed(::placeRow)
     val keys: List<Key> = rows.flatten()
 
     /** Returns the key for a tap at [x], [y]. There are no gaps: every point belongs to the closest key in its row. */
     fun keyAt(x: Float, y: Float): Key {
-        val row = rows[(y / rowHeight).toInt().coerceIn(0, ROWS - 1)].ifEmpty { rows.last() }
+        val row = rows.firstOrNull { row -> row.isNotEmpty() && y < row.first().bottom } ?: rows.last()
         return row.firstOrNull { x < it.right } ?: row.last()
     }
 
     /** Puts the keys next to each other, in the middle if they don't fill the row. */
     private fun placeRow(index: Int, specs: List<Spec>): List<Key> {
         var left = (width - specs.sumOf { it.columns.toDouble() }.toFloat() * columnWidth) / 2
+        val isNumberRow = index == 0 && numberRowHeight > 0
+        // counted from below, because a row of digits is an extra one at the top
+        val bottom = height - (rowCount - 1 - index) * rowHeight
+        val top = bottom - if (isNumberRow) numberRowHeight else rowHeight
         return specs.map { spec ->
             val right = left + spec.columns * columnWidth
-            Key(spec.action, left, index * rowHeight, right, (index + 1) * rowHeight, spec.held).also { left = right }
+            Key(spec.action, left, top, right, bottom, spec.held, spec.heldPage).also { left = right }
         }
     }
 
     private fun specs(leftOfSpace: Char, hasLanguageKey: Boolean): List<List<Spec>> {
         fun bottomRow(other: Page) = listOfNotNull(
-            Spec(KeyAction.GoTo(other), 1.5f),
+            Spec(KeyAction.GoTo(other), 1.5f, heldPage = Page.NUMBER_PAD),
             Spec(KeyAction.Type(leftOfSpace)),
             if (hasLanguageKey) Spec(KeyAction.NextLanguage) else null,
             Spec(KeyAction.Space, columns - if (hasLanguageKey) 6f else 5f),
             Spec(KeyAction.Type('.')),
             Spec(KeyAction.Enter, 1.5f),
         )
+        val digits = types(DIGITS)
         return when (page) {
-            Page.LETTERS -> listOf(
-                types(language.rows[0], language.held[0]),
+            Page.LETTERS -> listOfNotNull(
+                // as wide as the keyboard, also above languages with more letters in a row
+                if (hasNumberRow) digits.map { Spec(it.action, columns / DIGITS.length.toFloat()) } else null,
+                types(language.rows[0], if (hasNumberRow) language.heldBelowDigits else language.held[0]),
                 types(language.rows[1], language.held[1]),
                 between(KeyAction.Shift, language.rows[2], language.held[2]),
                 bottomRow(Page.SYMBOLS),
             )
-            Page.SYMBOLS -> listOf(
-                types("1234567890"),
+            Page.SYMBOLS -> listOfNotNull(
+                digits,
                 types("@#$%&-+()/"),
+                if (hasNumberRow) types("<>[]{}=_€~") else null,
                 between(KeyAction.GoTo(Page.MORE_SYMBOLS), "*\"':;!?"),
                 bottomRow(Page.LETTERS),
             )
-            Page.MORE_SYMBOLS -> listOf(
+            Page.MORE_SYMBOLS -> listOfNotNull(
+                if (hasNumberRow) digits else null,
                 types("~`|•√π÷×§∆"),
                 types("€£¥¢^°={}_"),
                 between(KeyAction.GoTo(Page.SYMBOLS), "\\©®™[]…"),
                 bottomRow(Page.LETTERS),
+            )
+            Page.NUMBER_PAD -> listOf(
+                sides("+-", "()") + digits("123") + Spec(KeyAction.Backspace, 1.5f),
+                sides("/:", "*=") + digits("456") + Spec(KeyAction.Space, 1.5f),
+                sides("%€", "#$") + digits("789") + Spec(KeyAction.Type('°'), 1.5f, held = '²'),
+                listOf(Spec(KeyAction.Back, 2.5f)) + digits(",0.") + Spec(KeyAction.Enter, 1.5f),
             )
             Page.NUMBER -> pad("123-", "456+", "789", ",0.")
             Page.PHONE -> pad("123-", "456+", "789", "*0#")
@@ -124,13 +159,28 @@ class KeyboardLayout(
             Spec(KeyAction.Enter, 1.5f)
     }
 
-    private class Spec(val action: KeyAction, val columns: Float = 1f, val held: Char? = null)
+    private class Spec(val action: KeyAction, val columns: Float = 1f, val held: Char? = null, val heldPage: Page? = null)
 
     companion object {
-        const val ROWS = 4
+        /** The rows of every page without the one for digits. */
+        private const val ROWS = 4
+
+        /** The height of the row of digits, in other rows. It is lower, so that less of the app is covered. */
+        private const val NUMBER_ROW = 0.8f
+        private const val DIGITS = "1234567890"
+        private const val NUMBER_PAD_COLUMNS = 10
         private const val SYMBOL_COLUMNS = 10
         private const val PAD_COLUMNS = 4
         private val PADS = setOf(Page.NUMBER, Page.PHONE, Page.DATE_TIME)
+
+        /** How many times as high as a row of letters the keyboard is. */
+        fun rows(hasNumberRow: Boolean) = if (hasNumberRow) ROWS + NUMBER_ROW else ROWS.toFloat()
+
+        /** The large keys in the middle of the number pad. */
+        private fun digits(chars: String) = chars.map { Spec(KeyAction.Type(it), 2f) }
+
+        /** The narrow keys left of them. */
+        private fun sides(chars: String, held: String) = types(chars, held).map { Spec(it.action, 1.25f, it.held) }
 
         private fun types(chars: String, held: String = "") =
             chars.mapIndexed { index, char -> Spec(KeyAction.Type(char), held = held.getOrNull(index)) }

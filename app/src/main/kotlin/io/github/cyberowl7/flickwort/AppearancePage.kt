@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import io.github.cyberowl7.flickwort.typing.Gestures
 import io.github.cyberowl7.flickwort.typing.Key
 import io.github.cyberowl7.flickwort.typing.KeyAction
 import io.github.cyberowl7.flickwort.typing.KeyboardLayout
@@ -84,6 +85,9 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
         ) { ShapePicture(look.theme, it, isDark) }
         Group(stringResource(R.string.keys)) {
             RowHeightSlider(look.rowHeight) { onChange(look.copy(rowHeight = it)) }
+            SwitchRow(stringResource(R.string.shows_number_row), look.showsNumberRow, stringResource(R.string.shows_number_row_detail)) {
+                onChange(look.copy(showsNumberRow = it))
+            }
             SwitchRow(stringResource(R.string.shows_held), look.showsHeld, stringResource(R.string.shows_held_detail)) {
                 onChange(look.copy(showsHeld = it))
             }
@@ -113,6 +117,7 @@ private fun Preview(preferences: Preferences, look: Look, isDark: Boolean) {
                 vibrates = preferences.vibrate
                 clicks = preferences.clicks
                 holdTime = preferences.holdTime
+                gestures = Gestures(opensNumberPad = preferences.gestures.opensNumberPad)
                 suggestions = listOf("the", "teh", "them")
                 showsCorrection = true
                 canUndo = true
@@ -129,10 +134,15 @@ private class PreviewListener : KeyboardView.Listener {
     override fun onTap(key: Key, x: Float, y: Float, timeMs: Long) {
         val action = key.action
         if (action is KeyAction.GoTo) view.show(action.page)
+        if (action == KeyAction.Back) view.show(Page.LETTERS)
         view.shift = if (action == KeyAction.Shift && view.shift == Shift.State.OFF) Shift.State.ONCE else Shift.State.OFF
     }
 
-    override fun onHold(key: Key) = false
+    override fun onHold(key: Key): Boolean {
+        view.show(key.heldPage ?: return false)
+        return true
+    }
+
     override fun onPick(suggestion: String) = Unit
     override fun onUndo() = Unit
     override fun onReview() = Unit

@@ -61,6 +61,8 @@
     <string name="keys">Keys</string>
     <string name="row_height">Height</string>
     <string name="percent">%d%%</string>
+    <string name="shows_number_row">Always show the number row</string>
+    <string name="shows_number_row_detail">Puts 1 to 0 above the letters. The first row of letters then holds more symbols instead of the digits.</string>
     <string name="shows_held">Show numbers and symbols on letters</string>
     <string name="shows_held_detail">Holding a letter or flicking down on it types them either way.</string>
     <string name="shows_popups">Enlarge the pressed letter</string>
@@ -125,6 +127,8 @@
     <string name="slide_space_detail">The further you slide, the faster it goes.</string>
     <string name="slide_backspace">Slide left from backspace to delete words</string>
     <string name="slide_backspace_detail">The words are marked first and deleted when you let go. Slide back to keep them.</string>
+    <string name="slide_symbols">Slide up on \?123 for the number pad</string>
+    <string name="slide_symbols_detail">A short flick is enough. Holding the key opens it either way.</string>
 
     <!-- touch -->
     <string name="touch">Sound and touch</string>
@@ -146,6 +150,7 @@
     <string name="tips">Tips</string>
     <string name="tip_glide">Glide from letter to letter to type a word. Spaces come by themselves.</string>
     <string name="tip_flick">Flick down on a letter, or hold it, for the number or symbol in its corner.</string>
+    <string name="tip_number_pad">Flick up on the \?123 key, or hold it, for a number pad. ABC takes you back.</string>
     <string name="tip_slide_space">Slide along the space bar to move the cursor.</string>
     <string name="tip_slide_backspace">Slide left from backspace to delete whole words. Slide back to keep them.</string>
     <string name="tip_revisit">Tap a word you wrote earlier to see what else it could be.</string>
