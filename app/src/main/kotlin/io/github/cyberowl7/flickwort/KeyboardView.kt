@@ -212,7 +212,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     fun setLook(look: Look, isDark: Boolean) {
         val palette = look.theme.palette(context, isDark)
         if (look == this.look && palette == this.palette) return
-        if (look.rowHeight != this.look.rowHeight) requestLayout()
+        if (look.rowHeight != this.look.rowHeight || look.showsNumberRow != this.look.showsNumberRow) requestLayout()
         this.look = look
         this.palette = palette
         painter = KeyPainter(palette, look.shape)
@@ -262,7 +262,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val rowHeight = look.rowHeight * density * if (isLandscape) LANDSCAPE_SCALE else 1f
-        val height = stripHeight + rowHeight * KeyboardLayout.ROWS + BOTTOM_PADDING * density + bottomInset
+        val height = stripHeight + rowHeight * KeyboardLayout.rows(look.showsNumberRow) + BOTTOM_PADDING * density + bottomInset
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), height.toInt())
     }
 
@@ -272,9 +272,10 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         cancelPresses()
         val height = height - stripHeight - BOTTOM_PADDING * density - bottomInset
         if (width == 0 || height <= 0) return
-        layout = KeyboardLayout(page, width.toFloat(), height, leftOfSpace, language, hasLanguageKey, panels)
-            .also(listener::onLayout)
-        panel?.place(width.toFloat(), stripHeight, stripHeight + height * (KeyboardLayout.ROWS - 1) / KeyboardLayout.ROWS)
+        val layout = KeyboardLayout(page, width.toFloat(), height, leftOfSpace, language, hasLanguageKey, panels, look.showsNumberRow)
+        this.layout = layout
+        listener.onLayout(layout)
+        panel?.place(width.toFloat(), stripHeight, stripHeight + layout.lastRowTop)
         invalidate()
     }
 
@@ -331,7 +332,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private fun isOnPanel(x: Float, y: Float): Boolean {
         val layout = layout ?: return false
         if (panel == null || page == Page.CLIPBOARD && y < stripHeight && x < undoWidth) return false
-        return y < stripHeight + layout.rowHeight * (KeyboardLayout.ROWS - 1)
+        return y < stripHeight + layout.lastRowTop
     }
 
     private fun finishPanel() {
@@ -348,7 +349,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val layout = layout ?: return
         val isOnStrip = y < stripHeight
         val key = if (isOnStrip) null else layout.keyAt(x, y - stripHeight)
-        val stroke = key?.takeIf { it.letter != null }
+        val stroke = key?.takeIf { it.letter != null || it.held != null }
             ?.let { Stroke(layout, it, gestures, PathPoint(x, y - stripHeight, timeMs)) }
         val isUndo = isOnStrip && canUndo && x < undoWidth
         val isPanelButton = isOnStrip && x >= width - panelButtonWidth
@@ -404,6 +405,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private fun move(press: Press, x: Float, y: Float, timeMs: Long) {
         val old = press.key ?: return
         if (press.isUsed) return
+        if (opensPage(press, old, x, y - stripHeight)) return
         if (press.slid != null || startsSlide(press, old, x, y - stripHeight)) return slide(press, old, x)
         if (press.stroke != null) {
             press.stroke.moveTo(PathPoint(x, y - stripHeight, timeMs))
@@ -424,6 +426,18 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         press.y = y - stripHeight
         stopTimer(press)
         invalidate()
+    }
+
+    /** Opens what is behind [key] as soon as the finger has moved up from it, without waiting for it to lift. */
+    private fun opensPage(press: Press, key: Key, x: Float, y: Float): Boolean {
+        val up = (press.startY - y) / density
+        if (key.heldPage == null || !gestures.opensNumberPad) return false
+        if (up < Slides.PAD_START || up * density < abs(x - press.startX)) return false
+        stopTimer(press)
+        press.isUsed = true
+        if (vibrates) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        listener.onHold(key)
+        return true
     }
 
     private fun startsSlide(press: Press, key: Key, x: Float, y: Float): Boolean {
@@ -627,6 +641,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 label.typeface = MEDIUM
                 label.textSize = 14 * density
                 canvas.drawCentered(nameOf(action.page), x, y, label)
+                if (key.heldPage != null && look.showsHeld) drawPadHint(canvas)
             }
             KeyAction.Shift -> {
                 val icon = when (shift) {
@@ -645,12 +660,24 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             KeyAction.Backspace -> icons.draw(canvas, R.drawable.ic_backspace, x, y, color)
             KeyAction.Enter -> icons.draw(canvas, enterIcon, x, y, color)
             KeyAction.NextLanguage -> icons.draw(canvas, R.drawable.ic_language, x, y, color)
-            KeyAction.Space -> if (hasLanguageKey) {
+            KeyAction.Space -> if (page == Page.NUMBER_PAD) {
+                icons.draw(canvas, R.drawable.ic_space, x, y, color)
+            } else if (hasLanguageKey) {
                 label.color = palette.faint
                 label.typeface = Typeface.DEFAULT
                 label.textSize = 14 * density
                 canvas.drawCentered(language.ownName, x, y, label)
             }
+        }
+    }
+
+    /** Draws a tiny number pad into the corner of the key in [bounds]. */
+    private fun drawPadHint(canvas: Canvas) {
+        fill.color = palette.faint
+        val inset = if (look.shape == KeyShape.ROUND) 13 else 7
+        for (row in 0..2) for (column in 0..2) {
+            val x = bounds.right - (inset + 3.5f * column) * density
+            canvas.drawCircle(x, bounds.top + (6 + 3.5f * row) * density, 1.1f * density, fill)
         }
     }
 
