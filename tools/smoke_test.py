@@ -44,7 +44,7 @@ def wait_for(what, condition, timeout=30):
 class Keyboard:
     """Finds keys the way KeyboardView places them."""
 
-    STRIP, ROW, PADDING = 44, 54, 4  # in dp
+    STRIP, ROW, PADDING, UNDO = 48, 58, 4, 48  # in dp
 
     def __init__(self):
         dump = shell("dumpsys window InputMethod")
@@ -55,6 +55,7 @@ class Keyboard:
         density = int(re.findall(r"density: (\d+)", shell("wm density"))[-1]) / 160
         self.strip_height = self.STRIP * density
         self.row_height = self.ROW * density
+        self.undo_width = self.UNDO * density
         needed = self.strip_height + 4 * self.row_height + self.PADDING * density
         print(f"keyboard: {self.left},{self.top} to {self.right},{self.bottom}, keys need {needed:.0f}")
         assert self.bottom - self.top >= needed - 2, "the keyboard is cut off"
@@ -101,7 +102,12 @@ class Keyboard:
         time.sleep(1)
 
     def pick_best_suggestion(self):
-        shell(f"input tap {(self.left + self.right) // 2} {int(self.top + self.strip_height / 2)}")
+        # in the middle of what the undo button leaves
+        shell(f"input tap {int(self.left + self.undo_width + self.right) // 2} {int(self.top + self.strip_height / 2)}")
+        time.sleep(1)
+
+    def undo(self):
+        shell(f"input tap {int(self.left + self.undo_width / 2)} {int(self.top + self.strip_height / 2)}")
         time.sleep(1)
 
     def hold(self, key):
@@ -398,6 +404,22 @@ def main(apk, folder):
         keyboard.tap("backspace")
         time.sleep(1)
         expect("He did a god job ")
+        keyboard.undo()
+        expect("He did a good job ")
+        keyboard.undo()
+        expect("He did a god job ")
+        keyboard.undo()
+        expect("He did a god ")
+        keyboard.slide("backspace", right=-1)
+        expect("He did a ")
+        keyboard.undo()
+        expect("He did a god ")
+        select_all()
+        keyboard.type("x")
+        expect("X")
+        keyboard.undo()
+        expect("He did a god ")
+        screenshot("17-undo")
 
         shell("cmd uimode night yes")
         time.sleep(5)

@@ -15,6 +15,9 @@ class CursorTracker(private val now: () -> Long = { System.nanoTime() / 1_000_00
     /** Where typing has put the cursor, since the last report. The last one is where it should end up. */
     private val expected = ArrayDeque<Position>()
 
+    /** Where the cursor or the end of the selection should be by now, or null if the app doesn't say. */
+    val position get() = expected.lastOrNull()?.at
+
     /** The field was opened with the cursor at [position], or -1 if the app doesn't say. */
     fun start(position: Int) {
         expected.clear()

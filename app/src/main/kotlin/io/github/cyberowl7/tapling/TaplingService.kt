@@ -190,6 +190,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
             makesPeriods = { preferences.doubleSpacePeriod },
             learner = memory.takeIf { !isPrivate },
             wantsCapital = ::wantsCapitalAfter,
+            remembersSteps = !rules.isPassword && !rules.wantsKeyPresses,
             letters = { letters },
             isOtherLanguage = { word -> engines.any { (other, engine) -> other != language && engine.knows(word) } },
         )
@@ -202,6 +203,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         applyPreferences(view)
         applyLanguages()
         view.hidesPresses = rules.isPassword
+        view.hasUndo = !rules.isPassword && !rules.wantsKeyPresses
         view.enterIcon = enterAction.icon
         // an app can restart typing at any moment, which should not take the user back to the letters
         if (!restarting || view.page.isFor(rules.page).not()) {
@@ -242,6 +244,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         view.shift = shift.state
         view.suggestions = session?.suggestions.orEmpty()
         view.showsCorrection = session?.correction != null
+        view.canUndo = session?.canUndo == true
     }
 
     private fun wantsCapital(): Boolean {
@@ -368,6 +371,11 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     override fun onPick(suggestion: String) {
         session?.pick(suggestion)
         shift.onTyped()
+        refresh()
+    }
+
+    override fun onUndo() {
+        session?.undo()
         refresh()
     }
 
