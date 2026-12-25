@@ -14,6 +14,7 @@ wordfreq knows are marked as hidden if they are common: they are never offered, 
 
 Each output line is a word and its Zipf frequency: the base 10 logarithm of how often it is used in a billion words.
 The lines from confused_de.txt follow after "=", the ones from kept_de.txt after "!", and the endings of words after "~".
+The letters that can join two words into a longer one follow after "+".
 """
 import gzip
 import math
@@ -42,6 +43,8 @@ CONFUSED_WORDS = Path(__file__).with_name("confused_de.txt")
 KEPT_WORDS = Path(__file__).with_name("kept_de.txt")
 # other forms of a word have these, or none
 ENDINGS = "e en er em es n r m s t st te"
+# what can be between two words that make a longer one, or nothing, as in "Arbeitszimmer" and "durchzuarbeiten"
+JOINTS = "s es n en er e zu"
 # in wordfreq, single letters are mostly abbreviations, and no German word has just one
 SHORTEST = 2
 SHORTEST_VERB = 4
@@ -224,7 +227,7 @@ def main(frequencies, sentences, output):
     groups = read_lines(CONFUSED_WORDS)
     unknown = [word for group in groups for word in group.split(">")[-1].split() if word != ">" and word.lower() not in listed]
     assert not unknown, f"not in the word list: {unknown}"
-    rules = [f"~\t{ENDINGS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in read_lines(KEPT_WORDS))]
+    rules = [f"~\t{ENDINGS}\n", f"+\t{JOINTS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in read_lines(KEPT_WORDS))]
     Path(output).write_text("".join(lines + rules), encoding="utf-8")
     print(f"{len(lines)} words, {len(hidden)} of them hidden")
 

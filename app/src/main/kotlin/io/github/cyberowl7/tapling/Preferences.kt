@@ -123,8 +123,12 @@ class Preferences(context: Context) {
 
     /** The one of [languages] that was used last. */
     var language: Language
-        get() = languages.let { all -> all.find { it.code == stored.getString("language", null) } ?: all.first() }
+        get() = lastLanguage ?: languages.first()
         set(value) = stored.edit { putString("language", value.code) }
+
+    /** The same, or null as long as the user has never switched. */
+    val lastLanguage: Language?
+        get() = stored.getString("language", null)?.let(Language::of)?.takeIf { it in languages }
 
     private inline fun <reified T : Enum<T>> choice(name: String, default: T) =
         enumValues<T>().find { it.name == stored.getString(name, null) } ?: default

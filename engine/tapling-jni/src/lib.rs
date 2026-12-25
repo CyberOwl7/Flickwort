@@ -10,7 +10,7 @@ use jni::JNIEnv;
 use jni::errors::Result;
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JObjectArray, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong, jobjectArray};
-use tapling_engine::{Capitals, Context, Engine, Finished, Input, Keyboard, Point, Touch, Words};
+use tapling_engine::{Capitals, Context, Engine, Finished, Input, Keyboard, Point, Touch, Verdict, Words, check};
 
 /// Runs `body` without ever letting a panic reach Java. A failed call throws an exception instead.
 fn guard<T>(env: &mut JNIEnv, fallback: T, body: impl FnOnce(&mut JNIEnv) -> Result<T>) -> T {
@@ -233,6 +233,58 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_know
     guard(&mut env, 0, |env| {
         let word: String = env.get_string(&word)?.into();
         Ok(engine.knows(&word).into())
+    })
+}
+
+/// Checks `text` with several engines, the likeliest language first. Returns an int array and an array of strings: for
+/// each word its start, its end, its verdict (0 right, 1 misspelled, 2 wrong word), whether the first suggestion is
+/// certain, and how many of the strings are its suggestions.
+///
+/// # Safety
+/// `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_check<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    text: JString<'a>,
+    limit: jint,
+) -> jobjectArray {
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let handles = longs(env, &handles)?;
+        let engines: Vec<&Engine> = handles.iter().map(|&handle| unsafe { &*(handle as *const Engine) }).collect();
+        let text: String = env.get_string(&text)?.into();
+        let (mut numbers, mut suggestions): (Vec<jint>, Vec<String>) = (Vec::new(), Vec::new());
+        // Java counts in UTF-16, and the words come in order
+        let (mut bytes, mut units) = (0, 0);
+        let mut position = |byte: usize| {
+            units += text[bytes..byte].encode_utf16().count();
+            bytes = byte;
+            units as jint
+        };
+        for word in check(&engines, &text, limit.max(0) as usize) {
+            let verdict = match word.verdict {
+                Verdict::Right => 0,
+                Verdict::Misspelled => 1,
+                Verdict::WrongWord => 2,
+            };
+            let (start, end) = (position(word.range.start), position(word.range.end));
+            numbers.extend([start, end, verdict, word.is_certain.into(), word.suggestions.len() as jint]);
+            suggestions.extend(word.suggestions);
+        }
+        let number_array = env.new_int_array(numbers.len() as i32)?;
+        env.set_int_array_region(&number_array, 0, &numbers)?;
+        let strings: JObjectArray =
+            env.new_object_array(suggestions.len() as i32, "java/lang/String", JObject::null())?;
+        for (index, word) in suggestions.iter().enumerate() {
+            let word = env.new_string(word)?;
+            env.set_object_array_element(&strings, index as i32, &word)?;
+            env.delete_local_ref(word)?; // a long text has more words than there is room for
+        }
+        let result: JObjectArray = env.new_object_array(2, "java/lang/Object", JObject::null())?;
+        env.set_object_array_element(&result, 0, number_array)?;
+        env.set_object_array_element(&result, 1, strings)?;
+        Ok(result.into_raw())
     })
 }
 

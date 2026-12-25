@@ -8,17 +8,41 @@ import io.github.cyberowl7.tapling.typing.PathPoint
 import io.github.cyberowl7.tapling.typing.SuggestionEngine
 import io.github.cyberowl7.tapling.typing.Suggestions
 import io.github.cyberowl7.tapling.typing.Touch
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
+
+enum class Verdict {
+    RIGHT,
+
+    /** Not a word, or not written like this. */
+    MISSPELLED,
+
+    /** A word, but not the one that was meant here. */
+    WRONG_WORD,
+}
+
+/** A word of a text from [start] to [end], and what it could be instead if it is not right, best first. */
+data class CheckedWord(
+    val start: Int,
+    val end: Int,
+    val verdict: Verdict = Verdict.RIGHT,
+    /** Whether the first suggestion is certain. */
+    val isCertain: Boolean = false,
+    val suggestions: List<String> = emptyList(),
+)
 
 /**
- * The Rust engine. Must be used by one thread at a time.
+ * The Rust engine. Several threads can ask at the same time, but whoever changes it has to wait until they are done.
  *
  * @param words lines of a word, a tab, and its frequency, as in `words_en.txt`
  * @param context how often words follow each other, as in `context_en.bin`, or null to look only at the word itself
  */
 class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoCloseable {
     private var handle = create(words, context)
+    private val lock = ReentrantReadWriteLock()
 
-    override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) {
+    override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = lock.write {
         check(handle != 0L)
         val letters = keys.filter { it.letter != null }
         setKeyboard(
@@ -32,22 +56,22 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
     }
 
     /** Replaces the user's own words, which are never corrected. */
-    fun setLearned(words: List<String>) {
+    fun setLearned(words: List<String>) = lock.write {
         check(handle != 0L)
         setLearned(handle, words.joinToString("\n"))
     }
 
-    override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions {
+    override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions = lock.read {
         check(handle != 0L)
         val found = suggest(handle, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
-        return Suggestions(found.drop(1).filterNotNull(), correction = found[0])
+        Suggestions(found.drop(1).filterNotNull(), correction = found[0])
     }
 
-    override fun revise(words: List<FinishedWord>, before: String): List<String?> {
+    override fun revise(words: List<FinishedWord>, before: String): List<String?> = lock.read {
         check(handle != 0L)
         val touches = words.flatMap { it.touches }
         val points = words.flatMap { word -> word.touches.map { PathPoint(it.x, it.y, it.timeMs) } + word.path }
-        return revise(
+        revise(
             handle,
             Array(words.size) { words[it].shown },
             typed(touches),
@@ -60,17 +84,17 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
         ).toList()
     }
 
-    override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> {
+    override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> = lock.read {
         check(handle != 0L)
         val xs = FloatArray(path.size) { path[it].x }
         val ys = FloatArray(path.size) { path[it].y }
         val times = LongArray(path.size) { path[it].timeMs }
-        return glide(handle, xs, ys, times, capitals.ordinal, before, limit).toList()
+        glide(handle, xs, ys, times, capitals.ordinal, before, limit).toList()
     }
 
-    override fun knows(word: String): Boolean {
+    override fun knows(word: String): Boolean = lock.read {
         check(handle != 0L)
-        return knows(handle, word)
+        knows(handle, word)
     }
 
     private fun typed(touches: List<Touch>) = touches.joinToString("") { it.typed.toString() }
@@ -78,31 +102,67 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
     private fun ys(touches: List<Touch>) = FloatArray(touches.size) { touches[it].y }
     private fun times(touches: List<Touch>) = LongArray(touches.size) { touches[it].timeMs }
 
-    override fun close() {
+    override fun close() = lock.write {
         if (handle != 0L) destroy(handle)
         handle = 0
     }
 
-    private companion object {
+    companion object {
         init {
             System.loadLibrary("tapling")
         }
 
+        /**
+         * Checks the spelling of all words of [text], each sentence in the language of [engines] that it is in. The first
+         * one is the likeliest. Engines that were closed are left out.
+         */
+        fun check(engines: List<NativeEngine>, text: String, limit: Int): List<CheckedWord> {
+            // always in the same order, so that two threads never wait for each other
+            val locks = engines.sortedBy(System::identityHashCode).map { it.lock.readLock() }
+            locks.forEach { it.lock() }
+            try {
+                val handles = engines.map { it.handle }.filter { it != 0L }.toLongArray()
+                if (handles.isEmpty()) return emptyList()
+                val result = check(handles, text, limit)
+                val numbers = result[0] as IntArray
+                val suggestions = result[1] as Array<*>
+                var next = 0
+                return List(numbers.size / NUMBERS_PER_WORD) { word ->
+                    val (start, end, verdict, isCertain, count) =
+                        numbers.asList().subList(word * NUMBERS_PER_WORD, (word + 1) * NUMBERS_PER_WORD)
+                    val own = suggestions.slice(next until next + count).filterIsInstance<String>()
+                    next += count
+                    CheckedWord(start, end, Verdict.entries[verdict], isCertain != 0, own)
+                }
+            } finally {
+                locks.forEach { it.unlock() }
+            }
+        }
+
+        private const val NUMBERS_PER_WORD = 5
+
+        /**
+         * Returns an [IntArray] with the start, the end, the verdict, whether the first suggestion is certain, and the
+         * number of suggestions of each word, and an array with all the suggestions.
+         */
         @JvmStatic
-        external fun create(words: String, context: ByteArray?): Long
+        private external fun check(handles: LongArray, text: String, limit: Int): Array<Any>
 
         @JvmStatic
-        external fun destroy(handle: Long)
+        private external fun create(words: String, context: ByteArray?): Long
 
         @JvmStatic
-        external fun setKeyboard(handle: Long, letters: String, xs: FloatArray, ys: FloatArray, keyWidth: Float, keyHeight: Float)
+        private external fun destroy(handle: Long)
 
         @JvmStatic
-        external fun setLearned(handle: Long, words: String)
+        private external fun setKeyboard(handle: Long, letters: String, xs: FloatArray, ys: FloatArray, keyWidth: Float, keyHeight: Float)
+
+        @JvmStatic
+        private external fun setLearned(handle: Long, words: String)
 
         /** Returns the correction, or null if there is none, and then the words to offer. */
         @JvmStatic
-        external fun suggest(
+        private external fun suggest(
             handle: Long, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String, limit: Int,
         ): Array<String?>
 
@@ -114,17 +174,17 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
          * @param pathCounts how many of the points are the path of each word
          */
         @JvmStatic
-        external fun revise(
+        private external fun revise(
             handle: Long, shown: Array<String>, typed: String, tapCounts: IntArray, pathCounts: IntArray,
             xs: FloatArray, ys: FloatArray, times: LongArray, before: String,
         ): Array<String?>
 
         @JvmStatic
-        external fun glide(
+        private external fun glide(
             handle: Long, xs: FloatArray, ys: FloatArray, times: LongArray, capitals: Int, before: String, limit: Int,
         ): Array<String>
 
         @JvmStatic
-        external fun knows(handle: Long, word: String): Boolean
+        private external fun knows(handle: Long, word: String): Boolean
     }
 }
