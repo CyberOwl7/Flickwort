@@ -19,11 +19,25 @@ const SENTENCE_EDGE: usize = 0;
 const FINEST: f32 = 2047.0;
 
 /// Rows of small numbers, each with its own scale.
-struct Table {
+pub(crate) struct Table {
     scales: Vec<f32>,
     /// Where the rows start in the file.
     start: usize,
     width: usize,
+}
+
+impl Table {
+    /// How many rows there are.
+    pub fn len(&self) -> usize {
+        self.scales.len()
+    }
+
+    /// The numbers of a row, where `data` is the whole file.
+    pub fn row<'a>(&self, data: &'a [u8], index: usize) -> impl Iterator<Item = f32> + use<'a> {
+        let start = self.start + index * self.width;
+        let scale = self.scales[index];
+        data[start..start + self.width].iter().map(move |&byte| f32::from(byte as i8) * scale)
+    }
 }
 
 pub struct Net {
@@ -44,19 +58,32 @@ pub struct Net {
 /// What the words around a place in the text say about it.
 pub(crate) struct Place(Vec<f32>);
 
-struct Reader<'a> {
+/// Reads the parts of a file one after the other. All return `None` where it is too short.
+pub(crate) struct Reader<'a> {
     data: &'a [u8],
     at: usize,
 }
 
-impl Reader<'_> {
-    fn bytes(&mut self, count: usize) -> Option<&[u8]> {
+impl<'a> Reader<'a> {
+    pub fn new(data: &'a [u8]) -> Self {
+        Reader { data, at: 0 }
+    }
+
+    pub fn is_at_end(&self) -> bool {
+        self.at == self.data.len()
+    }
+
+    pub fn number(&mut self) -> Option<usize> {
+        Some(u32::from_le_bytes(self.bytes(4)?.try_into().ok()?) as usize)
+    }
+
+    pub fn bytes(&mut self, count: usize) -> Option<&[u8]> {
         let start = self.at;
         self.at = self.at.checked_add(count)?;
         self.data.get(start..self.at)
     }
 
-    fn floats(&mut self, count: usize) -> Option<Vec<f32>> {
+    pub fn floats(&mut self, count: usize) -> Option<Vec<f32>> {
         Some(
             self.bytes(count.checked_mul(4)?)?
                 .as_chunks::<4>()
@@ -67,14 +94,14 @@ impl Reader<'_> {
         )
     }
 
-    fn table(&mut self, rows: usize, width: usize) -> Option<Table> {
+    pub fn table(&mut self, rows: usize, width: usize) -> Option<Table> {
         let scales = self.floats(rows)?;
         let start = self.at;
         self.bytes(rows.checked_mul(width)?)?;
         Some(Table { scales, start, width })
     }
 
-    fn weights(&mut self, rows: usize, width: usize) -> Option<Vec<f32>> {
+    pub fn weights(&mut self, rows: usize, width: usize) -> Option<Vec<f32>> {
         let table = self.table(rows, width)?;
         let data = &self.data[table.start..];
         Some((0..rows * width).map(|at| f32::from(data[at] as i8) * table.scales[at / width]).collect())
@@ -84,13 +111,12 @@ impl Reader<'_> {
 impl Net {
     /// Reads a file made by `tools/build_net.py`. Returns `None` if it is something else.
     pub fn read(data: Vec<u8>) -> Option<Self> {
-        let mut reader = Reader { data: &data, at: 0 };
+        let mut reader = Reader::new(&data);
         if reader.bytes(MAGIC.len())? != MAGIC {
             return None;
         }
-        let mut number = || Some(u32::from_le_bytes(reader.bytes(4)?.try_into().ok()?) as usize);
-        let (words, width, layer, left, right) = (number()?, number()?, number()?, number()?, number()?);
-        let text = number()?;
+        let (words, width, layer) = (reader.number()?, reader.number()?, reader.number()?);
+        let (left, right, text) = (reader.number()?, reader.number()?, reader.number()?);
         // after the words come one that stands for unknown ones and one for those that are not there yet
         let words_table = reader.table(words + 2, width)?;
         let layers = [
@@ -101,7 +127,7 @@ impl Net {
         let bias = reader.floats(words)?;
         let layer_biases = [reader.floats(layer)?, reader.floats(layer)?];
         let start = reader.at;
-        let is_whole = reader.bytes(text)?.len() == text && reader.at == data.len();
+        let is_whole = reader.bytes(text)?.len() == text && reader.is_at_end();
         let mut word_starts = vec![start as u32];
         word_starts.extend((start..data.len()).filter(|&at| data[at] == b'\n').map(|at| at as u32 + 1));
         word_starts.push(data.len() as u32 + 1);
@@ -134,12 +160,6 @@ impl Net {
             if self.word(middle) < key.as_bytes() { low = middle + 1 } else { high = middle }
         }
         (low < self.words && self.word(low) == key.as_bytes()).then_some(low)
-    }
-
-    fn row(&self, table: &Table, index: usize) -> impl Iterator<Item = f32> {
-        let start = table.start + index * table.width;
-        let scale = table.scales[index];
-        self.data[start..start + table.width].iter().map(move |&byte| f32::from(byte as i8) * scale)
     }
 
     /// Looks at the place between the text `before` and the text `behind`. If the sentence `ends` after that, that says
@@ -177,7 +197,7 @@ impl Net {
         let mut first = self.layer_biases[0].clone();
         for (place, &word) in around.iter().enumerate() {
             let start = place * self.words_table.width;
-            add(&mut first, &self.layers[0][start * layer..], self.row(&self.words_table, word));
+            add(&mut first, &self.layers[0][start * layer..], self.words_table.row(&self.data, word));
         }
         first.iter_mut().for_each(|value| *value = value.max(0.0));
         let mut second = self.layer_biases[1].clone();
@@ -191,7 +211,7 @@ impl Net {
     /// How well `key` fits there: a logarithm that only means something compared to others. `None` if it is not known.
     pub(crate) fn score(&self, place: &Place, key: &str) -> Option<f32> {
         let word = self.find(key)?;
-        Some(self.bias[word] + self.row(&self.words_table, word).zip(&place.0).map(|(a, b)| a * b).sum::<f32>())
+        Some(self.bias[word] + self.words_table.row(&self.data, word).zip(&place.0).map(|(a, b)| a * b).sum::<f32>())
     }
 
     /// How likely each word is there, by its number, as a logarithm. All of them together are certain.
@@ -259,7 +279,7 @@ impl Net {
 }
 
 /// Adds the rows of `weights`, each as often as `inputs` says.
-fn add(output: &mut [f32], weights: &[f32], inputs: impl Iterator<Item = f32>) {
+pub(crate) fn add(output: &mut [f32], weights: &[f32], inputs: impl Iterator<Item = f32>) {
     for (row, input) in weights.chunks_exact(output.len()).zip(inputs) {
         if input != 0.0 {
             output.iter_mut().zip(row).for_each(|(output, weight)| *output += input * weight);
