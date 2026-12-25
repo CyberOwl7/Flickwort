@@ -113,6 +113,11 @@ class WordMemory private constructor(private val context: Context) : Learner {
         if (word !in unwanted) change { it.notice(word) }
     }
 
+    override fun unnotice(word: String) = change {
+        it.unnotice(word)
+        false
+    }
+
     fun forget(word: String) {
         habits?.takeIf { hasHabits }?.let {
             it.forget(word)

@@ -305,3 +305,49 @@ fn survives_strange_input() {
     ENGINE.revise(&[], "", true);
     ENGINE.knows("");
 }
+
+/// What becomes of two words with a space between them that may be a slip.
+fn rejoin(text: &str) -> Option<String> {
+    let (start, second) = text.rsplit_once(' ').unwrap();
+    let (before, first) = start.split_at(start.rfind(' ').map_or(0, |space| space + 1));
+    ENGINE.rejoin(&taps(first), &keyboard::SPACE, &taps(second), before)
+}
+
+#[test]
+fn repairs_a_space_that_is_not_where_it_was_meant() {
+    let texts = [
+        ("what ti me", "time"),
+        ("Tomo rrow", "Tomorrow"),
+        ("see you tomo rrow", "tomorrow"),
+        ("this is th ecat", "the cat"),
+        ("this is thec at", "the cat"),
+        ("I dont kn ow", "know"),
+    ];
+    for (text, right) in texts {
+        assert_eq!(rejoin(text).as_deref(), Some(right), "{text}");
+    }
+}
+
+#[test]
+fn leaves_two_words_apart() {
+    for text in [
+        "I like tea",
+        "in to",
+        "we can not",
+        "to day",
+        "every one",
+        "a long",
+        "for ever",
+        "may be",
+        "some times",
+        "with Eilidh Ngozi",
+        "the b2b deal",
+        "so x y",
+        "an other",
+        "New York",
+        "MacOS is",
+        "I am",
+    ] {
+        assert_eq!(rejoin(text), None, "{text}");
+    }
+}

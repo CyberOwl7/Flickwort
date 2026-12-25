@@ -32,6 +32,16 @@ private class RuleEngine : SuggestionEngine {
         return Suggestions(listOfNotNull(correction, "$typed-${before.length}", "${typed}s"), correction)
     }
 
+    override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? {
+        count()
+        val all = (first + second).joinToString("") { it.typed.toString() }
+        return when ((all.length + before.length) % 5) {
+            0 -> all
+            1 -> "${all.take(1)} ${all.drop(1)}"
+            else -> null
+        }
+    }
+
     override fun revise(words: List<FinishedWord>, before: String, ends: Boolean): List<String?> {
         count()
         return words.mapIndexed { index, word ->
@@ -155,7 +165,7 @@ class BackgroundTest {
         }
         session.undo()
         background.finish()
-        assertEquals("abx cde, abcdex fgx. a bcx glided3 glided3 dex? glided3 glided3 glided3 abx\n", field.text)
+        assertEquals("abcde, abcdex fgx. a bcx glided3 glided3 dex? glided3y glided3y glided3y abxy\n", field.text)
         assertEquals(0, engine.interruptions)
     }
 

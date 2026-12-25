@@ -64,6 +64,14 @@ impl Language {
         Keyboard { keys, key_width: self.key_width, key_height: HEIGHT }
     }
 
+    /// The same with the row of digits above the letters.
+    pub fn keyboard_with_digits(&self) -> Keyboard {
+        let mut keyboard = self.keyboard();
+        let digits = "1234567890".chars().enumerate();
+        keyboard.keys.extend(digits.map(|(column, digit)| (digit, (column as f32 + 0.5) * WIDTH, DIGITS)));
+        keyboard
+    }
+
     /// The engine as the app sets it up, or with the files that are named to try others:
     /// `FLICKWORT_ENGLISH_CONTEXT=context.bin` or `FLICKWORT_GERMAN_NET=net.bin`. `none` leaves the file out.
     pub fn engine(&self) -> Engine {
@@ -103,6 +111,11 @@ impl Language {
         letters.chars().nth(column as usize).unwrap()
     }
 
+    /// The letters right above the space bar.
+    pub fn lowest(&self) -> &str {
+        self.rows[2].0
+    }
+
     /// Taps in the middle of each key of `text`.
     pub fn taps(&self, text: &str) -> Vec<Touch> {
         let tap = |(index, typed): (usize, char)| {
@@ -117,6 +130,7 @@ impl Language {
 pub trait Speller {
     fn suggest(&self, touches: &[Touch], before: &str) -> Suggestions;
     fn revise(&self, words: &[Finished], before: &str, ends: bool) -> Vec<Option<String>>;
+    fn rejoin(&self, first: &[Touch], space: &Touch, second: &[Touch], before: &str) -> Option<String>;
 }
 
 impl Speller for Engine {
@@ -126,6 +140,10 @@ impl Speller for Engine {
 
     fn revise(&self, words: &[Finished], before: &str, ends: bool) -> Vec<Option<String>> {
         self.revise(words, before, ends)
+    }
+
+    fn rejoin(&self, first: &[Touch], space: &Touch, second: &[Touch], before: &str) -> Option<String> {
+        self.rejoin(first, space, second, before)
     }
 }
 
@@ -137,7 +155,17 @@ impl Speller for Languages<'_> {
     fn revise(&self, words: &[Finished], before: &str, ends: bool) -> Vec<Option<String>> {
         self.revise(words, before, ends)
     }
+
+    fn rejoin(&self, first: &[Touch], space: &Touch, second: &[Touch], before: &str) -> Option<String> {
+        self.rejoin(first, space, second, before)
+    }
 }
+
+/// A tap in the middle of the space bar.
+pub const SPACE: Touch = Touch { x: 5.0 * WIDTH, y: 3.5 * HEIGHT, time_ms: 0, typed: ' ' };
+
+/// The middle of the row of digits, which is a bit lower than the others.
+pub const DIGITS: f32 = -0.4 * HEIGHT;
 
 /// How many words before the cursor the app has judged again.
 const REVISED: usize = 4;
@@ -151,14 +179,19 @@ pub struct Field {
 }
 
 pub struct Written {
+    /// Empty if the word can't change any more.
     pub touches: Vec<Touch>,
+    /// Empty if the word was joined with the one before it.
     pub shown: String,
 }
 
 impl Field {
     /// The text before the word with this index.
     pub fn before(&self, index: usize) -> String {
-        self.words[..index].iter().fold(self.start.clone(), |text, word| text + &word.shown + " ")
+        self.words[..index]
+            .iter()
+            .filter(|word| !word.shown.is_empty())
+            .fold(self.start.clone(), |text, word| text + &word.shown + " ")
     }
 
     pub fn text(&self) -> String {
@@ -167,6 +200,22 @@ impl Field {
 
     /// Finishes a word with a space. Returns the earlier words that this changed: their index and what they were.
     pub fn finish(&mut self, engine: &impl Speller, touches: Vec<Touch>) -> Vec<(usize, String)> {
+        self.finish_after(engine, &SPACE, touches)
+    }
+
+    /// The same, where `space` is the tap on the space bar before the word.
+    pub fn finish_after(&mut self, engine: &impl Speller, space: &Touch, touches: Vec<Touch>) -> Vec<(usize, String)> {
+        if let Some(index) = self.words.len().checked_sub(1)
+            && let Some(joined) = engine.rejoin(&self.words[index].touches, space, &touches, &self.before(index))
+        {
+            let (first, second) = joined.split_once(' ').unwrap_or((&joined, ""));
+            let old = std::mem::replace(&mut self.words[index].shown, first.to_owned());
+            self.words[index].touches.clear();
+            self.words.push(Written { touches: Vec::new(), shown: second.to_owned() });
+            let mut changes = vec![(index, old)];
+            changes.extend(self.revise(engine, false));
+            return changes;
+        }
         let typed = touches.iter().map(|touch| touch.typed).collect();
         let shown = engine.suggest(&touches, &self.before(self.words.len())).correction.unwrap_or(typed);
         self.words.push(Written { touches, shown });
@@ -182,7 +231,10 @@ impl Field {
         let first = self.words.len().saturating_sub(REVISED);
         let finished: Vec<Finished> = self.words[first..]
             .iter()
-            .map(|word| Finished { input: Input::Taps(&word.touches), shown: &word.shown })
+            .map(|word| {
+                let input = if word.touches.is_empty() { Input::Decided } else { Input::Taps(&word.touches) };
+                Finished { input, shown: &word.shown }
+            })
             .collect();
         let revised = engine.revise(&finished, &self.before(first), ends);
         let changes = revised.into_iter().enumerate().filter_map(|(index, change)| Some((first + index, change?)));
