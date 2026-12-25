@@ -9,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.text.InputType
 import android.text.TextUtils
-import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
@@ -33,6 +32,7 @@ import kotlin.math.abs
 /** The keyboard, as Android sees it. */
 class TaplingService : InputMethodService(), KeyboardView.Listener {
     private val preferences by lazy { Preferences(this) }
+    private val store by lazy { EngineStore.of(this) }
     private val memory by lazy { WordMemory.of(this) }
     private val mainThread = Handler(Looper.getMainLooper())
     private val shift = Shift()
@@ -46,6 +46,14 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     private val loader = Executors.newSingleThreadExecutor()
     private val engine get() = engines[language]
     private var isDestroyed = false
+
+    /** Looks for mistakes, with the current language first. */
+    private val proofreader by lazy {
+        Proofreader(this) { languages.sortedByDescending { it == language }.mapNotNull(engines::get) }
+    }
+
+    /** Whether the review began at the end of the text, so that the cursor goes back there after it. */
+    private var reviewsFromEnd = false
     private var keyboard: KeyboardView? = null
     private var letters: KeyboardLayout? = null
 
@@ -79,30 +87,18 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         // only now, because the session has used the old engine until here
         (requested - languages.toSet()).forEach { unused ->
             requested -= unused
-            engines.remove(unused)?.close()
+            if (engines.remove(unused) != null) store.giveBack(unused)
         }
     }
 
     private fun load(language: Language) = loader.execute {
-        val loaded = try {
-            val context = "context_${language.code}.bin".takeIf { it in assets.list("").orEmpty() }
-            NativeEngine(
-                assets.open("words_${language.code}.txt").use { it.reader().readText() },
-                context?.let { name -> assets.open(name).use { it.readBytes() } },
-            )
-        } catch (error: Exception) {
-            Log.e(TAG, "typing without suggestions", error)
-            return@execute
-        } catch (error: UnsatisfiedLinkError) {
-            Log.e(TAG, "typing without suggestions", error)
-            return@execute
-        }
+        val loaded = store.borrow(language) ?: return@execute // typing works without suggestions
         mainThread.post { useEngine(language, loaded) }
     }
 
     private fun useEngine(language: Language, loaded: NativeEngine) {
         // the language can have been turned off, or off and on again, since loading began
-        if (isDestroyed || language !in requested || language in engines) return loaded.close()
+        if (isDestroyed || language !in requested || language in engines) return store.giveBack(language)
         engines[language] = loaded
         loaded.setLearned(memory.words)
         if (language != this.language) return
@@ -117,7 +113,8 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         memory.stopListening(useLearnedWords)
         preferences.stopListening(showPreferences)
         loader.shutdown()
-        engines.values.forEach { it.close() }
+        proofreader.close()
+        engines.keys.forEach(store::giveBack)
         engines.clear()
         super.onDestroy()
     }
@@ -180,6 +177,8 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         enterAction = if (rules.wantsKeyPresses) EnterAction.KEY_PRESS else EnterAction.of(info.imeOptions, rules.isMultiLine)
         val target = ConnectionTarget(info, { currentInputConnection }, { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) })
         this.target = target
+        proofreader.startField()
+        keyboard?.mistakes = 0
         // some apps ask not to learn from what is typed, for example in private tabs
         val isPrivate = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         session = TypingSession(
@@ -221,6 +220,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         super.onFinishInputView(finishingInput)
         keyboard?.cancelPresses()
         session?.finish()
+        proofreader.cancel()
     }
 
     override fun onFinishInput() {
@@ -245,6 +245,52 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         view.suggestions = session?.suggestions.orEmpty()
         view.showsCorrection = session?.correction != null
         view.canUndo = session?.canUndo == true
+        countMistakes()
+    }
+
+    private val checksSpelling get() = preferences.checksEverywhere && rules.checksSpelling
+
+    /** Shows how many mistakes there are, once the user pauses. */
+    private fun countMistakes() {
+        if (!checksSpelling) {
+            proofreader.cancel()
+            keyboard?.mistakes = 0
+            return
+        }
+        // the selected mistake is the next answer
+        if (session?.isReviewing == true) return
+        proofreader.check(waits = true, read = { target?.wholeText() }) { whole, mistakes ->
+            // the last word may not be finished
+            keyboard?.mistakes = mistakes.count { !(session?.isInWord == true && it.end == whole.offset + whole.cursor) }
+        }
+    }
+
+    override fun onReview() {
+        val target = target ?: return
+        val session = session ?: return
+        if (session.isReviewing) {
+            proofreader.keep(target.selectedText())
+        } else {
+            session.finish()
+            reviewsFromEnd = target.wholeText().let { it != null && it.cursor == it.text.length }
+        }
+        reviewNext()
+    }
+
+    /** Selects the next mistake after the cursor, or the first one if there are none left behind it. */
+    private fun reviewNext() = proofreader.check(waits = false, read = { target?.wholeText() }) { whole, mistakes ->
+        val session = session ?: return@check
+        val cursor = whole.offset + whole.cursor
+        val next = mistakes.find { it.start >= cursor } ?: mistakes.firstOrNull()
+        keyboard?.mistakes = mistakes.size
+        if (next != null) {
+            session.review(next.start, next.end, next.suggestions)
+        } else if (reviewsFromEnd) {
+            session.endReview(whole.offset + whole.text.length)
+        } else {
+            session.endReview(cursor)
+        }
+        refresh()
     }
 
     private fun wantsCapital(): Boolean {
@@ -369,9 +415,11 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onPick(suggestion: String) {
+        val isReviewing = session?.isReviewing == true
         session?.pick(suggestion)
         shift.onTyped()
         refresh()
+        if (isReviewing) reviewNext()
     }
 
     override fun onUndo() {

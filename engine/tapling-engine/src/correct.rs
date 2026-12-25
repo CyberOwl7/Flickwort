@@ -112,6 +112,11 @@ impl Judge<'_> {
         self.context.map_or(entry.cost, |context| context.cost(before, entry.key, entry.cost))
     }
 
+    /// The cost of a word that is not in the list.
+    pub fn cost_of_unlisted(&self, key: &str) -> f32 {
+        UNLISTED + self.words.spelling.cost(key)
+    }
+
     /// How to write `entry` in this sentence.
     pub fn write(&self, before: &Before, entry: Entry) -> (String, Known) {
         let text = entry.text();
@@ -146,7 +151,8 @@ impl Judge<'_> {
         self.context.map(|context| context.before(text)).unwrap_or_default()
     }
 
-    pub fn suggest(&self, touches: &[Touch], before_text: &str, limit: usize) -> Suggestions {
+    /// What the taps may mean. A word that is not finished can also be the start of a longer one.
+    pub fn suggest(&self, touches: &[Touch], before_text: &str, limit: usize, is_finished: bool) -> Suggestions {
         let typed = Typed::new(touches);
         if touches.is_empty() || typed.is_code {
             return Suggestions::default();
@@ -154,6 +160,7 @@ impl Judge<'_> {
         let taps: Vec<Tap> = touches.iter().map(|touch| Tap::new(self.keyboard, touch)).collect();
         let before = self.before(before_text);
         let (whole, longer) = self.meanings(&typed, &taps, &before);
+        let longer = if is_finished { Vec::new() } else { longer };
 
         let correction = self.correction(&typed, &whole, before_text);
         let mut offered: Vec<(f32, &Meaning)> = whole.iter().map(|meaning| (meaning.cost, meaning)).collect();
@@ -239,7 +246,7 @@ impl Judge<'_> {
                     let (text, known) = self.write(before, owner);
                     (format!("{text}'s"), self.cost(before, owner) + 3.0, Some(known))
                 }
-                None => (typed.text.clone(), UNLISTED + self.words.spelling.cost(&typed.key), None),
+                None => (typed.text.clone(), self.cost_of_unlisted(&typed.key), None),
             };
             let cost = literal + cost;
             whole.push(Meaning { text, key: typed.key.clone(), cost, taps: cost, alone: None, entry });

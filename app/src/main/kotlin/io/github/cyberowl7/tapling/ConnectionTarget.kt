@@ -63,6 +63,14 @@ class ConnectionTarget(
         return (text.startOffset + max(text.selectionStart, text.selectionEnd)).takeIf { it >= 0 }
     }
 
+    /** Returns the text around the cursor, or null if the app doesn't say. */
+    fun wholeText(): WholeText? {
+        val extracted = connection()?.getExtractedText(ExtractedTextRequest(), 0) ?: return null
+        val text = extracted.text?.toString() ?: return null
+        if (extracted.selectionStart !in 0..text.length || extracted.selectionEnd !in 0..text.length) return null
+        return WholeText(text, extracted.startOffset, max(extracted.selectionStart, extracted.selectionEnd))
+    }
+
     override fun expectedPosition() = cursor.position
 
     override fun select(start: Int, end: Int) {
