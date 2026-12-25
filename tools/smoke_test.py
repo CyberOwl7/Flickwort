@@ -399,6 +399,12 @@ def main(apk, folder):
         time.sleep(1)
         expect("He did a god job ")
 
+        select_all()
+        keyboard.tap("backspace")
+        keyboard.type("wir treffen uns morgrn after wrok ")
+        screenshot("17-both-languages")
+        expect("Wir treffen uns morgen after work ")  # German on English keys, then English
+
         shell("cmd uimode night yes")
         time.sleep(5)
         open_keyboard()

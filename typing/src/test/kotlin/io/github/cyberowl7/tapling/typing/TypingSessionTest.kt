@@ -367,18 +367,6 @@ class TypingSessionTest {
         assertEquals("teh", field.all)
     }
 
-    @Test fun `words of another language are left alone`() {
-        val session = TypingSession(field, smart, true, { true }, learner, isOtherLanguage = { it == "teh" || it == "sson" })
-        session.enter("teh ")
-        assertEquals(null, session.correction)
-        session.enter("you ")
-        assertEquals("teh you ", field.all)
-        assertTrue(learner.noticed.isEmpty())
-        val german = FakeEngine("Hand", corrections = mapOf("hand" to "Hand"))
-        TypingSession(field, german, true, { true }, isOtherLanguage = { it == "hand" }).enter("hand ")
-        assertTrue(field.all.endsWith("Hand "))
-    }
-
     @Test fun `the next word can settle the one before`() {
         correcting.enter("see you their soon")
         assertEquals("see you their soon", field.all)
@@ -467,17 +455,6 @@ class TypingSessionTest {
         assertEquals("there soon ", field.all)
         correcting.type(Touch(0f, 0f, 0, ','))
         assertEquals("there soon, ", field.all)
-    }
-
-    @Test fun `a word of two languages belongs to the one of the sentence`() {
-        val english = FakeEngine("he", "did", "a", "god", "job", "good", hindsight = mapOf("god job" to "good", "god hat" to "good"))
-        val german = setOf("god", "ein", "hat", "gesagt")
-        val session = TypingSession(field, english, suggests = true, corrects = { true }, isOtherLanguage = { it in german })
-        session.enter("he did a god job ")
-        assertEquals("he did a good job ", field.all)
-        session.newLine()
-        session.enter("ein god hat ")
-        assertTrue(field.all.endsWith("ein god hat "))
     }
 
     @Test fun `correction can be turned off`() {

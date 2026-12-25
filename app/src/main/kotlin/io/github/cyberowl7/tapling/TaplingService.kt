@@ -75,11 +75,19 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         // the current one first, because it is needed right away
         (listOf(language) + languages).filter(requested::add).forEach(::load)
         keyboard?.setLanguage(language, switches = languages.size > 1)
+        val unused = requested - languages.toSet()
+        requested -= unused
+        val closing = unused.mapNotNull(engines::remove)
+        connectEngines()
         if (language != oldLanguage) session?.switchTo(engine, letters)
         // only now, because the session has used the old engine until here
-        (requested - languages.toSet()).forEach { unused ->
-            requested -= unused
-            engines.remove(unused)?.close()
+        closing.forEach { it.close() }
+    }
+
+    /** Lets the user type in all [languages] at once. The current one only says where the letters are. */
+    private fun connectEngines() {
+        for ((language, engine) in engines) {
+            engine.others = (languages - language).mapNotNull(engines::get)
         }
     }
 
@@ -105,9 +113,9 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         if (isDestroyed || language !in requested || language in engines) return loaded.close()
         engines[language] = loaded
         loaded.setLearned(memory.words)
-        if (language != this.language) return
         letters?.let(::onLayout)
-        session?.switchTo(loaded, letters)
+        connectEngines()
+        if (language == this.language) session?.switchTo(loaded, letters)
         refresh()
     }
 
@@ -191,7 +199,6 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
             learner = memory.takeIf { !isPrivate },
             wantsCapital = ::wantsCapitalAfter,
             letters = { letters },
-            isOtherLanguage = { word -> engines.any { (other, engine) -> other != language && engine.knows(word) } },
         )
     }
 
@@ -265,7 +272,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     override fun onLayout(layout: KeyboardLayout) {
         if (layout.page != Page.LETTERS) return
         letters = layout
-        engines[layout.language]?.setKeyboard(layout.keys, layout.columnWidth, layout.rowHeight)
+        engines.values.forEach { it.setKeyboard(layout.keys, layout.columnWidth, layout.rowHeight) }
     }
 
     override fun onTap(key: Key, x: Float, y: Float, timeMs: Long) {

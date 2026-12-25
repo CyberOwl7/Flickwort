@@ -14,7 +14,7 @@
 
     <!-- settings -->
     <string name="languages">Languages</string>
-    <string name="languages_detail">Turn on more than one to get a globe key next to the space bar. Tap it to switch, even in the middle of a word.</string>
+    <string name="languages_detail">Turn on all the languages you type in, and mix them as you like. Tapling notices which one each word is in. The globe key next to the space bar only changes the letters on the keys.</string>
     <string name="correct">Correct words as I type</string>
     <string name="correct_detail">Tapling changes a finished word only when it is certain what you meant. Press backspace right after to get your word back. Tapling then leaves it alone from now on.</string>
     <string name="learned_words">Learned words</string>

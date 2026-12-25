@@ -18,6 +18,12 @@ import io.github.cyberowl7.tapling.typing.Touch
 class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoCloseable {
     private var handle = create(words, context)
 
+    /**
+     * The engines of the other languages that the user types in. Every word can be in any of them, and the text tells which
+     * one is likely. They must have the same keyboard as this one, and must not be closed before they are taken out.
+     */
+    var others: List<NativeEngine> = emptyList()
+
     override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) {
         check(handle != 0L)
         val letters = keys.filter { it.letter != null }
@@ -38,17 +44,15 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
     }
 
     override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions {
-        check(handle != 0L)
-        val found = suggest(handle, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
+        val found = suggest(handles(), typed(touches), xs(touches), ys(touches), times(touches), before, limit)
         return Suggestions(found.drop(1).filterNotNull(), correction = found[0])
     }
 
     override fun revise(words: List<FinishedWord>, before: String): List<String?> {
-        check(handle != 0L)
         val touches = words.flatMap { it.touches }
         val points = words.flatMap { word -> word.touches.map { PathPoint(it.x, it.y, it.timeMs) } + word.path }
         return revise(
-            handle,
+            handles(),
             Array(words.size) { words[it].shown },
             typed(touches),
             IntArray(words.size) { words[it].touches.size },
@@ -61,16 +65,18 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
     }
 
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> {
-        check(handle != 0L)
         val xs = FloatArray(path.size) { path[it].x }
         val ys = FloatArray(path.size) { path[it].y }
         val times = LongArray(path.size) { path[it].timeMs }
-        return glide(handle, xs, ys, times, capitals.ordinal, before, limit).toList()
+        return glide(handles(), xs, ys, times, capitals.ordinal, before, limit).toList()
     }
 
-    override fun knows(word: String): Boolean {
-        check(handle != 0L)
-        return knows(handle, word)
+    override fun knows(word: String) = knows(handles(), word)
+
+    private fun handles(): LongArray {
+        val all = listOf(this) + others
+        check(all.none { it.handle == 0L })
+        return LongArray(all.size) { all[it].handle }
     }
 
     private fun typed(touches: List<Touch>) = touches.joinToString("") { it.typed.toString() }
@@ -103,7 +109,7 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
         /** Returns the correction, or null if there is none, and then the words to offer. */
         @JvmStatic
         external fun suggest(
-            handle: Long, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String, limit: Int,
+            handles: LongArray, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String, limit: Int,
         ): Array<String?>
 
         /**
@@ -115,16 +121,16 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
          */
         @JvmStatic
         external fun revise(
-            handle: Long, shown: Array<String>, typed: String, tapCounts: IntArray, pathCounts: IntArray,
+            handles: LongArray, shown: Array<String>, typed: String, tapCounts: IntArray, pathCounts: IntArray,
             xs: FloatArray, ys: FloatArray, times: LongArray, before: String,
         ): Array<String?>
 
         @JvmStatic
         external fun glide(
-            handle: Long, xs: FloatArray, ys: FloatArray, times: LongArray, capitals: Int, before: String, limit: Int,
+            handles: LongArray, xs: FloatArray, ys: FloatArray, times: LongArray, capitals: Int, before: String, limit: Int,
         ): Array<String>
 
         @JvmStatic
-        external fun knows(handle: Long, word: String): Boolean
+        external fun knows(handles: LongArray, word: String): Boolean
     }
 }
