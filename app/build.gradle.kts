@@ -14,12 +14,12 @@ plugins {
 }
 
 android {
-    namespace = "io.github.cyberowl7.tapling"
+    namespace = "io.github.cyberowl7.flickwort"
     compileSdk = 37
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        applicationId = "io.github.cyberowl7.tapling"
+        applicationId = "io.github.cyberowl7.flickwort"
         minSdk = 29
         targetSdk = 36
         versionCode = 1
@@ -31,9 +31,9 @@ android {
         // It says nothing about who made an APK and must never sign a release.
         create("preview") {
             storeFile = file("preview.keystore")
-            storePassword = "tapling-preview"
+            storePassword = "flickwort-preview"
             keyAlias = "preview"
-            keyPassword = "tapling-preview"
+            keyPassword = "flickwort-preview"
         }
     }
 
@@ -43,7 +43,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
-        create("preview") { // for trying Tapling before there are signed releases, installs next to them
+        create("preview") { // for trying Flickwort before there are signed releases, installs next to them
             initWith(getByName("release"))
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
@@ -109,10 +109,10 @@ abstract class BuildEngine @Inject constructor(private val exec: ExecOperations)
                 workingDir = workspace.get().asFile
                 environment("CARGO_TARGET_${target.uppercase().replace('-', '_')}_LINKER", linker)
                 environment("CARGO_ENCODED_RUSTFLAGS", flags.joinToString("\u001f"))
-                commandLine("cargo", "build", "--locked", "--release", "--package", "tapling-jni", "--target", target)
+                commandLine("cargo", "build", "--locked", "--release", "--package", "flickwort-jni", "--target", target)
             }
-            workspace.file("target/$target/release/libtapling.so").get().asFile
-                .copyTo(output.file("$abi/libtapling.so").get().asFile, overwrite = true)
+            workspace.file("target/$target/release/libflickwort.so").get().asFile
+                .copyTo(output.file("$abi/libflickwort.so").get().asFile, overwrite = true)
         }
     }
 

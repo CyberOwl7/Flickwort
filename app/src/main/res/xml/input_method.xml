@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
-    android:settingsActivity="io.github.cyberowl7.tapling.MainActivity"
+    android:settingsActivity="io.github.cyberowl7.flickwort.MainActivity"
     android:supportsSwitchingToNextInputMethod="true">
-    <!-- Has no language tag, because Tapling switches languages itself and Android would believe the tag. -->
+    <!-- Has no language tag, because Flickwort switches languages itself and Android would believe the tag. -->
     <subtype
         android:icon="@drawable/ic_launcher_monochrome"
         android:imeSubtypeExtraValue="AsciiCapable"

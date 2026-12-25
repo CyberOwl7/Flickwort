@@ -34,7 +34,7 @@ function Invoke-Native($why, $program) {
 # --- The latest commits -------------------------------------------------------------------------------------------
 # Only ever a fast-forward: with local commits or changes in the way, git says so and the local copy is built.
 function Update-FromGitHub {
-  if ($env:CI -or $env:TAPLING_PULLED -or -not (Has git) -or -not (Test-Path .git)) { return }
+  if ($env:CI -or $env:FLICKWORT_PULLED -or -not (Has git) -or -not (Test-Path .git)) { return }
   $ErrorActionPreference = "Continue" # git writes its progress to stderr
   $branch = & git symbolic-ref --short -q HEAD
   if (-not $branch) { return }
@@ -47,7 +47,7 @@ function Update-FromGitHub {
   }
   if ((& git rev-parse HEAD) -eq $before) { return }
   # start again, because this script may have changed too
-  $env:TAPLING_PULLED = "1"
+  $env:FLICKWORT_PULLED = "1"
   $options = @("-NoProfile")
   if ($OnWindows) { $options += "-ExecutionPolicy", "Bypass" }
   & (Get-Process -Id $PID).Path @options -File $PSCommandPath $Command $Variant
@@ -137,7 +137,7 @@ function Install-SdkPackages($manager, $sdk, $packages) {
   $yes = 1..80 | ForEach-Object { "y" }
   if ($OnWindows) {
     # cmd.exe splits names at ";" unless they are quoted, which PowerShell doesn't do
-    $file = Join-Path $env:TEMP "tapling-sdkmanager.cmd"
+    $file = Join-Path $env:TEMP "flickwort-sdkmanager.cmd"
     $names = ($packages | ForEach-Object { "`"$_`"" }) -join " "
     Set-Content -LiteralPath $file -Encoding ASCII -Value @(
       "@echo off",
@@ -163,10 +163,10 @@ function Initialize-Sdk {
     $managers = @((Join-Path $sdk "cmdline-tools/latest/bin/$name"))
     if ($OnWindows) {
       # Google's newest command-line tools come without sdkmanager, so keep a copy of the ones that have it
-      $own = Join-Path $env:LOCALAPPDATA "Tapling\cmdline-tools"
+      $own = Join-Path $env:LOCALAPPDATA "Flickwort\cmdline-tools"
       $managers += Join-Path $own "cmdline-tools\bin\sdkmanager.bat"
       if (-not ($managers | Where-Object { Test-Path $_ })) {
-        $zip = Join-Path $env:TEMP "tapling-cmdline-tools.zip"
+        $zip = Join-Path $env:TEMP "flickwort-cmdline-tools.zip"
         Invoke-WebRequest -UseBasicParsing "https://dl.google.com/android/repository/commandlinetools-win-11076708_latest.zip" -OutFile $zip
         Expand-Archive -LiteralPath $zip -DestinationPath $own -Force
         Remove-Item -LiteralPath $zip
@@ -198,7 +198,7 @@ function Build-Apk($variant) {
   $folder = Join-Path $Root "app/build/outputs/apk/$variant"
   $version = (Get-Content -Raw -LiteralPath (Join-Path $folder "output-metadata.json") | ConvertFrom-Json).elements[0].versionName
   if ($version -notlike "*-$variant") { $version += "-$variant" }
-  $apk = Join-Path $Root "apk/Tapling-$version.apk"
+  $apk = Join-Path $Root "apk/Flickwort-$version.apk"
   New-Item -ItemType Directory -Force (Join-Path $Root "apk") | Out-Null
   Copy-Item -LiteralPath (Join-Path $folder "app-$variant.apk") -Destination $apk -Force
   (Get-Item -LiteralPath $apk).LastWriteTime = Get-Date # when it was built, also if Gradle had nothing to do

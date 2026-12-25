@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package io.github.cyberowl7.flickwort.typing
+
+/** One tap: where it landed in keyboard pixels, when, and the character it typed. */
+data class Touch(val x: Float, val y: Float, val timeMs: Long, val typed: Char)
+
+/** What the word being typed may be meant to be. */
+data class Suggestions(
+    /** Words to offer, best first. They have the capitals of what was typed. */
+    val words: List<String> = emptyList(),
+    /** The one of [words] that is certain enough to replace the typed word once it is finished. */
+    val correction: String? = null,
+)
+
+/**
+ * A finished word as it is [shown] in the text, and the taps or the glide that it came from. Without those, the user has
+ * decided about it, and it only says something about the words around it.
+ */
+data class FinishedWord(val shown: String, val touches: List<Touch> = emptyList(), val path: List<PathPoint> = emptyList())
+
+/** Turns taps into words. The Rust engine is behind this. */
+interface SuggestionEngine {
+    /** Tells the engine where the letter keys are. Must be called again when the keyboard changes size. */
+    fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float)
+
+    /** Finds up to [limit] words for [touches]. [before] is the text before the word being typed. */
+    fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions
+
+    /**
+     * Judges the last words of a sentence again, after the last one of them has been finished.
+     *
+     * @param before the text before the first one
+     * @return for each word what it should be, or null if it can stay as it is. That can be what was typed, to take back
+     *   a correction. The last word always stays.
+     */
+    fun revise(words: List<FinishedWord>, before: String): List<String?>
+
+    /**
+     * Finds up to [limit] words that gliding along [path] can mean, best first.
+     *
+     * @param before the text before the word
+     */
+    fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String>
+
+    /** Whether [word] is in the word list or one of the user's own. */
+    fun knows(word: String): Boolean
+}

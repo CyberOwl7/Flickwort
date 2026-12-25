@@ -26,5 +26,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Tapling"
+rootProject.name = "Flickwort"
 include(":app", ":typing")

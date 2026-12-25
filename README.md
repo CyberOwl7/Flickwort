@@ -1,28 +1,28 @@
-# Tapling
+# Flickwort
 
 A clean Android keyboard that stays out of your way, written from scratch.
 
 - **Four rows of keys, three suggestions and undo.** No other buttons.
-- **Fixes typos, not you.** Tapling weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins. The next words can also show that an earlier one was a slip, as in "a god job". Backspace right after brings yours back.
+- **Fixes typos, not you.** Flickwort weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins. The next words can also show that an earlier one was a slip, as in "a god job". Backspace right after brings yours back.
 - **Tap or glide.** Draw a line through the letters of a word without lifting your finger. The sentence helps to pick the right word, and spaces come by themselves.
 - **Gestures instead of extra buttons.** Slide along the space bar to move the cursor, slide left from backspace to delete whole words, flick down on a letter for the symbol in its corner, and tap an earlier word to see what else it could be. Each can be turned off.
-- **Checks spelling everywhere.** Tapling is also a spell checker for Android. It underlines misspelled words in the text fields of other apps, and right words in the wrong place, as in "a god job". It reads each sentence in the language it is in, and works with any keyboard. For apps that never underline anything, the keyboard itself can count the mistakes and take you through them.
+- **Checks spelling everywhere.** Flickwort is also a spell checker for Android. It underlines misspelled words in the text fields of other apps, and right words in the wrong place, as in "a god job". It reads each sentence in the language it is in, and works with any keyboard. For apps that never underline anything, the keyboard itself can count the mistakes and take you through them.
 - **Undo.** The arrow above the keys takes back the last word, correction or deletion, and then the ones before.
-- **Everything runs on your phone.** Tapling has no internet permission, so what you type cannot leave the device.
-- **All your languages at once.** Turn on English and German, and type either of them, or both in one sentence. Tapling notices which language each word is in. A globe key next to the space bar changes the letters on the keys.
+- **Everything runs on your phone.** Flickwort has no internet permission, so what you type cannot leave the device.
+- **All your languages at once.** Turn on English and German, and type either of them, or both in one sentence. Flickwort notices which language each word is in. A globe key next to the space bar changes the letters on the keys.
 - **Looks the way you like.** 12 themes, one of them made from your wallpaper, and 6 key designs. Each has a light and a dark side, following the system or fixed.
 
-Tapling is a keyboard for English and German with suggestions, auto-correction and glide typing.
+Flickwort is a keyboard for English and German with suggestions, auto-correction and glide typing.
 
 ## Install a preview
 
-Tapling needs Android 10 or later.
+Flickwort needs Android 10 or later.
 
-1. On your phone, download `tapling-preview.apk` from the [latest preview](https://github.com/CyberOwl7/Tapling/releases/tag/preview).
+1. On your phone, download `flickwort-preview.apk` from the [latest preview](https://github.com/CyberOwl7/Flickwort/releases/tag/preview).
 2. Open it, and allow your browser to install apps if Android asks.
-3. Open Tapling, turn it on and switch to it.
+3. Open Flickwort, turn it on and switch to it.
 
-To use the spell checker too, open Typing in Tapling's settings, tap Spell checker and choose Tapling. If that opens another page, search your phone's settings for "spell checker". Android only asks for it while the phone's language is English or German.
+To use the spell checker too, open Typing in Flickwort's settings, tap Spell checker and choose Flickwort. If that opens another page, search your phone's settings for "spell checker". Android only asks for it while the phone's language is English or German.
 
 Preview builds are signed with a key that is public in this repository, so only install ones you got from here or built yourself. They install next to a later release, not over it.
 
@@ -38,9 +38,9 @@ The scripts in `scripts/` do the usual jobs with one click, on their own or from
 
 | Script | What it does |
 | --- | --- |
-| `Build Tapling` | Gets the latest commits and builds the APK into `apk/` |
-| `Test Tapling` | Runs the tests of the word engine and the app |
-| `Rebuild Tapling (all)` | Deletes all build outputs, builds the APK and runs the tests |
+| `Build Flickwort` | Gets the latest commits and builds the APK into `apk/` |
+| `Test Flickwort` | Runs the tests of the word engine and the app |
+| `Rebuild Flickwort (all)` | Deletes all build outputs, builds the APK and runs the tests |
 | `Send APK to phone` | Installs the APK over USB or shares it over Wi-Fi, and builds it first if needed |
 
 They need [Rust](https://rustup.rs), JDK 21 or newer and the Android SDK. The scripts get Rust's Android targets and the NDK, and on Windows also Java and the SDK if they are missing.
@@ -58,7 +58,7 @@ tools/smoke_test.py <apk> <folder>  # types on a running emulator and saves scre
 
 `cargo test --release --test both -- --nocapture` types English, German and sentences that mix them while both languages are on, and compares that with an engine that was told the language.
 
-`cargo test --release --test gliding -- --nocapture` types with glides, with simulated paths and with 1,000 real ones from [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org). The tests fail if the right word is the first choice in fewer than 9 of 10 real English glides or 8 of 10 German ones. `tools/swipes.py` prepares more of that collection for `TAPLING_SWIPES`.
+`cargo test --release --test gliding -- --nocapture` types with glides, with simulated paths and with 1,000 real ones from [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org). The tests fail if the right word is the first choice in fewer than 9 of 10 real English glides or 8 of 10 German ones. `tools/swipes.py` prepares more of that collection for `FLICKWORT_SWIPES`.
 
 The data in `app/src/main/assets` comes from scripts in `tools`, which need Python and the packages named in them:
 
@@ -69,4 +69,4 @@ The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from 
 
 ## License
 
-Tapling is free software under the [GNU General Public License v3.0](LICENSE). The word data has [its own sources and terms](app/src/main/assets/licenses).
+Flickwort is free software under the [GNU General Public License v3.0](LICENSE). The word data has [its own sources and terms](app/src/main/assets/licenses).

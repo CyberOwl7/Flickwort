@@ -1,4 +1,4 @@
-How likely words follow each other, in context_en.bin and context_de.bin, was counted in these texts. For Tapling the
+How likely words follow each other, in context_en.bin and context_de.bin, was counted in these texts. For Flickwort the
 counts were reduced and written in another form.
 
 - English and German sentences from Tatoeba (https://tatoeba.org), under CC BY 2.0 FR

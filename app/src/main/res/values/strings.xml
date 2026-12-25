@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Tapling</string>
+    <string name="app_name" translatable="false">Flickwort</string>
 
     <!-- setup -->
-    <string name="setup_title">Set up Tapling</string>
-    <string name="setup_enable">Turn on Tapling</string>
-    <string name="setup_enable_detail">Android warns about every keyboard you add. Tapling has no internet access, so what you type stays on this phone.</string>
-    <string name="setup_choose">Switch to Tapling</string>
+    <string name="setup_title">Set up Flickwort</string>
+    <string name="setup_enable">Turn on Flickwort</string>
+    <string name="setup_enable_detail">Android warns about every keyboard you add. Flickwort has no internet access, so what you type stays on this phone.</string>
+    <string name="setup_choose">Switch to Flickwort</string>
     <string name="setup_choose_detail">You can switch back any time by holding the space bar.</string>
-    <string name="setup_done">Tapling is your keyboard</string>
+    <string name="setup_done">Flickwort is your keyboard</string>
     <string name="setup_step_done">Done</string>
     <string name="try_label">Try it here</string>
 
     <!-- settings -->
     <string name="languages">Languages</string>
-    <string name="languages_detail">Turn on all the languages you type in, and mix them as you like. Tapling notices which one each word is in. The globe key next to the space bar only changes the letters on the keys.</string>
+    <string name="languages_detail">Turn on all the languages you type in, and mix them as you like. Flickwort notices which one each word is in. The globe key next to the space bar only changes the letters on the keys.</string>
     <string name="correct">Correct words as I type</string>
-    <string name="correct_detail">Tapling changes a finished word only when it is certain what you meant. Press backspace right after to get your word back. Tapling then leaves it alone from now on.</string>
+    <string name="correct_detail">Flickwort changes a finished word only when it is certain what you meant. Press backspace right after to get your word back. Flickwort then leaves it alone from now on.</string>
     <string name="learned_words">Learned words</string>
-    <string name="learned_words_none">None yet. Tapling learns words that you put back after a correction, and unknown ones that you type three times. They never leave this phone unless you save them to a file.</string>
+    <string name="learned_words_none">None yet. Flickwort learns words that you put back after a correction, and unknown ones that you type three times. They never leave this phone unless you save them to a file.</string>
     <string name="learned_words_forget">Forget %s</string>
     <string name="learned_words_save">Save to a file</string>
     <string name="learned_words_forget_all">Forget all</string>
@@ -75,12 +75,12 @@
         <item quantity="one">%d word</item>
         <item quantity="other">%d words</item>
     </plurals>
-    <string name="learned_words_detail">Tapling never corrects these words. They never leave this phone unless you save them to a file.</string>
+    <string name="learned_words_detail">Flickwort never corrects these words. They never leave this phone unless you save them to a file.</string>
 
     <!-- spell checker -->
     <string name="spell_checker">Spell checker</string>
-    <string name="spell_checker_detail">Underlines mistakes in the text fields of other apps, in all your languages. Choose Tapling in Android\'s settings.</string>
-    <string name="spell_checker_on">Tapling underlines mistakes in your text. Tap a marked word to see what it could be.</string>
+    <string name="spell_checker_detail">Underlines mistakes in the text fields of other apps, in all your languages. Choose Flickwort in Android\'s settings.</string>
+    <string name="spell_checker_on">Flickwort underlines mistakes in your text. Tap a marked word to see what it could be.</string>
 
     <string name="checks_everywhere">Check spelling in every app</string>
     <string name="checks_everywhere_detail">For apps that never underline anything. The keyboard shows the number of mistakes above the keys. Tap it to go through them: pick the right word, or tap the number again to keep yours. Never in passwords.</string>
@@ -121,19 +121,19 @@
     <string name="tip_slide_space">Slide along the space bar to move the cursor.</string>
     <string name="tip_slide_backspace">Slide left from backspace to delete whole words. Slide back to keep them.</string>
     <string name="tip_revisit">Tap a word you wrote earlier to see what else it could be.</string>
-    <string name="tip_comma">Hold the comma key to open Tapling.</string>
+    <string name="tip_comma">Hold the comma key to open Flickwort.</string>
     <string name="tip_space">Hold the space bar to switch keyboards.</string>
     <string name="tip_shift">Tap shift twice for capitals only.</string>
     <string name="tip_undo_button">Tap the arrow above the keys to take back the last word, correction or deletion. Hold it to go further back.</string>
     <string name="tip_undo">Press backspace right after a correction to undo it.</string>
     <string name="about">About</string>
     <string name="about_version">Version %s, free software under the GNU GPL 3.0</string>
-    <string name="about_privacy">Tapling has no internet access, so what you type stays on this phone.</string>
+    <string name="about_privacy">Flickwort has no internet access, so what you type stays on this phone.</string>
     <string name="source_code">Source code</string>
     <string name="word_list_licenses">Word data licenses</string>
 
     <!-- read aloud by screen readers -->
-    <string name="keyboard">Tapling keyboard</string>
+    <string name="keyboard">Flickwort keyboard</string>
     <string name="keyboard_preview">Preview of the keyboard</string>
 
     <string name="subtype_all_languages">All languages</string>
