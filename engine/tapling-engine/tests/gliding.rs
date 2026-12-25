@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use keyboard::{ENGLISH, GERMAN, HEIGHT, Language};
 use random::Random;
-use tapling_engine::{Capitals, Point, text};
+use tapling_engine::{Capitals, Languages, Point, text};
 
 /// How someone glides. All lengths are in key widths or heights.
 struct Glider {
@@ -141,14 +141,22 @@ fn finds_most_german_words() {
 }
 
 /// Glides that people made, as written by `tools/swipes.py`. Returns the share that is right, of words in the list.
-fn replay_real(language: &Language, name: &str, swipes: &str) -> f32 {
+///
+/// With `other`, that language is on as well, and it is the one to expect at first.
+fn replay_real(language: &Language, other: Option<&Language>, name: &str, swipes: &str) -> f32 {
     let mut engine = language.engine();
     let mut keyboard = language.keyboard();
     for key in &mut keyboard.keys {
         *key = (key.0, key.1 / keyboard.key_width, key.2 / keyboard.key_height);
     }
     (keyboard.key_width, keyboard.key_height) = (1.0, 1.0);
+    let mut other = other.map(Language::engine);
+    if let Some(other) = &mut other {
+        other.set_keyboard(keyboard.clone());
+    }
     engine.set_keyboard(keyboard);
+    let engines: Vec<_> = other.iter().chain([&engine]).collect();
+    let languages = Languages::new(&engines);
     let shows = std::env::var("TAPLING_SHOW").is_ok();
     let (mut glides, mut known, mut first, mut offered) = (0, 0, 0, 0);
     let mut times = Vec::new();
@@ -166,7 +174,7 @@ fn replay_real(language: &Language, name: &str, swipes: &str) -> f32 {
         }
         known += 1;
         let start = Instant::now();
-        let words = engine.glide(&path, Capitals::None, before, 3);
+        let words = languages.glide(&path, Capitals::None, before, 3);
         times.push(start.elapsed());
         let is_right = |found: &String| text::key(found) == text::key(word);
         first += usize::from(words.first().is_some_and(is_right));
@@ -188,10 +196,20 @@ fn replay_real(language: &Language, name: &str, swipes: &str) -> f32 {
 
 #[test]
 fn finds_words_that_people_glided() {
-    let english = replay_real(&ENGLISH, "English", include_str!("data/swipes_en.txt"));
-    let german = replay_real(&GERMAN, "German", include_str!("data/swipes_de.txt"));
+    let english = replay_real(&ENGLISH, None, "English", include_str!("data/swipes_en.txt"));
+    let german = replay_real(&GERMAN, None, "German", include_str!("data/swipes_de.txt"));
     assert!(english >= 0.9, "only {english} right in English");
     assert!(german >= 0.8, "only {german} right in German");
+}
+
+/// The same with both languages on, while the other one comes first.
+#[test]
+fn finds_them_without_knowing_the_language() {
+    let swipes = include_str!("data/swipes_en.txt");
+    let english = replay_real(&ENGLISH, Some(&GERMAN), "English, both on", swipes);
+    let german = replay_real(&GERMAN, Some(&ENGLISH), "German, both on", include_str!("data/swipes_de.txt"));
+    assert!(english >= 0.88, "only {english} right in English");
+    assert!(german >= 0.78, "only {german} right in German");
 }
 
 /// Tries other recordings: `TAPLING_SWIPES=file.txt`, or `TAPLING_GERMAN_SWIPES=file.txt`.
@@ -199,7 +217,7 @@ fn finds_words_that_people_glided() {
 fn finds_words_in_other_recordings() {
     for (variable, language) in [("TAPLING_SWIPES", &ENGLISH), ("TAPLING_GERMAN_SWIPES", &GERMAN)] {
         for file in std::env::var(variable).iter().flat_map(|files| files.split(':')) {
-            replay_real(language, file, &std::fs::read_to_string(file).expect("the file is readable"));
+            replay_real(language, None, file, &std::fs::read_to_string(file).expect("the file is readable"));
         }
     }
 }

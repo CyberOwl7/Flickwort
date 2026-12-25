@@ -2,7 +2,7 @@
 //! The keyboards and the data that ship in the app, for tests that type.
 #![allow(dead_code)] // each test file uses a part of this
 
-use tapling_engine::{Context, Engine, Finished, Input, Keyboard, Touch, Words};
+use tapling_engine::{Context, Engine, Finished, Input, Keyboard, Languages, Suggestions, Touch, Words};
 
 /// A key of the English keyboard. Others have the same total width.
 pub const WIDTH: f32 = 100.0;
@@ -71,6 +71,13 @@ impl Language {
         engine
     }
 
+    /// The same on the keys of another language.
+    pub fn engine_on(&self, keys: &Language) -> Engine {
+        let mut engine = self.engine();
+        engine.set_keyboard(keys.keyboard());
+        engine
+    }
+
     /// The center of a letter key. Everything else is typed on another page, far away from the letters.
     pub fn center(&self, letter: char) -> (f32, f32) {
         let keys = self.keyboard().keys;
@@ -92,6 +99,32 @@ impl Language {
             Touch { x, y, time_ms: index as i64 * 150, typed }
         };
         text.chars().enumerate().map(tap).collect()
+    }
+}
+
+/// One language, or several at once.
+pub trait Speller {
+    fn suggest(&self, touches: &[Touch], before: &str) -> Suggestions;
+    fn revise(&self, words: &[Finished], before: &str) -> Vec<Option<String>>;
+}
+
+impl Speller for Engine {
+    fn suggest(&self, touches: &[Touch], before: &str) -> Suggestions {
+        self.suggest(touches, before, 3)
+    }
+
+    fn revise(&self, words: &[Finished], before: &str) -> Vec<Option<String>> {
+        self.revise(words, before)
+    }
+}
+
+impl Speller for Languages<'_> {
+    fn suggest(&self, touches: &[Touch], before: &str) -> Suggestions {
+        self.suggest(touches, before, 3)
+    }
+
+    fn revise(&self, words: &[Finished], before: &str) -> Vec<Option<String>> {
+        self.revise(words, before)
     }
 }
 
@@ -122,9 +155,9 @@ impl Field {
     }
 
     /// Finishes a word with a space. Returns the earlier words that this changed: their index and what they were.
-    pub fn finish(&mut self, engine: &Engine, touches: Vec<Touch>) -> Vec<(usize, String)> {
+    pub fn finish(&mut self, engine: &impl Speller, touches: Vec<Touch>) -> Vec<(usize, String)> {
         let typed = touches.iter().map(|touch| touch.typed).collect();
-        let shown = engine.suggest(&touches, &self.before(self.words.len()), 3).correction.unwrap_or(typed);
+        let shown = engine.suggest(&touches, &self.before(self.words.len())).correction.unwrap_or(typed);
         self.words.push(Written { touches, shown });
         let first = self.words.len().saturating_sub(REVISED);
         let finished: Vec<Finished> = self.words[first..]
@@ -138,7 +171,7 @@ impl Field {
 }
 
 /// Types `text` into an empty field and returns what is there in the end.
-pub fn write(language: &Language, engine: &Engine, text: &str) -> String {
+pub fn write(language: &Language, engine: &impl Speller, text: &str) -> String {
     let mut field = Field::default();
     for word in text.split(' ') {
         field.finish(engine, language.taps(word));

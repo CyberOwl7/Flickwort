@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Types English, German, and a mix of both, while both languages are on and without saying which one is next.
+//!
+//! What comes out is compared with an engine that was told the right language. To see the numbers and every mistake:
+//!
+//! ```text
+//! TAPLING_SHOW=1 cargo test --release --test both -- --nocapture
+//! ```
+
+mod keyboard;
+mod random;
+mod typist;
+
+use std::sync::LazyLock;
+use std::time::Instant;
+
+use keyboard::{ENGLISH, Field, GERMAN, Language, Speller, write};
+use random::Random;
+use tapling_engine::{Capitals, Engine, Languages, text};
+use typist::{NORMAL, Typist, type_word};
+
+/// Like most people: some capitals are missing, and all spelling is right.
+const TYPIST: Typist = Typist { misspells: 0.0, ..NORMAL };
+
+/// Messages in German with English words in between, and the other way around.
+const MIXED: &str = include_str!("data/messages_mixed.txt");
+
+#[derive(Default)]
+struct Score {
+    words: usize,
+    typos: usize,
+    /// Typos that were put right, and right words that were changed.
+    fixed: usize,
+    broken: usize,
+}
+
+impl Score {
+    fn fixed_share(&self) -> f32 {
+        self.fixed as f32 / self.typos.max(1) as f32
+    }
+}
+
+/// Types all `messages`, short collections several times, on the keys of `keys`. Capitals don't count.
+fn replay(name: &str, messages: &str, keys: &Language, speller: &impl Speller) -> Score {
+    let shows = std::env::var("TAPLING_SHOW").is_ok();
+    let mut random = Random(3);
+    let mut score = Score::default();
+    let rounds = 1 + 100 / messages.lines().count();
+    for message in std::iter::repeat_n(messages, rounds).flat_map(str::lines) {
+        let aim = (TYPIST.aim * random.normal(), TYPIST.aim * random.normal());
+        let mut field = Field::default();
+        let words: Vec<&str> = message.split_whitespace().collect();
+        let mut typed = Vec::new();
+        for (index, word) in words.iter().enumerate() {
+            let touches = type_word(keys, &mut random, &TYPIST, &reachable(word, keys), aim, index == 0);
+            typed.push(touches.iter().map(|touch| touch.typed).collect::<String>());
+            field.finish(speller, touches);
+        }
+        for ((word, typed), shown) in words.iter().zip(&typed).zip(&field.words) {
+            let is_right = |text: &str| text::key(text) == text::key(word);
+            score.words += 1;
+            score.typos += usize::from(!is_right(typed));
+            score.fixed += usize::from(!is_right(typed) && is_right(&shown.shown));
+            score.broken += usize::from(is_right(typed) && !is_right(&shown.shown));
+            if shows && !is_right(&shown.shown) {
+                let what = if is_right(typed) { "broken" } else { "missed" };
+                println!("  {what}: {} [{typed} -> {}] for {word}", field.text(), shown.shown);
+            }
+        }
+    }
+    println!(
+        "{name:55} {} words, {:.1}% typos, {:.1}% of them fixed, {} right words broken",
+        score.words,
+        100.0 * score.typos as f32 / score.words as f32,
+        100.0 * score.fixed_share(),
+        score.broken,
+    );
+    score
+}
+
+/// What people type for `word` on keys that lack some of its letters.
+fn reachable(word: &str, keys: &Language) -> String {
+    let plain = |letter: char| match letter {
+        'ä' => "a",
+        'ö' => "o",
+        'ü' => "u",
+        'ß' => "ss",
+        'Ä' => "A",
+        'Ö' => "O",
+        'Ü' => "U",
+        _ => "",
+    };
+    let mut result = String::new();
+    for letter in word.chars() {
+        if keys.center(letter).0 < 0.0 && !plain(letter).is_empty() {
+            result += plain(letter);
+        } else {
+            result.push(letter);
+        }
+    }
+    result
+}
+
+fn messages(name: &str, default: &str) -> String {
+    let path = std::env::var(format!("TAPLING_{name}_MESSAGES")).ok();
+    path.map_or(default.to_owned(), |path| std::fs::read_to_string(path).expect("the file is readable"))
+}
+
+/// Types on the keys of one language, which is also the one to expect at first.
+fn finds_the_language(keys: &Language, other: &Language) {
+    let engines = [keys.engine(), other.engine_on(keys)];
+    let both = Languages::new(&[&engines[0], &engines[1]]);
+    for (language, index) in [(keys, 0), (other, 1)] {
+        let messages = messages(&language.name.to_uppercase(), language.messages);
+        let name = |mode: &str| format!("{} on {} keys, {mode}", language.name, keys.name);
+        let told = replay(&name("told"), &messages, keys, &engines[index]);
+        let score = replay(&name("both"), &messages, keys, &both);
+        assert!(score.fixed_share() >= told.fixed_share() - 0.04, "fixes too little");
+        assert!(score.broken <= told.broken + score.words / 300, "breaks too much");
+    }
+    let mixed = messages("MIXED", MIXED);
+    let name = |mode: &str| format!("Mixed on {} keys, {mode}", keys.name);
+    let one = replay(&name(&format!("told {}", keys.name)), &mixed, keys, &engines[0]);
+    let two = replay(&name(&format!("told {}", other.name)), &mixed, keys, &engines[1]);
+    let score = replay(&name("both"), &mixed, keys, &both);
+    assert!(score.fixed_share() >= one.fixed_share().max(two.fixed_share()) + 0.2, "why listen to both?");
+    assert!(score.broken <= score.words / 100, "breaks too much");
+}
+
+/// Types `text` and returns what is there in the end, with the keys and the language to expect of `keys`.
+fn result(text: &str, keys: &Language) -> String {
+    static ENGINES: LazyLock<[[Engine; 2]; 2]> = LazyLock::new(|| {
+        [[ENGLISH.engine(), GERMAN.engine_on(&ENGLISH)], [GERMAN.engine(), ENGLISH.engine_on(&GERMAN)]]
+    });
+    let [first, second] = &ENGINES[usize::from(keys.name == GERMAN.name)];
+    write(keys, &Languages::new(&[first, second]), text)
+}
+
+#[test]
+fn leaves_right_words_of_both_languages_alone() {
+    for text in [
+        "I have a Meeting with the Hausmeister",
+        "wir haben morgen ein Meeting about the project",
+        "that is typisch and you know it",
+        "ich will the same thing",
+        "he said also gut and left",
+        "die Band war gut",
+        "I want to die in my bed",
+    ] {
+        assert_eq!(result(text, &ENGLISH), text);
+        assert_eq!(result(text, &GERMAN), text);
+    }
+}
+
+#[test]
+fn fixes_typos_in_the_language_of_the_sentence() {
+    for (typed, right) in [
+        ("we will meet tomorriw", "we will meet tomorrow"),
+        ("wir treffen uns morgrn", "wir treffen uns morgen"),
+        ("ich hab dir den Link geschickt becuase you asked", "ich hab dir den Link geschickt because you asked"),
+        ("can you bring the Schlüsswl please", "can you bring the Schlüssel please"),
+        // "god" is a word in the German list too
+        ("he did a god job", "he did a good job"),
+        ("und i think so", "und I think so"),
+    ] {
+        assert_eq!(result(typed, &GERMAN), right);
+        if !typed.contains('ü') {
+            assert_eq!(result(typed, &ENGLISH), right);
+        }
+    }
+    // these keys have no umlauts
+    assert_eq!(result("das ist schon fur dich", &ENGLISH), "das ist schon für dich");
+}
+
+#[test]
+fn types_what_the_smoke_test_expects() {
+    assert_eq!(result("Wir treffen uns morgrn after wrok", &ENGLISH), "Wir treffen uns morgen after work");
+    assert_eq!(result("Hey zu süß", &GERMAN), "Hey zu süß");
+    let text = "Wir essen das essen ich hoffe das er kommt";
+    assert_eq!(result(text, &GERMAN), "Wir essen das Essen ich hoffe dass er kommt");
+    let engines = [GERMAN.engine(), ENGLISH.engine_on(&GERMAN)];
+    let both = Languages::new(&[&engines[0], &engines[1]]);
+    assert_eq!(both.suggest(&GERMAN.taps("deutschla"), "Hey zu süß ", 3).words[0], "Deutschland");
+}
+
+#[test]
+fn knows_the_words_of_both() {
+    let engines = [ENGLISH.engine(), GERMAN.engine()];
+    let both = Languages::new(&[&engines[0], &engines[1]]);
+    assert!(both.knows("tomorrow") && both.knows("übermorgen") && !both.knows("tomorrgen"));
+    assert_eq!(both.suggest(&[], "", 3).words.len(), 0);
+    assert!(both.revise(&[], "").is_empty());
+    assert!(both.glide(&[], Capitals::None, "", 3).is_empty());
+}
+
+#[test]
+fn answers_in_time() {
+    let engines = [GERMAN.engine(), ENGLISH.engine_on(&GERMAN)];
+    let both = Languages::new(&[&engines[0], &engines[1]]);
+    let mut times = Vec::new();
+    for message in MIXED.lines() {
+        for (index, _) in message.char_indices().filter(|(_, letter)| letter.is_alphabetic()) {
+            let start = message[..index].rfind(' ').map_or(0, |space| space + 1);
+            let before = Instant::now();
+            both.suggest(&GERMAN.taps(&message[start..index]), &message[..start], 3);
+            times.push(before.elapsed());
+        }
+    }
+    times.sort();
+    println!("both: {:.1?} median, {:.1?} for the slowest 5%", times[times.len() / 2], times[times.len() * 95 / 100]);
+    assert!(times[times.len() * 95 / 100].as_millis() < 50);
+}
+
+#[test]
+fn finds_the_language_on_english_keys() {
+    finds_the_language(&ENGLISH, &GERMAN);
+}
+
+#[test]
+fn finds_the_language_on_german_keys() {
+    finds_the_language(&GERMAN, &ENGLISH);
+}

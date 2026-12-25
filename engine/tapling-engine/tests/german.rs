@@ -68,7 +68,7 @@ fn completes_words_and_finds_them_through_nearby_keys() {
 
 /// Types a whole text the way the app does, and returns what comes out.
 fn write(text: &str) -> String {
-    keyboard::write(&GERMAN, &ENGINE, text)
+    keyboard::write(&GERMAN, &*ENGINE, text)
 }
 
 #[test]
