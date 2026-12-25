@@ -246,6 +246,14 @@ class GlidingTest {
         assertEquals("hello i am", field.text)
     }
 
+    @Test fun `an emoji after a glided word gets a space`() {
+        val field = CursorField("")
+        val session = TypingSession(field, GlideEngine(listOf("hello")), suggests = true)
+        session.glide()
+        session.insert("😀")
+        assertEquals("hello 😀", field.text)
+    }
+
     @Test fun `a glide finishes and corrects the word that was tapped`() {
         val engine = GlideEngine(listOf("cat"), found = Suggestions(listOf("the"), correction = "the"))
         val session = session(engine, corrects = true)
