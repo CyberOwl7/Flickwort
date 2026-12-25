@@ -51,6 +51,11 @@ private class RuleEngine : SuggestionEngine {
     }
 
     override fun knows(word: String) = word.length % 2 == 0
+
+    override fun isSlip(word: String, before: String): Boolean {
+        count()
+        return word.length % 3 == 0
+    }
 }
 
 /** Works in another thread. What follows from that only happens in [deliver], like in the app's main thread. */

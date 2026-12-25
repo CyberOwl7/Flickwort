@@ -934,6 +934,7 @@ adipose	2.76
 Adirondack	2.80
 Adirondacks	2.39
 aditya	2.98	hidden
+adiós	2.01
 adjacency	2.25
 adjacent	4.12
 adjacently	1.28
@@ -2685,6 +2686,7 @@ Amy	4.20
 amygdala	2.84
 amylase	2.31
 amyloid	2.87
+Amélie	2.32
 an	6.53
 Ana	3.89
 Anabaptist	2.09
@@ -2899,6 +2901,8 @@ Andromeda	3.18
 Andropov	2.09
 andros	2.71	hidden
 andrus	2.51	hidden
+André	3.25
+Andrés	2.73
 Andy	4.43
 anecdotal	3.17
 anecdotally	2.42
@@ -3747,6 +3751,7 @@ applied	4.67
 applier	1.12
 appliers	1.00
 applies	4.23
+appliqué	2.01
 apply	4.81
 applying	4.24
 appoint	3.70
@@ -4921,6 +4926,7 @@ Atlantis	3.43
 atlas	3.80
 atlases	2.36
 atletico	3.09	hidden
+Atlético	2.91
 ATM	3.85
 Atman	2.23
 atmos	2.64	hidden
@@ -4984,6 +4990,7 @@ attaches	3.11	hidden
 attaching	3.26
 attachment	3.88
 attachments	3.38
+attaché	2.77
 attack	5.09
 attacked	4.52
 attacker	3.59
@@ -7873,6 +7880,7 @@ bexley	2.52	hidden
 bey	3.31
 Beyer	2.63
 Beyonce	3.49
+Beyoncé	3.37
 beyond	4.98
 beys	1.68
 bezel	2.80
@@ -8381,6 +8389,9 @@ Bizet	1.98
 Bjerknes	1.43
 Bjork	2.45
 bjorn	2.90	hidden
+Björk	2.34
+Björn	2.27
+Bjørn	2.03
 blab	2.29
 blabbed	1.74
 blabber	2.00
@@ -8565,6 +8576,7 @@ blasting	3.55
 blastoff	1.63
 blastoffs	1.00
 blasts	3.49
+blasé	2.18
 blatancies	1.00
 blatancy	1.00
 blatant	3.45
@@ -9166,6 +9178,7 @@ bogie	2.46
 bogies	2.30
 bogo	2.52	hidden
 bogota	2.90	hidden
+Bogotá	2.63
 bogs	2.85
 bogus	3.43
 bogut	2.71	hidden
@@ -10502,6 +10515,7 @@ brontosaur	1.00
 brontosaurs	1.00
 brontosaurus	2.16
 brontosauruses	1.00
+Brontë	2.40
 Bronx	3.65
 brony	2.53	hidden
 bronze	4.20
@@ -10686,6 +10700,7 @@ Brynner	1.99
 Bryon	2.18
 bryson	3.03	hidden
 Brzezinski	2.45
+brûlée	2.13
 BSD	2.68
 Btu	2.63
 btw	4.06
@@ -11589,6 +11604,8 @@ caffeine	3.67
 caffs	1.00
 caftan	1.94
 caftans	1.50
+café	3.75
+cafés	2.91
 cage	4.13
 caged	3.06
 cages	3.43
@@ -11957,6 +11974,8 @@ canalized	1.39
 canalizes	1.00
 canalizing	1.00
 canals	3.48
+canapé	1.76
+canapés	2.12
 canard	2.43
 canards	1.82
 canaries	2.75
@@ -14470,6 +14489,7 @@ chloroforms	1.00
 chlorophyll	2.75
 chloroplast	2.31
 chloroplasts	2.31
+Chloé	2.36
 choc	2.64
 chock	2.86
 chockablock	1.39
@@ -14779,6 +14799,7 @@ Chuvash	1.49
 chyme	1.34
 chyron	1.55
 chyrons	1.00
+château	2.87
 CIA	4.21
 ciabatta	2.01
 ciabattas	1.00
@@ -14962,6 +14983,7 @@ Citroen	2.62
 citron	2.45
 citronella	1.92
 citrons	1.24
+Citroën	2.33
 citrus	3.58
 citruses	1.00
 city	5.61
@@ -15310,6 +15332,9 @@ clews	1.82
 Cliburn	1.75
 cliche	3.16	hidden
 cliches	2.81	hidden
+cliché	3.19
+clichéd	2.47
+clichés	2.79
 click	4.82
 clickable	2.33
 clickbait	2.71
@@ -15612,6 +15637,7 @@ Clyde	3.72
 Clydesdale	2.47
 clyne	2.54	hidden
 Clytemnestra	2.06
+Clément	2.31
 cm	4.27
 cmdr	2.73	hidden
 cmon	3.04	hidden
@@ -16563,6 +16589,8 @@ communion	3.60
 communions	1.91
 communique	2.70
 communiques	1.75
+communiqué	2.55
+communiqués	1.80
 communism	3.80
 communist	4.32
 communistic	2.06
@@ -17587,6 +17615,7 @@ consolidator	1.73
 consolidators	1.40
 consoling	2.62
 consolingly	1.18
+consommé	1.70
 consonance	2.07
 consonances	1.10
 consonant	3.09
@@ -18553,6 +18582,7 @@ corticosteroids	2.67	hidden
 cortisol	3.03
 cortisone	2.54
 Cortland	2.58
+cortège	1.48
 corundum	1.90
 coruscate	1.00
 coruscated	1.00
@@ -19919,6 +19949,10 @@ crystallizing	1.93
 crystallographic	2.29
 crystallography	2.60
 crystals	3.78
+crèche	2.08
+crème	2.79
+crêpe	1.95
+crêpes	1.86
 cs	3.90
 csgo	3.09	hidden
 csiro	2.69	hidden
@@ -20114,6 +20148,7 @@ curatives	1.00
 curator	3.55
 curatorial	2.52
 curators	3.05
+Curaçao	2.16
 curb	3.79
 curbed	2.61
 curbing	2.82
@@ -20444,6 +20479,10 @@ Czechoslovakian	2.19
 Czechoslovakians	1.04
 Czechs	2.85
 Czerny	1.87
+Céline	2.55
+César	2.70
+Cézanne	2.31
+Córdoba	2.25
 d'Arezzo	1.00
 d'Estaing	1.00
 dab	3.32
@@ -20572,6 +20611,7 @@ Dalmatian	2.66
 Dalmatians	2.36
 dalrymple	2.69	hidden
 Dalton	3.53
+Dalí	2.36
 dam	4.17
 damage	4.90
 damageable	1.00
@@ -25121,6 +25161,8 @@ dopiest	1.00
 dopiness	1.00
 doping	3.47
 doppelganger	2.61	hidden
+doppelgänger	2.28
+doppelgängers	1.63
 Doppler	3.13
 Dora	3.41
 dorado	3.03	hidden
@@ -26234,6 +26276,11 @@ dystopian	3.19
 dystrophy	2.83	hidden
 Dzerzhinsky	1.63
 Dzungaria	1.00
+décor	2.61
+déjà	2.67
+détente	2.27
+Díaz	2.58
+Düsseldorf	2.64
 e'en	1.00
 e'er	1.00
 each	5.69
@@ -28149,6 +28196,8 @@ entryphone	1.00
 entryphones	1.00
 entryway	2.51
 entryways	1.75
+entrée	2.47
+entrées	1.92
 entwine	1.91
 entwined	2.79
 entwines	1.28
@@ -28435,6 +28484,7 @@ Erato	1.67
 Eratosthenes	1.96
 erbium	1.87
 erdogan	3.24	hidden
+Erdoğan	2.61
 ere	3.14
 Erebus	2.49
 erect	3.52
@@ -29635,6 +29685,8 @@ expostulation	1.00
 expostulations	1.00
 exposure	4.44
 exposures	3.26
+exposé	2.69
+exposés	1.85
 expound	2.49
 expounded	2.52
 expounder	1.09
@@ -30570,6 +30622,8 @@ fazed	2.26
 fazes	1.58
 fazing	1.00
 fazio	2.52	hidden
+façade	2.96
+façades	2.03
 FBI	4.43
 FDA	3.87
 fdic	2.85	hidden
@@ -30832,6 +30886,7 @@ fernier	1.00
 ferniest	1.00
 ferns	3.12
 ferny	1.87
+Fernández	2.72
 ferocious	3.21
 ferociously	2.46
 ferociousness	1.29
@@ -30964,6 +31019,10 @@ fezzes	1.45
 ffxiv	2.51	hidden
 fiance	3.40	hidden
 fiancee	3.25	hidden
+fiancé	3.47
+fiancée	3.26
+fiancées	1.63
+fiancés	1.68
 fiasco	3.30
 fiascoes	1.12
 fiat	3.63
@@ -33040,6 +33099,8 @@ Franny	2.33
 frantic	3.33
 frantically	3.18
 Franz	3.53
+François	3.43
+Françoise	2.48
 frappes	1.33
 Fraser	3.82
 frasier	2.80	hidden
@@ -33524,6 +33585,7 @@ Frye	2.95
 fryer	2.99
 fryers	2.25
 frying	3.42
+Frédéric	2.42
 FSF	2.19
 ft	4.52
 ftse	2.76	hidden
@@ -33847,6 +33909,7 @@ fuzzy	3.65
 fwiw	2.53	hidden
 fyi	3.52
 fyodor	2.55	hidden
+fête	2.19
 gaal	2.96	hidden
 gaap	3.05	hidden
 gab	2.83
@@ -34187,6 +34250,7 @@ Garbo	2.55
 garbs	1.50
 Garcia	3.89
 garcinia	2.50	hidden
+García	3.04
 garda	2.86	hidden
 garde	3.34	hidden
 garden	4.77
@@ -35707,6 +35771,7 @@ Gonzales	3.12
 Gonzalez	3.48
 Gonzalo	3.07
 gonzo	2.80	hidden
+González	2.73
 goo	3.41
 goober	2.41
 goobers	1.90
@@ -37150,6 +37215,9 @@ gyve	1.00
 gyved	1.00
 gyves	1.00
 gyving	1.00
+Gérard	2.55
+Gómez	2.50
+Günther	2.35
 h'm	1.52
 ha	4.58
 haan	2.58	hidden
@@ -38867,6 +38935,7 @@ hermitian	2.09
 hermits	2.46
 hermosa	2.57	hidden
 Hermosillo	1.89
+Hermès	2.33
 Hernandez	3.54
 hernando	2.63	hidden
 herndon	2.74	hidden
@@ -38878,6 +38947,7 @@ herniated	2.41
 herniates	1.00
 herniating	1.00
 herniation	2.15
+Hernández	2.62
 hero	4.68
 Herod	2.94
 Herodotus	2.79
@@ -40852,6 +40922,7 @@ hyuk	2.86	hidden
 hyun	3.37	hidden
 Hyundai	3.44
 hyung	3.10	hidden
+Hélène	2.46
 I	7.09
 I'd	5.36
 I'll	5.43
@@ -44575,6 +44646,8 @@ Jake	4.17
 jakob	3.02	hidden
 jalan	2.70	hidden
 jalapeno	2.56	hidden
+jalapeño	2.54
+jalapeños	2.23
 jalen	2.72	hidden
 jalopies	1.18
 jalopy	1.89
@@ -45009,6 +45082,7 @@ jimmies	1.94
 jimmy	4.44
 jimmying	1.00
 jimsonweed	1.14
+Jiménez	2.33
 Jinan	2.33
 jindal	2.59	hidden
 jing	3.03	hidden
@@ -45065,6 +45139,7 @@ Joanna	3.52
 Joanne	3.47
 joao	2.70	hidden
 Joaquin	3.36
+Joaquín	2.38
 job	5.50
 jobbed	1.51
 jobber	2.37
@@ -45246,6 +45321,7 @@ jostled	2.33
 jostles	1.38
 jostling	2.43
 Josue	1.93
+José	3.56
 jot	2.86
 jots	1.56
 jotted	2.24
@@ -45322,6 +45398,7 @@ joyrode	1.00
 joys	3.39
 joystick	2.87
 joysticks	2.17
+João	2.72
 jpeg	3.04	hidden
 jpmorgan	2.81	hidden
 jquery	2.70	hidden
@@ -45553,6 +45630,9 @@ juxtaposes	2.12
 juxtaposing	2.24
 juxtaposition	2.96
 juxtapositions	2.09
+Jérôme	2.47
+Jørgen	2.17
+Jürgen	2.73
 Kaaba	2.27
 kabbalah	2.55
 kabir	3.04	hidden
@@ -46730,6 +46810,7 @@ Kyrgyzstan	3.14
 kyrie	3.31	hidden
 kyung	3.08	hidden
 Kyushu	2.70
+Köln	2.26
 L'Amour	1.00
 L'Enfant	1.00
 L'Oreal	1.00
@@ -49853,6 +49934,7 @@ lysosomal	2.28
 lysosomes	2.00
 lytton	2.62	hidden
 LyX	1.20
+López	2.88
 ma	4.63
 ma'am	1.00
 Maalox	1.42
@@ -50436,6 +50518,7 @@ mallows	1.81
 malloy	2.91	hidden
 malls	3.44
 malmo	2.50	hidden
+Malmö	2.66
 malnourished	2.80
 malnutrition	3.24
 malocclusion	1.80
@@ -51118,6 +51201,7 @@ martyrdom	3.16
 martyred	2.92
 martyring	1.35
 martyrs	3.40
+Martínez	2.80
 maru	2.88	hidden
 marv	2.87	hidden
 Marva	1.92
@@ -51366,6 +51450,7 @@ Matilda	3.26
 matinee	2.82	hidden
 mating	3.50
 matins	2.04
+matinée	1.70
 Matisse	2.88
 Matlab	2.79
 matlock	2.55	hidden
@@ -51570,9 +51655,11 @@ Mazola	1.08
 mazurka	1.84
 mazurkas	1.35
 Mazzini	2.10
+mañana	2.18
 mb	3.78
 MBA	3.55
 Mbabane	1.59
+Mbappé	1.78
 mbeki	2.66	hidden
 Mbini	1.00
 mbps	2.88	hidden
@@ -51814,6 +51901,7 @@ meddlesome	2.15
 meddling	3.30
 Medea	2.76
 Medellin	2.70
+Medellín	2.40
 medford	2.87	hidden
 media	5.30
 mediaeval	2.78	hidden
@@ -54340,6 +54428,7 @@ Montrachet	1.77
 Montreal	4.07
 montreux	2.59	hidden
 montrose	2.99	hidden
+Montréal	2.71
 Montserrat	2.59
 Monty	3.55
 monument	3.90
@@ -55428,6 +55517,7 @@ muzzled	2.21
 muzzles	2.06
 muzzling	1.83
 muzzy	2.00
+Muñoz	2.43
 mvps	2.58	hidden
 mwah	2.54	hidden
 my	6.57
@@ -55510,6 +55600,11 @@ mythos	2.76	hidden
 myths	3.75
 myung	2.82	hidden
 myxomatosis	1.61
+Málaga	2.34
+mâché	2.16
+Müller	3.05
+München	2.43
+Māori	2.54
 N'Djamena	1.82
 naacp	3.10	hidden
 naan	2.58
@@ -55921,6 +56016,9 @@ nazir	2.56	hidden
 Nazis	3.94
 Nazism	3.10
 Nazisms	1.00
+naïve	3.07
+naïvely	1.54
+naïveté	2.09
 NBA	4.39
 NBC	4.02
 nbcuniversal	2.55	hidden
@@ -56220,6 +56318,7 @@ nestled	3.01
 nestles	2.00
 nestling	2.42
 nestlings	2.15
+Nestlé	2.72
 Nestor	2.90
 Nestorius	2.05
 nests	3.43
@@ -56516,6 +56615,7 @@ nicolai	2.52	hidden
 Nicolas	3.62
 Nicole	3.99
 nicolson	2.57	hidden
+Nicolás	2.42
 Nicosia	2.57
 nicotine	3.52
 nida	2.64	hidden
@@ -56722,6 +56822,7 @@ nixes	1.69
 nixing	1.77
 Nixon	3.91
 nizam	2.55	hidden
+niño	2.80
 njpw	2.63	hidden
 Nkrumah	2.45
 nlrb	2.68	hidden
@@ -57479,6 +57580,7 @@ Noyce	2.23
 Noyes	2.62
 nozzle	3.24
 nozzles	2.75
+Noël	2.27
 np	3.57
 npcs	2.68	hidden
 NSA	3.86
@@ -57706,6 +57808,7 @@ nymphs	2.81
 nypd	3.46	hidden
 NyQuil	2.10
 nyse	3.22	hidden
+née	2.48
 O'Brien	3.85
 O'Casey	1.94
 o'clock	4.04
@@ -58396,6 +58499,7 @@ Olympias	1.87
 Olympic	4.49
 Olympics	4.45
 Olympus	3.25
+olé	2.22
 om	3.55
 Omaha	3.61
 Omahas	1.00
@@ -61099,6 +61203,7 @@ passport	4.05
 passports	3.52
 password	4.06
 passwords	3.57
+passé	2.34
 past	5.36
 pasta	3.92
 pastas	2.36
@@ -61710,6 +61815,7 @@ pelts	2.65
 pelvic	3.37
 pelvis	3.26
 pelvises	1.40
+Pelé	2.48
 pemberton	2.90	hidden
 Pembroke	3.07
 pembrokeshire	2.92	hidden
@@ -62491,6 +62597,7 @@ pewter	2.78
 pewters	1.00
 peyote	2.55
 peyton	3.58	hidden
+Peña	3.05
 pfeiffer	2.96	hidden
 pfennig	1.79
 pfennigs	1.46
@@ -63399,6 +63506,9 @@ pizzeria	2.87
 pizzerias	1.94
 pizzicati	1.00
 pizzicato	2.02
+piña	2.41
+piñata	2.56
+piñatas	1.83
 placard	2.71
 placarded	1.00
 placarding	1.00
@@ -64046,6 +64156,7 @@ pokier	1.00
 pokiest	1.00
 poking	3.41
 poky	1.89
+Pokémon	3.70
 pol	3.43
 Poland	4.24
 Polanski	2.69
@@ -65302,6 +65413,7 @@ premix	1.85
 premixed	2.02
 premixes	1.29
 premixing	1.00
+première	2.17
 premolar	1.91
 premolars	2.03
 premonition	2.65
@@ -66518,6 +66630,9 @@ protrusions	2.31
 protuberance	1.90
 protuberances	1.84
 protuberant	1.57
+protégé	2.76
+protégée	1.92
+protégés	2.03
 proud	4.78
 prouder	2.66
 proudest	2.93
@@ -67140,6 +67255,8 @@ purveyors	2.53
 purveys	1.00
 purview	2.86
 purvis	2.63	hidden
+purée	2.36
+puréed	1.95
 pus	3.02
 Pusan	2.20
 Pusey	2.13
@@ -67287,6 +67404,8 @@ PyTorch	1.26
 pyx	1.54
 pyxes	1.00
 pzazz	1.00
+pâté	2.15
+Pérez	2.82
 Qaddafi	2.24
 qaeda	3.65	hidden
 qaida	2.66	hidden
@@ -67732,6 +67851,7 @@ quoting	3.72
 Quran	3.53
 Quranic	2.29
 qureshi	2.62	hidden
+Québec	2.89
 qwerty	2.50
 raaf	2.92	hidden
 Rabat	2.60
@@ -68121,6 +68241,7 @@ Ramsay	3.49
 Ramses	2.51
 Ramsey	3.69
 ramshackle	2.43
+Ramón	2.69
 ran	4.87
 rana	3.15	hidden
 ranch	4.03
@@ -68504,6 +68625,7 @@ razzed	1.27
 razzes	1.00
 razzing	1.48
 razzmatazz	1.84
+Raúl	2.59
 rbis	2.93	hidden
 RCA	3.20
 rcmp	3.05	hidden
@@ -70654,6 +70776,8 @@ renumbering	1.92
 renumbers	1.00
 renunciation	2.64
 renunciations	1.33
+René	2.96
+Renée	2.60
 reoccupation	1.74
 reoccupied	1.86
 reoccupies	1.00
@@ -72294,6 +72418,7 @@ risky	3.94
 Risorgimento	1.75
 risotto	2.87
 risottos	1.40
+risqué	2.43
 rissole	1.00
 rissoles	1.32
 Rita	3.75
@@ -72534,6 +72659,7 @@ Rodrigo	3.28
 rodrigues	2.72	hidden
 Rodriguez	3.71
 Rodriquez	1.99
+Rodríguez	2.84
 rods	3.59
 roe	3.44
 roebuck	2.65
@@ -72819,6 +72945,7 @@ rostrum	2.56
 rostrums	1.03
 Roswell	3.00
 rosy	3.28
+rosé	2.76
 rot	3.70
 rota	2.70
 Rotarian	1.84
@@ -73349,6 +73476,9 @@ Ryder	3.50
 rye	3.52
 ryerson	2.62	hidden
 Ryukyu	2.13
+Rémy	2.49
+résumé	2.83
+résumés	2.07
 Saab	3.09
 Saar	2.49
 Saarinen	1.99
@@ -74166,6 +74296,8 @@ sausage	3.80
 sausages	3.30
 Saussure	2.27
 Sauternes	1.80
+sauté	2.52
+sautéed	2.44
 sauvignon	2.87	hidden
 savable	1.20
 savage	4.05
@@ -74643,6 +74775,7 @@ schrader	2.63	hidden
 schreiber	2.70	hidden
 Schrieffer	1.04
 Schroeder	3.04
+Schrödinger	2.24
 Schubert	2.95
 Schultz	3.48
 Schulz	3.08
@@ -76131,6 +76264,9 @@ sexy	4.42
 Seychelles	2.91
 Seyfert	1.70
 Seymour	3.60
+señor	2.73
+señora	2.60
+señorita	2.25
 sforza	2.56	hidden
 sh	3.86
 Shaanxi	2.41
@@ -78617,6 +78753,7 @@ smutty	2.24
 Smyrna	2.82
 smyth	3.04	hidden
 smythe	2.78	hidden
+smörgåsbord	1.19
 snack	3.90
 snacked	1.77
 snacking	2.84
@@ -79093,6 +79230,8 @@ soil	4.42
 soiled	2.97
 soiling	2.39
 soils	3.57
+soirée	2.15
+soirées	1.56
 sojourn	2.77
 sojourned	1.57
 sojourner	2.30
@@ -79455,6 +79594,8 @@ sots	1.79
 sottish	1.00
 sou	2.84
 sou'wester	1.18
+soufflé	2.26
+soufflés	1.47
 sough	1.59
 soughed	1.00
 soughing	1.00
@@ -82235,6 +82376,7 @@ Styrofoam	2.75
 Styrofoams	1.00
 Styron	1.93
 Styx	2.60
+Stéphane	2.52
 Suarez	3.49
 suasion	1.70
 suave	2.90
@@ -83418,6 +83560,7 @@ Suzhou	2.49
 suzie	2.77	hidden
 Suzuki	3.43
 Suzy	3.15
+Suárez	2.99
 Svalbard	2.57
 svelte	2.22
 svelter	1.00
@@ -83963,6 +84106,10 @@ systoles	1.00
 systolic	2.72
 Szilard	1.75
 Szymborska	1.18
+Sánchez	2.87
+São	3.34
+séance	2.31
+Søren	2.12
 T'ang	1.00
 ta	4.02
 tab	3.96
@@ -85971,6 +86118,7 @@ thyroid	3.53
 thyroidal	1.00
 thyroids	1.28
 thyself	2.85
+Thérèse	2.34
 ti	3.85
 Tia	3.20
 tiago	2.57	hidden
@@ -86911,6 +87059,7 @@ touchscreens	2.19
 touchstone	2.85
 touchstones	2.03
 touchy	3.14
+touché	2.46
 tough	4.77
 toughed	1.69
 toughen	2.65
@@ -92428,6 +92577,7 @@ voids	2.81
 voight	2.57	hidden
 voila	2.93	hidden
 voile	2.00
+voilà	2.20
 VoIP	2.93
 voir	2.63	hidden
 volatile	3.72
@@ -92561,6 +92711,7 @@ VPN	3.39
 VR	3.83
 vries	2.60	hidden
 vs	4.85
+vu	3.29
 vuelta	2.64	hidden
 Vuitton	3.21
 Vulcan	3.27
@@ -95903,6 +96054,7 @@ Zosma	1.00
 zoster	2.25
 zounds	1.61
 zoya	2.57	hidden
+Zoë	2.59
 Zsigmondy	1.00
 Zubenelgenubi	1.00
 Zubeneschamali	1.00
@@ -95932,6 +96084,11 @@ zynga	2.63	hidden
 Zyrtec	1.84
 Zyuganov	1.58
 Zzz	2.21
+Zürich	2.53
+élan	2.00
+émigré	2.09
+émigrés	1.96
+Özil	2.75
 ~	s es d ed ing
 =	their there they're
 =	your you're

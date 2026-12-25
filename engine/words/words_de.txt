@@ -323,6 +323,7 @@ abbucht	1.56
 Abbuchung	2.46
 Abbuchungen	2.22
 Abbuchungsauftrag	1.07
+Abbé	2.73
 Abbügeln	0.19
 abbügeln	1.47
 Abbürsten	0.40
@@ -11940,6 +11941,7 @@ Amulett	2.94
 Amulette	2.49
 Amuletten	1.87
 Amuletts	1.73
+Amélie	2.76
 amüsant	3.62
 amüsante	2.94
 amüsanten	2.66
@@ -12636,6 +12638,7 @@ Andromedanebel	1.71
 Andromedanebels	1.00
 Andromedas	1.13
 Andruck	1.88
+André	4.12
 Andy	4.06
 Andys	2.14
 andächtig	2.65
@@ -22549,6 +22552,7 @@ atlantisches	1.47
 Atlas	3.73
 Atlasgebirge	1.84
 Atlasgebirges	1.37
+Atlético	3.32
 ATM	3.19
 atme	3.24
 Atmen	3.52
@@ -22794,6 +22798,8 @@ atrium	3.06	hidden
 attac	3.04	hidden
 Attachment	2.25
 Attachments	1.52
+Attaché	2.25
+Attachés	1.47
 attack	3.39	hidden
 Attacke	3.88
 Attacken	3.75
@@ -51347,6 +51353,7 @@ bewölktes	0.99
 Bewölkung	2.94
 Bewölkungsgrad	1.02
 beyer	3.40	hidden
+Beyoncé	3.02
 beyond	3.38	hidden
 bezahlbar	3.23
 Bezahlbare	1.78
@@ -57023,6 +57030,7 @@ Bogenturnier	1.22
 Bogenöffnung	1.04
 Bogenöffnungen	1.27
 Bogota	2.69
+Bogotá	2.78
 Bohle	2.47
 Bohlen	3.43
 Bohne	3.21
@@ -64146,6 +64154,8 @@ Caen	2.78
 caesar	3.59	hidden
 cafe	3.69	hidden
 Cafeteria	3.33
+Café	4.23
+Cafés	3.52
 Caipirinha	2.54
 Caipirinhas	1.13
 cake	3.07	hidden
@@ -64650,6 +64660,7 @@ charismatischste	1.11
 Charismatischsten	0.06
 charismatischsten	1.34
 charity	3.38	hidden
+Charité	3.40
 Charles	4.36
 charleston	3.17	hidden
 Charlie	3.98
@@ -65123,6 +65134,7 @@ Chloriden	1.46
 Chloroform	2.75
 Chlorophyll	2.59
 Chlors	1.32
+Chloé	2.47
 chocolate	3.07	hidden
 choi	3.02	hidden
 choice	3.48	hidden
@@ -65506,6 +65518,7 @@ church	3.44	hidden
 Churchill	3.39
 Churchills	2.34
 Churs	1.05
+Château	3.01
 Chöre	3.38
 Chören	2.97
 CIA	3.98
@@ -65541,6 +65554,7 @@ citizen	3.17	hidden
 Citrat	2.20
 Citrate	1.51
 Citroen	3.06
+Citroën	3.22
 City	4.62
 Citylage	1.13
 Citys	2.42
@@ -66284,6 +66298,8 @@ Coupes	1.75
 Coupon	3.11
 Coupons	3.14
 Coups	2.43
+Coupé	3.38
+Coupés	2.57
 Courage	3.34
 couragiert	2.29
 Couragierte	1.05
@@ -66393,6 +66409,9 @@ Cruz	3.51
 cry	3.36	hidden
 crypto	3.06	hidden
 crystal	3.72	hidden
+Crème	2.97
+Crêpe	2.25
+Crêpes	2.71
 CSFR	1.25
 css	3.37	hidden
 CSU	4.80
@@ -66467,6 +66486,8 @@ Cäsar	3.44
 Cäsarismus	1.05
 Cäsars	2.71
 Cäsium	2.40
+Céline	2.66
+Córdoba	2.59
 da	6.37
 dabei	5.80
 Dabeibleiben	0.38
@@ -69205,6 +69226,8 @@ Dekodierte	-0.07
 dekodierte	1.21
 Dekodierung	2.10
 Dekolletee	1.97
+Dekolleté	2.93
+Dekolletés	1.64
 Dekomposition	1.57
 Dekompression	2.24
 Dekomprimieren	0.16
@@ -78974,6 +78997,8 @@ dänisches	2.71
 Därme	2.19
 Därmen	1.54
 Däumchen	2.71
+déjà	2.92
+Désirée	2.45
 Döner	3.77
 Döners	1.05
 Dörfchen	2.85
@@ -87690,6 +87715,8 @@ Eisbärenbaby	1.45
 Eisbärenfell	1.14
 Eisbärenleber	1.00
 Eisbärin	1.20
+Eiscafé	2.64
+Eiscafés	1.53
 Eiscreme	2.91
 Eisdecke	2.43
 Eisdecken	1.31
@@ -94925,6 +94952,7 @@ erdolcht	2.02
 Erdolchte	-0.22
 erdolchte	1.06
 Erdorbit	2.18
+Erdoğan	3.32
 Erdpech	1.12
 Erdplatte	1.23
 Erdplatten	1.49
@@ -102353,6 +102381,8 @@ Expos	1.64
 Exposee	1.01
 Exposition	3.37
 Expositionen	2.22
+Exposé	2.72
+Exposés	1.97
 Express	4.14
 express	3.41
 Expressgut	1.38
@@ -117438,6 +117468,8 @@ Französischsprachiges	-0.60
 französischsprachiges	0.99
 Französischstunde	1.00
 Französischstunden	1.00
+François	3.76
+Françoise	2.87
 Frappant	0.75
 frappant	2.03
 Frappante	-0.03
@@ -120571,6 +120603,7 @@ Fräuleins	2.29
 fräße	1.15
 Fräßen	-0.00
 fräßen	1.28
+Frédéric	2.90
 fröhlich	4.09
 fröhliche	3.70
 fröhlichem	2.21
@@ -124219,6 +124252,7 @@ Garben	2.28
 Garbo	2.49
 Garching	3.04
 garcia	3.59	hidden
+García	2.87
 gardasee	3.13	hidden
 Garde	3.72
 Garden	3.65
@@ -149757,6 +149791,7 @@ Gästezufriedenheit	1.04
 Gästeübernachtungen	1.10
 Gäule	2.07
 Gäulen	1.49
+Gérard	3.05
 göbel	3.03	hidden
 Gödel	2.31
 Gödels	1.51
@@ -169473,6 +169508,7 @@ Häuten	2.34
 häuten	2.72
 Häutung	2.43
 Häutungen	2.08
+Hélène	2.85
 höchst	4.25
 Höchstalter	2.21
 Höchstanzahl	1.20
@@ -175392,6 +175428,8 @@ Internetblog	1.45
 Internetblogs	1.09
 Internetbranche	1.36
 Internetbrowser	1.78
+Internetcafé	2.28
+Internetcafés	1.96
 Internetdaten	1.59
 Internetdienst	1.97
 Internetdienstanbieter	1.57
@@ -177469,6 +177507,8 @@ Jakobinern	1.71
 Jakobs	3.23
 jakobsweg	3.03	hidden
 jakobus	3.05	hidden
+Jalapeño	1.93
+Jalapeños	1.81
 Jalousie	2.54
 Jalousien	2.89
 Jalta	2.58
@@ -178028,6 +178068,7 @@ josephine	3.27	hidden
 Josephs	3.00
 josh	3.55	hidden
 joshua	3.58	hidden
+José	3.72
 Jota	2.41
 Joule	2.76
 Journal	4.10
@@ -178057,6 +178098,7 @@ joyce	3.48	hidden
 Joys	1.95
 Joystick	2.62
 Joysticks	2.05
+Joël	2.46
 jpg	3.00	hidden
 juan	3.94	hidden
 Jubel	3.70
@@ -179507,6 +179549,7 @@ Jäten	1.31
 jäten	2.43
 jätet	1.34
 jätete	1.00
+Jérôme	3.12
 Jörg	4.26
 Jörgs	1.99
 jörn	3.31	hidden
@@ -216565,6 +216608,7 @@ Läuterung	2.50
 läutet	3.18
 läutete	2.89
 läuteten	2.49
+López	2.79
 löblich	2.88
 Löbliche	1.91
 löbliche	1.87
@@ -221170,6 +221214,7 @@ Maßwerks	1.04
 Maßzahl	1.95
 Maßzahlen	1.76
 MB	3.93
+Mbappé	2.04
 MBB	2.58
 mbh	3.54	hidden
 MBIT	3.64
@@ -230441,6 +230486,7 @@ montiertes	1.71
 Montpellier	3.02
 Montreal	3.40
 Montreals	1.37
+Montréal	2.59
 Montur	2.81
 Monturen	1.37
 monty	3.29	hidden
@@ -232973,6 +233019,7 @@ mythologischer	2.16
 Mythologisches	0.73
 mythologisches	2.01
 Mythos	4.03
+Málaga	2.75
 Mäander	2.21
 Mäandern	0.59
 mäandern	1.87
@@ -238777,6 +238824,7 @@ Nester	3.22
 Nestern	2.71
 Nestes	2.30
 nestle	3.07	hidden
+Nestlé	3.29
 nestor	3.02	hidden
 Nests	1.70
 net	4.32	hidden
@@ -243036,6 +243084,7 @@ Novitäten	1.88
 Novum	3.34
 now	4.04	hidden
 nowak	3.22	hidden
+Noël	2.39
 NPD	4.22
 NRW	4.61
 NS	4.26
@@ -245757,6 +245806,7 @@ olympischer	2.77
 Olympisches	1.24
 olympisches	2.83
 Olympus	3.07
+olé	2.91
 Oma	4.49
 omar	3.43	hidden
 Omas	3.56
@@ -246589,6 +246639,7 @@ Orbitale	2.30
 Orbitalen	2.06
 Orbitals	1.34
 Orbits	2.20
+Orbán	3.09
 Orchester	4.15
 Orchesterakademie	1.57
 Orchesterapparat	1.16
@@ -251079,6 +251130,7 @@ Passworts	2.31
 Passwortschutz	1.51
 Passwörter	3.50
 Passwörtern	2.72
+passé	2.82
 Passübergang	1.39
 Pasta	3.51
 Paste	3.31
@@ -251823,6 +251875,7 @@ Pelztierjäger	1.06
 Pelztierzucht	1.12
 Pelzwaren	1.33
 Pelzwerk	1.68
+Pelé	2.61
 pence	3.18	hidden
 Pendant	3.56
 Pendants	2.70
@@ -255190,6 +255243,7 @@ Pizzen	3.10
 Pizzeria	3.36
 Pizzerias	1.09
 Pizzerien	2.14
+Piñata	2.26
 Pjöngjang	2.95
 Pjöngjangs	1.46
 PKK	3.65
@@ -256346,6 +256400,7 @@ Pokerte	-0.11
 pokerte	1.17
 Pokerten	-0.60
 pokerten	0.99
+Pokémon	3.55
 Pol	4.11
 Polar	1.82
 polar	3.10
@@ -264269,6 +264324,7 @@ Pärchen	3.72
 Pärchens	2.02
 Pässe	3.73
 Pässen	3.01
+Pérez	2.64
 Pöbel	3.34
 Pöbelei	2.07
 Pöbeleien	2.60
@@ -265284,6 +265340,7 @@ quält	3.21
 quälte	2.79
 quälten	2.48
 Quäntchen	2.57
+Québec	2.57
 raab	3.71	hidden
 raabe	3.16	hidden
 Rabat	2.67
@@ -274031,6 +274088,8 @@ Rentnerparadies	1.07
 Rentnerpartei	1.42
 Rentners	2.10
 Rentnerzeit	1.00
+René	3.90
+Renée	2.79
 Reorganisation	3.01
 Reorganisationen	1.66
 Reorganisieren	0.73
@@ -275415,6 +275474,7 @@ RIAS	2.71
 Ribbentrop	2.64
 Ribbentrops	1.58
 ribery	3.16	hidden
+Ribéry	3.39
 rica	3.55	hidden
 ricardo	3.49	hidden
 rice	3.32	hidden
@@ -277662,6 +277722,7 @@ Rostschäden	1.42
 Rostspuren	1.25
 Roststellen	1.44
 roswitha	3.04	hidden
+Rosé	2.99
 Rot	4.16
 rot	4.85
 Rotalge	1.35
@@ -281758,6 +281819,7 @@ santo	3.49	hidden
 Santorin	2.51
 santos	3.54	hidden
 Sanyo	2.19
+Sané	2.70
 Sao	3.29
 SAP	3.94
 Saphir	2.97
@@ -298924,6 +298986,9 @@ Sezierte	0.41
 sezierte	1.69
 Sezierten	0.21
 sezierten	1.49
+Señor	2.81
+Señora	2.82
+Señorita	1.91
 SFr	2.95
 sgb	3.63	hidden
 SGI	2.38
@@ -303982,6 +304047,8 @@ Souffliert	0.20
 souffliert	1.48
 Soufflierte	-0.23
 soufflierte	1.05
+Soufflé	1.85
+Soufflés	1.21
 souls	3.43	hidden
 Sound	4.22
 Soundanlage	2.15
@@ -317322,6 +317389,8 @@ Straßenbäume	1.82
 Straßenbäumen	1.72
 Straßenböschung	1.18
 Straßenböschungen	1.08
+Straßencafé	1.00
+Straßencafés	1.00
 Straßendamm	1.42
 Straßendealer	1.67
 Straßendecke	1.77
@@ -320003,6 +320072,7 @@ Stäube	0.85
 stäube	2.13
 Stäuben	0.63
 stäuben	1.91
+Stéphane	2.99
 Stöber	1.27
 stöber	2.55
 stöbere	2.01
@@ -321492,6 +321562,7 @@ Sussex	2.68
 suv	3.74	hidden
 suzanne	3.21	hidden
 suzuki	3.48	hidden
+Suárez	2.89
 SV	4.48
 Sven	4.03
 Svenja	3.15
@@ -322114,6 +322185,8 @@ szenischer	2.21
 Szenisches	0.81
 szenisches	2.09
 Szintigramm	1.30
+Sánchez	2.82
+São	3.42
 Säbel	3.19
 Säbelhieb	1.25
 Säbelhiebe	1.02
@@ -322435,6 +322508,7 @@ säuselte	1.63
 säße	2.87
 säßen	2.87
 säßest	1.00
+Séance	2.25
 söder	3.71	hidden
 Söhnchen	2.80
 Söhnchens	1.26
@@ -331377,6 +331451,7 @@ touch	3.71	hidden
 touchdown	3.08	hidden
 Touchscreen	3.21
 Touchscreens	2.49
+touché	2.61
 Toulouse	3.31
 Toupieren	-0.02
 toupieren	1.26
@@ -349166,6 +349241,8 @@ Variationsreichen	1.17
 Variationsreichtum	1.06
 Varietät	3.05
 Varietäten	3.15
+Varieté	2.98
+Varietés	2.09
 Variierbar	-0.15
 variierbar	1.44
 Variiere	0.63
@@ -365542,6 +365619,7 @@ vogue	3.27	hidden
 voice	3.72	hidden
 voices	3.04	hidden
 voigt	3.56	hidden
+voilà	2.81
 Vokabel	2.83
 Vokabeln	3.37
 Vokabular	3.21
@@ -393485,6 +393563,7 @@ Zottiger	-0.01
 zottiger	1.27
 Zottiges	-0.11
 zottiges	1.17
+Zoë	2.37
 zpo	3.35	hidden
 zschäpe	3.34	hidden
 zu	7.01
@@ -405464,6 +405543,7 @@ zürnte	1.91
 üppigste	1.23
 Üppigsten	0.22
 üppigsten	1.50
+Škoda	2.75
 ~	e en er em es n r m s t st te
 +	s es n en er e zu
 =	das dass

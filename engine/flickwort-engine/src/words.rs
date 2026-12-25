@@ -162,6 +162,8 @@ pub struct Words {
     kept: HashSet<String>,
     /// What can be between two words that make a longer one. Empty for languages that write them apart.
     joints: Vec<String>,
+    /// The words that the user does not want to see, by their index, in order.
+    hidden_by_user: Vec<usize>,
     pub(crate) spelling: Spelling,
     /// What the latest taps and glides can mean.
     pub(crate) recent_taps: RecentTaps,
@@ -251,6 +253,7 @@ impl Words {
             endings,
             kept,
             joints,
+            hidden_by_user: Vec::new(),
             spelling,
             recent_taps: RecentTaps::default(),
             recent_glides: RecentGlides::default(),
@@ -303,6 +306,13 @@ impl Words {
         (block(&self.data, self.nodes, node), node % BLOCK)
     }
 
+    /// Hides the words with these keys as well, and no longer those of the last call.
+    pub(crate) fn hide(&mut self, keys: &[String]) {
+        let mut hidden: Vec<usize> = keys.iter().filter_map(|key| Some(self.find(key)?.number as usize)).collect();
+        hidden.sort_unstable();
+        self.hidden_by_user = hidden;
+    }
+
     /// The word with this number.
     pub(crate) fn entry(&self, index: usize) -> Entry<'_> {
         let block: &[u8; WORD_BLOCK] = block(&self.data, self.words, index);
@@ -322,7 +332,7 @@ impl Words {
             key,
             number: index as u32,
             cost: cost_from(short(block, WORD_COSTS + 2 * place)),
-            hidden: flags & HIDDEN != 0,
+            hidden: flags & HIDDEN != 0 || self.hidden_by_user.binary_search(&index).is_ok(),
             text,
             other: (other_cost != NONE).then(|| (other, cost_from(other_cost))),
         }
@@ -708,6 +718,16 @@ mod tests {
         assert!(words.find("a").is_some() && words.find("一").is_some());
         assert!(words.find(&"b".repeat(300)).is_none());
         assert!(words.len() < 256);
+    }
+
+    #[test]
+    fn hides_what_the_user_does_not_want() {
+        let mut words = Words::parse("the\t7\nthen\t6\nbad\t5\thidden\n");
+        let hidden = |words: &Words| ["the", "then", "bad"].map(|key| words.find(key).unwrap().hidden);
+        words.hide(&["then".to_owned(), "missing".to_owned(), "th".to_owned()]);
+        assert_eq!(hidden(&words), [false, true, true]);
+        words.hide(&["the".to_owned()]);
+        assert_eq!(hidden(&words), [true, false, true]);
     }
 
     #[test]

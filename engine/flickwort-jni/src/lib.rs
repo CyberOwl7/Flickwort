@@ -107,6 +107,25 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_se
     })
 }
 
+/// Takes the words that the user does not want to see, one per line.
+///
+/// # Safety
+/// `handle` must come from `create`, and no other thread may be using it.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_setHidden<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    words: JString<'a>,
+) {
+    let engine = unsafe { &mut *(handle as *mut Engine) };
+    guard(&mut env, (), |env| {
+        let words: String = env.get_string(&words)?.into();
+        engine.set_hidden(words.lines());
+        Ok(())
+    })
+}
+
 /// Returns the correction, or null if there is none, and then the words to offer.
 ///
 /// # Safety
@@ -248,6 +267,25 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_kn
         let languages = Languages::new(&engines);
         let word: String = env.get_string(&word)?.into();
         Ok(languages.knows(&word).into())
+    })
+}
+
+/// Whether an unknown word is probably a mistake for a common one.
+///
+/// # Safety
+/// All `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_isSlip<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    word: JString<'a>,
+    before: JString<'a>,
+) -> jboolean {
+    guard(&mut env, 0, |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let (word, before): (String, String) = (env.get_string(&word)?.into(), env.get_string(&before)?.into());
+        Ok(Languages::new(&engines).is_slip(&word, &before).into())
     })
 }
 
