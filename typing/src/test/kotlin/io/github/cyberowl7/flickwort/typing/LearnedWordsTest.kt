@@ -44,6 +44,17 @@ class LearnedWordsTest {
         assertEquals(emptyList(), LearnedWords("broken\n\t3\nx\ty\n").words)
     }
 
+    @Test fun `parts of words that were noticed do not count`() {
+        repeat(5) {
+            learned.notice("tomo")
+            learned.unnotice("tomo")
+        }
+        assertEquals("", learned.toString())
+        learned.learn("yeet")
+        learned.unnotice("yeet")
+        assertEquals(listOf("yeet"), learned.words)
+    }
+
     @Test fun `forgets`() {
         learned.learn("yeet")
         learned.learn("bougie")

@@ -365,6 +365,11 @@ impl Words {
         forms
     }
 
+    /// Whether the language writes several words as one, like German.
+    pub(crate) fn joins_words(&self) -> bool {
+        !self.joints.is_empty()
+    }
+
     /// Whether `key` is made of two or more listed words, like "Arbeitszimmer" in German.
     pub(crate) fn is_compound(&self, key: &str) -> bool {
         let is_part = |part: &str| {
