@@ -41,6 +41,8 @@ enum class Spacing {
  * @param wantsCapital whether the next word gets a capital after this text
  * @param remembersSteps whether [undo] can take back what is typed. Must be false for passwords.
  * @param offersNext whether to offer words before anything is typed for them, and to let the [learner] study the text
+ * @param isQuestion whether the last sentence of a text, which has no mark yet, is certainly a question. Then a period
+ *   after it becomes a question mark.
  * @param letters the letter keys, or null as long as they are not on the screen
  * @param glides whether to guess words from glides. Must be false for passwords.
  */
@@ -54,6 +56,7 @@ class TypingSession(
     private val wantsCapital: (String) -> Boolean = { false },
     remembersSteps: Boolean = true,
     private val offersNext: () -> Boolean = { false },
+    private val isQuestion: (String) -> Boolean = { false },
     private val letters: () -> KeyboardLayout? = { null },
     private val glides: Boolean = suggests,
     private val spacing: Spacing = Spacing.SENTENCES,
@@ -180,20 +183,26 @@ class TypingSession(
     }
 
     /**
-     * Right before the cursor, [written] was put in place of [original], in which [words] had been changed.
+     * Right before the cursor, [written] was put in place of [original].
      *
-     * @param recent the word that this was, or null if two words were joined
+     * @param change the word that was changed there, or null if it was only the mark behind the sentence
      */
-    private class Undo(
-        val written: String,
-        val original: String,
-        val words: List<String>,
-        val past: PastWord,
-        val recent: RecentWord?,
-    )
+    private class Undo(val written: String, val original: String, val change: Change?)
+
+    /**
+     * What [words] were before Flickwort changed them: [recent], and [past] if that is brought back.
+     *
+     * @param recent null if two words were joined, which are not judged again after that
+     */
+    private class Change(val words: List<String>, val past: PastWord, val recent: RecentWord?)
 
     /** Types the character of [touch], which already has the right case. */
-    fun type(touch: Touch) = target.edit(Kind.TYPED, joins = !startsStep(touch.typed)) {
+    fun type(touch: Touch) {
+        takeBackMark(touch.typed)
+        target.edit(Kind.TYPED, joins = !startsStep(touch.typed)) { add(touch) }
+    }
+
+    private fun add(touch: Touch) {
         val belongsToWord = touch.typed.isLetterOrDigit() || touch.typed == '\'' && word.isNotEmpty()
         val hadAddedSpace = addedSpace
         // a letter after a glided word starts the next one
@@ -224,7 +233,30 @@ class TypingSession(
                 separate(recent.lastOrNull()?.separator.orEmpty() + text)
             }
         }
+        if (touch.typed == '.') chooseMark()
         refresh()
+    }
+
+    /** Turns the period that was just typed into a question mark, if it is behind a question. */
+    private fun chooseMark() {
+        val text = target.textNow(CONTEXT_LENGTH) ?: return
+        val space = if (text.endsWith(' ')) " " else ""
+        val sentence = text.removeSuffix(space).removeSuffix(".")
+        val last = sentence.lastOrNull { !it.isWhitespace() } ?: return
+        if (last in ENDS_SENTENCE || !isQuestion(sentence)) return
+        target.mark()
+        target.deleteBefore(1 + space.length)
+        target.commit("?$space")
+        undos += Undo("?$space", ".$space", change = null)
+    }
+
+    /**
+     * Brings back the period that [chooseMark] has just changed, if [next] shows that it did not end the sentence, as in
+     * "what is example.com" or "why...".
+     */
+    private fun takeBackMark(next: Char) {
+        val mark = undos.lastOrNull()?.takeIf { it.change == null } ?: return
+        if (next == '.' || next.isLetterOrDigit() && !mark.written.endsWith(' ')) target.undo()
     }
 
     /** Types an emoji, or a [text] that was copied. */
@@ -311,6 +343,7 @@ class TypingSession(
                 target.deleteBefore(1)
                 target.commit(". ")
                 recent.clear()
+                chooseMark()
             } else {
                 target.commit(" ")
                 separate(recent.lastOrNull()?.separator.orEmpty() + " ")
@@ -350,14 +383,15 @@ class TypingSession(
             target.mark()
             target.deleteBefore(undo.written.length)
             target.commit(undo.original)
-            remember(undo.past)
-            undo.words.forEach(::learn)
-            undos += others
-            if (undo.recent != null) {
-                undo.recent.shown = undo.recent.typed
-                undo.recent.isDecided = true
-                keepsRecent = true
+            val change = undo.change
+            if (change != null) {
+                remember(change.past)
+                change.recent?.let { it.shown = it.typed }
+                change.recent?.isDecided = true
+                change.words.forEach(::learn)
             }
+            undos += others
+            keepsRecent = change == null || change.recent != null
         } else if (word.isNotEmpty()) {
             word.removeAt(word.lastIndex)
             target.compose(typedWord())
@@ -618,7 +652,7 @@ class TypingSession(
         if (shown != typed) {
             target.mark(separator, corrected = listOf(plain))
             target.commit(shown + separator)
-            undos += Undo(shown + separator, typed + separator, listOf(plain), PastWord(typed, shown, touches), finished)
+            undos += Undo(shown + separator, typed + separator, Change(listOf(plain), PastWord(typed, shown, touches), finished))
         } else {
             target.finishComposing()
             target.commit(separator)
@@ -658,7 +692,7 @@ class TypingSession(
         target.mark(separator, corrected = typed)
         target.deleteBefore(old.length)
         target.commit(text + separator)
-        undos += Undo(text + separator, old + separator, typed, PastWord(second, null), recent = null)
+        undos += Undo(text + separator, old + separator, Change(typed, PastWord(second, null), recent = null))
 
         val words = text.split(' ')
         words.dropLast(1).forEach { word ->
@@ -737,7 +771,7 @@ class TypingSession(
             // when this one is undone, the ones before it have been, and the ones behind it have not
             val rest = textOf(recent.dropWhile { it !== word }).removePrefix(word.shown)
             val past = PastWord(word.typed, word.shown, word.touches)
-            undos += Undo(word.shown + rest, word.typed + rest, listOf(plainForm(word.typed, revision.before)), past, word)
+            undos += Undo(word.shown + rest, word.typed + rest, Change(listOf(plainForm(word.typed, revision.before)), past, word))
         }
         while (recent.size > MOST_RECENT) recent.removeFirst()
     }

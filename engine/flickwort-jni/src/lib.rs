@@ -7,7 +7,8 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use flickwort_engine::{
-    Capitals, Context, Engine, Finished, Habits, Input, Keyboard, Languages, Net, Point, Touch, Verdict, Words, check,
+    Capitals, Context, Engine, Finished, Habits, Input, Keyboard, Languages, Marks, Net, Point, Touch, Verdict, Words,
+    check,
 };
 use jni::JNIEnv;
 use jni::errors::Result;
@@ -362,6 +363,48 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeHabits_fo
         let word: String = env.get_string(&word)?.into();
         habits.forget(&word);
         Ok(())
+    })
+}
+
+/// Returns zero if `data` is not a file for this version.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_cyberowl7_flickwort_NativeMarks_create<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    data: JByteArray<'a>,
+) -> jlong {
+    guard(&mut env, 0, |env| {
+        let marks = Marks::read(env.convert_byte_array(&data)?);
+        Ok(marks.map_or(0, |marks| Box::into_raw(Box::new(marks)) as jlong))
+    })
+}
+
+/// # Safety
+/// `handle` must come from `NativeMarks.create` and must not be used after this.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeMarks_destroy<'a>(
+    _env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+) {
+    drop(unsafe { Box::from_raw(handle as *mut Marks) });
+}
+
+/// Whether the last sentence of `text` is certainly a question.
+///
+/// # Safety
+/// `handle` must come from `NativeMarks.create`.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeMarks_isQuestion<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    text: JString<'a>,
+) -> jboolean {
+    let marks = unsafe { &*(handle as *const Marks) };
+    guard(&mut env, 0, |env| {
+        let text: String = env.get_string(&text)?.into();
+        Ok(marks.is_question(&text).into())
     })
 }
 
