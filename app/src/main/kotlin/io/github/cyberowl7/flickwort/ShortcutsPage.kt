@@ -116,7 +116,7 @@ private fun ShortcutDialog(memory: ShortcutMemory, old: Shortcut?, onDismiss: ()
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
                         autoCorrectEnabled = false,
-                        imeAction = ImeAction.Next, // the keyboard can hide the other field
+                        imeAction = ImeAction.Done, // going to the next field could leave it without the keyboard
                     ),
                     singleLine = true,
                 )

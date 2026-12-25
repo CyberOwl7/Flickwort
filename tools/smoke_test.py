@@ -405,8 +405,11 @@ def check_shortcuts(keyboard, screenshot):
     time.sleep(3)
     dialog = Keyboard()
     dialog.type("mfg")
-    dialog.tap("enter")  # to the other field
+    dialog.tap("enter")  # closes the keyboard, which can be above the other field
     time.sleep(2)
+    tap_text("Text")
+    wait_for("the keyboard", keyboard_shown)
+    time.sleep(3)
     dialog.type("kind regards")
     screenshot("33-new-shortcut")
     tap_text("Save")
