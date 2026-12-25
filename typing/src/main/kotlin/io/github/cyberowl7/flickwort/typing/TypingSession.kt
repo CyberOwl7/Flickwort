@@ -194,6 +194,11 @@ class TypingSession(
         var alternatives: List<String>? = null
     }
 
+    /** The word around the cursor, which has [left] before it and [right] behind it, and the text [before] all of that. */
+    private class WordAtCursor(val before: String, val left: String, val right: String) {
+        val text get() = left + right
+    }
+
     /**
      * A finished word as it is [shown], and what else may have been meant.
      *
@@ -355,7 +360,8 @@ class TypingSession(
     }
 
     /**
-     * Types the word that was drawn by gliding along [path], with a space before it if it needs one.
+     * Types the word that was drawn by gliding along [path], with a space before it if it needs one. If the cursor is
+     * inside a finished word, the new one takes its place.
      *
      * @param onWord called when it is there, if there is such a word
      */
@@ -363,15 +369,29 @@ class TypingSession(
         settle()
         val engine = engine?.takeIf { glides } ?: return
         questions.answer()
-        val text = if (word.isEmpty()) target.textBefore(CONTEXT_LENGTH) else before + (correction ?: typedWord())
-        val needsSpace = when (spacing) {
+        val position = target.expectedPosition()
+        val around = if (word.isEmpty() && glided == null && !target.hasSelection()) wordAtCursor() else null
+        val replaced = around?.takeIf(::isReplacedByGlide)
+        // right before a word, the new one goes in front of the space that is there, so that both have one
+        val stepsBack = replaced == null && around != null && around.left.isEmpty() && around.right.isNotEmpty() &&
+            around.before.endsWith(' ') && spacing != Spacing.NONE && position != null
+        val text = when {
+            replaced != null -> replaced.before
+            stepsBack -> around.before.dropLast(1)
+            around != null -> around.before + around.left
+            word.isEmpty() -> target.textBefore(CONTEXT_LENGTH)
+            else -> before + (correction ?: typedWord())
+        }
+        if (replaced != null || stepsBack) recent.clear()
+        val needsSpace = stepsBack || replaced == null && when (spacing) {
             Spacing.SENTENCES -> word.isNotEmpty() || needsSpaceAfter(text)
             Spacing.WORDS -> text.isNotEmpty() && (text.last().isLetterOrDigit() || text.last().isSurrogate())
             Spacing.NONE -> false
         }
         val context = if (needsSpace) "$text " else text
-        // the text field could not know about the space
-        val atLeast = if (needsSpace && capitals == Capitals.NONE && wantsCapital(context)) Capitals.FIRST else capitals
+        // the text field could not know about the space, or that the start of the word is what counts
+        val startsElsewhere = needsSpace || replaced != null
+        val atLeast = if (startsElsewhere && capitals == Capitals.NONE && wantsCapital(context)) Capitals.FIRST else capitals
         // a word that is being typed is finished first, which can change the ones before
         val earlier = if (word.isEmpty()) recentIn(text) else emptyList()
         val (finished, start) = earlier.map { it.finished() } to text.removeSuffix(textOf(earlier))
@@ -381,19 +401,42 @@ class TypingSession(
             if (shown != null && asksAgain) prepared.revise(finished + FinishedWord(shown, path = path), start, ends = false)
         }) {
             val words = this.engine?.glide(path, atLeast, context, SUGGESTIONS).orEmpty()
-            if (words.isNotEmpty()) {
-                write(words, path, context, needsSpace)
+            // if the cursor was moved in the meantime, there is another word around it now
+            val isStillThere = replaced == null && !stepsBack || target.expectedPosition() == position
+            if (words.isNotEmpty() && isStillThere) {
+                if (stepsBack) target.select(position - 1, position - 1)
+                write(words, path, context, needsSpace, replaced)
                 onWord()
             }
         }
     }
 
-    /** Types the first of [words], which were found for [path] after the text [context]. */
-    private fun write(words: List<String>, path: List<PathPoint>, context: String, needsSpace: Boolean) {
+    /** Whether a glide replaces [word]. At its end, or in the gap before it, the user wants to add another one. */
+    private fun isReplacedByGlide(word: WordAtCursor) = when {
+        word.right.isEmpty() || word.text.length > LONGEST_WORD -> false
+        word.left.isEmpty() -> !word.before.endsWith(' ')
+        else -> true
+    }
+
+    /**
+     * Types the first of [words], which were found for [path] after the text [context].
+     *
+     * @param replaced the word around the cursor that it takes the place of, if there is one
+     */
+    private fun write(
+        words: List<String>,
+        path: List<PathPoint>,
+        context: String,
+        needsSpace: Boolean,
+        replaced: WordAtCursor?,
+    ) {
         target.edit(Kind.TYPED, joins = word.isNotEmpty()) {
             startKey()
             var textBefore = context
-            if (word.isNotEmpty() && needsSpace) {
+            if (replaced != null) {
+                target.deleteBefore(replaced.left.length)
+                target.deleteAfter(replaced.right.length)
+            } else if (word.isNotEmpty() && needsSpace) {
                 textBefore = finishWord(" ")
                 target.mark(kind = Kind.TYPED)
             } else if (word.isNotEmpty()) {
@@ -408,7 +451,7 @@ class TypingSession(
             undos.clear() // backspace is for the new word now
             target.compose(shown)
             glided = Glided(words, revisions.before)
-            remember(PastWord(words.first(), original = null, alternatives = words))
+            remember(PastWord(words.first(), original = replaced?.text, alternatives = words))
             refresh()
         }
     }
@@ -659,19 +702,25 @@ class TypingSession(
     fun revisit() {
         settle()
         if (!suggests || word.isNotEmpty() || glided != null || target.hasSelection()) return
-        val text = target.textBefore(CONTEXT_LENGTH)
-        val isPart = { char: Char -> char.isLetterOrDigit() || char == '\'' || char == '’' }
-        val left = text.takeLastWhile(isPart).trimStart('\'', '’')
-        val shown = left + target.textAfter(LONGEST_WORD).takeWhile(isPart).trimEnd('\'', '’')
-        val before = text.dropLast(left.length)
+        val around = wordAtCursor()
+        val (shown, before) = around.text to around.before
         if (shown.none { it.isLetter() } || shown.any { it.isDigit() } || shown.length > LONGEST_WORD || isAttached(before)) {
             return refresh()
         }
         val past = history.find { it.shown == shown }
         val touches = past?.touches?.ifEmpty { null } ?: tapsFor(shown)
         val known = listOfNotNull(shortcuts(shown), past?.original) + past?.alternatives.orEmpty()
-        revisited = Revisited(shown, left.length, touches, before, known)
+        revisited = Revisited(shown, around.left.length, touches, before, known)
         refresh()
+    }
+
+    /** Finds the word that the cursor is in or at. It is empty if there is none, and too long if it may go on. */
+    private fun wordAtCursor(): WordAtCursor {
+        val text = target.textBefore(CONTEXT_LENGTH)
+        val isPart = { char: Char -> char.isLetterOrDigit() || char == '\'' || char == '’' }
+        val left = text.takeLastWhile(isPart).trimStart('\'', '’')
+        val right = target.textAfter(LONGEST_WORD + 1).takeWhile(isPart).trimEnd('\'', '’')
+        return WordAtCursor(text.dropLast(left.length), left, right)
     }
 
     /** The taps that type [text] exactly. */

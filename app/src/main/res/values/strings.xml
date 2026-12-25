@@ -145,7 +145,7 @@
     <string name="gestures_glide">Glide typing, flicks and slides</string>
     <string name="gestures_no_glide">Glide typing is off</string>
     <string name="glide">Glide typing</string>
-    <string name="glide_detail">Draw a line through the letters of a word without lifting your finger. Backspace right after deletes the whole word.</string>
+    <string name="glide_detail">Draw a line through the letters of a word without lifting your finger. Backspace right after deletes the whole word. To replace a word, tap inside it and glide the new one.</string>
     <string name="flick">Flick down for numbers and symbols</string>
     <string name="flick_detail">Types what the corner of a letter shows.</string>
     <string name="slide_space">Slide on space to move the cursor</string>
