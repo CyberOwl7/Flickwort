@@ -294,7 +294,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Whether this page can be on screen in a text field that starts with [first]. */
     private fun Page.isFor(first: Page) =
-        this == first || isPanel && this in panels() || first == Page.LETTERS && (this == Page.SYMBOLS || this == Page.MORE_SYMBOLS)
+        this == first || isPanel && this in panels() || first == Page.LETTERS && this in listOf(Page.SYMBOLS, Page.MORE_SYMBOLS, Page.NUMBER_PAD)
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
@@ -418,7 +418,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             KeyAction.Backspace -> session.backspace()
             KeyAction.Space -> {
                 session.space(timeMs)
-                if (rules.page == Page.LETTERS) keyboard?.show(Page.LETTERS)
+                // numbers often come in groups, so the pad stays
+                if (rules.page == Page.LETTERS && keyboard?.page != Page.NUMBER_PAD) keyboard?.show(Page.LETTERS)
             }
             KeyAction.Enter -> enter(session)
         }
@@ -445,6 +446,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     override fun onHold(key: Key): Boolean {
         val held = key.held
+        val heldPage = key.heldPage
         val action = key.action
         when {
             held != null -> session?.let {
@@ -452,6 +454,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
                 shift.onTyped()
                 refresh()
             }
+            heldPage != null -> keyboard?.show(heldPage)
             action == KeyAction.Space -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             action == KeyAction.Type(rules.leftOfSpace) && rules.page == Page.LETTERS -> return openSettings()
             else -> return false

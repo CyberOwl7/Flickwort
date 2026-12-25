@@ -11,12 +11,15 @@ enum class Language(
     internal val rows: List<String>,
     /** What the letter keys type when they are held, mostly in the places of the symbols page. */
     internal val held: List<String>,
+    /** The same for the first row while there is a row of digits above it. */
+    internal val heldBelowDigits: String,
 ) {
-    ENGLISH("en", "English", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), listOf("1234567890", "@#$%&-+()", "*\"':;!?")),
+    ENGLISH("en", "English", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), listOf("1234567890", "@#$%&-+()", "*\"':;!?"), "~\\|=[]<>{}"),
     GERMAN(
         "de", "Deutsch",
         listOf("qwertzuiopü", "asdfghjklöä", "yxcvbnmß"),
         listOf("1234567890€", "@#$%&-+()/=", "*\"':;!?§"),
+        "~\\|_[]<>{}€",
     );
 
     companion object {
