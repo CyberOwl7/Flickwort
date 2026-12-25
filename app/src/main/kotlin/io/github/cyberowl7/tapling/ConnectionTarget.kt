@@ -63,6 +63,8 @@ class ConnectionTarget(
         return (text.startOffset + max(text.selectionStart, text.selectionEnd)).takeIf { it >= 0 }
     }
 
+    override fun expectedPosition() = cursor.position
+
     override fun select(start: Int, end: Int) {
         connection()?.setSelection(start, end)
         cursor.select(start, end)
@@ -70,6 +72,8 @@ class ConnectionTarget(
     }
 
     override fun hasSelection() = selectedLength > 0
+
+    override fun selectedText() = connection()?.getSelectedText(0)?.toString().orEmpty()
 
     override fun deleteBefore(length: Int) {
         connection()?.deleteSurroundingText(length, 0)

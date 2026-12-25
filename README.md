@@ -2,10 +2,11 @@
 
 A clean Android keyboard that stays out of your way, written from scratch.
 
-- **Four rows of keys and three suggestions.** No toolbar.
+- **Four rows of keys, three suggestions and undo.** No other buttons.
 - **Fixes typos, not you.** Tapling weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins. The next words can also show that an earlier one was a slip, as in "a god job". Backspace right after brings yours back.
 - **Tap or glide.** Draw a line through the letters of a word without lifting your finger. The sentence helps to pick the right word, and spaces come by themselves.
 - **Gestures instead of extra buttons.** Slide along the space bar to move the cursor, slide left from backspace to delete whole words, flick down on a letter for the symbol in its corner, and tap an earlier word to see what else it could be. Each can be turned off.
+- **Undo.** The arrow above the keys takes back the last word, correction or deletion, and then the ones before.
 - **Everything runs on your phone.** Tapling has no internet permission, so what you type cannot leave the device.
 - **One tap to switch languages.** With more than one turned on, a globe key next to the space bar changes the letters and the suggestions, even in the middle of a word.
 - **Looks the way you like.** 12 themes, one of them made from your wallpaper, and 6 key designs. Each has a light and a dark side, following the system or fixed.
