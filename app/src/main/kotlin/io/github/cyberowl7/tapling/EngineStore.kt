@@ -42,7 +42,7 @@ class EngineStore private constructor(context: Context) {
 
     private fun load(language: Language): NativeEngine? = try {
         val files = assets.list("").orEmpty()
-        val read = { name: String -> name.takeIf { it in files }?.let { assets.open(it).use { file -> file.readBytes() } } }
+        val read = { name: String -> if (name in files) assets.open(name).use { it.readBytes() } else null }
         val engine = NativeEngine(
             assets.open("words_${language.code}.txt").use { it.reader().readText() },
             read("context_${language.code}.bin"),

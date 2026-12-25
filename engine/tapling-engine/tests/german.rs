@@ -130,7 +130,7 @@ fn later_words_change_earlier_ones() {
 #[test]
 fn the_end_of_a_sentence_settles_its_last_word() {
     let slips = [
-        ("Ich bin heute nicht zu Hase", "Ich bin heute nicht zu Hause"),
+        ("Ich gehe jetzt nach Hase", "Ich gehe jetzt nach Hause"),
         ("Ich muss noch einkaufen gegen", "Ich muss noch einkaufen gehen"),
     ];
     for (typed, right) in slips {
@@ -138,7 +138,7 @@ fn the_end_of_a_sentence_settles_its_last_word() {
         assert_eq!(write_sentence(typed), right);
         assert_eq!(write_sentence(right), right);
     }
-    for text in ["Wo bist du gerade", "Ich habe meinen Schlüssel vergessen", "Wir treffen uns um acht vor dem Kino"] {
+    for text in ["Wo bist du gerade", "Ich bin gleich wieder da", "Wir treffen uns um acht vor dem Kino"] {
         assert_eq!(write_sentence(text), text);
     }
 }

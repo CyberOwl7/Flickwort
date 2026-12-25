@@ -158,7 +158,7 @@ def train(words, weight, alike, seen):
             # one more number stands for a word that is not typed yet
             around[:, BEFORE + step - 1] = np.where(step > typed, count, np.where(ended, START, word))
         slip = alike[np.minimum(around, count - 1), rng.integers(0, LOOK_ALIKES, around.shape)]
-        around = np.where((rng.random(around.shape) < SLIPS) & (slip > 0), slip, around)
+        around = np.where((rng.random(around.shape) < SLIPS) & (slip > 0) & (around < count), slip, around)
         word = words[at]
         return around, np.concatenate([word[:, None], alike[word]], 1)
 
