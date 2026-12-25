@@ -5,7 +5,7 @@ use crate::context::{Before, Context};
 use crate::decode::{self, Tap};
 use crate::net::{Mix, Net};
 use crate::words::{Entry, Words};
-use crate::{Capitals, Keyboard, Point, Suggestions, Touch, glide, text};
+use crate::{Capitals, Keyboard, Point, Touch, glide, text};
 
 /// How sure the engine must be to change a string that is not a word.
 pub(crate) const SURE: f32 = 0.9;
@@ -16,7 +16,7 @@ pub(crate) const SURE_OF_KEPT: f32 = 0.995;
 /// How sure it must be to give a word a capital that is also written without one, like "essen" in German.
 pub(crate) const SURE_OF_CAPITAL: f32 = 0.9;
 /// How likely the other way to write a word must be, to offer it.
-const WORTH_OFFERING: f32 = 0.05;
+pub(crate) const WORTH_OFFERING: f32 = 0.05;
 /// The cost of writing a word for another one that it can be confused with.
 const CONFUSED: f32 = 4.0;
 /// The same for the slips that people make most, like "your" for "you're".
@@ -29,10 +29,6 @@ pub(crate) const SURE_OF_TYPED: f32 = 0.6;
 const UNLISTED: f32 = 6.0;
 /// Extra evidence it takes to change a word with capitals that the sentence does not explain. It may be a name.
 pub(crate) const CAPITALS: f32 = 8.0;
-/// What an unfinished word costs, on top of the letters it lacks, compared to words that fit as they are.
-const UNFINISHED: f32 = 1.5;
-/// How much earlier to offer what was typed with a mark, like "café" for "cafe". It is hardly another word.
-const ONLY_A_MARK: f32 = 3.0;
 /// How much the sentence and how common a word is count for glides, compared to the path. Tuned with real glides.
 pub(crate) const GLIDE_SENTENCE: f32 = 1.7;
 /// The shortest text that can be two words without a space.
@@ -183,21 +179,6 @@ impl Judge<'_> {
         self.context.map(|context| context.before(text)).unwrap_or_default()
     }
 
-    /// What the taps may mean. A word that is not finished can also be the start of a longer one.
-    pub fn suggest(&self, touches: &[Touch], before_text: &str, limit: usize, is_finished: bool) -> Suggestions {
-        let typed = Typed::new(touches, self.keyboard);
-        if touches.is_empty() || typed.is_code {
-            return Suggestions::default();
-        }
-        let taps: Vec<Tap> = touches.iter().map(|touch| Tap::new(self.keyboard, touch)).collect();
-        let before = self.before(before_text);
-        let (mut whole, longer) = self.meanings(&typed, &taps, &before);
-        let mut longer = if is_finished { Vec::new() } else { longer };
-        self.weigh_sentence(before_text, &mut whole, &mut longer);
-
-        choose(&[*self], &typed, &whole, &longer, before_text, limit)
-    }
-
     /// The words that a glide can mean, best first. There is no literal text to keep, so the best one always wins.
     pub fn glide(&self, path: &[Point], capitals: Capitals, before_text: &str, limit: usize) -> Vec<String> {
         let before = self.before(before_text);
@@ -343,40 +324,6 @@ impl Judge<'_> {
     }
 }
 
-/// Decides what to offer and what to change among everything that the taps can mean.
-///
-/// `judges` are the languages that it may be in.
-pub(crate) fn choose(
-    judges: &[Judge],
-    typed: &Typed,
-    whole: &[Meaning],
-    longer: &[Meaning],
-    before: &str,
-    limit: usize,
-) -> Suggestions {
-    let correction = correction(judges, typed, whole, before);
-    let only_marks = |meaning: &Meaning| {
-        meaning.key != typed.key && meaning.key.chars().map(decode::plain).eq(typed.key.chars().map(decode::plain))
-    };
-    let order = |meaning: &Meaning| meaning.cost - if only_marks(meaning) { ONLY_A_MARK } else { 0.0 };
-    let mut offered: Vec<(f32, &Meaning)> = whole.iter().map(|meaning| (order(meaning), meaning)).collect();
-    offered.extend(longer.iter().map(|meaning| (meaning.cost + UNFINISHED, meaning)));
-    offered.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut words: Vec<String> = correction.iter().cloned().collect();
-    for (_, meaning) in offered {
-        let Some(known) = meaning.entry.as_ref().filter(|known| !known.hidden) else { continue };
-        let other = known.other.as_ref().filter(|_| meaning.key == typed.key && known.sure < 1.0 - WORTH_OFFERING);
-        for text in std::iter::once(&meaning.text).chain(other) {
-            let text = typed.match_case(text);
-            if words.len() < limit && text != typed.text && !words.contains(&text) {
-                words.push(text);
-            }
-        }
-    }
-    words.truncate(limit);
-    Suggestions { words, correction }
-}
-
 /// The first words to offer for a glide, from all it can mean, best first.
 pub(crate) fn offer_glided(
     found: impl IntoIterator<Item = (String, Known)>,
@@ -403,8 +350,8 @@ pub(crate) fn offer_glided(
     words
 }
 
-/// What to change the typed word into, if that is certain enough.
-fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], before: &str) -> Option<String> {
+/// What to change the typed word into, if that is certain enough. `judges` are the languages that it may be in.
+pub(crate) fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], before: &str) -> Option<String> {
     if typed.is_code {
         return None;
     }
