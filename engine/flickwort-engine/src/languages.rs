@@ -6,10 +6,9 @@
 //! the other language only has to be a little clearer, and all meanings in all languages compete with each other.
 
 use crate::context::Before;
-use crate::correct::{GLIDE_SENTENCE, Judge, Known, Meaning, Typed, choose, offer_glided};
-use crate::decode::Tap;
+use crate::correct::{GLIDE_SENTENCE, Judge, Known, Meaning, offer_glided};
 use crate::text::{self, Token};
-use crate::{Capitals, Engine, Finished, Input, Point, Suggestions, Touch};
+use crate::{Capitals, Engine, Finished, Habits, Input, Point};
 
 /// How often the next word is in another language.
 pub(crate) const SWITCH: f32 = 0.02;
@@ -19,8 +18,11 @@ const SWITCH_BETWEEN_SENTENCES: f32 = 0.15;
 const FIRST: f32 = 0.6;
 
 /// The engines of the languages that someone types in. All of them need to know the keyboard that is on the screen.
+#[derive(Clone)]
 pub struct Languages<'a> {
     pub(crate) judges: Vec<Judge<'a>>,
+    /// What the person who types tends to write.
+    pub(crate) habits: Option<&'a Habits>,
 }
 
 /// How a text reads in each of the languages.
@@ -35,29 +37,12 @@ impl<'a> Languages<'a> {
     /// The first of `engines` is the one to expect where there is no text yet. There must be at least one.
     pub fn new(engines: &[&'a Engine]) -> Self {
         assert!(!engines.is_empty(), "nobody types in no language");
-        Languages { judges: engines.iter().map(|engine| engine.judge()).collect() }
+        Languages { judges: engines.iter().map(|engine| engine.judge()).collect(), habits: None }
     }
 
-    /// Works like [`Engine::suggest`], with words of all languages.
-    pub fn suggest(&self, touches: &[Touch], before_text: &str, limit: usize) -> Suggestions {
-        if let [judge] = &self.judges[..] {
-            return judge.suggest(touches, before_text, limit, false);
-        }
-        let typed = Typed::new(touches, self.judges[0].keyboard);
-        if touches.is_empty() || typed.is_code {
-            return Suggestions::default();
-        }
-        let leans = self.read(before_text).leans;
-        let (mut whole, mut longer) = (Vec::new(), Vec::new());
-        for (judge, lean) in self.judges.iter().zip(&leans) {
-            let taps: Vec<Tap> = touches.iter().map(|touch| Tap::new(judge.keyboard, touch)).collect();
-            let mut found = judge.meanings(&typed, &taps, &judge.before(before_text));
-            judge.weigh_sentence(before_text, &mut found.0, &mut found.1);
-            for (from, to) in [(found.0, &mut whole), (found.1, &mut longer)] {
-                to.extend(from.into_iter().map(|meaning| Meaning { cost: meaning.cost + lean, ..meaning }));
-            }
-        }
-        choose(&self.judges, &typed, &merge(whole), &merge(longer), before_text, limit)
+    /// Offers more of what this person tends to write. That changes nothing about what is corrected.
+    pub fn with_habits(self, habits: &'a Habits) -> Self {
+        Languages { habits: Some(habits), ..self }
     }
 
     /// Works like [`Engine::glide`], with words of all languages.
@@ -199,7 +184,7 @@ fn cost_of(judge: &Judge, before: &Before, key: &str) -> f32 {
 }
 
 /// Makes one meaning of those that are the same word in several languages.
-fn merge(meanings: Vec<Meaning>) -> Vec<Meaning> {
+pub(crate) fn merge(meanings: Vec<Meaning>) -> Vec<Meaning> {
     let mut merged: Vec<Meaning> = Vec::new();
     for meaning in meanings {
         match merged.iter_mut().find(|best| best.key == meaning.key) {
