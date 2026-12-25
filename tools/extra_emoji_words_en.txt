@@ -1,0 +1,20 @@
+// Words that people search emojis by and that CLDR does not have: emojis, a tab, and words with "|" between them.
+🇺🇸	usa|us|america|american
+🇬🇧	uk|britain|great britain|british
+🇪🇺	eu|europe
+🍀 🤞	good luck
+💩	shit|shitty|crap
+🖕	fuck|fuck you
+🤬	fuck|damn
+🎆 🎇 🥂 🍾	happy new year|new year
+🥂 🍻	cheers
+😴 🌙 🌃 💤	good night|gn
+☀️ 🌅 ☕	good morning
+🎂 🎉 🎁 🎈 🥳	happy birthday
+🎄 🎅	merry christmas|xmas
+🙏	thx|ty
+🤷	no idea|idk
+🫡	yes sir
+🐰 🥚 🐣 🐇	easter|happy easter
+🏖️ ✈️ 🧳 🌴	vacation|holiday|holidays
+🧹 🧽	cleaning
