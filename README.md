@@ -53,6 +53,7 @@ To run the steps yourself you need Rust with the targets `aarch64-linux-android`
 ./gradlew :typing:test              # needs only the JDK
 cd engine && cargo test             # needs only Rust
 tools/smoke_test.py <apk> <folder>  # types on a running emulator and saves screenshots
+tools/app_test.py <apk> <folder>    # tries the same in websites, an address bar and other apps
 ```
 
 `cargo test --release --test replay -- --nocapture` types whole messages with simulated mistakes and prints how many are fixed and how many words are changed wrongly. The tests fail if fewer than 80% of the typos are fixed or 3% of the changes are wrong.
