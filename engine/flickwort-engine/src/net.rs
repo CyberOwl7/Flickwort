@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! A small neural network that says how well a word fits between the words around it.
+//!
+//! [`Context`](crate::Context) counts how often two or three words follow each other. This sees more of the sentence:
+//! up to eight words before and three behind, and words that are used alike look alike to it. It was trained to tell
+//! words from the ones that people write for them by mistake.
+//!
+//! The file is made by `tools/build_net.py`. It starts with [`MAGIC`] and six numbers: words, how many numbers stand
+//! for a word, the size of the layers in between, how many words are looked at before and behind, and bytes of text.
+//! After that come four tables, each with a scale for every row and then the rows in single bytes: the numbers of each
+//! word, and three layers of weights. Then what to add to the score of each word and to the first two layers, and at
+//! last the sorted words, one per line. The first is empty and stands for the start or the end of a sentence.
+
+use crate::text::{self, Token};
+
+const MAGIC: &[u8; 8] = b"TapNet01";
+const SENTENCE_EDGE: usize = 0;
+
+/// Rows of small numbers, each with its own scale.
+struct Table {
+    scales: Vec<f32>,
+    /// Where the rows start in the file.
+    start: usize,
+    width: usize,
+}
+
+pub struct Net {
+    data: Vec<u8>,
+    words: usize,
+    left: usize,
+    right: usize,
+    /// The numbers of each word, both as a neighbor and as the word in question.
+    words_table: Table,
+    /// The weights of each layer, one row for each input.
+    layers: [Vec<f32>; 3],
+    bias: Vec<f32>,
+    layer_biases: [Vec<f32>; 2],
+    /// Where each word starts in the file, and one end.
+    word_starts: Vec<u32>,
+}
+
+/// What the words around a place in the text say about it.
+pub(crate) struct Place(Vec<f32>);
+
+struct Reader<'a> {
+    data: &'a [u8],
+    at: usize,
+}
+
+impl Reader<'_> {
+    fn bytes(&mut self, count: usize) -> Option<&[u8]> {
+        let start = self.at;
+        self.at = self.at.checked_add(count)?;
+        self.data.get(start..self.at)
+    }
+
+    fn floats(&mut self, count: usize) -> Option<Vec<f32>> {
+        Some(
+            self.bytes(count.checked_mul(4)?)?
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|&bytes| f32::from_le_bytes(bytes))
+                .collect(),
+        )
+    }
+
+    fn table(&mut self, rows: usize, width: usize) -> Option<Table> {
+        let scales = self.floats(rows)?;
+        let start = self.at;
+        self.bytes(rows.checked_mul(width)?)?;
+        Some(Table { scales, start, width })
+    }
+
+    fn weights(&mut self, rows: usize, width: usize) -> Option<Vec<f32>> {
+        let table = self.table(rows, width)?;
+        let data = &self.data[table.start..];
+        Some((0..rows * width).map(|at| f32::from(data[at] as i8) * table.scales[at / width]).collect())
+    }
+}
+
+impl Net {
+    /// Reads a file made by `tools/build_net.py`. Returns `None` if it is something else.
+    pub fn read(data: Vec<u8>) -> Option<Self> {
+        let mut reader = Reader { data: &data, at: 0 };
+        if reader.bytes(MAGIC.len())? != MAGIC {
+            return None;
+        }
+        let mut number = || Some(u32::from_le_bytes(reader.bytes(4)?.try_into().ok()?) as usize);
+        let (words, width, layer, left, right) = (number()?, number()?, number()?, number()?, number()?);
+        let text = number()?;
+        // after the words come one that stands for unknown ones and one for those that are not there yet
+        let words_table = reader.table(words + 2, width)?;
+        let layers = [
+            reader.weights(left.checked_add(right)?.checked_mul(width)?, layer)?,
+            reader.weights(layer, layer)?,
+            reader.weights(layer, width)?,
+        ];
+        let bias = reader.floats(words)?;
+        let layer_biases = [reader.floats(layer)?, reader.floats(layer)?];
+        let start = reader.at;
+        let is_whole = reader.bytes(text)?.len() == text && reader.at == data.len();
+        let mut word_starts = vec![start as u32];
+        word_starts.extend((start..data.len()).filter(|&at| data[at] == b'\n').map(|at| at as u32 + 1));
+        word_starts.push(data.len() as u32 + 1);
+        (is_whole && word_starts.len() == words + 1).then_some(Net {
+            words,
+            left,
+            right,
+            words_table,
+            layers,
+            bias,
+            layer_biases,
+            word_starts,
+            data,
+        })
+    }
+
+    fn word(&self, index: usize) -> &[u8] {
+        &self.data[self.word_starts[index] as usize..self.word_starts[index + 1] as usize - 1]
+    }
+
+    fn find(&self, key: &str) -> Option<usize> {
+        let (mut low, mut high) = (1, self.words);
+        while low < high {
+            let middle = low + (high - low) / 2;
+            if self.word(middle) < key.as_bytes() { low = middle + 1 } else { high = middle }
+        }
+        (low < self.words && self.word(low) == key.as_bytes()).then_some(low)
+    }
+
+    fn row(&self, table: &Table, index: usize) -> impl Iterator<Item = f32> {
+        let start = table.start + index * table.width;
+        let scale = table.scales[index];
+        self.data[start..start + table.width].iter().map(move |&byte| f32::from(byte as i8) * scale)
+    }
+
+    /// Looks at the place between the text `before` and the text `behind`. If the sentence `ends` after that, that says
+    /// something too, otherwise more words may follow.
+    pub(crate) fn place(&self, before: &str, behind: &str, ends: bool) -> Place {
+        let unknown = self.words;
+        let number = |token: Token| match token {
+            Token::Word(word) => self.find(&text::key(word)).unwrap_or(unknown),
+            _ => unknown,
+        };
+        let mut left: Vec<usize> = Vec::new();
+        for token in text::tokens(before) {
+            match token {
+                Token::Break => left.clear(),
+                token => left.push(number(token)),
+            }
+        }
+        let mut around = vec![SENTENCE_EDGE; self.left.saturating_sub(left.len())];
+        around.extend(&left[left.len().saturating_sub(self.left)..]);
+        let mut right: Vec<usize> = Vec::new();
+        let mut is_end = ends;
+        for token in text::tokens(behind) {
+            if token == Token::Break {
+                is_end = true;
+                break;
+            }
+            right.push(number(token));
+        }
+        right.truncate(self.right);
+        // the words that are not typed yet have a number of their own
+        right.resize(self.right, if is_end { SENTENCE_EDGE } else { unknown + 1 });
+        around.extend(right);
+
+        let layer = self.layer_biases[0].len();
+        let mut first = self.layer_biases[0].clone();
+        for (place, &word) in around.iter().enumerate() {
+            let start = place * self.words_table.width;
+            add(&mut first, &self.layers[0][start * layer..], self.row(&self.words_table, word));
+        }
+        first.iter_mut().for_each(|value| *value = value.max(0.0));
+        let mut second = self.layer_biases[1].clone();
+        add(&mut second, &self.layers[1], first.iter().copied());
+        second.iter_mut().zip(&first).for_each(|(value, first)| *value = value.max(0.0) + first);
+        let mut out = vec![0.0; self.words_table.width];
+        add(&mut out, &self.layers[2], second.iter().copied());
+        Place(out)
+    }
+
+    /// How well `key` fits there: a logarithm that only means something compared to others. `None` if it is not known.
+    pub(crate) fn score(&self, place: &Place, key: &str) -> Option<f32> {
+        let word = self.find(key)?;
+        Some(self.bias[word] + self.row(&self.words_table, word).zip(&place.0).map(|(a, b)| a * b).sum::<f32>())
+    }
+}
+
+/// How much the counted words and the network each count, when a word's cost is made from them and the taps.
+#[derive(Clone, Copy)]
+pub(crate) struct Mix {
+    pub counted: f32,
+    pub scored: f32,
+}
+
+impl Mix {
+    /// For the word that is being typed, when only the words before it are known. Tuned on simulated taps.
+    pub const TYPING: Mix = Mix { counted: 0.5, scored: 0.5 };
+    /// For a glide. Tuned on real glides.
+    pub const GLIDE: Mix = Mix { counted: 0.5, scored: 0.5 };
+    /// For words that have words behind them, or that end a sentence. Tuned on slips in chat messages.
+    pub const FINISHED: Mix = Mix { counted: 0.7, scored: 0.7 };
+}
+
+impl Net {
+    /// New costs for the meanings of one word at `place`. Each meaning has its key, its cost so far, and the part of
+    /// that cost that has nothing to do with the sentence. Words that the network does not know change as much as
+    /// the others do on average.
+    pub(crate) fn mix(&self, place: &Place, meanings: &[(&str, f32, f32)], mix: Mix) -> Vec<f32> {
+        let changes: Vec<Option<f32>> = meanings
+            .iter()
+            .map(|&(key, cost, taps)| {
+                let score = self.score(place, key)?;
+                Some(taps + mix.counted * (cost - taps) - mix.scored * score - cost)
+            })
+            .collect();
+        let best = meanings.iter().map(|meaning| meaning.1).fold(f32::INFINITY, f32::min);
+        let (mut total, mut weight) = (0.0, 0.0);
+        for (change, meaning) in changes.iter().zip(meanings) {
+            if let Some(change) = change {
+                let share = (best - meaning.1).exp();
+                total += change * share;
+                weight += share;
+            }
+        }
+        let average = if weight > 0.0 { total / weight } else { 0.0 };
+        changes.iter().zip(meanings).map(|(change, meaning)| meaning.1 + change.unwrap_or(average)).collect()
+    }
+}
+
+/// Adds the rows of `weights`, each as often as `inputs` says.
+fn add(output: &mut [f32], weights: &[f32], inputs: impl Iterator<Item = f32>) {
+    for (row, input) in weights.chunks_exact(output.len()).zip(inputs) {
+        if input != 0.0 {
+            output.iter_mut().zip(row).for_each(|(output, weight)| *output += input * weight);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn table(data: &mut Vec<u8>, rows: usize, width: usize) {
+        (0..rows).for_each(|_| data.extend(0.01f32.to_le_bytes()));
+        data.extend((0..rows * width).map(|at| (at % 7) as u8 * 30));
+    }
+
+    /// A network for the words "a" and "b" that looks at one word on each side.
+    fn tiny() -> Vec<u8> {
+        let (words, width, layer, left, right, text) = (3, 2, 4, 1, 1, b"\na\nb");
+        let mut data = MAGIC.to_vec();
+        for number in [words, width, layer, left, right, text.len()] {
+            data.extend((number as u32).to_le_bytes());
+        }
+        table(&mut data, words + 2, width);
+        table(&mut data, (left + right) * width, layer);
+        table(&mut data, layer, layer);
+        table(&mut data, layer, width);
+        (0..words + 2 * layer).for_each(|at| data.extend((at as f32 / 10.0).to_le_bytes()));
+        data.extend(text);
+        data
+    }
+
+    #[test]
+    fn reads_only_whole_files() {
+        let data = tiny();
+        assert!(Net::read(data.clone()).is_some());
+        for end in 0..data.len() {
+            assert!(Net::read(data[..end].to_vec()).is_none(), "cut off after {end} bytes");
+        }
+        assert!(Net::read([&data[..], b"\n"].concat()).is_none());
+        let mut other = data.clone();
+        other[0] = b'X';
+        assert!(Net::read(other).is_none());
+        let mut huge = data;
+        huge[MAGIC.len() + 12..MAGIC.len() + 16].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(Net::read(huge).is_none());
+    }
+
+    #[test]
+    fn scores_known_words_and_moves_the_others_with_them() {
+        let net = Net::read(tiny()).unwrap();
+        let place = net.place("x a", "b. c", false);
+        let (a, b) = (net.score(&place, "a").unwrap(), net.score(&place, "b").unwrap());
+        assert!(a.is_finite() && b.is_finite());
+        assert_eq!(net.score(&place, "c"), None);
+        assert_eq!(net.score(&place, ""), None);
+        let costs = net.mix(&place, &[("a", 1.0, 0.5), ("b", 1.0, 0.5), ("c", 1.0, 0.5)], Mix::FINISHED);
+        assert!((costs[2] - (costs[0] + costs[1]) / 2.0).abs() < 1e-5);
+    }
+}

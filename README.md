@@ -2,13 +2,14 @@
 
 A clean Android keyboard that stays out of your way, written from scratch.
 
-- **Four rows of keys, three suggestions and undo.** No other buttons.
+- **Four rows of keys, three suggestions, undo, and one button for emojis and the clipboard.** Nothing else.
 - **Fixes typos, not you.** Flickwort weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins. The next words can also show that an earlier one was a slip, as in "a god job". Backspace right after brings yours back.
 - **Tap or glide.** Draw a line through the letters of a word without lifting your finger. The sentence helps to pick the right word, and spaces come by themselves.
 - **Gestures instead of extra buttons.** Slide along the space bar to move the cursor, slide left from backspace to delete whole words, flick down on a letter for the symbol in its corner, and tap an earlier word to see what else it could be. Each can be turned off.
 - **Checks spelling everywhere.** Flickwort is also a spell checker for Android. It underlines misspelled words in the text fields of other apps, and right words in the wrong place, as in "a god job". It reads each sentence in the language it is in, and works with any keyboard. For apps that never underline anything, the keyboard itself can count the mistakes and take you through them.
 - **Undo.** The arrow above the keys takes back the last word, correction or deletion, and then the ones before.
-- **Everything runs on your phone.** Flickwort has no internet permission, so what you type cannot leave the device.
+- **Emojis and what you copied.** All emojis of your phone, with the ones you use at the front. Next to them is what you copied in the last hour, and the texts you pinned. Only pinned texts are stored, passwords that an app marks as secret are never remembered, and nothing shows while the phone is locked. You can turn the history off.
+- **Everything runs on your phone.** Flickwort has no internet permission, so it cannot send what you type anywhere. Android only copies your learned words and settings into backups or to a new phone if you allow it.
 - **All your languages at once.** Turn on English and German, and type either of them, or both in one sentence. Flickwort notices which language each word is in. A globe key next to the space bar changes the letters on the keys.
 - **Looks the way you like.** 12 themes, one of them made from your wallpaper, and 6 key designs. Each has a light and a dark side, following the system or fixed.
 
@@ -34,7 +35,7 @@ Preview builds are signed with a key that is public in this repository, so only 
 | `typing` | What key presses do to the text. Kotlin without Android, so its tests run anywhere |
 | `engine` | Turns taps and glides into ranked words. Rust, called through a thin JNI layer |
 
-The scripts in `scripts/` do the usual jobs with one click, on their own or from [RepoDeck](https://github.com/CyberOwl7/repodeck). Double-click the `.cmd` files on Windows. On Linux and macOS run the `.sh` files, which need PowerShell 7.
+The scripts in `scripts/` do the usual jobs with one click. Double-click the `.cmd` files on Windows. On Linux and macOS run the `.sh` files, which need PowerShell 7.
 
 | Script | What it does |
 | --- | --- |
@@ -52,6 +53,7 @@ To run the steps yourself you need Rust with the targets `aarch64-linux-android`
 ./gradlew :typing:test              # needs only the JDK
 cd engine && cargo test             # needs only Rust
 tools/smoke_test.py <apk> <folder>  # types on a running emulator and saves screenshots
+tools/app_test.py <apk> <folder>    # tries the same in websites, an address bar and other apps
 ```
 
 `cargo test --release --test replay -- --nocapture` types whole messages with simulated mistakes and prints how many are fixed and how many words are changed wrongly. The tests fail if fewer than 80% of the typos are fixed or 3% of the changes are wrong.
@@ -63,10 +65,11 @@ tools/smoke_test.py <apk> <folder>  # types on a running emulator and saves scre
 The data in `app/src/main/assets` comes from scripts in `tools`, which need Python and the packages named in them:
 
 - `words_en.txt` is made by `build_words.py` from [SCOWL](http://wordlist.aspell.net/) and [wordfreq](https://github.com/rspeer/wordfreq).
-- `context_en.bin` says which words follow each other. It is made by `build_context.py`, which counts words in sentences from [Tatoeba](https://tatoeba.org) and in the transcripts of openly licensed videos in the [Common Pile](https://huggingface.co/datasets/common-pile/youtube_filtered).
+- `context_en.bin` says which words follow each other. It is made by `build_context.py`, which counts words in sentences from [Tatoeba](https://tatoeba.org), in the transcripts of openly licensed videos in the [Common Pile](https://huggingface.co/datasets/common-pile/youtube_filtered), and in chat messages that `chat.py` takes from the public domain [logs of Ubuntu's chat channels](https://huggingface.co/datasets/common-pile/ubuntu_irc_filtered).
+- `net_en.bin` is a small neural network that sees up to eight words before a word and three behind it, and says how well the word fits there. It is made by `build_net.py` from the same texts, on the processor, in about an hour.
 
-The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). `context_de.bin` is made by `tools/build_context.py` as well, from the German sentences of Tatoeba and the speech in [German Commons](https://huggingface.co/datasets/coral-nlp/german-commons). They also show which words are written with a capital, and where. To add a language, give it a word list and an entry in `Language.kt`. A `context_<code>.bin` is optional.
+The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). `context_de.bin` and `net_de.bin` are made by `tools/build_context.py` and `tools/build_net.py` as well, from the German sentences of Tatoeba and the speech in [German Commons](https://huggingface.co/datasets/coral-nlp/german-commons). They also show which words are written with a capital, and where. `emojis.txt` is made by `tools/build_emojis.py` from the list of the Unicode Consortium. To add a language, give it a word list and an entry in `Language.kt`. A `context_<code>.bin` and a `net_<code>.bin` are optional.
 
 ## License
 
-Flickwort is free software under the [GNU General Public License v3.0](LICENSE). The word data has [its own sources and terms](app/src/main/assets/licenses).
+Flickwort is free software under the [GNU General Public License v3.0](LICENSE). The word data and the libraries in the app have [their own sources and terms](app/src/main/assets/licenses).

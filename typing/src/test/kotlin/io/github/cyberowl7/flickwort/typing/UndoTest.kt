@@ -14,7 +14,7 @@ private object SlipEngine : SuggestionEngine {
     override fun suggest(touches: List<Touch>, before: String, limit: Int) =
         if (textOf(touches) == "teh") Suggestions(listOf("the"), "the") else Suggestions(listOf("hello"))
 
-    override fun revise(words: List<FinishedWord>, before: String) = words.mapIndexed { index, word ->
+    override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) = words.mapIndexed { index, word ->
         "good".takeIf { word.shown == "god" && words.getOrNull(index + 1)?.shown == "job" }
     }
 
@@ -58,6 +58,24 @@ class UndoTest {
         expectSteps("well, it works. ", "well, it ", "well, ", "")
         session.undo()
         assertEquals("", field.text)
+    }
+
+    @Test fun `emojis and copied texts are steps of their own`() {
+        type("teh")
+        session.insert("👋🏽")
+        session.insert("a copied text")
+        type(" ok")
+        session.backspace()
+        expectSteps("teh👋🏽a copied text ok", "teh👋🏽a copied text ", "teh👋🏽", "teh", "")
+    }
+
+    @Test fun `a copied text replaces the selection`() {
+        field.text = "keep this"
+        field.select(5, 9)
+        session.insert("that")
+        assertEquals("keep that", field.text)
+        session.undo()
+        assertEquals("keep this", field.text)
     }
 
     @Test fun `text from before is never touched`() {
@@ -126,7 +144,7 @@ class UndoTest {
 
     @Test fun `words deleted with a slide come back`() {
         type("one two ")
-        session.startSlide()
+        session.startSlide(deletes = true)
         session.slideWords(2)
         session.endSlide()
         assertEquals("", field.text)

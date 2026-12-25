@@ -103,8 +103,32 @@ class Keyboard:
         time.sleep(1)
 
     def pick_best_suggestion(self):
-        # in the middle of what the undo button leaves
-        shell(f"input tap {int(self.left + self.undo_width + self.right) // 2} {int(self.top + self.strip_height / 2)}")
+        # in the middle, because the buttons at both ends of the strip take the same room
+        shell(f"input tap {(self.left + self.right) // 2} {int(self.top + self.strip_height / 2)}")
+        time.sleep(1)
+
+    def open_panel(self):
+        """Taps the button at the right end, which opens the emojis."""
+        shell(f"input tap {int(self.right - self.undo_width / 2)} {int(self.top + self.strip_height / 2)}")
+        time.sleep(1)
+
+    def tap_panel_key(self, key):
+        """Taps a key below the emojis or the clipboard."""
+        x = {"ABC": 0.75, "emojis": 2, "clipboard": 3, " ": 5, "backspace": 7.75}[key] / 10
+        shell(f"input tap {int(self.left + x * (self.right - self.left))} {int(self.top + self.strip_height + 3.5 * self.row_height)}")
+        time.sleep(1)
+
+    def emoji_position(self, column, row=0):
+        """Where an emoji of the first group is."""
+        dp = self.strip_height / self.STRIP
+        width = (self.right - self.left) / int((self.right - self.left) / (44 * dp))
+        return int(self.left + (column + 0.5) * width), int(self.top + self.strip_height + (28 + (row + 0.5) * 44) * dp)
+
+    def tap_clip(self, index, button=None):
+        """Pastes a copied text, or taps one of its buttons."""
+        dp = self.strip_height / self.STRIP
+        x = self.right - {"pin": 72, "forget": 28}[button] * dp if button else self.left + 60 * dp
+        shell(f"input tap {int(x)} {int(self.top + self.strip_height + (index + 0.5) * 58 * dp)}")
         time.sleep(1)
 
     def undo(self):
@@ -112,13 +136,13 @@ class Keyboard:
         time.sleep(1)
 
     def review(self):
-        """Taps the number of mistakes at the right end."""
-        shell(f"input tap {int(self.right - self.undo_width / 2)} {int(self.top + self.strip_height / 2)}")
+        """Taps the number of mistakes, next to the button at the right end."""
+        shell(f"input tap {int(self.right - 1.5 * self.undo_width)} {int(self.top + self.strip_height / 2)}")
         time.sleep(2)
 
     def pick_replacement(self):
-        """Like [pick_best_suggestion], while the number of mistakes takes as much room as the undo button."""
-        shell(f"input tap {(self.left + self.right) // 2} {int(self.top + self.strip_height / 2)}")
+        """Like [pick_best_suggestion], while the number of mistakes takes as much room as a button."""
+        shell(f"input tap {int(self.left + self.right - self.undo_width) // 2} {int(self.top + self.strip_height / 2)}")
         time.sleep(2)
 
     def hold(self, key):
@@ -317,6 +341,60 @@ def check_in_keyboard(screenshot):
     expect("we receive it and their cat ok")  # the cursor went back to the end
 
 
+def check_emojis(keyboard, screenshot):
+    select_all()
+    keyboard.tap("backspace")
+    keyboard.type("hi ")
+    keyboard.open_panel()
+    screenshot("22-emojis")
+    x, y = keyboard.emoji_position(0)
+    shell(f"input tap {x} {y}")
+    time.sleep(1)
+    expect("Hi 😀")
+    keyboard.tap_panel_key("backspace")
+    expect("Hi ")  # the whole emoji
+    shell(f"input tap {x} {y}")
+    shell(f"input swipe {x} {y + 200} {x} {y - 200} 200")  # scrolls, but types nothing
+    time.sleep(1)
+    screenshot("23-scrolled-emojis")
+    expect("Hi 😀")
+    keyboard.tap_panel_key("ABC")
+    keyboard.type(" hwllo ")
+    expect("Hi 😀 hello ")
+    keyboard.undo()
+    keyboard.undo()
+    expect("Hi 😀 ")
+    keyboard.open_panel()
+    screenshot("24-recent-emojis")
+    keyboard.tap_panel_key("ABC")
+
+
+def check_clipboard(keyboard, screenshot):
+    select_all()
+    keyboard.type("one")
+    select_all()
+    shell("input keycombination CTRL_LEFT C")
+    time.sleep(1)
+    keyboard.type("two")
+    select_all()
+    shell("input keycombination CTRL_LEFT C")
+    time.sleep(1)
+    keyboard.tap("backspace")
+    keyboard.open_panel()
+    keyboard.tap_panel_key("clipboard")
+    screenshot("25-clipboard")
+    keyboard.tap_clip(1)
+    expect("One")
+    keyboard.tap_clip(1, "pin")
+    keyboard.tap_clip(0, "forget")
+    screenshot("26-pinned")
+    keyboard.tap_clip(0)
+    expect("OneOne")
+    keyboard.tap_panel_key(" ")  # goes back to the letters
+    keyboard.type("ok")
+    expect("OneOne ok")
+
+
 def explain_failure(folder):
     """Prints what was on the screen, because the build log is all that is left of a failed run."""
     print("--- crashes\n" + "\n".join(crashes()))
@@ -399,9 +477,9 @@ def main(apk, folder):
         keyboard.type("teh ")
         expect("I see teh teh ")  # learned from the undo
         keyboard.type("see you their ")
-        expect("I see teh teh see you there ")  # the sentence decides between two real words
+        expect("I see teh teh see you their ")  # a real word stays until more of the sentence is there
         keyboard.type("went too ")
-        expect("I see teh teh see you there went too ")
+        expect("I see teh teh see you there went too ")  # the sentence decides between two real words
         keyboard.type("the ")
         expect("I see teh teh see you there went to the ")  # and the next word can settle the one before
         print(shell(f"dumpsys meminfo {PACKAGE} | grep -E 'TOTAL (PSS|RSS)|Native Heap|Java Heap'"))
@@ -510,6 +588,9 @@ def main(apk, folder):
         keyboard.type("wir treffen uns morgrn after wrok ")
         screenshot("17-both-languages")
         expect("Wir treffen uns morgen after work ")  # German on English keys, then English
+
+        check_emojis(keyboard, screenshot)
+        check_clipboard(keyboard, screenshot)
 
         shell("cmd uimode night yes")
         time.sleep(5)
