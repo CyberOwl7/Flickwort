@@ -189,7 +189,9 @@ fn never_revises_what_the_user_has_decided() {
 #[test]
 fn types_what_the_smoke_test_expects() {
     assert_eq!(correct("I see teh"), "the");
-    assert_eq!(correct("I see teh teh see you their"), "there");
+    // a real word stays until more of the sentence is there
+    assert_eq!(correct("I see teh teh see you their"), "their");
+    assert_eq!(reconsider("I see teh teh see you their went"), "there");
     assert_eq!(correct("I see teh teh see you there went too"), "too");
     assert_eq!(reconsider("I see teh teh see you there went too the"), "to");
 }
