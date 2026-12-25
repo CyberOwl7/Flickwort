@@ -19,6 +19,7 @@ $ProgressPreference = "SilentlyContinue"
 $Root = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $Root
 $OnWindows = $env:OS -eq "Windows_NT"
+$OldBranch = $null
 $Gradlew = Join-Path $Root $(if ($OnWindows) { "gradlew.bat" } else { "gradlew" })
 
 function Step($message) { Write-Host "`n==> $message" -ForegroundColor Cyan }
@@ -52,6 +53,22 @@ function Update-FromGitHub {
   if ($OnWindows) { $options += "-ExecutionPolicy", "Bypass" }
   & (Get-Process -Id $PID).Path @options -File $PSCommandPath $Command $Variant
   exit $LASTEXITCODE
+}
+
+# Warns when the checked-out branch is one that main has moved past, because pulling it never brings anything new.
+function Test-OldBranch {
+  if ($env:CI -or -not (Has git) -or -not (Test-Path .git)) { return }
+  $ErrorActionPreference = "Continue"
+  $branch = & git symbolic-ref --short -q HEAD
+  if (-not $branch -or $branch -eq "main") { return }
+  & git fetch --quiet origin main 2>&1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { return }
+  & git merge-base --is-ancestor HEAD FETCH_HEAD
+  if ($LASTEXITCODE -ne 0) { return } # it has commits of its own
+  $behind = [int](& git rev-list --count HEAD..FETCH_HEAD)
+  if ($behind -eq 0) { return }
+  $script:OldBranch = "This is an old Tapling: main has everything on $branch and $behind newer commits. Switch to main to build the newest one."
+  Warn "`n$OldBranch"
 }
 
 # --- Java ---------------------------------------------------------------------------------------------------------
@@ -236,9 +253,11 @@ try {
   switch ($Command) {
     "build" {
       Update-FromGitHub
+      Test-OldBranch
       Initialize-Tools
       Build-Apk $Variant
       Write-Host "`nBuilt: $Apk" -ForegroundColor Green
+      if ($OldBranch) { Warn $OldBranch }
     }
     "test" {
       Initialize-Java
@@ -248,11 +267,13 @@ try {
     }
     "rebuild" {
       Update-FromGitHub
+      Test-OldBranch
       Initialize-Tools
       Remove-BuildOutputs
       Build-Apk $Variant
       Invoke-Tests
       Write-Host "`nBuilt: $Apk" -ForegroundColor Green
+      if ($OldBranch) { Warn $OldBranch }
     }
     "setup" { Initialize-Tools }
     default { throw "Unknown command '$Command'. Use build, test, rebuild or setup." }
