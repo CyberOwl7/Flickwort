@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Tries Tapling's features in text fields of other apps on a running emulator: in websites, in the address bar of the
+"""Tries Flickwort's features in text fields of other apps on a running emulator: in websites, in the address bar of the
 browser, and in a few apps that come with Android.
 
 usage: app_test.py <apk> <screenshot folder> [package of a browser, instead of Android's test browser]

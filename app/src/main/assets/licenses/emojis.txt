@@ -1,5 +1,5 @@
 Which emojis there are and in what order, in emojis.txt, comes from the emoji-test.txt of Unicode 17.0
-(https://unicode.org/Public/17.0.0/emoji/). For Tapling it was written in another form. It is under this license:
+(https://unicode.org/Public/17.0.0/emoji/). For Flickwort it was written in another form. It is under this license:
 
 UNICODE LICENSE V3
 

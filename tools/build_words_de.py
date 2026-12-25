@@ -203,7 +203,7 @@ def main(frequencies, sentences, output):
                   if len(word) >= SHORTEST and set(word) <= LETTERS and word not in NOT_WORDS
                   and not word.startswith(NEVER_SUGGEST)]
     extra = [word for line in read_lines(EXTRA_WORDS) for word in line.split()]
-    words = {word: common.get(word.lower(), RAREST) for word in ["Tapling", *extra]}
+    words = {word: common.get(word.lower(), RAREST) for word in ["Flickwort", *extra]}
     extra_keys = {word.lower() for word in extra}
     candidates = [(word, zipf) for word, zipf in candidates if word not in extra_keys]
     unlisted = []
