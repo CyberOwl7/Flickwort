@@ -2,6 +2,7 @@
 package io.github.cyberowl7.tapling
 
 import android.content.Intent
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -174,7 +175,7 @@ fun TipsPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.tips), o
 }
 
 @Composable
-fun AboutPage(onBack: () -> Unit, onOpenLicenses: () -> Unit) = SettingsPage(stringResource(R.string.about), onBack) {
+fun AboutPage(onBack: () -> Unit, onOpen: (Screen) -> Unit) = SettingsPage(stringResource(R.string.about), onBack) {
     val context = LocalContext.current
     Note(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
     Note(stringResource(R.string.about_privacy))
@@ -183,15 +184,18 @@ fun AboutPage(onBack: () -> Unit, onOpenLicenses: () -> Unit) = SettingsPage(str
             // there may be no browser
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, SOURCE.toUri())) }
         }
-        LinkRow(stringResource(R.string.word_list_licenses), onClick = onOpenLicenses)
+        LinkRow(stringResource(R.string.license)) { onOpen(Screen.GPL) }
+        LinkRow(stringResource(R.string.library_licenses)) { onOpen(Screen.LIBRARY_LICENSES) }
+        LinkRow(stringResource(R.string.word_list_licenses)) { onOpen(Screen.WORD_LICENSES) }
     }
 }
 
+/** @param names the files in assets/licenses to show, without their ending */
 @Composable
-fun LicensesPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.word_list_licenses), onBack) {
+fun LicensesPage(@StringRes title: Int, names: List<String>, onBack: () -> Unit) = SettingsPage(stringResource(title), onBack) {
     val context = LocalContext.current
-    val licenses = remember {
-        listOf("scowl", "frequencies", "context", "german").map { name ->
+    val licenses = remember(names) {
+        names.map { name ->
             context.assets.open("licenses/$name.txt").use { it.reader().readText() }
         }
     }

@@ -42,6 +42,13 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
     private var handle = create(words, context)
     private val lock = ReentrantReadWriteLock()
 
+    /**
+     * The engines of the other languages that the user types in. Every word can be in any of them, and the text tells which
+     * one is likely. They must have the same keyboard as this one.
+     */
+    @Volatile
+    var others: List<NativeEngine> = emptyList()
+
     override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = lock.write {
         check(handle != 0L)
         val letters = keys.filter { it.letter != null }
@@ -61,18 +68,16 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
         setLearned(handle, words.joinToString("\n"))
     }
 
-    override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions = lock.read {
-        check(handle != 0L)
-        val found = suggest(handle, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
+    override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions = withOthers { handles ->
+        val found = suggest(handles, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
         Suggestions(found.drop(1).filterNotNull(), correction = found[0])
     }
 
-    override fun revise(words: List<FinishedWord>, before: String): List<String?> = lock.read {
-        check(handle != 0L)
+    override fun revise(words: List<FinishedWord>, before: String): List<String?> = withOthers { handles ->
         val touches = words.flatMap { it.touches }
         val points = words.flatMap { word -> word.touches.map { PathPoint(it.x, it.y, it.timeMs) } + word.path }
         revise(
-            handle,
+            handles,
             Array(words.size) { words[it].shown },
             typed(touches),
             IntArray(words.size) { words[it].touches.size },
@@ -84,17 +89,18 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
         ).toList()
     }
 
-    override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> = lock.read {
-        check(handle != 0L)
+    override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> = withOthers { handles ->
         val xs = FloatArray(path.size) { path[it].x }
         val ys = FloatArray(path.size) { path[it].y }
         val times = LongArray(path.size) { path[it].timeMs }
-        glide(handle, xs, ys, times, capitals.ordinal, before, limit).toList()
+        glide(handles, xs, ys, times, capitals.ordinal, before, limit).toList()
     }
 
-    override fun knows(word: String): Boolean = lock.read {
+    override fun knows(word: String): Boolean = withOthers { handles -> knows(handles, word) }
+
+    private inline fun <T> withOthers(ask: (LongArray) -> T): T = reading(listOf(this) + others) { handles ->
         check(handle != 0L)
-        knows(handle, word)
+        ask(handles)
     }
 
     private fun typed(touches: List<Touch>) = touches.joinToString("") { it.typed.toString() }
@@ -117,23 +123,29 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
          * one is the likeliest. Engines that were closed are left out.
          */
         fun check(engines: List<NativeEngine>, text: String, limit: Int): List<CheckedWord> {
+            val result = reading(engines) { handles ->
+                if (handles.isEmpty()) return emptyList()
+                check(handles, text, limit)
+            }
+            val numbers = result[0] as IntArray
+            val suggestions = result[1] as Array<*>
+            var next = 0
+            return List(numbers.size / NUMBERS_PER_WORD) { word ->
+                val (start, end, verdict, isCertain, count) =
+                    numbers.asList().subList(word * NUMBERS_PER_WORD, (word + 1) * NUMBERS_PER_WORD)
+                val own = suggestions.slice(next until next + count).filterIsInstance<String>()
+                next += count
+                CheckedWord(start, end, Verdict.entries[verdict], isCertain != 0, own)
+            }
+        }
+
+        /** Asks several engines at once, while nobody can change them. Those that were closed are left out. */
+        private inline fun <T> reading(engines: List<NativeEngine>, ask: (LongArray) -> T): T {
             // always in the same order, so that two threads never wait for each other
             val locks = engines.sortedBy(System::identityHashCode).map { it.lock.readLock() }
             locks.forEach { it.lock() }
             try {
-                val handles = engines.map { it.handle }.filter { it != 0L }.toLongArray()
-                if (handles.isEmpty()) return emptyList()
-                val result = check(handles, text, limit)
-                val numbers = result[0] as IntArray
-                val suggestions = result[1] as Array<*>
-                var next = 0
-                return List(numbers.size / NUMBERS_PER_WORD) { word ->
-                    val (start, end, verdict, isCertain, count) =
-                        numbers.asList().subList(word * NUMBERS_PER_WORD, (word + 1) * NUMBERS_PER_WORD)
-                    val own = suggestions.slice(next until next + count).filterIsInstance<String>()
-                    next += count
-                    CheckedWord(start, end, Verdict.entries[verdict], isCertain != 0, own)
-                }
+                return ask(engines.map { it.handle }.filter { it != 0L }.toLongArray())
             } finally {
                 locks.forEach { it.unlock() }
             }
@@ -163,7 +175,7 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
         /** Returns the correction, or null if there is none, and then the words to offer. */
         @JvmStatic
         private external fun suggest(
-            handle: Long, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String, limit: Int,
+            handles: LongArray, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String, limit: Int,
         ): Array<String?>
 
         /**
@@ -175,16 +187,16 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
          */
         @JvmStatic
         private external fun revise(
-            handle: Long, shown: Array<String>, typed: String, tapCounts: IntArray, pathCounts: IntArray,
+            handles: LongArray, shown: Array<String>, typed: String, tapCounts: IntArray, pathCounts: IntArray,
             xs: FloatArray, ys: FloatArray, times: LongArray, before: String,
         ): Array<String?>
 
         @JvmStatic
         private external fun glide(
-            handle: Long, xs: FloatArray, ys: FloatArray, times: LongArray, capitals: Int, before: String, limit: Int,
+            handles: LongArray, xs: FloatArray, ys: FloatArray, times: LongArray, capitals: Int, before: String, limit: Int,
         ): Array<String>
 
         @JvmStatic
-        private external fun knows(handle: Long, word: String): Boolean
+        private external fun knows(handles: LongArray, word: String): Boolean
     }
 }
