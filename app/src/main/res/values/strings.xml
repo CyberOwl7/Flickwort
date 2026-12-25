@@ -90,6 +90,25 @@
     </plurals>
     <string name="learned_words_detail">Flickwort never corrects these words. They stay on this phone unless you save them to a file or allow backups under About.</string>
 
+    <!-- shortcuts -->
+    <string name="shortcuts">Shortcuts</string>
+    <string name="shortcuts_none">Type a few letters for a longer text</string>
+    <plurals name="shortcuts_count">
+        <item quantity="one">%d shortcut</item>
+        <item quantity="other">%d shortcuts</item>
+    </plurals>
+    <string name="shortcuts_detail">Type a few letters and a space, and Flickwort writes the whole text. For example, “mfg” can become “Mit freundlichen Grüßen”. Press backspace right after to get the letters back. In fields for web and email addresses, tap the text above the keys instead.</string>
+    <string name="shortcuts_privacy">Your shortcuts stay on this phone unless you allow backups under About. They don\'t work in passwords or while the phone is locked.</string>
+    <string name="shortcut_add">Add a shortcut</string>
+    <string name="shortcut_new">New shortcut</string>
+    <string name="shortcut_change">Change shortcut</string>
+    <string name="shortcut_name">Shortcut</string>
+    <string name="shortcut_name_detail">2 to %d letters or digits. Best not a word you use.</string>
+    <string name="shortcut_taken">You already have this shortcut</string>
+    <string name="shortcut_text">Text</string>
+    <string name="shortcut_save">Save</string>
+    <string name="shortcut_delete">Delete</string>
+
     <!-- spell checker -->
     <string name="spell_checker">Spell checker</string>
     <string name="spell_checker_detail">Underlines mistakes in the text fields of other apps, in all your languages. Choose Flickwort in Android\'s settings.</string>
@@ -161,6 +180,7 @@
     <string name="tip_slide_backspace">Slide left from backspace to delete whole words. Slide back to keep them.</string>
     <string name="tip_revisit">Tap a word you wrote earlier to see what else it could be.</string>
     <string name="tip_hide">Hold a suggestion you never want to see again to hide it.</string>
+    <string name="tip_shortcuts">Add your own shortcuts under Typing, such as “mfg” for “Mit freundlichen Grüßen”.</string>
     <string name="tip_emoji">Tap the smiley above the keys for emojis and for what you copied. Hold a hand or a person to choose a skin tone.</string>
     <string name="tip_comma">Hold the comma key to open Flickwort.</string>
     <string name="tip_space">Hold the space bar to switch keyboards.</string>
@@ -171,7 +191,7 @@
     <string name="about_version">Version %s, free software under the GNU GPL 3.0</string>
     <string name="about_privacy">Flickwort has no internet access, so what you type stays on this phone.</string>
     <string name="allow_backup">Include in backups</string>
-    <string name="allow_backup_detail">Lets Android copy your learned and hidden words and your settings to a new phone, and into its cloud backup if that is encrypted with your screen lock.</string>
+    <string name="allow_backup_detail">Lets Android copy your learned and hidden words, your shortcuts and your settings to a new phone, and into its cloud backup if that is encrypted with your screen lock.</string>
     <string name="source_code">Source code</string>
     <string name="license">Flickwort\'s license</string>
     <string name="library_licenses">Library licenses</string>

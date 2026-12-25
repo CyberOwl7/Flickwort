@@ -395,6 +395,35 @@ def check_hiding(keyboard, screenshot):
     expect("Tomorro ")  # it is no longer corrected to the hidden word
 
 
+def check_shortcuts(keyboard, screenshot):
+    go_back()  # closes the keyboard
+    tap_text("Typing")
+    tap_text("Shortcuts")
+    tap_text("Add a shortcut")
+    time.sleep(2)
+    adb("shell", "input text mfg")
+    tap_text("Text")
+    time.sleep(2)
+    adb("shell", "input text 'Kind regards'")
+    screenshot("33-new-shortcut")
+    tap_text("Save")
+    time.sleep(2)
+    screenshot("34-shortcuts")
+    for _ in range(2):
+        go_back()
+        time.sleep(1)
+    open_keyboard()
+    select_all()
+    keyboard.tap("backspace")
+    keyboard.type("bye mfg")
+    screenshot("35-shortcut")
+    keyboard.type(" ")
+    expect("Bye Kind regards ")
+    keyboard.tap("backspace")
+    time.sleep(1)
+    expect("Bye mfg ")
+
+
 def check_selecting(keyboard, screenshot):
     select_all()
     keyboard.tap("backspace")
@@ -720,6 +749,7 @@ def main(apk, folder):
         check_accents(keyboard)
         check_hiding(keyboard, screenshot)
         check_selecting(keyboard, screenshot)
+        check_shortcuts(keyboard, screenshot)
         check_numbers(keyboard, screenshot)
 
         shell("cmd uimode night yes")
