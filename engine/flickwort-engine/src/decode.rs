@@ -55,6 +55,8 @@ const DIGIT: f32 = 6.0;
 const BEAM: usize = 250;
 /// Partial words that cost this much more than the best one are given up.
 const WORST: f32 = 18.0;
+/// The same for what [`cost_of_start`] finds.
+const WORST_START: f32 = 8.0;
 /// How many whole words and how many longer ones to return.
 const MOST_WHOLE: usize = 60;
 const MOST_LONGER: usize = 24;
@@ -274,6 +276,29 @@ pub(crate) fn plain(letter: char) -> char {
         'ž' | 'ź' | 'ż' => 'z',
         _ => letter,
     }
+}
+
+/// What the taps cost if they are the first letters of `key` and more are missing. That is `None` if they are something
+/// else. It only allows for keys that were missed and apostrophes that were left out, but is much faster than a search.
+pub(crate) fn cost_of_start(taps: &[Tap], key: &str) -> Option<f32> {
+    let mut letters = key.chars();
+    let mut cost = 0.0;
+    for (index, tap) in taps.iter().enumerate() {
+        let mut letter = letters.next()?;
+        if letter == '\'' && tap.typed != '\'' {
+            cost += MISSING_APOSTROPHE;
+            letter = letters.next()?;
+        }
+        cost += tap.cost_of(letter);
+        if index == 0 && letter != tap.typed {
+            cost += FIRST_LETTER;
+        }
+        if cost > WORST_START {
+            return None;
+        }
+    }
+    let missing = letters.count();
+    (missing > 0).then_some(cost + missing as f32 * COST_PER_MISSING_LETTER)
 }
 
 pub(crate) fn decode<'a>(words: &'a Words, taps: &[Tap]) -> Matches<'a> {

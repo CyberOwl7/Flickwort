@@ -99,7 +99,7 @@ fn check_run(
     // the last word has nothing behind it that could say more
     let mut corrections = judge.revise(&finished, &text[..start], false);
     if let Some(((start, _), touches)) = words.last().zip(touches.last()) {
-        corrections[words.len() - 1] = judge.suggest(touches, &text[..*start], 1, true).correction;
+        corrections[words.len() - 1] = judge.suggest_whole(touches, &text[..*start], 1).correction;
     }
     let keys: Vec<String> = words.iter().map(|(_, word)| text::key(word)).collect();
     let is_only_in = |index: usize, is_here: bool| {
@@ -143,7 +143,7 @@ fn check_run(
         let is_certain = correction.is_some();
         let mut suggestions: Vec<String> = correction.into_iter().collect();
         if verdict != Verdict::Right {
-            for other in judge.suggest(&touches[index], before, limit, true).words.into_iter().map(as_in_text) {
+            for other in judge.suggest_whole(&touches[index], before, limit).words.into_iter().map(as_in_text) {
                 if suggestions.len() < limit && other != word && !suggestions.contains(&other) {
                     suggestions.push(other);
                 }

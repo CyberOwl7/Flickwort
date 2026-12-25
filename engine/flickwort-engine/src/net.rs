@@ -11,6 +11,8 @@
 //! word, and three layers of weights. Then what to add to the score of each word and to the first two layers, and at
 //! last the sorted words, one per line. The first is empty and stands for the start or the end of a sentence.
 
+use std::sync::Arc;
+
 use crate::data::Data;
 use crate::recent::Recent;
 use crate::text::{self, Token};
@@ -19,6 +21,8 @@ const MAGIC: &[u8; 8] = b"TapNet01";
 const SENTENCE_EDGE: usize = 0;
 /// The largest whole number when all words are compared at once.
 const FINEST: f32 = 2047.0;
+/// How many of the likeliest words after a text to keep in order. The word that is being typed is looked for there.
+pub(crate) const EXPECTED: usize = 2000;
 
 /// Rows of small numbers, each with its own scale.
 pub(crate) struct Table {
@@ -68,11 +72,21 @@ pub struct Net {
     /// The latest places, by the text before and behind them and whether the sentence ends there. While a word is typed,
     /// it stays in the same place.
     places: Recent<(String, String, bool), Place, 4>,
+    /// The same for what may come next, by the text before it.
+    expected: Recent<String, Arc<Expected>, 4>,
 }
 
 /// What the words around a place in the text say about it.
 #[derive(Clone)]
 pub(crate) struct Place(Vec<f32>);
+
+/// What may come next after a text.
+pub(crate) struct Expected {
+    /// How likely each word is, by its number, as a logarithm. All of them together are certain.
+    pub logs: Vec<f32>,
+    /// The likeliest words, best first.
+    pub likeliest: Vec<usize>,
+}
 
 /// Reads the parts of a file one after the other. All return `None` where it is too short.
 pub(crate) struct Reader<'a> {
@@ -162,6 +176,7 @@ impl Net {
             layer_biases,
             word_starts,
             places: Recent::default(),
+            expected: Recent::default(),
             data,
         })
     }
@@ -240,8 +255,22 @@ impl Net {
         Some(self.bias[word] + self.words_table.row(&self.data, word).zip(&place.0).map(|(a, b)| a * b).sum::<f32>())
     }
 
-    /// How likely each word is there, by its number, as a logarithm. All of them together are certain.
-    pub(crate) fn likelihoods(&self, place: &Place) -> Vec<f32> {
+    /// What may come after the text `before`, when nothing behind it is known.
+    pub(crate) fn expect(&self, before: &str) -> Arc<Expected> {
+        self.expected.answer(before.to_owned(), |before| {
+            let logs = self.likelihoods(&self.place(before, "", false));
+            let mut likeliest: Vec<usize> = (1..logs.len()).collect();
+            if likeliest.len() > EXPECTED {
+                likeliest.select_nth_unstable_by(EXPECTED, |&a, &b| logs[b].total_cmp(&logs[a]));
+                likeliest.truncate(EXPECTED);
+            }
+            likeliest.sort_unstable_by(|&a, &b| logs[b].total_cmp(&logs[a]).then(a.cmp(&b)));
+            Arc::new(Expected { logs, likeliest })
+        })
+    }
+
+    /// How likely each word is there, see [`Expected::logs`].
+    fn likelihoods(&self, place: &Place) -> Vec<f32> {
         let Table { scales, start, width } = &self.words_table;
         let rows = self.data[*start..].chunks_exact(*width);
         // whole numbers are much faster to add up, and these are fine enough and never too large for that
