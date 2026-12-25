@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.os.LocaleList
 import androidx.core.content.edit
+import io.github.cyberowl7.tapling.typing.Gestures
 import io.github.cyberowl7.tapling.typing.Language
 
 enum class Brightness { SYSTEM, LIGHT, DARK }
@@ -81,6 +82,21 @@ class Preferences(context: Context) {
     var holdTime: HoldTime
         get() = choice("hold_time", HoldTime.NORMAL)
         set(value) = stored.edit { putString("hold_time", value.name) }
+
+    /** What sliding fingers do. All gestures are on until the user turns them off. */
+    var gestures: Gestures
+        get() = Gestures(
+            glides = stored.getBoolean("glides", true),
+            flicks = stored.getBoolean("flicks", true),
+            movesCursor = stored.getBoolean("moves_cursor", true),
+            deletesWords = stored.getBoolean("deletes_words", true),
+        )
+        set(value) = stored.edit {
+            putBoolean("glides", value.glides)
+            putBoolean("flicks", value.flicks)
+            putBoolean("moves_cursor", value.movesCursor)
+            putBoolean("deletes_words", value.deletesWords)
+        }
 
     /** Whether sentences start with a capital by themselves, where the text field wants that. */
     var capitalizes: Boolean

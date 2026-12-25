@@ -110,6 +110,23 @@ class Keyboard:
         time.sleep(1)
 
 
+    def glide(self, word):
+        """Draws straight lines from letter to letter."""
+        points = [self.position(letter) for letter in word]
+        steps = [f"input motionevent DOWN {points[0][0]} {points[0][1]}"]
+        for (x1, y1), (x2, y2) in zip(points, points[1:]):
+            steps += [f"input motionevent MOVE {(x1 + x2) // 2} {(y1 + y2) // 2}", f"input motionevent MOVE {x2} {y2}"]
+        shell("; ".join(steps + [f"input motionevent UP {points[-1][0]} {points[-1][1]}"]))
+        time.sleep(1)
+
+    def slide(self, key, right=0, down=0, ms=600):
+        """Slides from a key by this many keys to the right and down."""
+        x, y = self.position(key)
+        x2 = int(x + right * (self.right - self.left) / max(map(len, ROWS[self.language])))
+        shell(f"input swipe {x} {y} {x2} {int(y + down * self.row_height)} {ms}")
+        time.sleep(1)
+
+
 def on_screen():
     for _ in range(5):
         # it writes nothing while the screen keeps changing, and an older file must not be taken for the answer
@@ -298,6 +315,29 @@ def main(apk, folder):
         keyboard.type("the ")
         expect("I see teh teh see you there went to the ")  # and the next word can settle the one before
         print(shell(f"dumpsys meminfo {PACKAGE} | grep -E 'TOTAL (PSS|RSS)|Native Heap|Java Heap'"))
+
+        select_all()
+        keyboard.tap("backspace")
+        keyboard.glide("keyboard")
+        expect("Keyboard")
+        keyboard.glide("friend")
+        screenshot("14-glide")
+        expect("Keyboard friend")  # the space comes by itself
+        keyboard.tap("backspace")
+        time.sleep(1)
+        expect("Keyboard ")  # the whole word at once
+        keyboard.slide("e", down=0.9, ms=80)
+        expect("Keyboard 3")
+        keyboard.type(" we test ")
+        expect("Keyboard 3 we test ")
+        keyboard.slide("backspace", right=-1)  # far enough for one word
+        expect("Keyboard 3 we ")
+        keyboard.slide(" ", right=-1)  # into the last word
+        screenshot("15-moved-cursor")
+        keyboard.pick_best_suggestion()
+        moved = text_field().get("text")
+        print(f"after picking another word: {moved!r}")
+        assert re.fullmatch(r"Keyboard 3 (?!we )\S+ ", moved), f"expected another word in place of 'we', got {moved!r}"
 
         expect_enter_color(keyboard, "1f6b4a")
         go_back()

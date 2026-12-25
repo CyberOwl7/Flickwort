@@ -21,7 +21,7 @@ data class Key(
     val top: Float,
     val right: Float,
     val bottom: Float,
-    /** Typed when the key is held. Shown small in its corner. */
+    /** Typed when the key is held or flicked down. Shown small in its corner. */
     val held: Char? = null,
 ) {
     val centerX get() = (left + right) / 2
@@ -80,9 +80,9 @@ class KeyboardLayout(
         )
         return when (page) {
             Page.LETTERS -> listOf(
-                language.rows[0].mapIndexed { index, char -> Spec(KeyAction.Type(char), held = "1234567890".getOrNull(index)) },
-                types(language.rows[1]),
-                between(KeyAction.Shift, language.rows[2]),
+                types(language.rows[0], language.held[0]),
+                types(language.rows[1], language.held[1]),
+                between(KeyAction.Shift, language.rows[2], language.held[2]),
                 bottomRow(Page.SYMBOLS),
             )
             Page.SYMBOLS -> listOf(
@@ -111,10 +111,11 @@ class KeyboardLayout(
         private const val PAD_COLUMNS = 4
         private val PADS = setOf(Page.NUMBER, Page.PHONE, Page.DATE_TIME)
 
-        private fun types(chars: String) = chars.map { Spec(KeyAction.Type(it)) }
+        private fun types(chars: String, held: String = "") =
+            chars.mapIndexed { index, char -> Spec(KeyAction.Type(char), held = held.getOrNull(index)) }
 
-        private fun between(first: KeyAction, chars: String) =
-            listOf(Spec(first, 1.5f)) + types(chars) + Spec(KeyAction.Backspace, 1.5f)
+        private fun between(first: KeyAction, chars: String, held: String = "") =
+            listOf(Spec(first, 1.5f)) + types(chars, held) + Spec(KeyAction.Backspace, 1.5f)
 
         private fun pad(first: String, second: String, third: String, fourth: String) = listOf(
             types(first),
