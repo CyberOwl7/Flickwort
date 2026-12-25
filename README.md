@@ -8,7 +8,7 @@ A clean Android keyboard that stays out of your way, written from scratch.
 - **Gestures instead of extra buttons.** Slide along the space bar to move the cursor, slide left from backspace to delete whole words, flick down on a letter for the symbol in its corner, and tap an earlier word to see what else it could be. Each can be turned off.
 - **Checks spelling everywhere.** Tapling is also a spell checker for Android. It underlines misspelled words in the text fields of other apps, and right words in the wrong place, as in "a god job". It reads each sentence in the language it is in, and works with any keyboard. For apps that never underline anything, the keyboard itself can count the mistakes and take you through them.
 - **Undo.** The arrow above the keys takes back the last word, correction or deletion, and then the ones before.
-- **Everything runs on your phone.** Tapling has no internet permission, so what you type cannot leave the device.
+- **Everything runs on your phone.** Tapling has no internet permission, so it cannot send what you type anywhere. Android only copies your learned words and settings into backups or to a new phone if you allow it.
 - **All your languages at once.** Turn on English and German, and type either of them, or both in one sentence. Tapling notices which language each word is in. A globe key next to the space bar changes the letters on the keys.
 - **Looks the way you like.** 12 themes, one of them made from your wallpaper, and 6 key designs. Each has a light and a dark side, following the system or fixed.
 
