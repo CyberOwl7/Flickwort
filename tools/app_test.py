@@ -122,6 +122,10 @@ class Tests:
     def app(self, intent):
         shell(f"am start -W {intent}")
         time.sleep(3)
+        # contacts first asks for an account to back them up
+        cancel = next((n for n in on_screen() if n.get("text").lower() == "cancel"), None)
+        if cancel is not None:
+            tap_node(cancel)
         try_app_field(wait_for("a text field", edit_text))
 
 
