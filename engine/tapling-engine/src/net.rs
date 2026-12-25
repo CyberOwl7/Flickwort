@@ -15,6 +15,8 @@ use crate::text::{self, Token};
 
 const MAGIC: &[u8; 8] = b"TapNet01";
 const SENTENCE_EDGE: usize = 0;
+/// The largest whole number when all words are compared at once.
+const FINEST: f32 = 2047.0;
 
 /// Rows of small numbers, each with its own scale.
 struct Table {
@@ -120,7 +122,12 @@ impl Net {
         &self.data[self.word_starts[index] as usize..self.word_starts[index + 1] as usize - 1]
     }
 
-    fn find(&self, key: &str) -> Option<usize> {
+    /// The word with the number `index`, as it is looked up.
+    pub(crate) fn key(&self, index: usize) -> &str {
+        str::from_utf8(self.word(index)).unwrap_or_default()
+    }
+
+    pub(crate) fn find(&self, key: &str) -> Option<usize> {
         let (mut low, mut high) = (1, self.words);
         while low < high {
             let middle = low + (high - low) / 2;
@@ -185,6 +192,27 @@ impl Net {
     pub(crate) fn score(&self, place: &Place, key: &str) -> Option<f32> {
         let word = self.find(key)?;
         Some(self.bias[word] + self.row(&self.words_table, word).zip(&place.0).map(|(a, b)| a * b).sum::<f32>())
+    }
+
+    /// How likely each word is there, by its number, as a logarithm. All of them together are certain.
+    pub(crate) fn likelihoods(&self, place: &Place) -> Vec<f32> {
+        let Table { scales, start, width } = &self.words_table;
+        let rows = self.data[*start..].chunks_exact(*width);
+        // whole numbers are much faster to add up, and these are fine enough and never too large for that
+        let largest = place.0.iter().fold(f32::MIN_POSITIVE, |largest, value| value.abs().max(largest));
+        let step = largest / FINEST;
+        let values: Vec<i16> = place.0.iter().map(|value| (value / step) as i16).collect();
+        let fit =
+            |row: &[u8]| -> i32 { row.iter().zip(&values).map(|(&a, &b)| i32::from(a as i8) * i32::from(b)).sum() };
+        let mut logs: Vec<f32> = rows
+            .zip(scales)
+            .zip(&self.bias)
+            .map(|((row, scale), bias)| bias + scale * step * fit(row) as f32)
+            .collect();
+        let most = logs.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        let sum: f32 = logs.iter().map(|log| (log - most).exp()).sum();
+        logs.iter_mut().for_each(|log| *log -= most + sum.ln());
+        logs
     }
 }
 
@@ -288,6 +316,9 @@ mod tests {
         assert!(a.is_finite() && b.is_finite());
         assert_eq!(net.score(&place, "c"), None);
         assert_eq!(net.score(&place, ""), None);
+        let logs = net.likelihoods(&place);
+        assert!((logs.iter().map(|log| log.exp()).sum::<f32>() - 1.0).abs() < 1e-5);
+        assert!((logs[2] - logs[1] - (b - a)).abs() < 1e-3);
         let costs = net.mix(&place, &[("a", 1.0, 0.5), ("b", 1.0, 0.5), ("c", 1.0, 0.5)], Mix::FINISHED);
         assert!((costs[2] - (costs[0] + costs[1]) / 2.0).abs() < 1e-5);
     }

@@ -20,6 +20,7 @@ import io.github.cyberowl7.tapling.typing.Key
 import io.github.cyberowl7.tapling.typing.KeyAction
 import io.github.cyberowl7.tapling.typing.KeyboardLayout
 import io.github.cyberowl7.tapling.typing.Language
+import io.github.cyberowl7.tapling.typing.Learner
 import io.github.cyberowl7.tapling.typing.Page
 import io.github.cyberowl7.tapling.typing.PathPoint
 import io.github.cyberowl7.tapling.typing.Shift
@@ -73,7 +74,18 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     /** Settings can change while the keyboard is open below them. */
     private val showPreferences: () -> Unit = { keyboard?.let(::applyPreferences) }
 
-    private val useLearnedWords = { engines.values.forEach { it.setLearned(memory.words) } }
+    private val useLearnedWords = {
+        engines.values.forEach {
+            it.setLearned(memory.words)
+            it.habits = memory.habits
+        }
+    }
+
+    private val learner by lazy {
+        object : Learner by memory {
+            override fun study(text: String, words: List<String>) = memory.study(engines.values.toList(), text, words)
+        }
+    }
 
     /** Follows the language settings: loads the words that are needed, shows the right keys and goes on typing. */
     private fun applyLanguages() {
@@ -109,6 +121,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         if (isDestroyed || language !in requested || language in engines) return store.giveBack(language)
         engines[language] = loaded
         loaded.setLearned(memory.words)
+        loaded.habits = memory.habits
         letters?.let(::onLayout)
         connectEngines()
         if (language == this.language) session?.switchTo(loaded, letters)
@@ -117,6 +130,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
 
     override fun onDestroy() {
         isDestroyed = true
+        session?.leave()
         session = null
         memory.stopListening(useLearnedWords)
         preferences.stopListening(showPreferences)
@@ -187,6 +201,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         this.target = target
         proofreader.startField()
         keyboard?.mistakes = 0
+        session?.leave()
         // some apps ask not to learn from what is typed, for example in private tabs
         val isPrivate = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         session = TypingSession(
@@ -195,9 +210,10 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
             rules.suggests,
             corrects = { rules.corrects && preferences.corrects },
             makesPeriods = { preferences.doubleSpacePeriod },
-            learner = memory.takeIf { !isPrivate },
+            learner = learner.takeIf { !isPrivate },
             wantsCapital = ::wantsCapitalAfter,
             remembersSteps = !rules.isPassword && !rules.wantsKeyPresses,
+            offersNext = { preferences.offersNext },
             letters = { letters },
         )
     }
@@ -216,6 +232,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
             shift.reset()
             view.show(rules.page, rules.leftOfSpace)
         }
+        session?.start()
         refresh()
     }
 
@@ -232,6 +249,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
 
     override fun onFinishInput() {
         super.onFinishInput()
+        session?.leave()
         session = null
         target = null
     }

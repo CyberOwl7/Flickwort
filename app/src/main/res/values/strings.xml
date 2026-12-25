@@ -24,6 +24,11 @@
     <string name="learned_words_forget_all">Forget all</string>
     <string name="learned_words_forget_all_question">Forget all learned words? This cannot be undone.</string>
     <string name="learned_words_not_saved">The file could not be saved</string>
+    <string name="next_words">Suggest the next word</string>
+    <string name="next_words_detail">Offers words before you type them, and learns from what you write which ones you use. That stays on this phone and is never in backups.</string>
+    <string name="forget_habits">Forget what I write</string>
+    <string name="forget_habits_detail">Suggestions start over with what most people write</string>
+    <string name="forget_habits_question">Forget which words you use after each other? Your learned words stay. This cannot be undone.</string>
     <string name="cancel">Cancel</string>
     <string name="back">Back</string>
     <string name="two_things">%1$s · %2$s</string>
