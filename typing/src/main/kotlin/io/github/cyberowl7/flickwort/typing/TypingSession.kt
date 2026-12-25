@@ -224,14 +224,14 @@ class TypingSession(
     /**
      * Right before the cursor, [written] was put in place of [original].
      *
-     * @param change what was changed there, or null if it was only the mark behind the sentence
+     * @param change the word that was changed there, or null if it was only the mark behind the sentence
      */
     private class Undo(val written: String, val original: String, val change: Change?)
 
     /**
-     * The [words] as they were typed before Flickwort changed them, and what to remember if they are brought back.
+     * What [words] were before Flickwort changed them: [recent], and [past] if that is brought back.
      *
-     * @param recent the word that this was, or null if two words were joined
+     * @param recent null if two words were joined, which are not judged again after that
      */
     private class Change(val words: List<String>, val past: PastWord, val recent: RecentWord?)
 
@@ -487,15 +487,13 @@ class TypingSession(
             target.deleteBefore(undo.written.length)
             target.commit(undo.original)
             val change = undo.change
-            change?.let {
-                remember(it.past)
-                it.words.forEach(::learn)
+            if (change != null) {
+                remember(change.past)
+                change.recent?.let { it.shown = it.typed }
+                change.recent?.isDecided = true
+                change.words.forEach(::learn)
             }
             undos += others
-            change?.recent?.let {
-                it.shown = it.typed
-                it.isDecided = true
-            }
             keepsRecent = change == null || change.recent != null
         } else if (word.isNotEmpty()) {
             word.removeAt(word.lastIndex)
