@@ -18,7 +18,7 @@ class ClipHistory {
     val nextExpiryMs get() = clips.filter { !it.isPinned }.minOfOrNull { it.copiedMs + LIFETIME_MS }
 
     /** What [restorePinned] needs to bring the pinned ones back. */
-    val storedPinned get() = clips.filter { it.isPinned }.joinToString("\n") { it.text.replace("\\", "\\\\").replace("\n", "\\n") }
+    val storedPinned get() = clips.filter { it.isPinned }.joinToString("\n") { it.text.toStoredLine() }
 
     fun add(text: String, copiedMs: Long) {
         if (text.isBlank() || text.length > LONGEST) return
@@ -43,7 +43,7 @@ class ClipHistory {
     /** Adds the pinned ones from [storedPinned]. */
     fun restorePinned(stored: String) {
         for (line in stored.split('\n').filter { it.isNotEmpty() }.reversed()) {
-            put(Clip(ESCAPED.replace(line) { if (it.value == "\\n") "\n" else "\\" }, 0, isPinned = true))
+            put(Clip(line.fromStoredLine(), 0, isPinned = true))
         }
     }
 
@@ -60,6 +60,5 @@ class ClipHistory {
 
         /** Longer texts are not remembered, because they would take too much memory. */
         const val LONGEST = 50_000
-        private val ESCAPED = Regex("""\\\\|\\n""")
     }
 }
