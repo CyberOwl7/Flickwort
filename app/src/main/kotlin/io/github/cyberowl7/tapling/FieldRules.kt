@@ -14,6 +14,11 @@ data class FieldRules(
     val suggests: Boolean = false,
     /** Whether words may be corrected. Not where people write names or look things up. */
     val corrects: Boolean = false,
+    /**
+     * Whether the keyboard may check the spelling if the user wants that everywhere, also where the app asks for no
+     * suggestions. Never true for passwords and addresses.
+     */
+    val checksSpelling: Boolean = false,
     val isPassword: Boolean = false,
     /** The app handles key presses itself, like a terminal or a game. */
     val wantsKeyPresses: Boolean = false,
@@ -57,6 +62,7 @@ data class FieldRules(
                 leftOfSpace = if (isEmail) '@' else if (isAddress) '/' else ',',
                 suggests = suggests,
                 corrects = suggests && variation !in UNCORRECTED,
+                checksSpelling = !isPassword && !isEmail && !isAddress,
                 isPassword = isPassword,
                 isMultiLine = inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0,
             )

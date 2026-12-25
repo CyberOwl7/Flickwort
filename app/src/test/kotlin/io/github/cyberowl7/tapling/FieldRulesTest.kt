@@ -70,4 +70,19 @@ class FieldRulesTest {
         val chat = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_ENTER_ACTION
         assertEquals(EnterAction.NEW_LINE, EnterAction.of(chat, isMultiLine = true))
     }
+
+    @Test fun `spelling can be checked where the app wants no suggestions, but never in passwords or addresses`() {
+        assertTrue(FieldRules.of(text or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS).checksSpelling)
+        assertTrue(FieldRules.of(text or InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE).checksSpelling)
+        val others = listOf(
+            text or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            text or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+            text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            text or InputType.TYPE_TEXT_VARIATION_URI,
+            InputType.TYPE_CLASS_NUMBER,
+            InputType.TYPE_NULL,
+        )
+        for (inputType in others) assertFalse(FieldRules.of(inputType).checksSpelling)
+    }
 }

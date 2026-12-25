@@ -25,7 +25,7 @@ const OTHER_FORM: f32 = 6.0;
 /// How likely what was typed must be to change only its capitals, or to take back a correction.
 pub(crate) const SURE_OF_TYPED: f32 = 0.6;
 /// The cost of typing a word that is not in the list, on top of its letters: names, slang, other languages.
-pub(crate) const UNLISTED: f32 = 6.0;
+const UNLISTED: f32 = 6.0;
 /// Extra evidence it takes to change a word with capitals that the sentence does not explain. It may be a name.
 pub(crate) const CAPITALS: f32 = 8.0;
 /// What an unfinished word costs, on top of the letters it lacks, compared to words that fit as they are.
@@ -113,6 +113,11 @@ impl Judge<'_> {
         self.context.map_or(entry.cost, |context| context.cost(before, entry.key, entry.cost))
     }
 
+    /// The cost of a word that is not in the list.
+    pub fn cost_of_unlisted(&self, key: &str) -> f32 {
+        UNLISTED + self.words.spelling.cost(key)
+    }
+
     /// How to write `entry` in this sentence.
     pub fn write(&self, before: &Before, entry: Entry) -> (String, Known) {
         let text = entry.text();
@@ -147,7 +152,8 @@ impl Judge<'_> {
         self.context.map(|context| context.before(text)).unwrap_or_default()
     }
 
-    pub fn suggest(&self, touches: &[Touch], before_text: &str, limit: usize) -> Suggestions {
+    /// What the taps may mean. A word that is not finished can also be the start of a longer one.
+    pub fn suggest(&self, touches: &[Touch], before_text: &str, limit: usize, is_finished: bool) -> Suggestions {
         let typed = Typed::new(touches);
         if touches.is_empty() || typed.is_code {
             return Suggestions::default();
@@ -155,6 +161,7 @@ impl Judge<'_> {
         let taps: Vec<Tap> = touches.iter().map(|touch| Tap::new(self.keyboard, touch)).collect();
         let before = self.before(before_text);
         let (whole, longer) = self.meanings(&typed, &taps, &before);
+        let longer = if is_finished { Vec::new() } else { longer };
 
         choose(&[*self], &typed, &whole, &longer, before_text, limit)
     }
@@ -213,7 +220,7 @@ impl Judge<'_> {
                     let (text, known) = self.write(before, owner);
                     (format!("{text}'s"), self.cost(before, owner) + 3.0, Some(known))
                 }
-                None => (typed.text.clone(), UNLISTED + self.words.spelling.cost(&typed.key), None),
+                None => (typed.text.clone(), self.cost_of_unlisted(&typed.key), None),
             };
             let cost = literal + cost;
             whole.push(Meaning { text, key: typed.key.clone(), cost, taps: cost, alone: None, entry });

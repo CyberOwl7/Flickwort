@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PACKAGE = "io.github.cyberowl7.tapling.preview"
+SPELL_CHECKER = f"{PACKAGE}/io.github.cyberowl7.tapling.SpellChecker"
 IME = f"{PACKAGE}/io.github.cyberowl7.tapling.TaplingService"
 ACTIVITY = f"{PACKAGE}/io.github.cyberowl7.tapling.MainActivity"
 ROWS = {
@@ -44,7 +45,7 @@ def wait_for(what, condition, timeout=30):
 class Keyboard:
     """Finds keys the way KeyboardView places them."""
 
-    STRIP, ROW, PADDING = 44, 54, 4  # in dp
+    STRIP, ROW, PADDING, UNDO = 48, 58, 4, 48  # in dp
 
     def __init__(self):
         dump = shell("dumpsys window InputMethod")
@@ -55,6 +56,7 @@ class Keyboard:
         density = int(re.findall(r"density: (\d+)", shell("wm density"))[-1]) / 160
         self.strip_height = self.STRIP * density
         self.row_height = self.ROW * density
+        self.undo_width = self.UNDO * density
         needed = self.strip_height + 4 * self.row_height + self.PADDING * density
         print(f"keyboard: {self.left},{self.top} to {self.right},{self.bottom}, keys need {needed:.0f}")
         assert self.bottom - self.top >= needed - 2, "the keyboard is cut off"
@@ -101,8 +103,23 @@ class Keyboard:
         time.sleep(1)
 
     def pick_best_suggestion(self):
-        shell(f"input tap {(self.left + self.right) // 2} {int(self.top + self.strip_height / 2)}")
+        # in the middle of what the undo button leaves
+        shell(f"input tap {int(self.left + self.undo_width + self.right) // 2} {int(self.top + self.strip_height / 2)}")
         time.sleep(1)
+
+    def undo(self):
+        shell(f"input tap {int(self.left + self.undo_width / 2)} {int(self.top + self.strip_height / 2)}")
+        time.sleep(1)
+
+    def review(self):
+        """Taps the number of mistakes at the right end."""
+        shell(f"input tap {int(self.right - self.undo_width / 2)} {int(self.top + self.strip_height / 2)}")
+        time.sleep(2)
+
+    def pick_replacement(self):
+        """Like [pick_best_suggestion], while the number of mistakes takes as much room as the undo button."""
+        shell(f"input tap {(self.left + self.right) // 2} {int(self.top + self.strip_height / 2)}")
+        time.sleep(2)
 
     def hold(self, key):
         x, y = self.position(key)
@@ -225,6 +242,66 @@ def crashes():
     lines = shell("logcat -d -b crash").splitlines()
     frozen = [line for line in shell("logcat -d -b system").splitlines() if f"ANR in {PACKAGE}" in line]
     return lines + frozen if frozen or any(PACKAGE in line for line in lines) else []
+
+
+def red_pixels(node):
+    """How many pixels in a part of the screen are as red as the line below a misspelled word."""
+    left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+    image = adb("exec-out", "screencap", binary=True)
+    width, height = struct.unpack("<II", image[:8])
+    start = len(image) - width * height * 4
+    count = 0
+    for y in range(top, bottom):
+        row = image[start + (y * width + left) * 4:start + (y * width + right) * 4]
+        count += sum(r > 150 and r > 2 * g and r > 2 * b for r, g, b in zip(row[::4], row[1::4], row[2::4]))
+    return count
+
+
+def check_spelling(screenshot):
+    """Writes a mistake into another app, past the keyboard, and looks for the line that Android draws below it."""
+    shell(f"settings put secure selected_spell_checker {SPELL_CHECKER}")
+    shell("settings put secure selected_spell_checker_subtype 0")
+    shell("settings put secure spell_checker_enabled 1")
+    print(shell("am start -W -a android.intent.action.SENDTO -d smsto:5551234"))
+    tap_node(wait_for("a message to write", text_field))
+    time.sleep(3)
+    shell("input text 'we%sreceive%sit%s'")
+    time.sleep(5)
+    before = red_pixels(text_field())
+    screenshot("17-right-words")
+    shell("input text 'and%srecieve%sit%s'")
+    try:
+        wait_for("the mark below the mistake", lambda: red_pixels(text_field()) > before + 20, timeout=20)
+    finally:
+        screenshot("18-spell-checker")
+        print(shell("dumpsys textservices | head -60"))
+    print("the spell checker marked the mistake")
+
+
+def check_in_keyboard(screenshot):
+    """Turns on checking in every app, and goes through the mistakes in a text field that no spell checker works in."""
+    if keyboard_shown():
+        go_back()
+    tap_text("Typing")
+    tap_text("Check spelling in every app")
+    screenshot("19-check-everywhere")
+    go_back()
+    open_keyboard()
+    select_all()
+    keyboard = Keyboard()
+    keyboard.tap("backspace")
+    time.sleep(1)
+    shell("input text 'we%srecieve%sit%sand%sthier%scat%s'")
+    time.sleep(3)
+    screenshot("20-mistakes")
+    keyboard.review()
+    screenshot("21-first-mistake")
+    keyboard.pick_replacement()
+    expect("we receive it and thier cat ")
+    keyboard.pick_replacement()  # the next mistake is selected by itself
+    expect("we receive it and their cat ")
+    keyboard.type("ok")
+    expect("we receive it and their cat ok")  # the cursor went back to the end
 
 
 def explain_failure(folder):
@@ -398,6 +475,22 @@ def main(apk, folder):
         keyboard.tap("backspace")
         time.sleep(1)
         expect("He did a god job ")
+        keyboard.undo()
+        expect("He did a good job ")
+        keyboard.undo()
+        expect("He did a god job ")
+        keyboard.undo()
+        expect("He did a god ")
+        keyboard.slide("backspace", right=-1)
+        expect("He did a ")
+        keyboard.undo()
+        expect("He did a god ")
+        select_all()
+        keyboard.type("x")
+        expect("X")
+        keyboard.undo()
+        expect("He did a god ")
+        screenshot("17-undo")
 
         select_all()
         keyboard.tap("backspace")
@@ -417,6 +510,10 @@ def main(apk, folder):
         open_keyboard()
         screenshot("13-landscape")
         shell("settings put system user_rotation 0")
+        shell("cmd uimode night no")
+        time.sleep(3)
+        check_in_keyboard(screenshot)
+        check_spelling(screenshot)
 
         assert not crashes(), "Tapling crashed or froze"
     except BaseException:

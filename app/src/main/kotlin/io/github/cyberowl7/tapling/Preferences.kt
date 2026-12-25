@@ -20,14 +20,14 @@ data class Look(
     val theme: KeyboardTheme = KeyboardTheme.SAPLING,
     val shape: KeyShape = KeyShape.SOFT,
     /** The height of a row of keys in dp, while the phone is upright. One of [ROW_HEIGHTS]. */
-    val rowHeight: Int = 54,
+    val rowHeight: Int = 58,
     /** Whether the keys show what they type when they are held. */
     val showsHeld: Boolean = true,
     /** Whether a large copy of the pressed letter is shown. */
     val showsPopups: Boolean = true,
 ) {
     companion object {
-        val ROW_HEIGHTS = 46..62 step 4
+        val ROW_HEIGHTS = 46..70 step 4
     }
 }
 
@@ -56,7 +56,7 @@ class Preferences(context: Context) {
                 brightness = choice("theme", default.brightness),
                 theme = choice("colors", default.theme).takeIf { it in KeyboardTheme.available } ?: default.theme,
                 shape = choice("shape", default.shape),
-                rowHeight = stored.getInt("row_height", default.rowHeight).takeIf { it in Look.ROW_HEIGHTS } ?: default.rowHeight,
+                rowHeight = rowHeight() ?: default.rowHeight,
                 showsHeld = stored.getBoolean("shows_held", default.showsHeld),
                 showsPopups = stored.getBoolean("shows_popups", default.showsPopups),
             )
@@ -65,10 +65,16 @@ class Preferences(context: Context) {
             putString("theme", value.brightness.name)
             putString("colors", value.theme.name)
             putString("shape", value.shape.name)
-            putInt("row_height", value.rowHeight)
+            // the default is not stored, so that it can change
+            remove(OLD_ROW_HEIGHT)
+            if (value.rowHeight == Look().rowHeight) remove(ROW_HEIGHT) else putInt(ROW_HEIGHT, value.rowHeight)
             putBoolean("shows_held", value.showsHeld)
             putBoolean("shows_popups", value.showsPopups)
         }
+
+    /** The height that the user chose, or null. Earlier versions also stored their default, along with every other choice. */
+    private fun rowHeight() = stored.getInt(ROW_HEIGHT, stored.getInt(OLD_ROW_HEIGHT, OLD_DEFAULT_ROW_HEIGHT))
+        .takeIf { it in Look.ROW_HEIGHTS && (stored.contains(ROW_HEIGHT) || it != OLD_DEFAULT_ROW_HEIGHT) }
 
     var vibrate: Boolean
         get() = stored.getBoolean("vibrate", true)
@@ -113,6 +119,11 @@ class Preferences(context: Context) {
         get() = stored.getBoolean("corrects", true)
         set(value) = stored.edit { putBoolean("corrects", value) }
 
+    /** Whether the keyboard looks for mistakes itself, for apps that no spell checker works in. */
+    var checksEverywhere: Boolean
+        get() = stored.getBoolean("checks_everywhere", false)
+        set(value) = stored.edit { putBoolean("checks_everywhere", value) }
+
     /** The languages the user types in, never empty. Until they choose, English and the languages of the phone. */
     var languages: List<Language>
         get() {
@@ -123,8 +134,12 @@ class Preferences(context: Context) {
 
     /** The one of [languages] that was used last. */
     var language: Language
-        get() = languages.let { all -> all.find { it.code == stored.getString("language", null) } ?: all.first() }
+        get() = lastLanguage ?: languages.first()
         set(value) = stored.edit { putString("language", value.code) }
+
+    /** The same, or null as long as the user has never switched. */
+    val lastLanguage: Language?
+        get() = stored.getString("language", null)?.let(Language::of)?.takeIf { it in languages }
 
     private inline fun <reified T : Enum<T>> choice(name: String, default: T) =
         enumValues<T>().find { it.name == stored.getString(name, null) } ?: default
@@ -132,6 +147,12 @@ class Preferences(context: Context) {
     private fun languagesOf(codes: List<String>) = Language.entries.filter { it.code in codes }
 
     private fun phoneLanguages() = LocaleList.getDefault().let { locales -> List(locales.size()) { locales[it].language } }
+
+    private companion object {
+        const val ROW_HEIGHT = "chosen_row_height"
+        const val OLD_ROW_HEIGHT = "row_height"
+        const val OLD_DEFAULT_ROW_HEIGHT = 54
+    }
 }
 
 /** Whether to use dark colors under [configuration]. */
