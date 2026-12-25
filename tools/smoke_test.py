@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Installs a Tapling APK on a running emulator, types with real taps, and checks what arrives in the text field.
+"""Installs a Flickwort APK on a running emulator, types with real taps, and checks what arrives in the text field.
 
 usage: smoke_test.py <apk> <screenshot folder>
 """
@@ -13,10 +13,10 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-PACKAGE = "io.github.cyberowl7.tapling.preview"
-SPELL_CHECKER = f"{PACKAGE}/io.github.cyberowl7.tapling.SpellChecker"
-IME = f"{PACKAGE}/io.github.cyberowl7.tapling.TaplingService"
-ACTIVITY = f"{PACKAGE}/io.github.cyberowl7.tapling.MainActivity"
+PACKAGE = "io.github.cyberowl7.flickwort.preview"
+SPELL_CHECKER = f"{PACKAGE}/io.github.cyberowl7.flickwort.SpellChecker"
+IME = f"{PACKAGE}/io.github.cyberowl7.flickwort.FlickwortService"
+ACTIVITY = f"{PACKAGE}/io.github.cyberowl7.flickwort.MainActivity"
 ROWS = {
     "English": ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
     "Deutsch": ["qwertzuiopü", "asdfghjklöä", "yxcvbnmß"],
@@ -157,9 +157,9 @@ def on_screen():
 
 def dismiss_slow_launcher():
     """On a slow emulator the home screen can stop responding while it starts, and Android asks about that on top of
-    every app. Tapling's own freezes are not dismissed: crashes() finds them."""
+    every app. Flickwort's own freezes are not dismissed: crashes() finds them."""
     nodes = on_screen()
-    if any(n.get("text", "").endswith("isn't responding") and "Tapling" not in n.get("text") for n in nodes):
+    if any(n.get("text", "").endswith("isn't responding") and "Flickwort" not in n.get("text") for n in nodes):
         wait = next(n for n in nodes if n.get("text") == "Wait")
         left, top, right, bottom = map(int, re.findall(r"\d+", wait.get("bounds")))
         print("the emulator's home screen is slow, waiting for it")
@@ -338,11 +338,11 @@ def main(apk, folder):
         (folder / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
 
     try:
-        # keeps the system's own errors from covering the app; Tapling's are checked at the end
+        # keeps the system's own errors from covering the app; Flickwort's are checked at the end
         shell("settings put global hide_error_dialogs 1")
         print(adb("install", "-r", apk))
         permissions = shell(f"dumpsys package {PACKAGE}")
-        assert "android.permission.INTERNET" not in permissions, "Tapling must not ask for internet access"
+        assert "android.permission.INTERNET" not in permissions, "Flickwort must not ask for internet access"
 
         print(shell(f"am start -W -n {ACTIVITY}"))
         time.sleep(3)
@@ -351,8 +351,8 @@ def main(apk, folder):
         shell(f"ime enable {IME}")
         shell(f"ime set {IME}")
         shell("settings put secure show_ime_with_hard_keyboard 1")
-        # the open setup screen notices that Tapling is chosen
-        wait_for("the end of the setup", lambda: any(n.get("text") == "Tapling is your keyboard" for n in dismiss_slow_launcher()))
+        # the open setup screen notices that Flickwort is chosen
+        wait_for("the end of the setup", lambda: any(n.get("text") == "Flickwort is your keyboard" for n in dismiss_slow_launcher()))
         open_keyboard()
         screenshot("2-light")
 
@@ -528,7 +528,7 @@ def main(apk, folder):
         check_in_keyboard(screenshot)
         check_spelling(screenshot)
 
-        assert not crashes(), "Tapling crashed or froze"
+        assert not crashes(), "Flickwort crashed or froze"
     except BaseException:
         screenshot("failure")
         explain_failure(folder)

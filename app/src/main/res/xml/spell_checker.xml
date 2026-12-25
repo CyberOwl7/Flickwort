@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Android only asks a spell checker about text in a language that is listed here, and takes the phone's language for that.
-    Whichever it is, Tapling checks the text in all languages that are turned on in its own settings.
+    Whichever it is, Flickwort checks the text in all languages that are turned on in its own settings.
 -->
 <spell-checker xmlns:android="http://schemas.android.com/apk/res/android"
     android:label="@string/app_name"
-    android:settingsActivity="io.github.cyberowl7.tapling.MainActivity">
+    android:settingsActivity="io.github.cyberowl7.flickwort.MainActivity">
     <subtype
         android:label="@string/subtype_english"
         android:subtypeLocale="en" />

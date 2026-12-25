@@ -1,4 +1,4 @@
-# Common words that SCOWL leaves out, as they are usually written. Compiled for Tapling from wordfreq's most frequent words.
+# Common words that SCOWL leaves out, as they are usually written. Compiled for Flickwort from wordfreq's most frequent words.
 
 # chat
 lol lmao rofl omg wtf idk tbh imo imho btw fyi irl nvm brb ttyl smh ikr af jk tho cuz cos til bae fam bro bros bruh sis dude

@@ -28,7 +28,7 @@ LISTS = ("english-words", "english-contractions", "english-upper", "english-prop
 # contractions that SCOWL lists only as parts or not at all
 EXTRA = {"I'm": 10, "I'll": 10, "I've": 10, "I'd": 10, "it's": 10, "that's": 10, "what's": 10, "let's": 10,
          "there's": 10, "he's": 10, "she's": 10, "who's": 20, "here's": 20, "where's": 20, "how's": 20,
-         "OK": 10, "okay": 10, "Tapling": 60}
+         "OK": 10, "okay": 10, "Flickwort": 60}
 EXTRA_WORDS = Path(__file__).with_name("extra_words_en.txt")
 CONFUSED_WORDS = Path(__file__).with_name("confused_en.txt")
 KEPT_WORDS = Path(__file__).with_name("kept_en.txt")
@@ -36,7 +36,7 @@ KEPT_WORDS = Path(__file__).with_name("kept_en.txt")
 ENDINGS = "s es d ed ing"
 # mostly typed for "can't" and so on, which wordfreq counts as the word without the apostrophe
 FREQUENCIES = {"cant": 1.5, "wont": 1.5, "hes": 1.5, "shes": 1.5, "whats": 1.5, "wheres": 1.5, "hows": 1.5, "lets": 3.2,
-               "ill": 4.2, "id": 4.0, "tapling": 2.0}
+               "ill": 4.2, "id": 4.0, "flickwort": 2.0}
 RAREST = 1.0
 # possessives this common are listed, the engine works out the others
 COMMON_POSSESSIVE = 3.3

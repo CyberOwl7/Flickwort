@@ -68,7 +68,7 @@ jobs:
         if: success()
         run: |
           mkdir preview
-          cp app/build/outputs/apk/preview/app-preview.apk preview/tapling-preview.apk
+          cp app/build/outputs/apk/preview/app-preview.apk preview/flickwort-preview.apk
           (cd screenshots && zip -q ../preview/screenshots.zip *.png)
       - uses: actions/cache/save@v4
         with:
@@ -95,6 +95,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release delete preview --cleanup-tag --yes || true
-          gh release create preview preview/tapling-preview.apk preview/screenshots.zip \
+          gh release create preview preview/flickwort-preview.apk preview/screenshots.zip \
             --prerelease --target "$GITHUB_SHA" --title "Latest preview" \
-            --notes "An automatic build of ${GITHUB_SHA::8} for trying Tapling. Signed with a public key."
+            --notes "An automatic build of ${GITHUB_SHA::8} for trying Flickwort. Signed with a public key."

@@ -125,15 +125,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "tapling-engine"
+name = "flickwort-engine"
 version = "0.1.0"
 
 [[package]]
-name = "tapling-jni"
+name = "flickwort-jni"
 version = "0.1.0"
 dependencies = [
  "jni",
- "tapling-engine",
+ "flickwort-engine",
 ]
 
 [[package]]
