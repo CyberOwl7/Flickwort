@@ -48,7 +48,7 @@ class ClipboardPanel(private val context: Context, host: Host, private val liste
     private val margin = 6 * density
     private val clear = context.getString(R.string.clipboard_clear)
 
-    override val listHeight get() = choices.size * rowHeight + margin
+    override val listLength get() = choices.size * rowHeight + margin
 
     private val canClear get() = choices.any { !it.isPinned }
 
