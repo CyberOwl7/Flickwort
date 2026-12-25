@@ -5,7 +5,7 @@ mod keyboard;
 
 use std::sync::LazyLock;
 
-use flickwort_engine::{Engine, Finished, Input, Touch};
+use flickwort_engine::{Engine, Finished, Input, Languages, Touch};
 use keyboard::{ENGLISH, Field, WIDTH, Written};
 
 fn taps(text: &str) -> Vec<Touch> {
@@ -240,6 +240,50 @@ fn never_changes_a_learned_word() {
     assert_eq!(corrects(&engine, "eilidh").as_deref(), Some("Eilidh"));
     engine.set_learned([]);
     assert_eq!(corrects(&engine, "teh").as_deref(), Some("the"));
+}
+
+#[test]
+fn never_offers_a_hidden_word() {
+    let mut engine = ENGLISH.engine();
+    assert_eq!(engine.suggest(&taps("tomorro"), "see you ", 3).words[0], "tomorrow");
+    engine.set_hidden(["Tomorrow"]);
+    assert!(engine.suggest(&taps("tomorro"), "see you ", 3).words.iter().all(|word| word != "tomorrow"));
+    assert!(engine.knows("tomorrow")); // it is still a right word
+    assert_eq!(engine.suggest(&taps("tomorrow"), "see you ", 3).correction, None);
+    engine.set_hidden([]);
+    assert_eq!(engine.suggest(&taps("tomorro"), "see you ", 3).words[0], "tomorrow");
+}
+
+#[test]
+fn accents_that_were_picked_stay() {
+    for name in ["René", "Zoë", "Siân", "Núria", "Tomáš", "Bjørn", "Łukasz"] {
+        assert_eq!(correct(&format!("I met {name}")), name);
+    }
+    for word in ["café", "naïve", "crème"] {
+        assert!(ENGINE.knows(word), "{word}");
+        assert_eq!(correct(&format!("a {word}")), word);
+    }
+    assert_eq!(correct("in the cafe"), "cafe"); // many write it like that
+    assert!(ENGINE.suggest(&taps("cafe"), "in the ", 3).words.contains(&"café".to_owned()));
+    assert_eq!(correct("in the cafè"), "café");
+}
+
+#[test]
+fn tells_slips_from_words_to_learn() {
+    let languages = Languages::new(&[&*ENGINE]);
+    for (before, word) in [
+        ("we ", "recieve"),
+        ("", "Definately"),
+        ("it is ", "wierd"),
+        ("", "tommorrow"),
+        ("I ", "beleive"),
+        ("I met ", "Jonh"),
+    ] {
+        assert!(languages.is_slip(word, before), "{word}");
+    }
+    for (before, word) in [("so ", "skibidi"), ("I met ", "Eilidh"), ("I met ", "Ngozi"), ("a ", "rizzler"), ("", "")] {
+        assert!(!languages.is_slip(word, before), "{word}");
+    }
 }
 
 #[test]

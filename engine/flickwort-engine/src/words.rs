@@ -134,6 +134,8 @@ pub struct Words {
     kept: HashSet<String>,
     /// What can be between two words that make a longer one. Empty for languages that write them apart.
     joints: Vec<String>,
+    /// The words that the user does not want to see, by their index, in order.
+    hidden_by_user: Vec<usize>,
     pub(crate) spelling: Spelling,
 }
 
@@ -283,6 +285,7 @@ impl Words {
             endings: Vec::new(),
             kept: HashSet::new(),
             joints: Vec::new(),
+            hidden_by_user: Vec::new(),
             spelling,
         }
     }
@@ -300,8 +303,20 @@ impl Words {
         self.nodes.len()
     }
 
+    /// Hides the words with these keys as well, and no longer those of the last call.
+    pub(crate) fn hide(&mut self, keys: &[String]) {
+        let index_of = |key: &String| {
+            let node = key.chars().try_fold(ROOT, |node, letter| self.child(node, letter))?;
+            (self.nodes[node].word as usize).checked_sub(1)
+        };
+        let mut hidden: Vec<usize> = keys.iter().filter_map(index_of).collect();
+        hidden.sort_unstable();
+        self.hidden_by_user = hidden;
+    }
+
     fn entry(&self, index: usize) -> Entry<'_> {
         let Stored { end, cost, other_cost, hidden, capital } = self.entries[index];
+        let hidden = hidden || self.hidden_by_user.binary_search(&index).is_ok();
         let start = index.checked_sub(1).map_or(0, |before| self.entries[before].end);
         let key = &self.keys[start as usize..end as usize];
         let (text, other) = match self.unusual.get(&index) {
@@ -461,6 +476,16 @@ mod tests {
             assert!(!words.is_compound(word), "{word}");
         }
         assert!(!Words::parse(list).is_compound("zimmertür"));
+    }
+
+    #[test]
+    fn hides_what_the_user_does_not_want() {
+        let mut words = Words::parse("the\t7\nthen\t6\nbad\t5\thidden\n");
+        let hidden = |words: &Words| ["the", "then", "bad"].map(|key| words.find(key).unwrap().hidden);
+        words.hide(&["then".to_owned(), "missing".to_owned(), "th".to_owned()]);
+        assert_eq!(hidden(&words), [false, true, true]);
+        words.hide(&["the".to_owned()]);
+        assert_eq!(hidden(&words), [true, false, true]);
     }
 
     #[test]

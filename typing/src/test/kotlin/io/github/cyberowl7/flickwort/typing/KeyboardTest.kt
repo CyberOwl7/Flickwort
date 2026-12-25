@@ -117,9 +117,61 @@ class KeyboardLayoutTest {
         assertEquals('ẞ', 'ẞ'.toCapital())
     }
 
+    @Test fun `accents are only offered if they have no key`() {
+        fun accents(language: Language, letter: Char) =
+            KeyboardLayout(Page.LETTERS, 1000f, 580f, language = language).keys.single { it.letter == letter }.accents
+        assertTrue(accents(Language.ENGLISH, 'e').startsWith("é"))
+        assertTrue('ä' in accents(Language.ENGLISH, 'a') && 'ß' in accents(Language.ENGLISH, 's'))
+        assertTrue('ä' !in accents(Language.GERMAN, 'a') && 'ß' !in accents(Language.GERMAN, 's'))
+        assertTrue(KeyboardLayout(Page.NUMBER_PAD, 1000f, 580f).keys.all { it.accents.isEmpty() })
+    }
+
     @Test fun `the key left of space can change`() {
         val layout = KeyboardLayout(Page.LETTERS, 1000f, 800f, leftOfSpace = '@')
         assertTrue(layout.keys.any { it.action == KeyAction.Type('@') })
+    }
+}
+
+class HeldChoicesTest {
+    /** Calls [check] with every key that has accents, on all kinds of keyboards. */
+    private fun forAll(check: (KeyboardLayout, Key, HeldChoices) -> Unit) {
+        for (language in Language.entries) for (hasNumberRow in listOf(false, true)) for (width in listOf(1000f, 2400f)) {
+            val layout = KeyboardLayout(Page.LETTERS, width, 580f, language = language, hasNumberRow = hasNumberRow)
+            for (key in layout.keys) check(layout, key, HeldChoices.of(layout, key, isCapital = false) ?: continue)
+        }
+    }
+
+    @Test fun `every choice is on the keyboard and wide enough for a finger`() = forAll { layout, key, choices ->
+        for (index in choices.chars.indices) {
+            val center = choices.centerOf(index)
+            assertTrue(center - choices.width / 2 >= -0.01f && center + choices.width / 2 <= layout.width + 0.01f, "$key $index")
+            assertEquals(index, choices.indexAt(center - key.centerX), "$key")
+        }
+        assertTrue(choices.width >= layout.width * 0.065f || choices.width >= layout.rowHeight / 2, "${key.letter} ${choices.width}")
+    }
+
+    @Test fun `a finger that stays gets what the key shows, and one that goes too far the last choice`() = forAll { _, key, choices ->
+        assertEquals(key.held, choices.chars[choices.indexAt(0f)])
+        assertEquals(key.held, choices.chars[choices.indexAt(choices.width * 0.4f)])
+        assertEquals(key.held, choices.chars[choices.indexAt(-choices.width * 0.4f)])
+        val far = (choices.centerOf(1) - key.centerX) * 50
+        assertEquals(choices.chars.last(), choices.chars[choices.indexAt(far)])
+        assertEquals(key.held, choices.chars[choices.indexAt(-far)])
+    }
+
+    @Test fun `capitals come with shift`() {
+        val layout = KeyboardLayout(Page.LETTERS, 1000f, 580f)
+        fun choices(letter: Char) = HeldChoices.of(layout, layout.keys.single { it.letter == letter }, isCapital = true)?.chars
+        assertEquals(listOf('3', 'É', 'È'), choices('e')?.take(3))
+        assertTrue(choices('i')!!.containsAll(listOf('İ', 'Í')) && 'I' !in choices('i')!!)
+        assertTrue('ẞ' in choices('s')!!)
+        assertEquals(null, choices('q'))
+    }
+
+    @Test fun `nothing is offered twice`() = forAll { _, key, choices ->
+        assertEquals(choices.chars.size, choices.chars.toSet().size, "$key")
+        val capitals = choices.chars.map { it.toCapital() }
+        assertEquals(capitals.size, capitals.toSet().size, "$key")
     }
 }
 
@@ -159,6 +211,19 @@ class ShiftTest {
         shift.onTyped()
         shift.follow(true)
         assertTrue(shift.isOn)
+    }
+
+    @Test fun `knows whether the user wanted it`() {
+        shift.follow(true)
+        assertFalse(shift.isChosen)
+        shift.onTyped()
+        shift.follow(false)
+        shift.tap(1000)
+        assertTrue(shift.isChosen)
+        shift.tap(1200)
+        assertTrue(shift.isChosen)
+        shift.tap(5000)
+        assertFalse(shift.isChosen)
     }
 
     @Test fun `can lock when it is already on`() {

@@ -24,6 +24,10 @@ const SIMILAR_LETTER: f32 = 8.5;
 const PLAIN_LETTER: f32 = 1.0;
 /// The same on a keyboard that has the letter with the mark.
 const FORGOTTEN_MARK: f32 = 3.0;
+/// Picking the wrong mark for a letter, like "è" for "é".
+const OTHER_MARK: f32 = 5.0;
+/// Typing a letter with a mark for the plain one, or by accident. Those that have no key take a while to type.
+const PICKED_MARK: f32 = 20.0;
 /// Typing "ss" for "ß" or the other way around, as in Switzerland or before 1996.
 const SHARP_S: f32 = 1.0;
 const MISSING_LETTER: f32 = 5.0;
@@ -129,17 +133,21 @@ pub(crate) struct Tap {
     near: Vec<(char, f32)>,
     /// The cost of having meant the space bar, for the lowest row of letters.
     space: Option<f32>,
-    /// The cost of having meant the same letter with a mark.
-    mark: f32,
+    /// The letters with a mark that have their own keys.
+    marked: Vec<char>,
+    /// Whether the letter has no key, so that it was picked from those behind another one.
+    is_picked: bool,
 }
 
 impl Tap {
     pub fn new(keyboard: &Keyboard, touch: &Touch) -> Self {
         let typed = touch.typed.to_lowercase().next().unwrap_or(touch.typed);
-        let has_marks = keyboard.keys.iter().any(|key| plain(key.0) != key.0);
-        let mark = if has_marks { FORGOTTEN_MARK } else { PLAIN_LETTER };
-        let mut tap = Tap { typed, cost: 0.0, near: Vec::new(), space: None, mark };
-        let Some(&(_, own_x, own_y)) = keyboard.keys.iter().find(|key| key.0 == typed) else { return tap };
+        let marked = keyboard.keys.iter().map(|key| key.0).filter(|&letter| plain(letter) != letter).collect();
+        let mut tap = Tap { typed, cost: 0.0, near: Vec::new(), space: None, marked, is_picked: false };
+        let Some(&(_, own_x, own_y)) = keyboard.keys.iter().find(|key| key.0 == typed) else {
+            tap.is_picked = typed.is_alphabetic() && !keyboard.keys.is_empty();
+            return tap;
+        };
         let distance = |x: f32, y: f32| ((touch.x - x) / keyboard.key_width, (touch.y - y) / keyboard.key_height);
         let cost = |(dx, dy): (f32, f32)| ((dx / SPREAD_X).powi(2) + (dy / SPREAD_Y).powi(2)) / 2.0;
         let (dx, dy) = distance(own_x, own_y);
@@ -168,11 +176,13 @@ impl Tap {
         if letter == self.typed {
             return self.cost;
         }
+        if self.is_picked {
+            return self.cost_of_picked(letter);
+        }
         let near = self.near.iter().find(|near| near.0 == letter).map_or(WRONG_LETTER, |near| near.1);
-        let similar = |a, b| (a, b) == (letter, self.typed) || (b, a) == (letter, self.typed);
         let other = if plain(letter) == self.typed {
-            self.mark
-        } else if SIMILAR.iter().any(|&(a, b)| similar(a, b)) {
+            if self.marked.contains(&letter) { FORGOTTEN_MARK } else { PLAIN_LETTER }
+        } else if are_similar(letter, self.typed) {
             SIMILAR_LETTER
         } else {
             WRONG_LETTER
@@ -180,22 +190,45 @@ impl Tap {
         near.min(other)
     }
 
+    /// The same if the user went out of their way to type this letter: the mark can be wrong, but some mark was meant.
+    fn cost_of_picked(&self, letter: char) -> f32 {
+        let (plain_letter, plain_typed) = (plain(letter), plain(self.typed));
+        if plain_letter == plain_typed && letter != plain_letter && !self.marked.contains(&letter) {
+            OTHER_MARK
+        } else if are_similar(plain_letter, plain_typed) {
+            SIMILAR_LETTER // not knowing better, as in "besprächung"
+        } else {
+            PICKED_MARK
+        }
+    }
+
     fn is_near(&self, letter: char) -> bool {
         self.near.iter().any(|near| near.0 == letter && near.1 < WRONG_LETTER)
     }
 }
 
+fn are_similar(one: char, other: char) -> bool {
+    SIMILAR.iter().any(|&pair| pair == (one, other) || pair == (other, one))
+}
+
 /// The letter without its mark, or what is typed for it on a keyboard that lacks it.
 pub(crate) fn plain(letter: char) -> char {
     match letter {
-        'ä' | 'à' | 'á' | 'â' | 'å' => 'a',
-        'ç' => 'c',
-        'é' | 'è' | 'ê' | 'ë' => 'e',
-        'í' | 'î' | 'ï' => 'i',
-        'ñ' => 'n',
-        'ö' | 'ó' | 'ô' => 'o',
-        'ß' => 's',
-        'ü' | 'ú' | 'û' => 'u',
+        'ä' | 'à' | 'á' | 'â' | 'å' | 'ã' | 'ā' | 'ă' | 'ą' | 'æ' => 'a',
+        'ç' | 'ć' | 'č' => 'c',
+        'đ' | 'ď' | 'ð' => 'd',
+        'é' | 'è' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě' => 'e',
+        'ğ' => 'g',
+        'í' | 'ì' | 'î' | 'ï' | 'ī' | 'ı' => 'i',
+        'ł' => 'l',
+        'ñ' | 'ń' | 'ň' => 'n',
+        'ö' | 'ó' | 'ò' | 'ô' | 'õ' | 'ø' | 'ō' | 'ő' | 'œ' => 'o',
+        'ř' => 'r',
+        'ß' | 'ś' | 'š' | 'ş' | 'ș' => 's',
+        'ţ' | 'ț' | 'ť' | 'þ' => 't',
+        'ü' | 'ú' | 'ù' | 'û' | 'ū' | 'ů' | 'ű' => 'u',
+        'ý' | 'ÿ' => 'y',
+        'ž' | 'ź' | 'ż' => 'z',
         _ => letter,
     }
 }
@@ -293,7 +326,9 @@ fn advance(words: &Words, state: &State, index: usize, taps: &[Tap], layers: &mu
     }
     let beside = |other: Option<&Tap>| other.is_some_and(|other| tap.is_near(other.typed));
     let previous = index.checked_sub(1).map(|index| &taps[index]);
-    let cost = if previous.is_some_and(|previous| previous.typed == tap.typed) {
+    let cost = if tap.is_picked {
+        PICKED_MARK
+    } else if previous.is_some_and(|previous| previous.typed == tap.typed) {
         EXTRA_DOUBLE
     } else if beside(previous) || beside(taps.get(index + 1)) {
         EXTRA_NEIGHBOR + first
