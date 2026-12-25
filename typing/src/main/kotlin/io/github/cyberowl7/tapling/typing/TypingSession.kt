@@ -176,6 +176,7 @@ class TypingSession(
             finishWord(touch.typed.toString())
         } else {
             if (word.isNotEmpty()) endWord()
+            if (touch.typed in ENDS_JUDGED) endSentence()
             if (hadAddedSpace && touch.typed in CLOSES_WORD && target.textBefore(1) == " ") {
                 target.deleteBefore(1)
                 target.commit("${touch.typed} ")
@@ -250,6 +251,7 @@ class TypingSession(
             val before = target.textBefore(2)
             val isDouble = lastMs != NEVER && timeMs - lastMs <= DOUBLE_SPACE_MS
             if (suggests && isDouble && makesPeriods() && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()) {
+                endSentence()
                 target.mark(" ")
                 target.deleteBefore(1)
                 target.commit(". ")
@@ -265,7 +267,12 @@ class TypingSession(
 
     fun newLine() = target.edit(Kind.TYPED, joins = true) {
         startKey()
-        if (word.isNotEmpty()) finishWord("\n") else target.commit("\n")
+        if (word.isNotEmpty()) {
+            finishWord("\n")
+        } else {
+            endSentence()
+            target.commit("\n")
+        }
         recent.clear()
         refresh()
     }
@@ -550,8 +557,27 @@ class TypingSession(
         if (!before.endsWith(textOf(recent))) recent.clear() // something else has changed the text
         val start = before.removeSuffix(textOf(recent))
         recent += word
-        if (!corrects() || recent.size == 1) return Revisions(before, emptyList())
-        val changes = engine?.revise(recent.map { it.finished() }, start).orEmpty()
+        val ends = word.separator.firstOrNull()?.let { it in ENDS_JUDGED } == true
+        if (!corrects() || recent.size == 1 && !ends) return Revisions(before, emptyList())
+        return judge(start, ends)
+    }
+
+    /** Judges the [recent] words again now that the sentence ends after them, and puts what changed into the text. */
+    private fun endSentence() {
+        val text = textOf(recent)
+        val textBefore = target.textBefore(CONTEXT_LENGTH)
+        if (recent.isEmpty() || !corrects() || glided != null || !textBefore.endsWith(text)) return
+        rewrite(judge(textBefore.removeSuffix(text), ends = true))
+    }
+
+    /**
+     * Judges the [recent] words again. The text field still has to be changed after this, see [rewrite].
+     *
+     * @param start the text before the first of them
+     * @param ends whether the sentence ends after the last one, which is only judged then
+     */
+    private fun judge(start: String, ends: Boolean): Revisions {
+        val changes = engine?.revise(recent.map { it.finished() }, start, ends).orEmpty()
         val changed = recent.zip(changes).filter { (word, new) -> new != null && new != word.shown }
         val old = changed.map { (word, new) -> word.shown.also { word.shown = new!! } }
         val all = changed.zip(old) { (word, _), old ->
@@ -647,6 +673,9 @@ class TypingSession(
         private const val BEFORE_WORD = "\"“”„'‘([{¿¡*~…!?,;:—–"
 
         private const val ENDS_SENTENCE = ".!?…:\n"
+
+        /** What ends a sentence for sure, so that its last word is judged again. */
+        private const val ENDS_JUDGED = ".!?…\n"
 
         /** Whether a word after [before] is part of something longer, like a web address or a hashtag. */
         private fun isAttached(before: String) =

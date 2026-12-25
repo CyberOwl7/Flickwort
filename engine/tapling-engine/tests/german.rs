@@ -71,6 +71,11 @@ fn write(text: &str) -> String {
     keyboard::write(&GERMAN, &*ENGINE, text)
 }
 
+/// The same, when a full stop ends the sentence.
+fn write_sentence(text: &str) -> String {
+    keyboard::write_sentence(&GERMAN, &*ENGINE, text)
+}
+
 #[test]
 fn the_sentence_decides_about_capitals() {
     for text in [
@@ -119,6 +124,22 @@ fn later_words_change_earlier_ones() {
     for (typed, right) in slips {
         assert_eq!(write(typed), right);
         assert_eq!(write(right), right);
+    }
+}
+
+#[test]
+fn the_end_of_a_sentence_settles_its_last_word() {
+    let slips = [
+        ("Ich gehe jetzt nach Hase", "Ich gehe jetzt nach Hause"),
+        ("Ich muss noch einkaufen gegen", "Ich muss noch einkaufen gehen"),
+    ];
+    for (typed, right) in slips {
+        assert_eq!(write(typed), typed, "more could follow");
+        assert_eq!(write_sentence(typed), right);
+        assert_eq!(write_sentence(right), right);
+    }
+    for text in ["Wo bist du gerade", "Ich bin gleich wieder da", "Wir treffen uns um acht vor dem Kino"] {
+        assert_eq!(write_sentence(text), text);
     }
 }
 

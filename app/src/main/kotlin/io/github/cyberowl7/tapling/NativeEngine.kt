@@ -37,9 +37,10 @@ data class CheckedWord(
  *
  * @param words lines of a word, a tab, and its frequency, as in `words_en.txt`
  * @param context how often words follow each other, as in `context_en.bin`, or null to look only at the word itself
+ * @param net the network that judges a word by the words around it, as in `net_en.bin`, or null to go by [context] alone
  */
-class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoCloseable {
-    private var handle = create(words, context)
+class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : SuggestionEngine, AutoCloseable {
+    private var handle = create(words, context, net)
     private val lock = ReentrantReadWriteLock()
 
     /**
@@ -73,7 +74,7 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
         Suggestions(found.drop(1).filterNotNull(), correction = found[0])
     }
 
-    override fun revise(words: List<FinishedWord>, before: String): List<String?> = withOthers { handles ->
+    override fun revise(words: List<FinishedWord>, before: String, ends: Boolean): List<String?> = withOthers { handles ->
         val touches = words.flatMap { it.touches }
         val points = words.flatMap { word -> word.touches.map { PathPoint(it.x, it.y, it.timeMs) } + word.path }
         revise(
@@ -86,6 +87,7 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
             FloatArray(points.size) { points[it].y },
             LongArray(points.size) { points[it].timeMs },
             before,
+            ends,
         ).toList()
     }
 
@@ -161,7 +163,7 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
         private external fun check(handles: LongArray, text: String, limit: Int): Array<Any>
 
         @JvmStatic
-        private external fun create(words: String, context: ByteArray?): Long
+        private external fun create(words: String, context: ByteArray?, net: ByteArray?): Long
 
         @JvmStatic
         private external fun destroy(handle: Long)
@@ -188,7 +190,7 @@ class NativeEngine(words: String, context: ByteArray?) : SuggestionEngine, AutoC
         @JvmStatic
         private external fun revise(
             handles: LongArray, shown: Array<String>, typed: String, tapCounts: IntArray, pathCounts: IntArray,
-            xs: FloatArray, ys: FloatArray, times: LongArray, before: String,
+            xs: FloatArray, ys: FloatArray, times: LongArray, before: String, ends: Boolean,
         ): Array<String?>
 
         @JvmStatic

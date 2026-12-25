@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Builds app/src/main/assets/context_<code>.bin, which says how likely a word is after the one or two before it.
 
-usage: build_context.py <words_<code>.txt> <output> <text>...
+usage: build_context.py [--gain <least gain>] <words_<code>.txt> <output> <text>...
 
 Needs numpy, and pyarrow for .parquet files. The texts can be:
 - sentences from Tatoeba (.tsv.bz2), see sentences.py. They are short, everyday and written with care, so they count more
@@ -10,8 +10,11 @@ Needs numpy, and pyarrow for .parquet files. The texts can be:
 - tables with a "text" (.parquet), such as the transcripts in coral-nlp/german-commons
 
 The files in the app are made from:
-- English: eng_sentences.tsv.bz2 and the first 250 MB of youtube-commons-0000.json.gz from common-pile/youtube_filtered
-- German: deu_sentences.tsv.bz2 and both files of the source MOSEL from coral-nlp/german-commons
+- English, with --gain 48: eng_sentences.tsv.bz2, the first 250 MB of youtube-commons-0000.json.gz from
+  common-pile/youtube_filtered, and the chat messages that chat.py takes from common-pile/ubuntu_irc_filtered
+- German, with --gain 24: deu_sentences.tsv.bz2 and both files of the source MOSEL from coral-nlp/german-commons
+
+net_<code>.bin, which sees more of the sentence, does most of the work now, so the files are kept small with --gain.
 
 This is a model of triples with Kneser-Ney smoothing: each count is lowered a little, and what that sets free goes to
 the words that were not seen, by how likely they are after one word less. At the bottom is how common a word is by
@@ -37,9 +40,9 @@ import sentences
 # how many times each sentence from Tatoeba counts
 TATOEBA_WEIGHT = 3
 # How often pairs and triples must be seen to be kept, and how much they must change: the logarithm of how much more
-# likely they make a word, times how often it was seen.
+# likely they make a word, times how often it was seen. Triples need twice the gain of pairs.
 FEWEST_PAIRS, FEWEST_TRIPLES = 2, 3
-LEAST_GAIN_PAIRS, LEAST_GAIN_TRIPLES = 6.0, 12.0
+LEAST_GAIN = 6.0
 # These are in Tatoeba far more than anywhere else, mostly as an example for any name. They would be suggested far too often.
 PLACEHOLDERS = {"tom", "toms", "tom's", "maria", "marias", "maria's", "mary", "marys", "mary's", "sami", "sami's",
                 "layla", "ziri", "yanni", "elke", "johannes", "boston", "tatoeba", "esperanto"}
@@ -52,16 +55,25 @@ LOW = (1 << BITS) - 1
 
 
 def read_words(path):
-    """Returns the frequency of each word in lowercase, and of those with a capital that are also written without."""
-    spellings = defaultdict(dict)
+    """Returns the frequency of each word in lowercase, of those with a capital that are also written without, and which
+    word is meant when one is written without its apostrophe."""
+    spellings, hidden = defaultdict(dict), set()
     for line in Path(path).read_text(encoding="utf-8").splitlines():
-        word, zipf, *_ = line.split("\t")
-        if word not in "=~":
+        word, zipf, *rest = line.split("\t")
+        if word not in "=~!+":
             spellings[sentences.key(word)][word] = 10 ** (float(zipf) - 9)
+            if rest == ["hidden"]:
+                hidden.add(sentences.key(word))
     words = {key: sum(found.values()) for key, found in spellings.items() if key not in PLACEHOLDERS}
     capitals = {word: share for key, found in spellings.items() if len(found) > 1
                 for word, share in found.items() if word != key}
-    return words, capitals
+    # chat often has "dont" and "im", which would teach that they fit as well as "don't" and "i'm"
+    meant = {}
+    for key in words:
+        bare = key.replace("'", "")
+        if bare != key and (bare not in words or bare in hidden and words[bare] < words[key]):
+            meant[bare] = key
+    return words, capitals, meant
 
 
 def read_text(path):
@@ -81,9 +93,10 @@ def read_text(path):
             yield from batch["text"].to_pylist()
 
 
-def start_worker(words):
+def start_worker(words, meant):
     global numbers
     numbers = {word: index for index, word in enumerate(words) if word}
+    numbers.update((bare, numbers[key]) for bare, key in meant.items())
 
 
 def number_texts(texts):
@@ -113,11 +126,11 @@ def number_texts(texts):
 def read_texts(paths, listed):
     """Returns the words that are both in the texts and in the list, how likely each is by itself, how many of them are
     in lowercase, and the two rows of numbers for all texts, with how much each word counts."""
-    frequencies, capitals = listed
+    frequencies, capitals, meant = listed
     words = ["", *frequencies, *capitals]
     first_capital = 1 + len(frequencies)
     parts = [(np.array([START]), np.array([UNKNOWN]), 1)]
-    with Pool(initializer=start_worker, initargs=(words,)) as pool:
+    with Pool(initializer=start_worker, initargs=(words, meant)) as pool:
         for path in paths:
             is_tatoeba = path.endswith(".tsv.bz2")
             batches = batched(read_text(path), 20000 if is_tatoeba else 200)
@@ -200,7 +213,7 @@ def cost(share):
     return -np.log(share)
 
 
-def learn(row, written, weight, alone, first_capital):
+def learn(row, written, weight, alone, first_capital, least_gain):
     """Returns the model as context_file.py takes it.
 
     alone: how likely each word is without a context. Those from `first_capital` on repeat others with their capital.
@@ -236,9 +249,9 @@ def learn(row, written, weight, alone, first_capital):
     # First everything, to see what matters. A pair that starts triples is needed for them.
     keep_pair, keep_triple = pair_word != unlisted, third != unlisted
     pair_share, word_left, triple_share, left, fallback = shares(keep_pair, keep_triple)
-    keep_triple &= (times >= FEWEST_TRIPLES) & (triple_count * np.abs(np.log(triple_share / (left[context] * fallback))) >= LEAST_GAIN_TRIPLES)
+    keep_triple &= (times >= FEWEST_TRIPLES) & (triple_count * np.abs(np.log(triple_share / (left[context] * fallback))) >= 2 * least_gain)
     gain = pair_count * np.abs(np.log(pair_share / (word_left[pair_first] * alone[pair_word])))
-    keep_pair &= (pair_count >= FEWEST_PAIRS) & (gain >= LEAST_GAIN_PAIRS)
+    keep_pair &= (pair_count >= FEWEST_PAIRS) & (gain >= least_gain)
     keep_pair[find(pair, contexts[context[keep_triple]])[0]] = True
     keep_pair &= pair_word != unlisted
     pair_share, word_left, triple_share, left, _ = shares(keep_pair, keep_triple)
@@ -252,10 +265,14 @@ def learn(row, written, weight, alone, first_capital):
             (context >> BITS, context & LOW, third[keep_triple], cost(triple_share[keep_triple])))
 
 
-def main(words_path, output, *texts):
+def main(*arguments):
+    least_gain = LEAST_GAIN
+    if arguments[0] == "--gain":
+        least_gain, arguments = float(arguments[1]), arguments[2:]
+    words_path, output, *texts = arguments
     words, alone, first_capital, row, written, weight = read_texts(texts, read_words(words_path))
     print(f"{np.count_nonzero(row != START)} words in {np.count_nonzero(row == START)} sentences")
-    word_left, pairs, triples = learn(row, written, weight, alone, first_capital)
+    word_left, pairs, triples = learn(row, written, weight, alone, first_capital, least_gain)
     context_file.write(output, words, word_left, pairs, triples)
 
 
