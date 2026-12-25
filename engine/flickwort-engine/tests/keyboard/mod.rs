@@ -2,7 +2,7 @@
 //! The keyboards and the data that ship in the app, for tests that type.
 #![allow(dead_code)] // each test file uses a part of this
 
-use flickwort_engine::{Context, Engine, Finished, Input, Keyboard, Languages, Net, Suggestions, Touch, Words};
+use flickwort_engine::{Context, Data, Engine, Finished, Input, Keyboard, Languages, Net, Suggestions, Touch, Words};
 
 /// A key of the English keyboard. Others have the same total width.
 pub const WIDTH: f32 = 100.0;
@@ -30,7 +30,7 @@ pub const ENGLISH: Language = Language {
     name: "English",
     rows: [("qwertyuiop", 0.0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5)],
     key_width: WIDTH,
-    words: include_str!("../../../../app/src/main/assets/words_en.txt"),
+    words: include_str!("../../../words/words_en.txt"),
     context: include_bytes!("../../../../app/src/main/assets/context_en.bin"),
     net: include_bytes!("../../../../app/src/main/assets/net_en.bin"),
     messages: include_str!("../data/messages_en.txt"),
@@ -43,7 +43,7 @@ pub const GERMAN: Language = Language {
     name: "German",
     rows: [("qwertzuiopü", 0.0), ("asdfghjklöä", 0.0), ("yxcvbnmß", 1.5)],
     key_width: WIDTH * 10.0 / 11.0,
-    words: include_str!("../../../../app/src/main/assets/words_de.txt"),
+    words: include_str!("../../../words/words_de.txt"),
     context: include_bytes!("../../../../app/src/main/assets/context_de.bin"),
     net: include_bytes!("../../../../app/src/main/assets/net_de.bin"),
     messages: include_str!("../data/messages_de.txt"),
@@ -67,12 +67,12 @@ impl Language {
     /// The engine as the app sets it up, or with the files that are named to try others:
     /// `FLICKWORT_ENGLISH_CONTEXT=context.bin` or `FLICKWORT_GERMAN_NET=net.bin`. `none` leaves the file out.
     pub fn engine(&self) -> Engine {
-        let file = |kind: &str, shipped: &[u8]| {
+        let file = |kind: &str, shipped: &'static [u8]| -> Option<Data> {
             let path = std::env::var(format!("FLICKWORT_{}_{kind}", self.name.to_uppercase()));
             match path.as_deref() {
                 Ok("none") => None,
-                Ok(path) => Some(std::fs::read(path).expect("the file is readable")),
-                Err(_) => Some(shipped.to_vec()),
+                Ok(path) => Some(std::fs::read(path).expect("the file is readable").into()),
+                Err(_) => Some(shipped.into()),
             }
         };
         let context = file("CONTEXT", self.context).map(|context| Context::read(context).expect("a context file"));

@@ -69,7 +69,7 @@ tools/app_test.py <apk> <folder>    # tries the same in websites, an address bar
 
 `cargo test --release --test marks -- --nocapture` ends messages with a period and counts how many questions get their question mark, and how many other sentences get one by mistake. To try it with more text, name files with one marked sentence per line in `FLICKWORT_MARKED`.
 
-The data in `app/src/main/assets` comes from scripts in `tools`, which need Python and the packages named in them:
+The data in `app/src/main/assets` and `engine/words` comes from scripts in `tools`, which need Python and the packages named in them:
 
 - `words_en.txt` is made by `build_words.py` from [SCOWL](http://wordlist.aspell.net/) and [wordfreq](https://github.com/rspeer/wordfreq).
 - `context_en.bin` says which words follow each other. It is made by `build_context.py`, which counts words in sentences from [Tatoeba](https://tatoeba.org), in the transcripts of openly licensed videos in the [Common Pile](https://huggingface.co/datasets/common-pile/youtube_filtered), and in chat messages that `chat.py` takes from the public domain [logs of Ubuntu's chat channels](https://huggingface.co/datasets/common-pile/ubuntu_irc_filtered).
@@ -78,6 +78,10 @@ The data in `app/src/main/assets` comes from scripts in `tools`, which need Pyth
 `marks.bin` is another small network, for all languages at once, that tells questions from other sentences. It is made by `tools/build_marks.py` from texts of the same sources, on the processor, in about 20 minutes.
 
 The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). `context_de.bin` and `net_de.bin` are made by `tools/build_context.py` and `tools/build_net.py` as well, from the German sentences of Tatoeba and the speech in [German Commons](https://huggingface.co/datasets/coral-nlp/german-commons). They also show which words are written with a capital, and where. `emojis.txt` is made by `tools/build_emojis.py` from the list of the Unicode Consortium. To add a language, give it a word list and an entry in `Language.kt`. A `context_<code>.bin` and a `net_<code>.bin` are optional.
+
+The build turns the word lists into `words_en.bin` and `words_de.bin`. The engine uses these and the other `.bin` files right from the APK, which is why they are not compressed there. So the languages are ready at once, and Android can drop their data from memory at any time and read it again.
+
+The engine works in a thread of its own. Letters appear without waiting for it, and only a key that finishes a word waits until the engine knows what that changes. If the next key is faster, it makes the one before take effect first, so the text never depends on how fast the phone is.
 
 ## License
 

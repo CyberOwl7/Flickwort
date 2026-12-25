@@ -168,7 +168,7 @@ class GlidingTest {
         if (it == ' ') space(now) else type(Touch(0f, 0f, now, it))
     }
 
-    private fun TypingSession.glide() = glide(emptyList(), Capitals.NONE)
+    private fun TypingSession.glide() = glides()
 
     @Test fun `a glided word can change with the next one`() {
         val session = session(GlideEngine(listOf("god", "good"), listOf("job"), revised = mapOf("god" to "good")), corrects = true)
@@ -298,7 +298,7 @@ class SpacingTest {
 
     private fun TypingSession.enter(text: String) = text.forEach { type(Touch(0f, 0f, 0, it)) }
 
-    private fun TypingSession.glide() = assertTrue(glide(emptyList(), Capitals.NONE))
+    private fun TypingSession.glide() = assertTrue(glides())
 
     @Test fun `an address bar takes words as well as addresses`() {
         val session = session(Spacing.WORDS)
@@ -351,7 +351,7 @@ class KeyTargetTest {
 
     private fun enter(text: String) = text.forEach { if (it == ' ') session.space(0) else session.type(Touch(0f, 0f, 0, it)) }
 
-    private fun glide() = assertTrue(session.glide(emptyList(), Capitals.NONE))
+    private fun glide() = assertTrue(session.glides())
 
     @Test fun `glides next to what was tapped`() {
         enter("git")
@@ -549,4 +549,11 @@ class RevisitingTest {
         assertTrue(session.suggestions.isEmpty())
         assertEquals("word  a1 @me  ", field.text)
     }
+}
+
+/** Glides anywhere and returns whether that made a word. */
+internal fun TypingSession.glides(): Boolean {
+    var isWord = false
+    glide(emptyList(), Capitals.NONE) { isWord = true }
+    return isWord
 }

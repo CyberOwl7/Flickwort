@@ -2,11 +2,26 @@
 //! The word list, stored as a trie over lowercase letters.
 //!
 //! All costs in the engine are negative natural logarithms of probabilities, so that they can be added up.
+//!
+//! Lists are used right from the bytes of a file, because they are large. `pack-words` makes the file from the lines
+//! that [`Words::parse`] reads. It starts with [`MAGIC`] and the numbers of nodes, words, bytes of all keys, letters,
+//! bytes of unusual words, and bytes of rules. After that come:
+//!
+//! - the nodes of the trie, level by level, in blocks of [`BLOCK`]. Children are next to each other, sorted by letter
+//! - the words in the order of their nodes, in blocks as well, and then their keys in a row
+//! - the letters, and what they cost after each other, see [`Spelling`]
+//! - the words that are not just written like their key or with a capital, one per line: the number of the word, how it
+//!   is written, and the other way to write it
+//! - the lines with rules, as they were
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
+use crate::data::Data;
+use crate::decode::RecentTaps;
+use crate::glide::RecentGlides;
+use crate::net::Reader;
 use crate::spelling::Spelling;
 use crate::text;
 
@@ -24,33 +39,54 @@ const SHORTEST_STEM: usize = 2;
 
 pub(crate) const ROOT: usize = 0;
 
-#[derive(Default)]
+const MAGIC: &[u8; 8] = b"FlkWrd01";
+const LENGTHS: usize = 6;
+/// Steps per natural logarithm in the stored costs.
+const STEPS: f32 = 2048.0;
+/// Stands for no cost, where there is no other way to write a word.
+const NONE: u16 = u16::MAX;
+
+/// How many nodes or words are stored together. Each block starts with sums up to there, and has the rest in bytes.
+const BLOCK: usize = 32;
+
+/// Where the parts of a block of nodes are: the number of the first child of the first node, the number of the first
+/// word, a bit for each node that is the end of a word, and for each node how many children it has, the number of its
+/// letter, and the lowest cost of ending there or anywhere below.
+const NODE_WORDS: usize = 4;
+const NODE_ENDS: usize = 8;
+const NODE_CHILDREN: usize = 12;
+const NODE_LETTERS: usize = NODE_CHILDREN + BLOCK;
+const NODE_COSTS: usize = NODE_LETTERS + BLOCK;
+const NODE_BLOCK: usize = NODE_COSTS + 2 * BLOCK;
+
+/// The same for a block of words: where the key of the first one starts, and for each word the length of its key, the
+/// cost, the cost of the other way to write it, and flags.
+const WORD_LENGTHS: usize = 4;
+const WORD_COSTS: usize = WORD_LENGTHS + BLOCK;
+const WORD_OTHER_COSTS: usize = WORD_COSTS + 2 * BLOCK;
+const WORD_FLAGS: usize = WORD_OTHER_COSTS + 2 * BLOCK;
+const WORD_BLOCK: usize = WORD_FLAGS + BLOCK;
+
+/// Never offer this word.
+const HIDDEN: u8 = 1;
+/// The word is usually written with a capital, and the other way without.
+const CAPITAL: u8 = 2;
+
+/// All that fits into a byte of a block.
+const MOST: usize = u8::MAX as usize;
+
+/// A node of the trie while it is being built.
 struct Node {
-    /// Index of the first child. Children are next to each other, sorted by letter.
-    first_child: u32,
-    /// The letter, and below it the number of children in [`CHILD_BITS`].
-    letter_and_children: u32,
-    /// Index into [`Words::entries`], plus one. Zero if no word ends here.
-    word: u32,
-    /// The lowest cost of ending at this node or anywhere below it.
+    letter: char,
+    children: Range<usize>,
+    /// The word that ends here.
+    word: Option<usize>,
     best: f32,
 }
 
-/// All that is left of 32 bits next to a letter.
-const CHILD_BITS: u32 = 11;
-
 impl Node {
     fn new(letter: char) -> Self {
-        Node { letter_and_children: u32::from(letter) << CHILD_BITS, best: f32::INFINITY, ..Node::default() }
-    }
-
-    fn letter(&self) -> char {
-        char::from_u32(self.letter_and_children >> CHILD_BITS).unwrap_or_default()
-    }
-
-    fn children(&self) -> Range<usize> {
-        let count = self.letter_and_children & ((1 << CHILD_BITS) - 1);
-        self.first_child as usize..(self.first_child + count) as usize
+        Node { letter, children: 0..0, word: None, best: f32::INFINITY }
     }
 }
 
@@ -68,6 +104,8 @@ pub(crate) struct Word<'a> {
 pub(crate) struct Entry<'a> {
     /// The word as it is looked up: in lowercase.
     pub key: &'a str,
+    /// Where it is in the list, see [`Words::entry`].
+    pub number: u32,
     /// The cost of the word, however it is written.
     pub cost: f32,
     pub hidden: bool,
@@ -105,25 +143,15 @@ impl Entry<'_> {
     }
 }
 
-/// An [`Entry`] in the least space, because there are hundreds of thousands. Everything else follows from the key.
-struct Stored {
-    /// Where the key ends in [`Words::keys`]. It starts where the one before ends.
-    end: u32,
-    cost: f32,
-    /// The cost of the other way to write the word. Infinite if there is none.
-    other_cost: f32,
-    hidden: bool,
-    /// Whether the word is usually written with a capital, and the other way without.
-    capital: bool,
-}
-
 pub struct Words {
-    nodes: Vec<Node>,
-    /// The words, sorted by key.
-    entries: Vec<Stored>,
-    /// All keys in a row.
-    keys: String,
-    /// The words that are not just written like their key or with a capital, like "iPhone", by their index. The second
+    data: Data,
+    node_count: usize,
+    word_count: usize,
+    /// Where each part starts in `data`. The nodes come first.
+    nodes: usize,
+    words: usize,
+    keys: usize,
+    /// The words that are not just written like their key or with a capital, like "iPhone", by their number. The second
     /// one is the other way to write them.
     unusual: HashMap<usize, (String, Option<String>)>,
     /// The words that a word is written for by mistake, by its key, and whether that is a common slip.
@@ -135,6 +163,9 @@ pub struct Words {
     /// What can be between two words that make a longer one. Empty for languages that write them apart.
     joints: Vec<String>,
     pub(crate) spelling: Spelling,
+    /// What the latest taps and glides can mean.
+    pub(crate) recent_taps: RecentTaps,
+    pub(crate) recent_glides: RecentGlides,
 }
 
 impl Default for Words {
@@ -165,7 +196,70 @@ impl Words {
             let hidden = fields.next().is_some_and(|field| field.trim() == "hidden");
             Some(Word { text: word, cost: cost_of(zipf), hidden })
         });
-        let mut words = Self::new(entries.collect());
+        Self::packed(pack(entries.collect(), text))
+    }
+
+    pub(crate) fn new(words: Vec<Word<'_>>) -> Self {
+        Self::packed(pack(words, ""))
+    }
+
+    fn packed(bytes: Vec<u8>) -> Self {
+        Self::read(bytes).expect("it was just packed")
+    }
+
+    /// Reads the file that [`Words::bytes`] is for. Returns `None` if it is something else.
+    pub fn read(data: impl Into<Data>) -> Option<Self> {
+        let data = data.into();
+        let mut reader = Reader::new(&data);
+        if reader.bytes(MAGIC.len())? != MAGIC {
+            return None;
+        }
+        let mut lengths = [0; LENGTHS];
+        for length in &mut lengths {
+            *length = reader.number()?;
+        }
+        let [node_count, word_count, key_bytes, letters, unusual_bytes, rule_bytes] = lengths;
+        let nodes = reader.at();
+        reader.bytes(node_count.div_ceil(BLOCK).checked_mul(NODE_BLOCK)?)?;
+        let words = reader.at();
+        reader.bytes(word_count.div_ceil(BLOCK).checked_mul(WORD_BLOCK)?)?;
+        let keys = reader.at();
+        reader.bytes(key_bytes)?;
+        let spelling = Spelling::read(&mut reader, letters)?;
+        let unusual = str::from_utf8(reader.bytes(unusual_bytes)?).ok()?;
+        let unusual = unusual.lines().filter_map(|line| {
+            let mut fields = line.split('\t');
+            let (word, text) = (fields.next()?.parse().ok()?, fields.next()?.to_owned());
+            Some((word, (text, fields.next().map(str::to_owned))))
+        });
+        let unusual = unusual.collect();
+        let rules = str::from_utf8(reader.bytes(rule_bytes)?).ok()?.to_owned();
+        if !reader.is_at_end() || node_count == 0 {
+            return None;
+        }
+        let (confused, endings) = (HashMap::new(), Vec::new());
+        let (kept, joints) = (HashSet::new(), Vec::new());
+        let mut words = Words {
+            data,
+            node_count,
+            word_count,
+            nodes,
+            words,
+            keys,
+            unusual,
+            confused,
+            endings,
+            kept,
+            joints,
+            spelling,
+            recent_taps: RecentTaps::default(),
+            recent_glides: RecentGlides::default(),
+        };
+        words.add_rules(&rules);
+        Some(words)
+    }
+
+    fn add_rules(&mut self, text: &str) {
         for group in text.lines().filter_map(|line| line.strip_prefix("=\t")) {
             let (written, meant, is_common) = match group.split_once('>') {
                 Some((written, meant)) => (written, meant, true),
@@ -174,146 +268,71 @@ impl Words {
             for word in written.split_whitespace().map(text::key) {
                 let others = meant.split_whitespace().map(text::key).filter(|other| *other != word);
                 let others: Vec<_> = others.map(|other| (other, is_common)).collect();
-                words.confused.entry(word).or_default().extend(others);
+                self.confused.entry(word).or_default().extend(others);
             }
         }
         let endings = text.lines().filter_map(|line| line.strip_prefix("~\t")).flat_map(str::split_whitespace);
-        words.endings = endings.map(str::to_owned).collect();
+        self.endings = endings.map(str::to_owned).collect();
         let kept = text.lines().filter_map(|line| line.strip_prefix("!\t")).flat_map(str::split_whitespace);
-        words.kept = kept.map(text::key).collect();
+        self.kept = kept.map(text::key).collect();
         if let Some(joints) = text.lines().find_map(|line| line.strip_prefix("+\t")) {
-            words.joints = std::iter::once("").chain(joints.split_whitespace()).map(str::to_owned).collect();
+            self.joints = std::iter::once("").chain(joints.split_whitespace()).map(str::to_owned).collect();
         }
-        words
     }
 
-    pub(crate) fn new(words: Vec<Word<'_>>) -> Self {
-        let key = |text| match text::key(text) {
-            key if key == text => Cow::Borrowed(text), // most are, and there are many
-            key => Cow::Owned(key),
-        };
-        let mut words: Vec<(Cow<str>, Word)> = words.into_iter().map(|word| (key(word.text), word)).collect();
-        words.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cost.total_cmp(&b.1.cost)));
-        let mut keys = String::with_capacity(words.iter().map(|word| word.0.len()).sum());
-        let mut entries: Vec<Stored> = Vec::with_capacity(words.len());
-        let mut unusual = HashMap::new();
-        for same in words.chunk_by(|a, b| a.0 == b.0) {
-            let (key, word) = &same[0];
-            let other = same[1..].iter().map(|other| &other.1).find(|other| other.text != word.text);
-            let is_capital = |text: &str| text != key && text::is_capitalized(text, key);
-            let is_usual = |text: &str| text == key || is_capital(text);
-            if !is_usual(word.text) || other.is_some_and(|other| !is_usual(other.text)) {
-                unusual.insert(entries.len(), (word.text.to_owned(), other.map(|other| other.text.to_owned())));
-            }
-            keys.push_str(key);
-            entries.push(Stored {
-                end: keys.len() as u32,
-                cost: other.map_or(word.cost, |other| -((-word.cost).exp() + (-other.cost).exp()).ln()),
-                other_cost: other.map_or(f32::INFINITY, |other| other.cost),
-                hidden: word.hidden,
-                capital: is_capital(word.text),
-            });
-        }
-        drop(words);
-
-        let mut letters: Vec<char> = Vec::with_capacity(keys.len());
-        let mut start = 0;
-        let ranges: Vec<Range<u32>> = entries
-            .iter()
-            .map(|entry| {
-                let first = letters.len() as u32;
-                letters.extend(keys[start..entry.end as usize].chars());
-                start = entry.end as usize;
-                first..letters.len() as u32
-            })
-            .collect();
-        let letters_of = |word: usize| &letters[ranges[word].start as usize..ranges[word].end as usize];
-
-        // Build breadth first, so that the children of a node end up next to each other.
-        let new_letters = |word: usize| {
-            let before = word.checked_sub(1).map_or(&[][..], letters_of);
-            letters_of(word).len() - letters_of(word).iter().zip(before).take_while(|(a, b)| a == b).count()
-        };
-        let mut nodes = Vec::with_capacity(1 + (0..entries.len()).map(new_letters).sum::<usize>());
-        nodes.push(Node::new('\0'));
-        let mut level: Vec<Range<usize>> = std::iter::once(0..entries.len()).collect();
-        let mut next = 0;
-        for depth in 0.. {
-            let mut below = Vec::new();
-            for mut range in level {
-                let node = next;
-                next += 1;
-                if range.start < range.end && letters_of(range.start).len() == depth {
-                    nodes[node].word = range.start as u32 + 1;
-                    range.start += 1;
-                }
-                nodes[node].first_child = nodes.len() as u32;
-                while range.start < range.end {
-                    let letter = letters_of(range.start)[depth];
-                    let same = |&word: &usize| letters_of(word)[depth] == letter;
-                    let end = range.clone().find(|word| !same(word)).unwrap_or(range.end);
-                    if nodes.len() - nodes[node].first_child as usize == (1 << CHILD_BITS) - 1 {
-                        break; // no alphabet is that large
-                    }
-                    below.push(range.start..end);
-                    nodes.push(Node::new(letter));
-                    nodes[node].letter_and_children += 1;
-                    range.start = end;
-                }
-            }
-            if below.is_empty() {
-                break;
-            }
-            level = below;
-        }
-        // Children always come after their parent, so going backwards sees them first.
-        for index in (0..nodes.len()).rev() {
-            let own = nodes[index].word.checked_sub(1).map_or(f32::INFINITY, |word| entries[word as usize].cost);
-            let below = nodes[index].children().map(|child| nodes[child].best + COST_PER_MISSING_LETTER);
-            nodes[index].best = below.fold(own, f32::min);
-        }
-        let spelling = Spelling::of(|| (0..entries.len()).map(letters_of));
-        entries.shrink_to_fit();
-        Words {
-            nodes,
-            entries,
-            keys,
-            unusual,
-            confused: HashMap::new(),
-            endings: Vec::new(),
-            kept: HashSet::new(),
-            joints: Vec::new(),
-            spelling,
-        }
+    /// The file to store, for [`Words::read`].
+    pub fn bytes(&self) -> &[u8] {
+        &self.data
     }
 
     pub fn len(&self) -> usize {
-        self.entries.len()
+        self.word_count
     }
 
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.word_count == 0
     }
 
     /// How many nodes there are. They are numbered from [`ROOT`].
     pub(crate) fn node_count(&self) -> usize {
-        self.nodes.len()
+        self.node_count
     }
 
-    fn entry(&self, index: usize) -> Entry<'_> {
-        let Stored { end, cost, other_cost, hidden, capital } = self.entries[index];
-        let start = index.checked_sub(1).map_or(0, |before| self.entries[before].end);
-        let key = &self.keys[start as usize..end as usize];
+    /// The block that `node` is in, and its place there.
+    fn node(&self, node: usize) -> (&[u8; NODE_BLOCK], usize) {
+        (block(&self.data, self.nodes, node), node % BLOCK)
+    }
+
+    /// The word with this number.
+    pub(crate) fn entry(&self, index: usize) -> Entry<'_> {
+        let block: &[u8; WORD_BLOCK] = block(&self.data, self.words, index);
+        let place = index % BLOCK;
+        let lengths = &block[WORD_LENGTHS..][..BLOCK];
+        let start = self.keys + number(block, 0) + sum(lengths, place);
+        let key = self.data.get(start..start + usize::from(lengths[place]));
+        let key = key.and_then(|key| str::from_utf8(key).ok()).unwrap_or_default();
+        let flags = block[WORD_FLAGS + place];
         let (text, other) = match self.unusual.get(&index) {
             Some((text, other)) => (Written::As(text), other.as_deref().map_or(Written::Same, Written::As)),
-            None if capital => (Written::Capital, Written::Same),
+            None if flags & CAPITAL != 0 => (Written::Capital, Written::Same),
             None => (Written::Same, Written::Capital),
         };
-        Entry { key, cost, hidden, text, other: other_cost.is_finite().then_some((other, other_cost)) }
+        let other_cost = short(block, WORD_OTHER_COSTS + 2 * place);
+        Entry {
+            key,
+            number: index as u32,
+            cost: cost_from(short(block, WORD_COSTS + 2 * place)),
+            hidden: flags & HIDDEN != 0,
+            text,
+            other: (other_cost != NONE).then(|| (other, cost_from(other_cost))),
+        }
     }
 
     pub(crate) fn children(&self, node: usize) -> impl Iterator<Item = (usize, char)> + '_ {
-        self.nodes[node].children().map(|child| (child, self.nodes[child].letter()))
+        let (block, place) = self.node(node);
+        let counts = &block[NODE_CHILDREN..][..BLOCK];
+        let first = number(block, 0) + sum(counts, place);
+        (first..first + usize::from(counts[place])).map(|child| (child, self.letter(child)))
     }
 
     pub(crate) fn child(&self, node: usize, letter: char) -> Option<usize> {
@@ -321,18 +340,22 @@ impl Words {
     }
 
     pub(crate) fn letter(&self, node: usize) -> char {
-        self.nodes[node].letter()
+        let (block, place) = self.node(node);
+        self.spelling.letter(block[NODE_LETTERS + place].into())
     }
 
     /// The lowest cost of a word that starts with the letters up to `node`.
     pub(crate) fn best(&self, node: usize) -> f32 {
-        self.nodes[node].best
+        let (block, place) = self.node(node);
+        cost_from(short(block, NODE_COSTS + 2 * place))
     }
 
     /// The word that ends at `node`.
     pub(crate) fn word(&self, node: usize) -> Option<Entry<'_>> {
-        let index = self.nodes[node].word.checked_sub(1)?;
-        Some(self.entry(index as usize))
+        let (block, place) = self.node(node);
+        let ends = number(block, NODE_ENDS) as u32;
+        let before = (ends & ((1 << place) - 1)).count_ones() as usize;
+        (ends >> place & 1 == 1).then(|| self.entry(number(block, NODE_WORDS) + before))
     }
 
     /// The words that people write `key` for by mistake, and whether that is a common slip.
@@ -390,6 +413,191 @@ impl Words {
     }
 }
 
+/// The block of `LENGTH` bytes that has the item `index`, where the first block is at `start`.
+fn block<const LENGTH: usize>(data: &[u8], start: usize, index: usize) -> &[u8; LENGTH] {
+    data[start + index / BLOCK * LENGTH..].first_chunk().expect("the file is whole")
+}
+
+fn number(block: &[u8], at: usize) -> usize {
+    u32::from_le_bytes([block[at], block[at + 1], block[at + 2], block[at + 3]]) as usize
+}
+
+fn short(block: &[u8], at: usize) -> u16 {
+    u16::from_le_bytes([block[at], block[at + 1]])
+}
+
+/// Adds up the first `length` of the `counts` of a block.
+fn sum(counts: &[u8], length: usize) -> usize {
+    // eight at once, because this is needed for every step in the trie
+    const EVERY_OTHER: u64 = 0x00ff_00ff_00ff_00ff;
+    let add = |eight: u64| {
+        let pairs = (eight & EVERY_OTHER) + (eight >> 8 & EVERY_OTHER);
+        (pairs.wrapping_mul(0x0001_0001_0001_0001) >> 48) as usize
+    };
+    let (eights, _) = counts.as_chunks::<8>();
+    let whole: usize = eights[..length / 8].iter().map(|&eight| add(u64::from_le_bytes(eight))).sum();
+    let last = u64::from_le_bytes(eights[length / 8]) & ((1 << (length % 8 * 8)) - 1);
+    whole + add(last)
+}
+
+fn cost_from(stored: u16) -> f32 {
+    f32::from(stored) / STEPS
+}
+
+fn stored(cost: f32) -> [u8; 2] {
+    ((cost * STEPS).round().clamp(0.0, f32::from(NONE - 1)) as u16).to_le_bytes()
+}
+
+/// A word, and the other way to write it.
+struct Pair<'a> {
+    key: Cow<'a, str>,
+    text: &'a str,
+    other: Option<&'a str>,
+    cost: f32,
+    other_cost: Option<f32>,
+    hidden: bool,
+}
+
+/// Makes a file from `words`, and from the lines of `text` that have rules.
+fn pack(words: Vec<Word<'_>>, text: &str) -> Vec<u8> {
+    let pairs = pair(words);
+    let letters: Vec<Vec<char>> = pairs.iter().map(|pair| pair.key.chars().collect()).collect();
+    let nodes = trie(&letters, |word| pairs[word].cost);
+    let spelling = Spelling::of(|| letters.iter().map(Vec::as_slice));
+    // in the order of their nodes, a node only needs to know that it has a word, and not which one
+    let ends: Vec<&Pair> = nodes.iter().filter_map(|node| node.word).map(|word| &pairs[word]).collect();
+
+    let rules: Vec<&str> =
+        text.lines().filter(|line| ["=\t", "~\t", "!\t", "+\t"].iter().any(|kind| line.starts_with(kind))).collect();
+    let rules = rules.join("\n");
+    let mut unusual = String::new();
+    for (index, pair) in ends.iter().enumerate() {
+        let is_usual = |text: &str| text == pair.key || text::is_capitalized(text, &pair.key);
+        if !is_usual(pair.text) || pair.other.is_some_and(|other| !is_usual(other)) {
+            let other = pair.other.map(|other| format!("\t{other}")).unwrap_or_default();
+            unusual += &format!("{index}\t{}{other}\n", pair.text);
+        }
+    }
+
+    let mut bytes = MAGIC.to_vec();
+    let key_bytes = ends.iter().map(|pair| pair.key.len()).sum();
+    for length in [nodes.len(), ends.len(), key_bytes, spelling.letters().len(), unusual.len(), rules.len()] {
+        bytes.extend((length as u32).to_le_bytes());
+    }
+    let (mut children, mut words) = (1, 0);
+    for nodes in nodes.chunks(BLOCK) {
+        let mut block = [0; NODE_BLOCK];
+        block[..NODE_WORDS].copy_from_slice(&(children as u32).to_le_bytes());
+        block[NODE_WORDS..NODE_ENDS].copy_from_slice(&(words as u32).to_le_bytes());
+        let mut ends = 0u32;
+        for (place, node) in nodes.iter().enumerate() {
+            children += node.children.len();
+            if node.word.is_some() {
+                words += 1;
+                ends |= 1 << place;
+            }
+            block[NODE_CHILDREN + place] = node.children.len() as u8;
+            block[NODE_LETTERS + place] = spelling.number(node.letter).unwrap_or_default() as u8;
+            block[NODE_COSTS + 2 * place..][..2].copy_from_slice(&stored(node.best));
+        }
+        block[NODE_ENDS..NODE_CHILDREN].copy_from_slice(&ends.to_le_bytes());
+        bytes.extend(block);
+    }
+    let mut start = 0;
+    for pairs in ends.chunks(BLOCK) {
+        let mut block = [0; WORD_BLOCK];
+        block[..WORD_LENGTHS].copy_from_slice(&(start as u32).to_le_bytes());
+        for (place, pair) in pairs.iter().enumerate() {
+            start += pair.key.len();
+            let is_capital = pair.text != pair.key && text::is_capitalized(pair.text, &pair.key);
+            let other_cost = pair.other_cost.map_or(NONE.to_le_bytes(), stored);
+            block[WORD_LENGTHS + place] = pair.key.len() as u8;
+            block[WORD_COSTS + 2 * place..][..2].copy_from_slice(&stored(pair.cost));
+            block[WORD_OTHER_COSTS + 2 * place..][..2].copy_from_slice(&other_cost);
+            block[WORD_FLAGS + place] = (u8::from(pair.hidden) * HIDDEN) | (u8::from(is_capital) * CAPITAL);
+        }
+        bytes.extend(block);
+    }
+    ends.iter().for_each(|pair| bytes.extend(pair.key.as_bytes()));
+    spelling.store(&mut bytes);
+    bytes.extend(unusual.as_bytes());
+    bytes.extend(rules.as_bytes());
+    bytes.shrink_to_fit();
+    bytes
+}
+
+/// Sorts the words by key, and puts the ones together that only differ in their capitals.
+fn pair(words: Vec<Word<'_>>) -> Vec<Pair<'_>> {
+    let key = |text| match text::key(text) {
+        key if key == text => Cow::Borrowed(text), // most are, and there are many
+        key => Cow::Owned(key),
+    };
+    let mut words: Vec<(Cow<str>, Word)> = words.into_iter().map(|word| (key(word.text), word)).collect();
+    words.retain(|word| word.0.len() <= MOST);
+    words.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cost.total_cmp(&b.1.cost)));
+    // each letter has a number that fits into a byte, and zero is for none
+    let mut letters: HashSet<char> = HashSet::new();
+    words.retain(|word| {
+        let new: HashSet<char> = word.0.chars().filter(|letter| !letters.contains(letter)).collect();
+        let fits = letters.len() + new.len() <= MOST;
+        if fits {
+            letters.extend(new);
+        }
+        fits
+    });
+    let same = words.chunk_by(|a, b| a.0 == b.0);
+    same.map(|same| {
+        let (key, word) = &same[0];
+        let other = same[1..].iter().map(|other| &other.1).find(|other| other.text != word.text);
+        Pair {
+            key: key.clone(),
+            text: word.text,
+            other: other.map(|other| other.text),
+            cost: other.map_or(word.cost, |other| -((-word.cost).exp() + (-other.cost).exp()).ln()),
+            other_cost: other.map(|other| other.cost),
+            hidden: word.hidden,
+        }
+    })
+    .collect()
+}
+
+/// Builds the trie for `words`, which are sorted, level by level. So the children of a node end up next to each other,
+/// and those of the next node behind them.
+fn trie(words: &[Vec<char>], cost: impl Fn(usize) -> f32) -> Vec<Node> {
+    let mut nodes = vec![Node::new('\0')];
+    let mut level: Vec<Range<usize>> = std::iter::once(0..words.len()).collect();
+    let mut next = 0;
+    for depth in 0.. {
+        let mut below = Vec::new();
+        for mut range in level {
+            let node = next;
+            next += 1;
+            if range.start < range.end && words[range.start].len() == depth {
+                nodes[node].word = Some(range.start);
+                range.start += 1;
+            }
+            let first = nodes.len();
+            for same in words[range.clone()].chunk_by(|a, b| a[depth] == b[depth]) {
+                below.push(range.start..range.start + same.len());
+                range.start += same.len();
+                nodes.push(Node::new(same[0][depth]));
+            }
+            nodes[node].children = first..nodes.len();
+        }
+        if below.is_empty() {
+            break;
+        }
+        level = below;
+    }
+    // Children always come after their parent, so going backwards sees them first.
+    for index in (0..nodes.len()).rev() {
+        let own = nodes[index].word.map_or(f32::INFINITY, &cost);
+        let below = nodes[index].children.clone().map(|child| nodes[child].best + COST_PER_MISSING_LETTER);
+        nodes[index].best = below.fold(own, f32::min);
+    }
+    nodes
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -401,7 +609,7 @@ mod tests {
         assert_eq!(words.find("monday").unwrap().text(), "Monday");
         assert!(words.find("th").is_none());
         let th = words.child(words.child(ROOT, 't').unwrap(), 'h').unwrap();
-        assert!((words.best(th) - (cost_of(7.5) + COST_PER_MISSING_LETTER)).abs() < 1e-6);
+        assert!((words.best(th) - (cost_of(7.5) + COST_PER_MISSING_LETTER)).abs() <= 0.5 / STEPS);
         assert!(words.child(ROOT, 'x').is_none());
     }
 
@@ -410,7 +618,9 @@ mod tests {
         let words = Words::parse("Polish\t3\npolish\t4.5\nrare\t1\nbad\t5\thidden\n");
         let polish = words.find("polish").unwrap();
         assert_eq!(polish.text(), "polish");
-        assert_eq!(polish.other(), Some(("Polish".to_owned(), cost_of(3.0))));
+        let (other, cost) = polish.other().unwrap();
+        assert_eq!(other, "Polish");
+        assert!((cost - cost_of(3.0)).abs() <= 0.5 / STEPS);
         assert!(polish.cost < cost_of(4.5));
         assert!(words.find("rare").unwrap().other().is_none());
         assert!(words.find("bad").unwrap().hidden);
@@ -461,6 +671,43 @@ mod tests {
             assert!(!words.is_compound(word), "{word}");
         }
         assert!(!Words::parse(list).is_compound("zimmertür"));
+    }
+
+    #[test]
+    fn reads_only_whole_files() {
+        let words = Words::parse("the\t7.5\niPhone\t4\nessen\t5\nEssen\t5\nbad\t5\thidden\n=\tthe then\n~\ts\n");
+        let bytes = words.bytes().to_vec();
+        let again = Words::read(bytes.clone()).unwrap();
+        assert_eq!(again.bytes(), bytes);
+        assert_eq!(again.find("iphone").unwrap().text(), "iPhone");
+        assert!(again.find("essen").unwrap().other().is_some());
+        for end in 0..bytes.len() {
+            assert!(Words::read(bytes[..end].to_vec()).is_none(), "cut off after {end} bytes");
+        }
+        assert!(Words::read([&bytes[..], b"\n"].concat()).is_none());
+        let mut other = bytes;
+        other[0] = b'X';
+        assert!(Words::read(other).is_none());
+    }
+
+    #[test]
+    fn numbers_go_on_from_block_to_block() {
+        let list: Vec<String> = (0..2000)
+            .map(|word| format!("{}{}", char::from(b'a' + (word % 26) as u8), "xy".repeat(word / 26)))
+            .collect();
+        let words = Words::parse(&list.iter().map(|word| format!("{word}\t5\n")).collect::<String>());
+        assert_eq!(words.len(), list.len());
+        assert!(list.iter().all(|word| words.find(word).is_some_and(|entry| entry.key == word)));
+        assert!((0..words.len()).all(|number| words.find(words.entry(number).key).unwrap().number as usize == number));
+    }
+
+    #[test]
+    fn leaves_out_what_does_not_fit() {
+        let letters: String = (0..400).map(|code| format!("{}\t5\n", char::from_u32(0x4e00 + code).unwrap())).collect();
+        let words = Words::parse(&format!("{letters}{}\t5\na\t5\n", "b".repeat(300)));
+        assert!(words.find("a").is_some() && words.find("一").is_some());
+        assert!(words.find(&"b".repeat(300)).is_none());
+        assert!(words.len() < 256);
     }
 
     #[test]

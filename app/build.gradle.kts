@@ -64,6 +64,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    androidResources {
+        // the engine reads these right from the APK, so that they take no memory of their own
+        noCompress += "bin"
+    }
+
     lint {
         warningsAsErrors = false
         abortOnError = true
@@ -125,6 +130,35 @@ abstract class BuildEngine @Inject constructor(private val exec: ExecOperations)
     }
 }
 
+/** Turns the word lists into files that the engine can use without reading all of them first. */
+abstract class PackWords @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val workspace: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun pack() {
+        exec.exec {
+            workingDir = workspace.get().asFile
+            commandLine(
+                "cargo", "run", "--locked", "--release", "--package", "flickwort-engine", "--bin", "pack-words",
+                "--", "words", output.get().asFile.path,
+            )
+        }
+    }
+}
+
+val packWords = tasks.register<PackWords>("packWords") {
+    workspace = rootProject.layout.projectDirectory.dir("engine")
+    sources.from(fileTree(workspace) { exclude("target") })
+}
+
 val buildEngine = tasks.register<BuildEngine>("buildEngine") {
     workspace = rootProject.layout.projectDirectory.dir("engine")
     sources.from(fileTree(workspace) { exclude("target") })
@@ -136,6 +170,7 @@ val buildEngine = tasks.register<BuildEngine>("buildEngine") {
 androidComponents {
     onVariants { variant ->
         variant.sources.jniLibs?.addGeneratedSourceDirectory(buildEngine, BuildEngine::output)
+        variant.sources.assets?.addGeneratedSourceDirectory(packWords, PackWords::output)
     }
 }
 

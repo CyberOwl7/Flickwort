@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Builds app/src/main/assets/words_de.txt from wordfreq's word counts and the igerman98 spelling dictionary.
+"""Builds engine/words/words_de.txt from wordfreq's word counts and the igerman98 spelling dictionary.
 
 usage: build_words_de.py <wordfreq's large_de.msgpack.gz> <deu_sentences.tsv.bz2> <output>
 

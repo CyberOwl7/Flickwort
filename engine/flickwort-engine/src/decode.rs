@@ -7,6 +7,7 @@
 
 use std::collections::BinaryHeap;
 
+use crate::recent::Recent;
 use crate::words::{COST_PER_MISSING_LETTER, Entry, ROOT, Words};
 use crate::{Keyboard, Touch};
 
@@ -77,6 +78,10 @@ pub(crate) struct Match<'a> {
     pub taps: f32,
 }
 
+/// The latest series of taps and what they can mean: the number of each word and what its taps cost, first the whole ones
+/// and then the longer ones. There is room for the last words with all taps in between.
+pub(crate) type RecentTaps = Recent<Vec<Tap>, [Vec<(u32, f32)>; 2], 32>;
+
 /// The words for a series of taps, in no useful order.
 #[derive(Default)]
 pub(crate) struct Matches<'a> {
@@ -120,6 +125,7 @@ impl PartialEq for State {
 impl Eq for State {}
 
 /// What a tap can mean.
+#[derive(Clone, PartialEq)]
 pub(crate) struct Tap {
     /// The letter the keyboard typed, in lowercase.
     pub typed: char,
@@ -204,6 +210,18 @@ pub(crate) fn decode<'a>(words: &'a Words, taps: &[Tap]) -> Matches<'a> {
     if taps.is_empty() || words.is_empty() {
         return Matches::default();
     }
+    let store = |found: Vec<Match>| found.into_iter().map(|found| (found.entry.number, found.taps)).collect();
+    let [whole, longer] = words.recent_taps.answer(taps.to_vec(), |taps| {
+        let Matches { whole, longer } = search(words, taps);
+        [store(whole), store(longer)]
+    });
+    let load = |found: Vec<(u32, f32)>| {
+        found.into_iter().map(|(number, taps)| Match { entry: words.entry(number as usize), taps }).collect()
+    };
+    Matches { whole: load(whole), longer: load(longer) }
+}
+
+fn search<'a>(words: &'a Words, taps: &[Tap]) -> Matches<'a> {
     // layers[i] holds the partial words that explain the first i taps
     let mut layers: Vec<Vec<State>> = vec![Vec::new(); taps.len() + 2];
     layers[0].push(State { total: 0.0, taps: 0.0, node: ROOT, complete: false });
@@ -226,10 +244,11 @@ pub(crate) fn decode<'a>(words: &'a Words, taps: &[Tap]) -> Matches<'a> {
 /// Adds the letters that were left out here, then keeps the best states, each word start only once.
 fn prune(mut states: Vec<State>, words: &Words, index: usize) -> Vec<State> {
     let keep_best = |states: &mut Vec<State>| {
-        states.sort_unstable_by(|a, b| a.node.cmp(&b.node).then(a.taps.total_cmp(&b.taps)));
-        states.dedup_by_key(|state| state.node);
+        // before they are sorted, because most of them go
         let best = states.iter().map(|state| state.total).fold(f32::INFINITY, f32::min);
         states.retain(|state| state.total <= best + WORST);
+        states.sort_unstable_by(|a, b| a.node.cmp(&b.node).then(a.taps.total_cmp(&b.taps)));
+        states.dedup_by_key(|state| state.node);
         if states.len() > BEAM {
             states.select_nth_unstable_by(BEAM, |a, b| b.cmp(a));
             states.truncate(BEAM);
