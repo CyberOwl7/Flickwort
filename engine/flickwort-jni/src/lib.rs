@@ -1,0 +1,342 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The functions behind `NativeEngine.kt`. They only convert between Java and Rust.
+//!
+//! A handle is a pointer to an [`Engine`] made by `create`. The Kotlin side makes sure that it is used by one thread
+//! at a time and never after `destroy`.
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use flickwort_engine::{
+    Capitals, Context, Engine, Finished, Input, Keyboard, Languages, Net, Point, Touch, Verdict, Words, check,
+};
+use jni::JNIEnv;
+use jni::errors::Result;
+use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JObjectArray, JString};
+use jni::sys::{jboolean, jfloat, jint, jlong, jobjectArray};
+
+/// Runs `body` without ever letting a panic reach Java. A failed call throws an exception instead.
+fn guard<T>(env: &mut JNIEnv, fallback: T, body: impl FnOnce(&mut JNIEnv) -> Result<T>) -> T {
+    let message = match catch_unwind(AssertUnwindSafe(|| body(env))) {
+        Ok(Ok(value)) => return value,
+        Ok(Err(jni::errors::Error::JavaException)) => return fallback, // already thrown
+        Ok(Err(error)) => error.to_string(),
+        Err(_) => "the engine panicked".to_owned(),
+    };
+    let _ = env.throw_new("java/lang/IllegalStateException", message);
+    fallback
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_create<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    words: JString<'a>,
+    context: JByteArray<'a>,
+    net: JByteArray<'a>,
+) -> jlong {
+    guard(&mut env, 0, |env| {
+        let words: String = env.get_string(&words)?.into();
+        // without a context, or with one from another version, words are judged on their own
+        let context = if context.is_null() { None } else { Context::read(env.convert_byte_array(&context)?) };
+        let net = if net.is_null() { None } else { Net::read(env.convert_byte_array(&net)?) };
+        Ok(Box::into_raw(Box::new(Engine::new(Words::parse(&words), context, net))) as jlong)
+    })
+}
+
+/// # Safety
+/// `handle` must come from `create` and must not be used after this.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_destroy<'a>(
+    _env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+) {
+    drop(unsafe { Box::from_raw(handle as *mut Engine) });
+}
+
+/// # Safety
+/// `handle` must come from `create`, and no other thread may be using it.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_setKeyboard<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    letters: JString<'a>,
+    xs: JFloatArray<'a>,
+    ys: JFloatArray<'a>,
+    key_width: jfloat,
+    key_height: jfloat,
+) {
+    let engine = unsafe { &mut *(handle as *mut Engine) };
+    guard(&mut env, (), |env| {
+        let letters: String = env.get_string(&letters)?.into();
+        let (xs, ys) = (floats(env, &xs)?, floats(env, &ys)?);
+        let keys = letters.chars().zip(xs).zip(ys).map(|((letter, x), y)| (letter, x, y)).collect();
+        engine.set_keyboard(Keyboard { keys, key_width, key_height });
+        Ok(())
+    })
+}
+
+/// Takes the user's own words, one per line.
+///
+/// # Safety
+/// `handle` must come from `create`, and no other thread may be using it.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_setLearned<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    words: JString<'a>,
+) {
+    let engine = unsafe { &mut *(handle as *mut Engine) };
+    guard(&mut env, (), |env| {
+        let words: String = env.get_string(&words)?.into();
+        engine.set_learned(words.lines());
+        Ok(())
+    })
+}
+
+/// Returns the correction, or null if there is none, and then the words to offer.
+///
+/// # Safety
+/// All `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_suggest<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    typed: JString<'a>,
+    xs: JFloatArray<'a>,
+    ys: JFloatArray<'a>,
+    times: JLongArray<'a>,
+    before: JString<'a>,
+    limit: jint,
+) -> jobjectArray {
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let languages = Languages::new(&engines);
+        let touches = touches(env, &typed, &xs, &ys, &times)?;
+        let before: String = env.get_string(&before)?.into();
+        let suggestions = languages.suggest(&touches, &before, limit.max(0) as usize);
+        let length = suggestions.words.len() as i32 + 1;
+        let result: JObjectArray = env.new_object_array(length, "java/lang/String", JObject::null())?;
+        if let Some(correction) = &suggestions.correction {
+            let word = env.new_string(correction)?;
+            env.set_object_array_element(&result, 0, word)?;
+        }
+        for (index, word) in suggestions.words.iter().enumerate() {
+            let word = env.new_string(word)?;
+            env.set_object_array_element(&result, index as i32 + 1, word)?;
+        }
+        Ok(result.into_raw())
+    })
+}
+
+/// Returns for each finished word what it should be, or null if it can stay as it is.
+///
+/// Each word has a part of the points: first as many as `tap_counts` says, then as many as `path_counts` says.
+///
+/// # Safety
+/// All `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_revise<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    shown: JObjectArray<'a>,
+    typed: JString<'a>,
+    tap_counts: JIntArray<'a>,
+    path_counts: JIntArray<'a>,
+    xs: JFloatArray<'a>,
+    ys: JFloatArray<'a>,
+    times: JLongArray<'a>,
+    before: JString<'a>,
+    ends: jboolean,
+) -> jobjectArray {
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let languages = Languages::new(&engines);
+        let typed: String = env.get_string(&typed)?.into();
+        let (tap_counts, path_counts) = (counts(env, &tap_counts)?, counts(env, &path_counts)?);
+        let mut typed = typed.chars();
+        let mut points = points(env, &xs, &ys, &times)?.into_iter();
+        let mut inputs = Vec::new();
+        for (index, (taps, path)) in tap_counts.into_iter().zip(path_counts).enumerate() {
+            let word = JString::from(env.get_object_array_element(&shown, index as i32)?);
+            let word: String = env.get_string(&word)?.into();
+            let touch = |(Point { x, y, time_ms }, typed)| Touch { x, y, time_ms, typed };
+            let touches: Vec<Touch> = points.by_ref().take(taps).zip(typed.by_ref()).map(touch).collect();
+            inputs.push((word, touches, points.by_ref().take(path).collect::<Vec<Point>>()));
+        }
+        let words: Vec<Finished> = inputs
+            .iter()
+            .map(|(shown, touches, path)| {
+                let input = match (touches.is_empty(), path.is_empty()) {
+                    (false, _) => Input::Taps(touches),
+                    (true, false) => Input::Glide(path),
+                    (true, true) => Input::Decided,
+                };
+                Finished { input, shown }
+            })
+            .collect();
+        let before: String = env.get_string(&before)?.into();
+        let changes = languages.revise(&words, &before, ends != 0);
+        let result: JObjectArray = env.new_object_array(changes.len() as i32, "java/lang/String", JObject::null())?;
+        for (index, change) in changes.iter().enumerate() {
+            if let Some(change) = change {
+                let change = env.new_string(change)?;
+                env.set_object_array_element(&result, index as i32, change)?;
+            }
+        }
+        Ok(result.into_raw())
+    })
+}
+
+/// Returns the words that a glide can mean, best first.
+///
+/// # Safety
+/// All `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_glide<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    xs: JFloatArray<'a>,
+    ys: JFloatArray<'a>,
+    times: JLongArray<'a>,
+    capitals: jint,
+    before: JString<'a>,
+    limit: jint,
+) -> jobjectArray {
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let languages = Languages::new(&engines);
+        let path = points(env, &xs, &ys, &times)?;
+        let capitals = match capitals {
+            0 => Capitals::None,
+            1 => Capitals::First,
+            _ => Capitals::All,
+        };
+        let before: String = env.get_string(&before)?.into();
+        let words = languages.glide(&path, capitals, &before, limit.max(0) as usize);
+        let result: JObjectArray = env.new_object_array(words.len() as i32, "java/lang/String", JObject::null())?;
+        for (index, word) in words.iter().enumerate() {
+            let word = env.new_string(word)?;
+            env.set_object_array_element(&result, index as i32, word)?;
+        }
+        Ok(result.into_raw())
+    })
+}
+
+/// # Safety
+/// All `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_knows<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    word: JString<'a>,
+) -> jboolean {
+    guard(&mut env, 0, |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let languages = Languages::new(&engines);
+        let word: String = env.get_string(&word)?.into();
+        Ok(languages.knows(&word).into())
+    })
+}
+
+/// The engines of all languages that someone types in, the one to expect first at the start.
+///
+/// # Safety
+/// All `handles` must come from `create` and must not be destroyed as long as the result is used.
+unsafe fn engines<'e>(env: &JNIEnv, handles: &JLongArray) -> Result<Vec<&'e Engine>> {
+    Ok(longs(env, handles)?.into_iter().map(|handle| unsafe { &*(handle as *const Engine) }).collect())
+}
+
+/// Checks `text` with several engines, the likeliest language first. Returns an int array and an array of strings: for
+/// each word its start, its end, its verdict (0 right, 1 misspelled, 2 wrong word), whether the first suggestion is
+/// certain, and how many of the strings are its suggestions.
+///
+/// # Safety
+/// `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_check<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    text: JString<'a>,
+    limit: jint,
+) -> jobjectArray {
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { engines(env, &handles) }?;
+        let text: String = env.get_string(&text)?.into();
+        let (mut numbers, mut suggestions): (Vec<jint>, Vec<String>) = (Vec::new(), Vec::new());
+        // Java counts in UTF-16, and the words come in order
+        let (mut bytes, mut units) = (0, 0);
+        let mut position = |byte: usize| {
+            units += text[bytes..byte].encode_utf16().count();
+            bytes = byte;
+            units as jint
+        };
+        for word in check(&engines, &text, limit.max(0) as usize) {
+            let verdict = match word.verdict {
+                Verdict::Right => 0,
+                Verdict::Misspelled => 1,
+                Verdict::WrongWord => 2,
+            };
+            let (start, end) = (position(word.range.start), position(word.range.end));
+            numbers.extend([start, end, verdict, word.is_certain.into(), word.suggestions.len() as jint]);
+            suggestions.extend(word.suggestions);
+        }
+        let number_array = env.new_int_array(numbers.len() as i32)?;
+        env.set_int_array_region(&number_array, 0, &numbers)?;
+        let strings: JObjectArray =
+            env.new_object_array(suggestions.len() as i32, "java/lang/String", JObject::null())?;
+        for (index, word) in suggestions.iter().enumerate() {
+            let word = env.new_string(word)?;
+            env.set_object_array_element(&strings, index as i32, &word)?;
+            env.delete_local_ref(word)?; // a long text has more words than there is room for
+        }
+        let result: JObjectArray = env.new_object_array(2, "java/lang/Object", JObject::null())?;
+        env.set_object_array_element(&result, 0, number_array)?;
+        env.set_object_array_element(&result, 1, strings)?;
+        Ok(result.into_raw())
+    })
+}
+
+/// Puts the taps together from what they typed and where and when they were.
+fn touches(
+    env: &mut JNIEnv,
+    typed: &JString,
+    xs: &JFloatArray,
+    ys: &JFloatArray,
+    times: &JLongArray,
+) -> Result<Vec<Touch>> {
+    let typed: String = env.get_string(typed)?.into();
+    let (xs, ys) = (floats(env, xs)?, floats(env, ys)?);
+    let taps = typed.chars().zip(xs).zip(ys).zip(longs(env, times)?);
+    Ok(taps.map(|(((typed, x), y), time_ms)| Touch { x, y, time_ms, typed }).collect())
+}
+
+fn points(env: &JNIEnv, xs: &JFloatArray, ys: &JFloatArray, times: &JLongArray) -> Result<Vec<Point>> {
+    let points = floats(env, xs)?.into_iter().zip(floats(env, ys)?).zip(longs(env, times)?);
+    Ok(points.map(|((x, y), time_ms)| Point { x, y, time_ms }).collect())
+}
+
+fn counts(env: &JNIEnv, array: &JIntArray) -> Result<Vec<usize>> {
+    let mut values = vec![0; env.get_array_length(array)? as usize];
+    env.get_int_array_region(array, 0, &mut values)?;
+    Ok(values.into_iter().map(|value| value.max(0) as usize).collect())
+}
+
+fn floats(env: &JNIEnv, array: &JFloatArray) -> Result<Vec<f32>> {
+    let mut values = vec![0.0; env.get_array_length(array)? as usize];
+    env.get_float_array_region(array, 0, &mut values)?;
+    Ok(values)
+}
+
+fn longs(env: &JNIEnv, array: &JLongArray) -> Result<Vec<i64>> {
+    let mut values = vec![0; env.get_array_length(array)? as usize];
+    env.get_long_array_region(array, 0, &mut values)?;
+    Ok(values)
+}

@@ -1,0 +1,544 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package io.github.cyberowl7.flickwort
+
+import android.app.KeyguardManager
+import android.content.Intent
+import android.graphics.Paint
+import android.inputmethodservice.InputMethodService
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.text.TextUtils
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import io.github.cyberowl7.flickwort.typing.Capitals
+import io.github.cyberowl7.flickwort.typing.Key
+import io.github.cyberowl7.flickwort.typing.KeyAction
+import io.github.cyberowl7.flickwort.typing.KeyTarget
+import io.github.cyberowl7.flickwort.typing.KeyboardLayout
+import io.github.cyberowl7.flickwort.typing.Language
+import io.github.cyberowl7.flickwort.typing.Page
+import io.github.cyberowl7.flickwort.typing.PathPoint
+import io.github.cyberowl7.flickwort.typing.Shift
+import io.github.cyberowl7.flickwort.typing.Touch
+import io.github.cyberowl7.flickwort.typing.TypingSession
+import io.github.cyberowl7.flickwort.typing.toCapital
+import io.github.cyberowl7.flickwort.typing.EmojiGroup
+import io.github.cyberowl7.flickwort.typing.RecentEmojis
+import io.github.cyberowl7.flickwort.typing.readEmojis
+import java.util.concurrent.Executors
+
+/** The keyboard, as Android sees it. */
+class FlickwortService : InputMethodService(), KeyboardView.Listener {
+    private val preferences by lazy { Preferences(this) }
+    private val store by lazy { EngineStore.of(this) }
+    private val memory by lazy { WordMemory.of(this) }
+    private val mainThread = Handler(Looper.getMainLooper())
+    private val shift = Shift()
+
+    private var languages = listOf(Language.ENGLISH)
+    private var language = Language.ENGLISH
+
+    /** The engines of all [languages] that are ready, so that switching takes no time. */
+    private val engines = HashMap<Language, NativeEngine>()
+    private val requested = HashSet<Language>()
+    private val loader = Executors.newSingleThreadExecutor()
+    private val engine get() = engines[language]
+    private var isDestroyed = false
+
+    private val clipboard by lazy { Clipboard(this, { preferences.remembersClips }, ::showClips) }
+
+    /** The emojis that this phone can show. Empty until they are loaded. */
+    private var emojis: List<EmojiGroup> = emptyList()
+    private val storedEmojis by lazy { StoredText(this, "recent_emojis.txt") }
+
+    /** Null as long as the stored ones can't be read. */
+    private var recentEmojis: RecentEmojis? = null
+
+    /** Whether the app asks to remember nothing, for example in private tabs. */
+    private var isPrivate = false
+
+    /** Looks for mistakes, with the current language first. */
+    private val proofreader by lazy {
+        Proofreader(this) { languages.sortedByDescending { it == language }.mapNotNull(engines::get) }
+    }
+
+    /** Whether the review began at the end of the text, so that the cursor goes back there after it. */
+    private var reviewsFromEnd = false
+    private var keyboard: KeyboardView? = null
+    private var letters: KeyboardLayout? = null
+
+    private var rules = FieldRules.of(InputType.TYPE_NULL)
+    private var enterAction = EnterAction.KEY_PRESS
+
+    /** The text field, or null if the app only takes key presses. */
+    private var target: ConnectionTarget? = null
+    private var keyTarget: KeyTarget? = null
+    private var session: TypingSession? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        memory.load()
+        memory.listen(useLearnedWords)
+        preferences.listen(showPreferences)
+        applyLanguages()
+        clipboard.start()
+        loader.execute(::loadEmojis)
+    }
+
+    /** Settings can change while the keyboard is open below them. */
+    private val showPreferences: () -> Unit = {
+        keyboard?.let(::applyPreferences)
+        clipboard.update()
+    }
+
+    private val useLearnedWords = { engines.values.forEach { it.setLearned(memory.words) } }
+
+    /** Follows the language settings: loads the words that are needed, shows the right keys and goes on typing. */
+    private fun applyLanguages() {
+        val oldLanguage = language
+        languages = preferences.languages
+        language = preferences.language
+        // the current one first, because it is needed right away
+        (listOf(language) + languages).filter(requested::add).forEach(::load)
+        keyboard?.setLanguage(language, switches = languages.size > 1)
+        val unused = requested - languages.toSet()
+        requested -= unused
+        val closing = unused.filter { engines.remove(it) != null }
+        connectEngines()
+        if (language != oldLanguage) session?.switchTo(engine, letters)
+        // only now, because the session has used the old engine until here
+        closing.forEach(store::giveBack)
+    }
+
+    /** Lets the user type in all [languages] at once. The current one only says where the letters are. */
+    private fun connectEngines() {
+        for ((language, engine) in engines) {
+            engine.others = (languages - language).mapNotNull(engines::get)
+        }
+    }
+
+    private fun load(language: Language) = loader.execute {
+        val loaded = store.borrow(language) ?: return@execute // typing works without suggestions
+        mainThread.post { useEngine(language, loaded) }
+    }
+
+    private fun useEngine(language: Language, loaded: NativeEngine) {
+        // the language can have been turned off, or off and on again, since loading began
+        if (isDestroyed || language !in requested || language in engines) return store.giveBack(language)
+        engines[language] = loaded
+        loaded.setLearned(memory.words)
+        letters?.let(::onLayout)
+        connectEngines()
+        if (language == this.language) session?.switchTo(loaded, letters)
+        refresh()
+    }
+
+    override fun onDestroy() {
+        isDestroyed = true
+        session = null
+        memory.stopListening(useLearnedWords)
+        preferences.stopListening(showPreferences)
+        loader.shutdown()
+        proofreader.close()
+        clipboard.stop()
+        engines.keys.forEach(store::giveBack)
+        engines.clear()
+        super.onDestroy()
+    }
+
+    // the window
+
+    override fun onCreateInputView(): View {
+        val view = KeyboardView(this, this)
+        view.setOnApplyWindowInsetsListener { _, insets ->
+            view.setBottomInset(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                } else {
+                    @Suppress("DEPRECATION")
+                    insets.systemWindowInsetBottom
+                },
+            )
+            insets
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) window.window?.setDecorFitsSystemWindows(false)
+        keyboard = view
+        applyPreferences(view)
+        view.setLanguage(language, switches = languages.size > 1)
+        return view
+    }
+
+    private fun applyPreferences(view: KeyboardView) {
+        val look = preferences.look
+        val isDark = look.brightness.isDark(resources.configuration)
+        view.setLook(look, isDark)
+        view.vibrates = preferences.vibrate
+        view.clicks = preferences.clicks
+        view.holdTime = preferences.holdTime
+        view.gestures = preferences.gestures.let { it.copy(glides = it.glides && rules.glides) }
+        val window = window.window ?: return
+        @Suppress("DEPRECATION") // still needed before Android 15
+        window.navigationBarColor = view.palette.backgroundEnd
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val lightBars = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (isDark) 0 else lightBars, lightBars)
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (isDark) 0 else View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+    }
+
+    /** Never cover the app with a big text box in landscape. */
+    override fun onEvaluateFullscreenMode() = false
+
+    // the text field
+
+    override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        startSession(attribute)
+    }
+
+    private fun startSession(info: EditorInfo) {
+        rules = FieldRules.of(info.inputType)
+        enterAction = if (rules.wantsKeyPresses) EnterAction.KEY_PRESS else EnterAction.of(info.imeOptions, rules.isMultiLine)
+        target = if (rules.wantsKeyPresses) null else ConnectionTarget(info, { currentInputConnection }, ::sendDownUpKeyEvents)
+        keyTarget = if (rules.wantsKeyPresses) keyTarget() else null
+        proofreader.startField()
+        keyboard?.mistakes = 0
+        // some apps ask not to learn from what is typed, for example in private tabs
+        isPrivate = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        session = TypingSession(
+            target ?: keyTarget ?: return,
+            engine,
+            rules.suggests,
+            corrects = { rules.corrects && preferences.corrects },
+            makesPeriods = { rules.isProse && preferences.doubleSpacePeriod },
+            learner = memory.takeIf { rules.isProse && !isPrivate },
+            wantsCapital = ::wantsCapitalAfter,
+            remembersSteps = !rules.isPassword && !rules.wantsKeyPresses,
+            letters = { letters },
+            glides = rules.glides,
+            spacing = rules.spacing,
+        )
+    }
+
+    private fun keyTarget() = KeyTarget(
+        write = { currentInputConnection?.commitText(it, 1) },
+        pressBackspace = { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) },
+        pressArrow = { isLeft -> sendDownUpKeyEvents(if (isLeft) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) },
+    )
+
+    override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        memory.load() // the phone may have been unlocked since
+        val view = keyboard ?: return
+        applyPreferences(view)
+        applyLanguages()
+        clipboard.update()
+        if (recentEmojis == null) recentEmojis = storedEmojis.read()?.let(::RecentEmojis)
+        view.panels = panels()
+        view.backLabel = if (rules.page == Page.LETTERS) "ABC" else "123"
+        view.hidesPresses = rules.isPassword
+        view.hasUndo = !rules.isPassword && !rules.wantsKeyPresses
+        view.enterIcon = enterAction.icon
+        // an app can restart typing at any moment, which should not take the user back to the letters
+        if (!restarting || view.page.isFor(rules.page).not()) {
+            shift.reset()
+            view.show(rules.page, rules.leftOfSpace)
+        }
+        refresh()
+    }
+
+    /** Whether this page can be on screen in a text field that starts with [first]. */
+    private fun Page.isFor(first: Page) =
+        this == first || isPanel && this in panels() || first == Page.LETTERS && (this == Page.SYMBOLS || this == Page.MORE_SYMBOLS)
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        super.onFinishInputView(finishingInput)
+        keyboard?.cancelPresses()
+        session?.finish()
+        proofreader.cancel()
+    }
+
+    override fun onFinishInput() {
+        super.onFinishInput()
+        session = null
+        target = null
+        keyTarget = null
+    }
+
+    override fun onUpdateSelection(oldStart: Int, oldEnd: Int, start: Int, end: Int, composingStart: Int, composingEnd: Int) {
+        super.onUpdateSelection(oldStart, oldEnd, start, end, composingStart, composingEnd)
+        if (target?.onSelection(oldStart, oldEnd, start, end) != true) return
+        session?.finish()
+        if (start == end) session?.revisit()
+        refresh()
+    }
+
+    /** Shows what follows from the text before the cursor. */
+    private fun refresh() {
+        shift.follow(wantsCapital())
+        val view = keyboard ?: return
+        view.shift = shift.state
+        view.suggestions = session?.suggestions.orEmpty()
+        view.showsCorrection = session?.correction != null
+        view.canUndo = session?.canUndo == true
+        countMistakes()
+    }
+
+    private val checksSpelling get() = preferences.checksEverywhere && rules.checksSpelling
+
+    /** Shows how many mistakes there are, once the user pauses. */
+    private fun countMistakes() {
+        if (!checksSpelling) {
+            proofreader.cancel()
+            keyboard?.mistakes = 0
+            return
+        }
+        // the selected mistake is the next answer
+        if (session?.isReviewing == true) return
+        proofreader.check(waits = true, read = { target?.wholeText() }) { whole, mistakes ->
+            // the last word may not be finished
+            keyboard?.mistakes = mistakes.count { !(session?.isInWord == true && it.end == whole.offset + whole.cursor) }
+        }
+    }
+
+    override fun onReview() {
+        val target = target ?: return
+        val session = session ?: return
+        if (session.isReviewing) {
+            proofreader.keep(target.selectedText())
+        } else {
+            session.finish()
+            reviewsFromEnd = target.wholeText().let { it != null && it.cursor == it.text.length }
+        }
+        reviewNext()
+    }
+
+    /** Selects the next mistake after the cursor, or the first one if there are none left behind it. */
+    private fun reviewNext() = proofreader.check(waits = false, read = { target?.wholeText() }) { whole, mistakes ->
+        val session = session ?: return@check
+        val cursor = whole.offset + whole.cursor
+        val next = mistakes.find { it.start >= cursor } ?: mistakes.firstOrNull()
+        keyboard?.mistakes = mistakes.size
+        if (next != null) {
+            session.review(next.start, next.end, next.suggestions)
+        } else if (reviewsFromEnd) {
+            session.endReview(whole.offset + whole.text.length)
+        } else {
+            session.endReview(cursor)
+        }
+        refresh()
+    }
+
+    private fun wantsCapital(): Boolean {
+        val inputType = capitalizedType() ?: return false
+        return currentInputConnection?.getCursorCapsMode(inputType).let { it != null && it != 0 }
+    }
+
+    /** The same for a [text] that is not in the text field yet. */
+    private fun wantsCapitalAfter(text: String): Boolean {
+        val inputType = capitalizedType() ?: return false
+        return TextUtils.getCapsMode(text, text.length, inputType and CAPITAL_FLAGS) != 0
+    }
+
+    /** The type of the text field, if capitals can come by themselves there. */
+    private fun capitalizedType() = currentInputEditorInfo?.inputType?.takeIf {
+        preferences.capitalizes && it and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT
+    }
+
+    // the keys
+
+    override fun onLayout(layout: KeyboardLayout) {
+        if (layout.page != Page.LETTERS) return
+        letters = layout
+        engines.values.forEach { it.setKeyboard(layout.keys, layout.columnWidth, layout.rowHeight) }
+    }
+
+    override fun onTap(key: Key, x: Float, y: Float, timeMs: Long) {
+        val session = session ?: return
+        when (val action = key.action) {
+            is KeyAction.Type -> type(session, action.char, x, y, timeMs)
+            is KeyAction.GoTo -> if (action.page.isPanel) openPanel(action.page) else keyboard?.show(action.page)
+            KeyAction.Back -> keyboard?.show(rules.page)
+            KeyAction.NextLanguage -> {
+                preferences.language = languages[(languages.indexOf(language) + 1) % languages.size]
+                keyboard?.show(Page.LETTERS)
+                applyLanguages()
+            }
+            KeyAction.Shift -> {
+                shift.tap(timeMs)
+                keyboard?.shift = shift.state
+                return // the user's choice comes before the text field's
+            }
+            KeyAction.Backspace -> session.backspace()
+            KeyAction.Space -> {
+                session.space(timeMs)
+                if (rules.page == Page.LETTERS) keyboard?.show(Page.LETTERS)
+            }
+            KeyAction.Enter -> enter(session)
+        }
+        refresh()
+    }
+
+    private fun type(session: TypingSession, char: Char, x: Float, y: Float, timeMs: Long) {
+        session.type(Touch(x, y, timeMs, if (shift.isOn) char.toCapital() else char))
+        shift.onTyped()
+    }
+
+    private fun enter(session: TypingSession) {
+        val customAction = currentInputEditorInfo?.takeIf { it.actionLabel != null }?.actionId
+        val action = customAction ?: enterAction.editorAction
+        if (enterAction == EnterAction.NEW_LINE && customAction == null) return session.newLine()
+        session.finish()
+        keyTarget?.forget()
+        if (action != null) {
+            currentInputConnection?.performEditorAction(action)
+        } else {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+        }
+    }
+
+    override fun onHold(key: Key): Boolean {
+        val held = key.held
+        val action = key.action
+        when {
+            held != null -> session?.let {
+                it.type(Touch(key.centerX, key.centerY, 0, held))
+                shift.onTyped()
+                refresh()
+            }
+            action == KeyAction.Space -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+            action == KeyAction.Type(rules.leftOfSpace) && rules.page == Page.LETTERS -> return openSettings()
+            else -> return false
+        }
+        return true
+    }
+
+    override fun onGlide(path: List<PathPoint>) {
+        val capitals = when (shift.state) {
+            Shift.State.OFF -> Capitals.NONE
+            Shift.State.ONCE -> Capitals.FIRST
+            Shift.State.LOCKED -> Capitals.ALL
+        }
+        if (session?.glide(path, capitals) != true) return
+        shift.onTyped()
+        refresh()
+    }
+
+    override fun onSlideStart(key: Key) = session?.startSlide(deletes = key.action == KeyAction.Backspace) == true
+
+    override fun onSlide(key: Key, steps: Int, change: Int) {
+        if (key.action == KeyAction.Space) session?.slideCursor(steps) else session?.slideWords(steps)
+    }
+
+    override fun onSlideEnd(key: Key, isCancelled: Boolean) {
+        if (isCancelled) session?.cancelSlide() else session?.endSlide()
+        refresh()
+    }
+
+    private fun openSettings(): Boolean {
+        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return false
+        requestHideSelf(0)
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return true
+    }
+
+    override fun onPick(suggestion: String) {
+        val isReviewing = session?.isReviewing == true
+        session?.pick(suggestion)
+        shift.onTyped()
+        refresh()
+        if (isReviewing) reviewNext()
+    }
+
+    override fun onUndo() {
+        session?.undo()
+        refresh()
+    }
+
+    // emojis and the clipboard
+
+    /** Runs in the background, because asking for every emoji takes a while. */
+    private fun loadEmojis() {
+        val paint = Paint()
+        val loaded = assets.open("emojis.txt").bufferedReader().useLines { readEmojis(it, paint::hasGlyph) }
+        mainThread.post {
+            emojis = loaded
+            if (keyboard?.page == Page.EMOJIS) showEmojis()
+        }
+    }
+
+    /** What can be opened here. What was copied is nobody's business while the phone is locked. */
+    private fun panels(): List<Page> {
+        val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        return listOfNotNull(Page.EMOJIS.takeIf { rules.takesEmojis }, Page.CLIPBOARD.takeIf { !isLocked })
+    }
+
+    override fun onOpenPanel() {
+        panels().firstOrNull()?.let(::openPanel)
+    }
+
+    private fun openPanel(page: Page) {
+        keyboard?.show(page)
+        if (page == Page.EMOJIS) showEmojis() else showClips()
+    }
+
+    private fun showEmojis() {
+        // the recent ones are also only for the owner of the phone
+        val recent = recentEmojis?.takeIf { Page.CLIPBOARD in panels() }?.all.orEmpty()
+        keyboard?.emojis?.show(emojis, recent, preferences.emojiTone)
+    }
+
+    override fun onEmoji(emoji: String) {
+        session?.insert(emoji)
+        shift.onTyped()
+        refresh()
+        val recent = recentEmojis?.takeIf { !isPrivate } ?: return
+        recent.use(emoji) // shown the next time, so that nothing moves below the finger
+        storedEmojis.write(recent.toString())
+    }
+
+    override fun onTone(tone: Int) {
+        preferences.emojiTone = tone
+        showEmojis()
+    }
+
+    private fun showClips() {
+        val keyboard = keyboard?.takeIf { it.page == Page.CLIPBOARD } ?: return
+        val emptyText = if (preferences.remembersClips) R.string.clipboard_empty else R.string.clipboard_empty_off
+        keyboard.clipboard.show(clipboard.choices(), emptyText)
+    }
+
+    override fun onPaste(choice: PasteChoice) {
+        session?.insert(choice.text)
+        refresh()
+    }
+
+    override fun onPin(choice: PasteChoice) {
+        clipboard.setPinned(choice, !choice.isPinned)
+        showClips()
+    }
+
+    override fun onForget(choice: PasteChoice) {
+        clipboard.forget(choice)
+        showClips()
+    }
+
+    override fun onForgetAll() {
+        clipboard.forgetUnpinned()
+        showClips()
+    }
+
+    private companion object {
+        const val TAG = "Flickwort"
+        const val CAPITAL_FLAGS = InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+            InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    }
+}

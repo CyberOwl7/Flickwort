@@ -9,7 +9,7 @@ const path = require("path");
 const apk = process.argv[2];
 if (!apk || !fs.existsSync(apk)) { console.error("APK not found: " + apk); process.exit(1); }
 const PORT = 8080;
-const NAME = "Tapling.apk";
+const NAME = "Flickwort.apk";
 
 function lanAddresses() {
   const out = [];

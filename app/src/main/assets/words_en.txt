@@ -31867,6 +31867,7 @@ flickers	2.41
 flicking	2.89
 flickr	3.33	hidden
 flicks	3.08
+Flickwort	2.00
 flied	2.00
 flier	2.92
 fliers	2.99
@@ -84410,7 +84411,6 @@ taping	3.24
 tapioca	2.62
 tapir	2.29
 tapirs	1.89
-Tapling	2.00
 tappan	2.54	hidden
 tapped	3.69
 tapper	2.69

@@ -1,5 +1,5 @@
 How likely words follow each other, in context_en.bin and context_de.bin, was counted in these texts, and the small
-networks in net_en.bin and net_de.bin learned from them how well a word fits the words around it. For Tapling the counts
+networks in net_en.bin and net_de.bin learned from them how well a word fits the words around it. For Flickwort the counts
 were reduced and written in another form.
 
 - English and German sentences from Tatoeba (https://tatoeba.org), under CC BY 2.0 FR

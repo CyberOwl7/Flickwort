@@ -8,7 +8,7 @@ Set-Location -LiteralPath $Root
 $OnWindows = $env:OS -eq "Windows_NT"
 
 function Find-Apk {
-  Get-ChildItem apk -Filter "Tapling-*.apk" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  Get-ChildItem apk -Filter "Flickwort-*.apk" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 }
 
 function Test-Outdated($apk) {
@@ -34,7 +34,7 @@ try {
   $apk = Find-Apk
   if (-not $apk -or (Test-Outdated $apk)) {
     Write-Host $(if ($apk) { "The code changed since $($apk.Name) was built, so it is built again." } else { "There is no APK yet, so it is built first." })
-    $env:TAPLING_PULLED = "1" # send the code that is here
+    $env:FLICKWORT_PULLED = "1" # send the code that is here
     $options = @("-NoProfile")
     if ($OnWindows) { $options += "-ExecutionPolicy", "Bypass" }
     & (Get-Process -Id $PID).Path @options -File (Join-Path $PSScriptRoot "_build.ps1") build
@@ -53,7 +53,7 @@ try {
         & $adb -s $phone install -r $apk.FullName
         if ($LASTEXITCODE -ne 0) { throw "Installing on $phone failed, see above." }
       }
-      Write-Host "`nInstalled. Open Tapling on the phone to set it up." -ForegroundColor Green
+      Write-Host "`nInstalled. Open Flickwort on the phone to set it up." -ForegroundColor Green
       exit 0
     }
   }

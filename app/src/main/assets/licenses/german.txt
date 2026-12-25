@@ -1,4 +1,4 @@
-The German word list words_de.txt was made for Tapling by tools/build_words_de.py, from these sources:
+The German word list words_de.txt was made for Flickwort by tools/build_words_de.py, from these sources:
 
 
 igerman98 - dictionaries for German language, version 20161207
@@ -6,7 +6,7 @@ Copyright (C) 1999-2016 Björn Jacke <bjoern@j3e.de>
 https://www.j3e.de/ispell/igerman98/
 
 Decides which words are in the list and how they are spelled. Used under the GNU General Public License version 3, the
-license of Tapling itself.
+license of Flickwort itself.
 
 
 wordfreq 3.1.1
@@ -14,7 +14,7 @@ Copyright (C) 2022 Robyn Speer
 https://github.com/rspeer/wordfreq
 
 Says how common each word is. Its data is available under the Creative Commons Attribution-ShareAlike 4.0 license
-(https://creativecommons.org/licenses/by-sa/4.0/). For Tapling it was changed: words igerman98 does not know were left
+(https://creativecommons.org/licenses/by-sa/4.0/). For Flickwort it was changed: words igerman98 does not know were left
 out, and capitals and the letter ß were added.
 
 wordfreq is built from Google Books Ngrams (http://books.google.com/ngrams), the Leeds Internet Corpus, Wikipedia,
@@ -28,5 +28,5 @@ Copyright (C) the contributors of Tatoeba
 https://tatoeba.org
 
 Shows which words are written with a capital, and which words follow each other. The sentences are available under the
-Creative Commons Attribution 2.0 France license (https://creativecommons.org/licenses/by/2.0/fr/). For Tapling the words
+Creative Commons Attribution 2.0 France license (https://creativecommons.org/licenses/by/2.0/fr/). For Flickwort the words
 in them were counted. None of the sentences is in the app.
