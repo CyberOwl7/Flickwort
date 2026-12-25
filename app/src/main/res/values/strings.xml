@@ -73,6 +73,8 @@
     <string name="typing_suggests">Suggests words</string>
     <string name="capitalize">Capital at the start of a sentence</string>
     <string name="capitalize_detail">In text fields that ask for it.</string>
+    <string name="choose_marks">Question marks from the period key</string>
+    <string name="choose_marks_detail">A period behind a question becomes a question mark. Press backspace right after to get the period back.</string>
     <string name="double_space">Double space for a period</string>
     <string name="double_space_detail">Tap space twice after a word to end the sentence.</string>
     <string name="learned_words_zero">None yet</string>

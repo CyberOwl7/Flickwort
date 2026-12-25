@@ -114,6 +114,11 @@ class Preferences(context: Context) {
         get() = stored.getBoolean("double_space_period", true)
         set(value) = stored.edit { putBoolean("double_space_period", value) }
 
+    /** Whether a period behind a question becomes a question mark. */
+    var choosesMarks: Boolean
+        get() = stored.getBoolean("chooses_marks", true)
+        set(value) = stored.edit { putBoolean("chooses_marks", value) }
+
     /** Whether a finished word is replaced when Flickwort is certain that another one was meant. */
     var corrects: Boolean
         get() = stored.getBoolean("corrects", true)

@@ -602,6 +602,17 @@ def main(apk, folder):
         screenshot("17-both-languages")
         expect("Wir treffen uns morgen after work ")  # German on English keys, then English
 
+        select_all()
+        keyboard.tap("backspace")
+        keyboard.type("hello how are you.")
+        screenshot("19-question-mark")
+        expect("Hello how are you?")
+        keyboard.tap("backspace")
+        time.sleep(1)
+        expect("Hello how are you.")
+        keyboard.type(" wo bist du. ich bin hier.")
+        expect("Hello how are you. Wo bist du? Ich bin hier.")
+
         check_emojis(keyboard, screenshot)
         check_clipboard(keyboard, screenshot)
 

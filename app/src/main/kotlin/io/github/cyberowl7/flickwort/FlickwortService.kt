@@ -52,6 +52,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private val engine get() = engines[language]
     private var isDestroyed = false
 
+    /** Null until it is loaded. */
+    private var marks: NativeMarks? = null
+
     private val clipboard by lazy { Clipboard(this, { preferences.remembersClips }, ::showClips) }
 
     /** The emojis that this phone can show. Empty until they are loaded. */
@@ -89,6 +92,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         preferences.listen(showPreferences)
         applyLanguages()
         clipboard.start()
+        loader.execute(::loadMarks)
         loader.execute(::loadEmojis)
     }
 
@@ -152,6 +156,19 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         refresh()
     }
 
+    private fun loadMarks() {
+        val loaded = try {
+            NativeMarks(assets.open("marks.bin").use { it.readBytes() })
+        } catch (error: Exception) {
+            Log.e(TAG, "no question marks", error)
+            return
+        } catch (error: UnsatisfiedLinkError) {
+            Log.e(TAG, "no question marks", error)
+            return
+        }
+        mainThread.post { if (isDestroyed) loaded.close() else marks = loaded }
+    }
+
     override fun onDestroy() {
         isDestroyed = true
         session?.leave()
@@ -163,6 +180,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         clipboard.stop()
         engines.keys.forEach(store::giveBack)
         engines.clear()
+        marks?.close()
+        marks = null
         super.onDestroy()
     }
 
@@ -238,6 +257,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             wantsCapital = ::wantsCapitalAfter,
             remembersSteps = !rules.isPassword && !rules.wantsKeyPresses,
             offersNext = { rules.isProse && preferences.offersNext },
+            isQuestion = { rules.corrects && preferences.choosesMarks && marks?.isQuestion(it) == true },
             letters = { letters },
             glides = rules.glides,
             spacing = rules.spacing,
