@@ -45,7 +45,7 @@ def wait_for(what, condition, timeout=30):
 class Keyboard:
     """Finds keys the way KeyboardView places them."""
 
-    STRIP, ROW, PADDING = 44, 54, 4  # in dp
+    STRIP, ROW, PADDING, UNDO = 48, 58, 4, 48  # in dp
 
     def __init__(self):
         dump = shell("dumpsys window InputMethod")
@@ -56,6 +56,7 @@ class Keyboard:
         density = int(re.findall(r"density: (\d+)", shell("wm density"))[-1]) / 160
         self.strip_height = self.STRIP * density
         self.row_height = self.ROW * density
+        self.undo_width = self.UNDO * density
         needed = self.strip_height + 4 * self.row_height + self.PADDING * density
         print(f"keyboard: {self.left},{self.top} to {self.right},{self.bottom}, keys need {needed:.0f}")
         assert self.bottom - self.top >= needed - 2, "the keyboard is cut off"
@@ -102,8 +103,23 @@ class Keyboard:
         time.sleep(1)
 
     def pick_best_suggestion(self):
-        shell(f"input tap {(self.left + self.right) // 2} {int(self.top + self.strip_height / 2)}")
+        # in the middle of what the undo button leaves
+        shell(f"input tap {int(self.left + self.undo_width + self.right) // 2} {int(self.top + self.strip_height / 2)}")
         time.sleep(1)
+
+    def undo(self):
+        shell(f"input tap {int(self.left + self.undo_width / 2)} {int(self.top + self.strip_height / 2)}")
+        time.sleep(1)
+
+    def review(self):
+        """Taps the number of mistakes at the right end."""
+        shell(f"input tap {int(self.right - self.undo_width / 2)} {int(self.top + self.strip_height / 2)}")
+        time.sleep(2)
+
+    def pick_replacement(self):
+        """Like [pick_best_suggestion], while the number of mistakes takes as much room as the undo button."""
+        shell(f"input tap {(self.left + self.right) // 2} {int(self.top + self.strip_height / 2)}")
+        time.sleep(2)
 
     def hold(self, key):
         x, y = self.position(key)
@@ -260,6 +276,32 @@ def check_spelling(screenshot):
         screenshot("18-spell-checker")
         print(shell("dumpsys textservices | head -60"))
     print("the spell checker marked the mistake")
+
+
+def check_in_keyboard(screenshot):
+    """Turns on checking in every app, and goes through the mistakes in a text field that no spell checker works in."""
+    if keyboard_shown():
+        go_back()
+    tap_text("Typing")
+    tap_text("Check spelling in every app")
+    screenshot("19-check-everywhere")
+    go_back()
+    open_keyboard()
+    select_all()
+    keyboard = Keyboard()
+    keyboard.tap("backspace")
+    time.sleep(1)
+    shell("input text 'we%srecieve%sit%sand%sthier%scat%s'")
+    time.sleep(3)
+    screenshot("20-mistakes")
+    keyboard.review()
+    screenshot("21-first-mistake")
+    keyboard.pick_replacement()
+    expect("we receive it and thier cat ")
+    keyboard.pick_replacement()  # the next mistake is selected by itself
+    expect("we receive it and their cat ")
+    keyboard.type("ok")
+    expect("we receive it and their cat ok")  # the cursor went back to the end
 
 
 def explain_failure(folder):
@@ -433,6 +475,22 @@ def main(apk, folder):
         keyboard.tap("backspace")
         time.sleep(1)
         expect("He did a god job ")
+        keyboard.undo()
+        expect("He did a good job ")
+        keyboard.undo()
+        expect("He did a god job ")
+        keyboard.undo()
+        expect("He did a god ")
+        keyboard.slide("backspace", right=-1)
+        expect("He did a ")
+        keyboard.undo()
+        expect("He did a god ")
+        select_all()
+        keyboard.type("x")
+        expect("X")
+        keyboard.undo()
+        expect("He did a god ")
+        screenshot("17-undo")
 
         shell("cmd uimode night yes")
         time.sleep(5)
@@ -448,6 +506,7 @@ def main(apk, folder):
         shell("settings put system user_rotation 0")
         shell("cmd uimode night no")
         time.sleep(3)
+        check_in_keyboard(screenshot)
         check_spelling(screenshot)
 
         assert not crashes(), "Tapling crashed or froze"

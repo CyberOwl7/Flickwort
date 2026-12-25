@@ -5,9 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
-import android.provider.UserDictionary
 import android.service.textservice.SpellCheckerService
-import android.util.Log
 import android.view.textservice.SentenceSuggestionsInfo
 import android.view.textservice.SuggestionsInfo
 import android.view.textservice.TextInfo
@@ -86,17 +84,6 @@ class SpellChecker : SpellCheckerService() {
         }
     }
 
-    /** The words that the user added to Android's own dictionary, for example from the menu of a marked word. */
-    private fun userDictionary(): Set<String> = try {
-        contentResolver.query(UserDictionary.Words.CONTENT_URI, arrayOf(UserDictionary.Words.WORD), null, null, null)?.use {
-            buildSet { while (it.moveToNext()) it.getString(0)?.let { word -> add(word.lowercase()) } }
-        }.orEmpty()
-    } catch (error: RuntimeException) {
-        // only the active keyboard and spell checker may read it, and some phones have none
-        Log.w(TAG, "the user's dictionary is unreadable", error)
-        emptySet()
-    }
-
     /** The text of one app. Everything here is called in a background thread. */
     private inner class Checking : Session() {
         /** Counts the requests that were canceled, so that long ones notice. */
@@ -133,20 +120,8 @@ class SpellChecker : SpellCheckerService() {
 
         private fun check(text: String, limit: Int): List<CheckedWord> {
             if (text.isBlank()) return emptyList()
-            val engines = enginesFor(locale.orEmpty())
-            val dictionary = userDictionary()
             val before = canceled.get()
-            val words = ArrayList<CheckedWord>()
-            // the keyboard may have to wait for one part, but never for a whole book
-            for (part in partsOf(text)) {
-                if (canceled.get() != before) break
-                val checked = NativeEngine.check(engines, text.substring(part), limit)
-                checked.mapTo(words) { it.copy(start = part.first + it.start, end = part.first + it.end) }
-            }
-            return words.map { word ->
-                val isOwn = word.verdict != Verdict.RIGHT && text.substring(word.start, word.end).lowercase() in dictionary
-                if (isOwn) CheckedWord(word.start, word.end) else word
-            }
+            return checkSpelling(this@SpellChecker, enginesFor(locale.orEmpty()), text, limit) { canceled.get() != before }
         }
 
         private fun describe(word: CheckedWord): SuggestionsInfo {
@@ -165,8 +140,6 @@ class SpellChecker : SpellCheckerService() {
     }
 
     companion object {
-        private const val TAG = "Tapling"
-
         /** [SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_GRAMMAR_ERROR], which older versions don't know. */
         private const val GRAMMAR_ERROR = 0x0008
 
@@ -191,22 +164,4 @@ class SpellChecker : SpellCheckerService() {
                 .recoverCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
         }
     }
-}
-
-/** How long the parts of a text are that are checked at once. */
-private const val PART = 600
-
-/** Splits [text] into parts of about [PART] characters, at the end of a line, a sentence or a word if there is one. */
-internal fun partsOf(text: String): List<IntRange> {
-    val parts = ArrayList<IntRange>()
-    var start = 0
-    while (text.length - start > PART) {
-        val part = text.substring(start, start + PART)
-        val end = listOf(part.lastIndexOf('\n'), part.lastIndexOf(". ") + 1, part.lastIndexOf(' ')).firstOrNull { it > 0 }
-        val length = if (end == null) PART else end + 1
-        parts += start until start + length
-        start += length
-    }
-    if (start < text.length) parts += start until text.length
-    return parts
 }
