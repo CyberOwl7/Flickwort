@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Writes the files that engine/tapling-engine/src/context.rs reads. Used by the build_context scripts."""
+"""Writes the files that engine/flickwort-engine/src/context.rs reads. Used by the build_context scripts."""
 import struct
 from pathlib import Path
 

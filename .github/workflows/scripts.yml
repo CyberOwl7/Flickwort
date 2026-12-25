@@ -33,8 +33,8 @@ jobs:
         with:
           java-version: '21'
           distribution: temurin
-      - run: call "scripts\Build Tapling.cmd"
-      - run: call "scripts\Test Tapling.cmd"
+      - run: call "scripts\Build Flickwort.cmd"
+      - run: call "scripts\Test Flickwort.cmd"
       - name: Send the APK over Wi-Fi
         shell: pwsh
         run: |
@@ -43,7 +43,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "couldn't download the APK" }
           if ((Get-FileHash sent.apk).Hash -ne (Get-FileHash (Get-Item apk\*.apk)).Hash) { throw "got a different file" }
           if (-not $send.WaitForExit(30000)) { throw "the script went on after the download" }
-      - run: call "scripts\Rebuild Tapling (all).cmd"
+      - run: call "scripts\Rebuild Flickwort (all).cmd"
 
   linux:
     name: One-click scripts on Linux
@@ -55,5 +55,5 @@ jobs:
         with:
           java-version: '21'
           distribution: temurin
-      - run: '"scripts/Build Tapling.sh"'
-      - run: '"scripts/Test Tapling.sh"'
+      - run: '"scripts/Build Flickwort.sh"'
+      - run: '"scripts/Test Flickwort.sh"'
