@@ -31,13 +31,13 @@ fn reconsider(text: &str) -> String {
     let (before, word) = start.split_at(start.rfind(' ').map_or(0, |space| space + 1));
     let mut field = Field { start: before.to_owned(), words: Vec::new() };
     field.words.push(Written { touches: taps(word), shown: word.to_owned() });
-    field.finish(&ENGINE, taps(after));
+    field.finish(&*ENGINE, taps(after));
     field.words.swap_remove(0).shown
 }
 
 /// What becomes of a whole text.
 fn write(text: &str) -> String {
-    keyboard::write(&ENGLISH, &ENGINE, text)
+    keyboard::write(&ENGLISH, &*ENGINE, text)
 }
 
 #[test]

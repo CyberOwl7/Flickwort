@@ -9,7 +9,7 @@ A clean Android keyboard that stays out of your way, written from scratch.
 - **Checks spelling everywhere.** Tapling is also a spell checker for Android. It underlines misspelled words in the text fields of other apps, and right words in the wrong place, as in "a god job". It reads each sentence in the language it is in, and works with any keyboard. For apps that never underline anything, the keyboard itself can count the mistakes and take you through them.
 - **Undo.** The arrow above the keys takes back the last word, correction or deletion, and then the ones before.
 - **Everything runs on your phone.** Tapling has no internet permission, so what you type cannot leave the device.
-- **One tap to switch languages.** With more than one turned on, a globe key next to the space bar changes the letters and the suggestions, even in the middle of a word.
+- **All your languages at once.** Turn on English and German, and type either of them, or both in one sentence. Tapling notices which language each word is in. A globe key next to the space bar changes the letters on the keys.
 - **Looks the way you like.** 12 themes, one of them made from your wallpaper, and 6 key designs. Each has a light and a dark side, following the system or fixed.
 
 Tapling is a keyboard for English and German with suggestions, auto-correction and glide typing.
@@ -56,7 +56,9 @@ tools/smoke_test.py <apk> <folder>  # types on a running emulator and saves scre
 
 `cargo test --release --test replay -- --nocapture` types whole messages with simulated mistakes and prints how many are fixed and how many words are changed wrongly. The tests fail if fewer than 80% of the typos are fixed or 3% of the changes are wrong.
 
-`cargo test --release --test gliding -- --nocapture` does the same for glides, with simulated paths and with 1,000 real ones from [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org). The tests fail if the right word is the first choice in fewer than 9 of 10 real English glides or 8 of 10 German ones. `tools/swipes.py` prepares more of that collection for `TAPLING_SWIPES`.
+`cargo test --release --test both -- --nocapture` types English, German and sentences that mix them while both languages are on, and compares that with an engine that was told the language.
+
+`cargo test --release --test gliding -- --nocapture` types with glides, with simulated paths and with 1,000 real ones from [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org). The tests fail if the right word is the first choice in fewer than 9 of 10 real English glides or 8 of 10 German ones. `tools/swipes.py` prepares more of that collection for `TAPLING_SWIPES`.
 
 The data in `app/src/main/assets` comes from scripts in `tools`, which need Python and the packages named in them:
 

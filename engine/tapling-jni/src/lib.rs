@@ -10,7 +10,9 @@ use jni::JNIEnv;
 use jni::errors::Result;
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JObjectArray, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong, jobjectArray};
-use tapling_engine::{Capitals, Context, Engine, Finished, Input, Keyboard, Point, Touch, Verdict, Words, check};
+use tapling_engine::{
+    Capitals, Context, Engine, Finished, Input, Keyboard, Languages, Point, Touch, Verdict, Words, check,
+};
 
 /// Runs `body` without ever letting a panic reach Java. A failed call throws an exception instead.
 fn guard<T>(env: &mut JNIEnv, fallback: T, body: impl FnOnce(&mut JNIEnv) -> Result<T>) -> T {
@@ -95,12 +97,12 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_setL
 /// Returns the correction, or null if there is none, and then the words to offer.
 ///
 /// # Safety
-/// `handle` must come from `create`, and no other thread may be changing it.
+/// All `handles` must come from `create`, and no other thread may be changing them.
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_suggest<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
-    handle: jlong,
+    handles: JLongArray<'a>,
     typed: JString<'a>,
     xs: JFloatArray<'a>,
     ys: JFloatArray<'a>,
@@ -108,11 +110,12 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_sugg
     before: JString<'a>,
     limit: jint,
 ) -> jobjectArray {
-    let engine = unsafe { &*(handle as *const Engine) };
     guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let languages = Languages::new(&engines);
         let touches = touches(env, &typed, &xs, &ys, &times)?;
         let before: String = env.get_string(&before)?.into();
-        let suggestions = engine.suggest(&touches, &before, limit.max(0) as usize);
+        let suggestions = languages.suggest(&touches, &before, limit.max(0) as usize);
         let length = suggestions.words.len() as i32 + 1;
         let result: JObjectArray = env.new_object_array(length, "java/lang/String", JObject::null())?;
         if let Some(correction) = &suggestions.correction {
@@ -132,12 +135,12 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_sugg
 /// Each word has a part of the points: first as many as `tap_counts` says, then as many as `path_counts` says.
 ///
 /// # Safety
-/// `handle` must come from `create`, and no other thread may be changing it.
+/// All `handles` must come from `create`, and no other thread may be changing them.
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_revise<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
-    handle: jlong,
+    handles: JLongArray<'a>,
     shown: JObjectArray<'a>,
     typed: JString<'a>,
     tap_counts: JIntArray<'a>,
@@ -147,8 +150,9 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_revi
     times: JLongArray<'a>,
     before: JString<'a>,
 ) -> jobjectArray {
-    let engine = unsafe { &*(handle as *const Engine) };
     guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let languages = Languages::new(&engines);
         let typed: String = env.get_string(&typed)?.into();
         let (tap_counts, path_counts) = (counts(env, &tap_counts)?, counts(env, &path_counts)?);
         let mut typed = typed.chars();
@@ -173,7 +177,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_revi
             })
             .collect();
         let before: String = env.get_string(&before)?.into();
-        let changes = engine.revise(&words, &before);
+        let changes = languages.revise(&words, &before);
         let result: JObjectArray = env.new_object_array(changes.len() as i32, "java/lang/String", JObject::null())?;
         for (index, change) in changes.iter().enumerate() {
             if let Some(change) = change {
@@ -188,12 +192,12 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_revi
 /// Returns the words that a glide can mean, best first.
 ///
 /// # Safety
-/// `handle` must come from `create`, and no other thread may be changing it.
+/// All `handles` must come from `create`, and no other thread may be changing them.
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_glide<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
-    handle: jlong,
+    handles: JLongArray<'a>,
     xs: JFloatArray<'a>,
     ys: JFloatArray<'a>,
     times: JLongArray<'a>,
@@ -201,8 +205,9 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_glid
     before: JString<'a>,
     limit: jint,
 ) -> jobjectArray {
-    let engine = unsafe { &*(handle as *const Engine) };
     guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let languages = Languages::new(&engines);
         let path = points(env, &xs, &ys, &times)?;
         let capitals = match capitals {
             0 => Capitals::None,
@@ -210,7 +215,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_glid
             _ => Capitals::All,
         };
         let before: String = env.get_string(&before)?.into();
-        let words = engine.glide(&path, capitals, &before, limit.max(0) as usize);
+        let words = languages.glide(&path, capitals, &before, limit.max(0) as usize);
         let result: JObjectArray = env.new_object_array(words.len() as i32, "java/lang/String", JObject::null())?;
         for (index, word) in words.iter().enumerate() {
             let word = env.new_string(word)?;
@@ -221,19 +226,28 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_glid
 }
 
 /// # Safety
-/// `handle` must come from `create`, and no other thread may be changing it.
+/// All `handles` must come from `create`, and no other thread may be changing them.
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_knows<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
-    handle: jlong,
+    handles: JLongArray<'a>,
     word: JString<'a>,
 ) -> jboolean {
-    let engine = unsafe { &*(handle as *const Engine) };
     guard(&mut env, 0, |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let languages = Languages::new(&engines);
         let word: String = env.get_string(&word)?.into();
-        Ok(engine.knows(&word).into())
+        Ok(languages.knows(&word).into())
     })
+}
+
+/// The engines of all languages that someone types in, the one to expect first at the start.
+///
+/// # Safety
+/// All `handles` must come from `create` and must not be destroyed as long as the result is used.
+unsafe fn engines<'e>(env: &JNIEnv, handles: &JLongArray) -> Result<Vec<&'e Engine>> {
+    Ok(longs(env, handles)?.into_iter().map(|handle| unsafe { &*(handle as *const Engine) }).collect())
 }
 
 /// Checks `text` with several engines, the likeliest language first. Returns an int array and an array of strings: for
@@ -251,8 +265,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_tapling_NativeEngine_chec
     limit: jint,
 ) -> jobjectArray {
     guard(&mut env, std::ptr::null_mut(), |env| {
-        let handles = longs(env, &handles)?;
-        let engines: Vec<&Engine> = handles.iter().map(|&handle| unsafe { &*(handle as *const Engine) }).collect();
+        let engines = unsafe { engines(env, &handles) }?;
         let text: String = env.get_string(&text)?.into();
         let (mut numbers, mut suggestions): (Vec<jint>, Vec<String>) = (Vec::new(), Vec::new());
         // Java counts in UTF-16, and the words come in order
