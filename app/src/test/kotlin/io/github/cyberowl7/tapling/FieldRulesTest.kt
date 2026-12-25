@@ -4,6 +4,7 @@ package io.github.cyberowl7.tapling
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import io.github.cyberowl7.tapling.typing.Page
+import io.github.cyberowl7.tapling.typing.Spacing
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -31,15 +32,38 @@ class FieldRulesTest {
             val rules = FieldRules.of(inputType)
             assertTrue(rules.isPassword)
             assertFalse(rules.suggests)
+            assertFalse(rules.glides)
             assertFalse(rules.corrects)
+            assertFalse(rules.isProse)
         }
     }
 
     @Test fun `leaves addresses and opted out fields alone`() {
         assertEquals('@', FieldRules.of(text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS).leftOfSpace)
         assertEquals('/', FieldRules.of(text or InputType.TYPE_TEXT_VARIATION_URI).leftOfSpace)
-        assertFalse(FieldRules.of(text or InputType.TYPE_TEXT_VARIATION_URI).suggests)
-        assertFalse(FieldRules.of(text or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS).suggests)
+        assertEquals(Spacing.NONE, FieldRules.of(text or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS).spacing)
+        val optedOut = listOf(
+            InputType.TYPE_TEXT_VARIATION_URI,
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+            InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE,
+        )
+        for (type in optedOut) {
+            val rules = FieldRules.of(text or type)
+            assertFalse(rules.corrects)
+            assertFalse(rules.isProse)
+            assertTrue(rules.glides) // that is only another way to type
+            assertTrue(rules.suggests)
+        }
+    }
+
+    @Test fun `corrects where a website only turned autofill off, or an app suggests names`() {
+        for (flag in listOf(InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE)) {
+            val rules = FieldRules.of(text or flag or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+            assertTrue(rules.corrects)
+            assertEquals(Spacing.SENTENCES, rules.spacing)
+        }
+        assertFalse(FieldRules.of(text or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT).corrects)
     }
 
     @Test fun `suggests but does not correct where people write names or search`() {
@@ -62,6 +86,7 @@ class FieldRulesTest {
         assertEquals(Page.PHONE, FieldRules.of(InputType.TYPE_CLASS_PHONE).page)
         assertEquals(Page.NUMBER, FieldRules.of(InputType.TYPE_CLASS_NUMBER).page)
         assertTrue(FieldRules.of(InputType.TYPE_NULL).wantsKeyPresses)
+        assertTrue(FieldRules.of(InputType.TYPE_NULL).glides)
     }
 
     @Test fun `enter follows the text field`() {
