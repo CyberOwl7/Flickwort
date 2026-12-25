@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- A key with an F drawn in one flick: the finger lands on the dot and leaves at the tip. The leaf is the "wort".
+     Dark on black and without white, to be easy on OLED screens. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#BFD8C9" android:pathData="M39,35 H69 A10,10 0 0 1 79,45 V71 A10,10 0 0 1 69,81 H39 A10,10 0 0 1 29,71 V45 A10,10 0 0 1 39,35 Z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M39,29 H69 A10,10 0 0 1 79,39 V67 A10,10 0 0 1 69,77 H39 A10,10 0 0 1 29,67 V39 A10,10 0 0 1 39,29 Z" />
-    <path android:fillColor="#1F6B4A" android:pathData="M51.5,70 L51.5,54 A2.5,2.5 0 0 1 56.5,54 L56.5,70 A2.5,2.5 0 0 1 51.5,70 Z" />
-    <path android:fillColor="#2F9466" android:pathData="M54,61 C54,51.5 47.5,46 38,46 C38,55.5 44.5,61 54,61 Z" />
-    <path android:fillColor="#46B27F" android:pathData="M54,55 C54,45 60.5,39 70,39 C70,49 63.5,55 54,55 Z" />
+    <path android:fillColor="#1F6B4A" android:pathData="M39,35 H69 A10,10 0 0 1 79,45 V71 A10,10 0 0 1 69,81 H39 A10,10 0 0 1 29,71 V45 A10,10 0 0 1 39,35 Z" />
+    <path android:fillColor="#10241B" android:pathData="M39,29 H69 A10,10 0 0 1 79,39 V67 A10,10 0 0 1 69,77 H39 A10,10 0 0 1 29,67 V39 A10,10 0 0 1 39,29 Z" />
+    <path android:fillColor="#46B27F" android:pathData="M40,66 V50.5 C40,41 45.5,36.5 54.5,36.5 C62.5,36.5 68.5,36 74,32 C72.5,41.5 66,45.5 56,45.5 C51,45.5 48.5,47.5 48.5,52 V66 Z" />
+    <path android:fillColor="#2F9466" android:pathData="M48.5,58.5 C50.5,50.5 58,47.5 67.5,49.5 C64,58 56.5,61 48.5,58.5 Z" />
+    <path android:fillColor="#E0922E" android:pathData="M37.75,66 A6.5,6.5 0 0 1 50.75,66 A6.5,6.5 0 0 1 37.75,66 Z" />
 </vector>
