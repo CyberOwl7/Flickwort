@@ -88,7 +88,7 @@ class SlidesTest {
 }
 
 /** A text field whose cursor can be anywhere. */
-private class CursorField(var text: String, var start: Int = text.length, var end: Int = start) : TextTarget {
+internal class CursorField(var text: String, var start: Int = text.length, var end: Int = start) : TextTarget {
     private var composing: IntRange? = null
 
     private fun replace(from: Int, to: Int, new: String) {
@@ -106,7 +106,7 @@ private class CursorField(var text: String, var start: Int = text.length, var en
     override fun compose(text: String) {
         val from = composing?.first ?: start
         commit(text)
-        composing = from until from + text.length
+        composing = (from until from + text.length).takeIf { text.isNotEmpty() }
     }
 
     override fun finishComposing() {
@@ -116,7 +116,9 @@ private class CursorField(var text: String, var start: Int = text.length, var en
     override fun textBefore(length: Int) = text.take(start).takeLast(length)
     override fun textAfter(length: Int) = text.drop(end).take(length)
     override fun hasSelection() = start != end
+    override fun selectedText() = text.substring(start, end)
     override fun cursorPosition() = end
+    override fun expectedPosition() = end
     override fun select(start: Int, end: Int) {
         this.start = start
         this.end = end
@@ -132,7 +134,7 @@ private class CursorField(var text: String, var start: Int = text.length, var en
 }
 
 /** Finds the words in [glides] one after the other, and [found] for every tapped one. */
-private class GlideEngine(
+internal class GlideEngine(
     private vararg val glides: List<String>,
     private val found: Suggestions = Suggestions(),
     private val revised: Map<String, String> = emptyMap(),

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.tapling.typing
 
+import io.github.cyberowl7.tapling.typing.UndoLog.Kind
 import java.text.BreakIterator
 
 /** Remembers what the user makes of the words that Tapling does not know. */
@@ -22,10 +23,11 @@ interface Learner {
  *   sentence is in the other one, at most the capitals of the word are corrected.
  * @param makesPeriods whether two quick spaces after a word make a period
  * @param wantsCapital whether the next word gets a capital after this text
+ * @param remembersSteps whether [undo] can take back what is typed. Must be false for passwords.
  * @param letters the letter keys, or null as long as they are not on the screen
  */
 class TypingSession(
-    private val target: TextTarget,
+    field: TextTarget,
     private var engine: SuggestionEngine?,
     private val suggests: Boolean,
     private val corrects: () -> Boolean = { false },
@@ -33,8 +35,14 @@ class TypingSession(
     private val isOtherLanguage: (String) -> Boolean = { false },
     private val makesPeriods: () -> Boolean = { true },
     private val wantsCapital: (String) -> Boolean = { false },
+    remembersSteps: Boolean = true,
     private val letters: () -> KeyboardLayout? = { null },
 ) {
+    private val target = UndoLog(field, remembersSteps)
+
+    /** The words that the last [undo] brought back. If the user goes on after that, they insist on them. */
+    private var broughtBack = emptyList<String>()
+
     private val word = ArrayList<Touch>()
 
     /** The text before the word being typed. Read before the word is written, see [TextTarget.textBefore]. */
@@ -56,6 +64,9 @@ class TypingSession(
     /** The finished word that the cursor was put in, if nothing was typed since. */
     private var revisited: Revisited? = null
 
+    /** What the selected mistake could be instead, if nothing was typed since [review]. */
+    private var reviewed: List<String>? = null
+
     /** How the latest words came to be, the last one first. Only kept until the user leaves the text field. */
     private val history = ArrayDeque<PastWord>()
     private var slide: Slide? = null
@@ -70,6 +81,12 @@ class TypingSession(
     /** What the word being typed will be changed into when it is finished. */
     var correction: String? = null
         private set
+
+    /** Whether a mistake is selected, so that [pick] replaces it. */
+    val isReviewing get() = reviewed != null
+
+    /** Whether there is something that [undo] can take back. */
+    val canUndo get() = target.canUndo
 
     val isInWord get() = word.isNotEmpty()
 
@@ -122,7 +139,7 @@ class TypingSession(
     private class Undo(val written: String, val original: String, val word: String, val past: PastWord, val recent: RecentWord)
 
     /** Types the character of [touch], which already has the right case. */
-    fun type(touch: Touch) = target.batch {
+    fun type(touch: Touch) = target.edit(Kind.TYPED, joins = !startsStep(touch.typed)) {
         val belongsToWord = touch.typed.isLetterOrDigit() || touch.typed == '\'' && word.isNotEmpty()
         val hadAddedSpace = addedSpace
         // a letter after a glided word starts the next one
@@ -154,6 +171,13 @@ class TypingSession(
         refresh()
     }
 
+    /** Whether [char] is the first one after a space, so that [undo] stops before it. */
+    private fun startsStep(char: Char): Boolean {
+        if (char.isWhitespace() || word.isNotEmpty()) return false
+        if (glided != null) return char.isLetterOrDigit()
+        return addedSpace && char !in CLOSES_WORD || !addedSpace && target.textBefore(1).all { it.isWhitespace() }
+    }
+
     /**
      * Types the word that was drawn by gliding along [path], with a space before it if it needs one.
      *
@@ -168,11 +192,12 @@ class TypingSession(
         val atLeast = if (needsSpace && capitals == Capitals.NONE && wantsCapital(context)) Capitals.FIRST else capitals
         val words = engine.glide(path, atLeast, context, SUGGESTIONS)
         if (words.isEmpty()) return false
-        target.batch {
+        target.edit(Kind.TYPED, joins = word.isNotEmpty()) {
             startKey()
             var textBefore = context
             if (word.isNotEmpty()) {
                 textBefore = finishWord(" ")
+                target.mark(kind = Kind.TYPED)
             } else if (needsSpace) {
                 target.commit(" ")
                 separate(" ")
@@ -190,7 +215,7 @@ class TypingSession(
     }
 
     /** Types a space, or turns the last one into a period if there were two quickly after each other. */
-    fun space(timeMs: Long) = target.batch {
+    fun space(timeMs: Long) = target.edit(Kind.TYPED, joins = true) {
         val lastMs = lastSpaceMs
         startKey()
         if (word.isNotEmpty()) {
@@ -200,6 +225,7 @@ class TypingSession(
             val before = target.textBefore(2)
             val isDouble = lastMs != NEVER && timeMs - lastMs <= DOUBLE_SPACE_MS
             if (suggests && isDouble && makesPeriods() && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()) {
+                target.mark(" ")
                 target.deleteBefore(1)
                 target.commit(". ")
                 recent.clear()
@@ -212,7 +238,7 @@ class TypingSession(
         refresh()
     }
 
-    fun newLine() = target.batch {
+    fun newLine() = target.edit(Kind.TYPED, joins = true) {
         startKey()
         if (word.isNotEmpty()) finishWord("\n") else target.commit("\n")
         recent.clear()
@@ -220,7 +246,8 @@ class TypingSession(
     }
 
     /** Deletes the last character, or takes back the change that was made with the last key. */
-    fun backspace() = target.batch {
+    fun backspace() = target.edit(Kind.DELETED, joins = true) {
+        broughtBack = emptyList() // they may be about to be deleted
         val undo = undos.removeLastOrNull()
         val others = undos.toList()
         val hadGlided = glided != null
@@ -233,6 +260,7 @@ class TypingSession(
             keepsRecent = true
             target.commit("")
         } else if (undo != null && target.textBefore(undo.written.length) == undo.written) {
+            target.mark()
             target.deleteBefore(undo.written.length)
             target.commit(undo.original)
             remember(undo.past)
@@ -255,10 +283,15 @@ class TypingSession(
     }
 
     /** Replaces the word being typed, or the one that the cursor was put in, with one of [suggestions]. */
-    fun pick(suggestion: String) = target.batch {
+    fun pick(suggestion: String) = target.edit(Kind.TYPED, joins = false) {
         val glided = glided
         val revisited = revisited
+        val isReviewing = isReviewing
         startKey(keepsGlided = true)
+        if (isReviewing) {
+            target.commit(suggestion) // the mistake is selected
+            return@edit refresh()
+        }
         this.glided = null
         val typed = typedWord()
         if (revisited != null) {
@@ -267,7 +300,7 @@ class TypingSession(
             target.commit(suggestion)
             recent.clear()
             remember(PastWord(suggestion, revisited.word, alternatives = revisited.alternatives))
-            return@batch refresh()
+            return@edit refresh()
         }
         val others = glided?.words.orEmpty()
         remember(PastWord(suggestion, glided?.words?.first() ?: typed, word.toList(), others))
@@ -281,10 +314,40 @@ class TypingSession(
         refresh()
     }
 
+    /** Selects a mistake that is anywhere in the text, and offers [alternatives] for it. */
+    fun review(start: Int, end: Int, alternatives: List<String>) {
+        startKey()
+        endWord()
+        target.select(start, end)
+        reviewed = alternatives.take(SUGGESTIONS)
+        refresh()
+    }
+
+    /** Leaves the last mistake and puts the cursor at [position]. */
+    fun endReview(position: Int) {
+        startKey()
+        target.select(position, position)
+        refresh()
+    }
+
+    /**
+     * Takes back the last step: a word, a correction, or what was deleted in a row. Further calls take back the ones
+     * before.
+     */
+    fun undo() {
+        broughtBack = emptyList() // the user only passed them on the way back
+        startKey()
+        endWord()
+        broughtBack = target.undo().orEmpty()
+        revisit()
+        refresh()
+    }
+
     /** Keeps the word being typed as it is and starts over, for example because the cursor was moved. */
     fun finish() {
         startKey()
         endWord()
+        target.check()
         refresh()
     }
 
@@ -355,7 +418,7 @@ class TypingSession(
     fun endSlide() {
         slide ?: return
         slide = null
-        if (target.hasSelection()) target.commit("") else revisit()
+        if (target.hasSelection()) target.edit(Kind.DELETED, joins = false) { target.commit("") } else revisit()
         refresh()
     }
 
@@ -375,7 +438,10 @@ class TypingSession(
             target.finishComposing()
             glided = null
         }
+        broughtBack.forEach(::learn)
+        broughtBack = emptyList()
         revisited = null
+        reviewed = null
         addedSpace = false
         lastSpaceMs = NEVER
         undos.clear()
@@ -405,6 +471,7 @@ class TypingSession(
         word.clear()
         remember(PastWord(shown, typed.takeIf { it != shown }, touches))
         if (shown != typed) {
+            target.mark(separator, corrected = listOf(plain))
             target.commit(shown + separator)
             undos += Undo(shown + separator, typed + separator, plain, PastWord(typed, shown, touches), finished)
         } else {
@@ -452,6 +519,8 @@ class TypingSession(
         val changed = recent.dropWhile { it !== first }
         val text = textOf(changed)
         if (first != null) {
+            val typed = revisions.all.filter { it.word.shown != it.word.typed }.map { plainForm(it.word.typed, it.before) }
+            target.mark(changed.last().shown.takeLast(missing), corrected = typed)
             val longer = revisions.all.sumOf { it.word.shown.length - it.old.length }
             target.deleteBefore(text.length - longer - missing)
             target.commit(text.dropLast(missing))
@@ -503,7 +572,7 @@ class TypingSession(
         val engine = engine
         correction = null
         if (word.isEmpty() || engine == null) {
-            suggestions = glided?.words ?: revisited?.alternatives ?: emptyList()
+            suggestions = glided?.words ?: reviewed ?: revisited?.alternatives ?: emptyList()
             return
         }
         val typed = typedWord()

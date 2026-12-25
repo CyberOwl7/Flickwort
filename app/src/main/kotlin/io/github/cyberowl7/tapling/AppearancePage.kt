@@ -115,6 +115,7 @@ private fun Preview(preferences: Preferences, look: Look, isDark: Boolean) {
                 holdTime = preferences.holdTime
                 suggestions = listOf("the", "teh", "them")
                 showsCorrection = true
+                canUndo = true
             }
         },
         update = { it.setLook(look, isDark) },
@@ -133,6 +134,8 @@ private class PreviewListener : KeyboardView.Listener {
 
     override fun onHold(key: Key) = false
     override fun onPick(suggestion: String) = Unit
+    override fun onUndo() = Unit
+    override fun onReview() = Unit
     override fun onLayout(layout: KeyboardLayout) = Unit
 }
 

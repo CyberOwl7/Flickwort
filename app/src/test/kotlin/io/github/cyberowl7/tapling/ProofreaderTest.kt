@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class SpellCheckerTest {
+class ProofreaderTest {
     @Test fun `checks short texts at once`() {
         assertEquals(listOf(0 until 5), partsOf("hello"))
         assertEquals(emptyList(), partsOf(""))
