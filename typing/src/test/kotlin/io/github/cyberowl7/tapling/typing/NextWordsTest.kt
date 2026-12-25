@@ -149,7 +149,7 @@ class NextWordsTest {
 
     @Test fun `words that are deleted with a slide are not studied`() {
         type("see you there")
-        session.startSlide()
+        session.startSlide(deletes = true)
         session.slideWords(1)
         session.endSlide()
         assertEquals("see you ", field.text)
