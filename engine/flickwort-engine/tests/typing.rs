@@ -252,6 +252,15 @@ fn never_offers_a_hidden_word() {
     assert_eq!(engine.suggest(&taps("tomorrow"), "see you ", 3).correction, None);
     engine.set_hidden([]);
     assert_eq!(engine.suggest(&taps("tomorro"), "see you ", 3).words[0], "tomorrow");
+
+    // the user's own words are hidden like this while the phone is locked
+    engine.set_learned(["Eilidh"]);
+    engine.set_hidden(["Eilidh"]);
+    for typed in ["eilid", "eilidj", "eili"] {
+        let found = engine.suggest(&taps(typed), "I saw ", 3);
+        assert!(found.words.iter().chain(&found.correction).all(|word| word != "Eilidh"), "{typed}");
+    }
+    assert_eq!(engine.suggest(&taps("Eilidh"), "I saw ", 3).correction, None);
 }
 
 #[test]
