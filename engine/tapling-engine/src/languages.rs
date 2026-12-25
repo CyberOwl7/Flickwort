@@ -51,7 +51,8 @@ impl<'a> Languages<'a> {
         let (mut whole, mut longer) = (Vec::new(), Vec::new());
         for (judge, lean) in self.judges.iter().zip(&leans) {
             let taps: Vec<Tap> = touches.iter().map(|touch| Tap::new(judge.keyboard, touch)).collect();
-            let found = judge.meanings(&typed, &taps, &judge.before(before_text));
+            let mut found = judge.meanings(&typed, &taps, &judge.before(before_text));
+            judge.weigh_sentence(before_text, &mut found.0, &mut found.1);
             for (from, to) in [(found.0, &mut whole), (found.1, &mut longer)] {
                 to.extend(from.into_iter().map(|meaning| Meaning { cost: meaning.cost + lean, ..meaning }));
             }
@@ -65,7 +66,7 @@ impl<'a> Languages<'a> {
         let befores: Vec<Before> = self.judges.iter().map(|judge| judge.before(before_text)).collect();
         let mut found = Vec::new();
         for (index, judge) in self.judges.iter().enumerate() {
-            let words = judge.glided_words(path, &befores[index]).into_iter();
+            let words = judge.glided_words(path, &befores[index], before_text).into_iter();
             found.extend(words.map(|(cost, entry)| (cost + GLIDE_SENTENCE * leans[index], index, entry)));
         }
         found.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -74,9 +75,9 @@ impl<'a> Languages<'a> {
     }
 
     /// Works like [`Engine::revise`]. Only words in the language of the last one can change, and the others stay.
-    pub fn revise(&self, words: &[Finished], before_text: &str) -> Vec<Option<String>> {
+    pub fn revise(&self, words: &[Finished], before_text: &str, ends: bool) -> Vec<Option<String>> {
         if let [judge] = &self.judges[..] {
-            return judge.revise(words, before_text);
+            return judge.revise(words, before_text, ends);
         }
         let texts = words.iter().scan(before_text.to_owned(), |text, word| {
             *text += word.shown;
@@ -102,7 +103,7 @@ impl<'a> Languages<'a> {
             .enumerate()
             .map(|(index, word)| if stays(index) { Finished { input: Input::Decided, ..*word } } else { *word })
             .collect();
-        judge.revise(&words, before_text)
+        judge.revise(&words, before_text, ends)
     }
 
     /// Whether `word` is in one of the languages, or one of the user's own.

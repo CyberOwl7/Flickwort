@@ -14,7 +14,7 @@ private object SlipEngine : SuggestionEngine {
     override fun suggest(touches: List<Touch>, before: String, limit: Int) =
         if (textOf(touches) == "teh") Suggestions(listOf("the"), "the") else Suggestions(listOf("hello"))
 
-    override fun revise(words: List<FinishedWord>, before: String) = words.mapIndexed { index, word ->
+    override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) = words.mapIndexed { index, word ->
         "good".takeIf { word.shown == "god" && words.getOrNull(index + 1)?.shown == "job" }
     }
 
