@@ -94,6 +94,11 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
             SwitchRow(stringResource(R.string.shows_popups), look.showsPopups, stringResource(R.string.shows_popups_detail)) {
                 onChange(look.copy(showsPopups = it))
             }
+            if (Look.CAN_HIDE_BAR) {
+                SwitchRow(stringResource(R.string.hides_bar), look.hidesBar, stringResource(R.string.hides_bar_detail)) {
+                    onChange(look.copy(hidesBar = it))
+                }
+            }
         }
         if (look != Look()) {
             TextButton(onClick = { onChange(Look()) }, Modifier.align(Alignment.CenterHorizontally)) {
