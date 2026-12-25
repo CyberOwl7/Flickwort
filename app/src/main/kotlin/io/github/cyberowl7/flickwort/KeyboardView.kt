@@ -18,6 +18,7 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.core.graphics.ColorUtils
 import io.github.cyberowl7.flickwort.typing.Gestures
+import io.github.cyberowl7.flickwort.typing.HighTaps
 import io.github.cyberowl7.flickwort.typing.Key
 import io.github.cyberowl7.flickwort.typing.KeyAction
 import io.github.cyberowl7.flickwort.typing.KeyboardLayout
@@ -173,6 +174,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private val audio by lazy { context.getSystemService(AudioManager::class.java) }
     private val handler = Handler(Looper.getMainLooper())
     private val presses = LinkedHashMap<Int, Press>()
+
+    /** When the last finger landed on a key. */
+    private var lastKeyMs = 0L
 
     /** A finger on the keyboard. */
     private class Press(
@@ -347,7 +351,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private fun press(pointer: Int, x: Float, y: Float, timeMs: Long) {
         val layout = layout ?: return
-        val isOnStrip = y < stripHeight
+        val isOnStrip = y < stripHeight && !isForLetter(layout, x, y, timeMs)
         val key = if (isOnStrip) null else layout.keyAt(x, y - stripHeight)
         val stroke = key?.takeIf { it.letter != null || it.held != null }
             ?.let { Stroke(layout, it, gestures, PathPoint(x, y - stripHeight, timeMs)) }
@@ -357,6 +361,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val suggestion = if (isOnStrip) suggestionAt(x) else -1
         val press = Press(key, suggestion, isUndo, isReview, isPanelButton, x, y - stripHeight, stroke)
         presses[pointer] = press
+        if (key != null) lastKeyMs = timeMs
         val doesSomething = key != null || press.suggestion >= 0 || isUndo || isReview || isPanelButton
         if (vibrates && doesSomething) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         if (clicks && doesSomething) audio.playSoundEffect(soundOf(key), SYSTEM_VOLUME)
@@ -378,6 +383,13 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             }
         }
         invalidate()
+    }
+
+    /** Whether a tap above the keys was meant for the letter below it. */
+    private fun isForLetter(layout: KeyboardLayout, x: Float, y: Float, timeMs: Long): Boolean {
+        if (layout.keyAt(x, 0f).letter == null) return false // a digit is rarely meant, so it could be anything
+        val isEmpty = suggestionAt(x) < 0 && x >= undoWidth && x < width - panelButtonWidth - reviewWidth
+        return HighTaps.isForLetter((stripHeight - y) / density, timeMs - lastKeyMs, isEmpty)
     }
 
     private fun soundOf(key: Key?) = when (key?.action) {

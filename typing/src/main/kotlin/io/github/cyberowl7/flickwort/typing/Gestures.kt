@@ -111,3 +111,30 @@ object Slides {
     /** How many words to delete after sliding to the left by [distance]. */
     fun words(distance: Float) = if (distance < DELETE_START) 0 else 1 + ((distance - DELETE_START) / PER_WORD).toInt()
 }
+
+/**
+ * Taps that land a little above the letters, where the suggestions and the buttons are. Fingers land there much more often
+ * while they type a letter than to pick something, most of all when the last key was only a moment ago. All distances are
+ * in dp.
+ */
+object HighTaps {
+    private const val QUICK_MS = 350
+    private const val REACH = 3f
+    private const val QUICK_REACH = 10f
+
+    /** Where a tap would do nothing otherwise. */
+    private const val EMPTY_REACH = 16f
+
+    /**
+     * Whether a tap was meant for a letter in the first row.
+     *
+     * @param above how far above the letters it was
+     * @param sinceKeyMs how long ago the last key was tapped
+     * @param isEmpty whether there is nothing to tap there
+     */
+    fun isForLetter(above: Float, sinceKeyMs: Long, isEmpty: Boolean) = above <= when {
+        isEmpty -> EMPTY_REACH
+        sinceKeyMs <= QUICK_MS -> QUICK_REACH
+        else -> REACH
+    }
+}

@@ -3,7 +3,7 @@
 A clean Android keyboard that stays out of your way, written from scratch.
 
 - **Four rows of keys, three suggestions, undo, and one button for emojis and the clipboard.** Nothing else.
-- **Fixes typos, not you.** Flickwort weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins. The next words can also show that an earlier one was a slip, as in "a god job". Backspace right after brings yours back.
+- **Fixes typos, not you.** Flickwort weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins. The next words can also show that an earlier one was a slip, as in "a god job". A space that landed inside a word or a letter too early is put right too, as in "ti me" and "th ecat". Backspace right after brings yours back.
 - **Knows what comes next.** After a word, Flickwort offers three words that may follow, and learns from what you write which ones you use. It only keeps words that it knows, never numbers or codes, and nothing from passwords or private tabs. You can turn this off or start over under Typing.
 - **Tap or glide.** Draw a line through the letters of a word without lifting your finger. The sentence helps to pick the right word, and spaces come by themselves.
 - **Gestures instead of extra buttons.** Slide along the space bar to move the cursor, slide left from backspace to delete whole words, flick down on a letter for the symbol in its corner, flick up on the ?123 key for a number pad, and tap an earlier word to see what else it could be. Each can be turned off.

@@ -4,6 +4,7 @@ package io.github.cyberowl7.flickwort
 import io.github.cyberowl7.flickwort.typing.Capitals
 import io.github.cyberowl7.flickwort.typing.FinishedWord
 import io.github.cyberowl7.flickwort.typing.Key
+import io.github.cyberowl7.flickwort.typing.KeyAction
 import io.github.cyberowl7.flickwort.typing.PathPoint
 import io.github.cyberowl7.flickwort.typing.SuggestionEngine
 import io.github.cyberowl7.flickwort.typing.Suggestions
@@ -56,12 +57,16 @@ class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : Sugges
 
     override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = lock.write {
         check(handle != 0L)
-        val letters = keys.filter { it.letter != null }
+        // a digit can be hit instead of the letter below it
+        val chars = keys.mapNotNull { key ->
+            val char = (key.action as? KeyAction.Type)?.char?.takeIf { it.isLetterOrDigit() }
+            char?.let { it to key }
+        }
         setKeyboard(
             handle,
-            letters.joinToString("") { it.letter.toString() },
-            FloatArray(letters.size) { letters[it].centerX },
-            FloatArray(letters.size) { letters[it].centerY },
+            chars.joinToString("") { (char, _) -> char.toString() },
+            FloatArray(chars.size) { chars[it].second.centerX },
+            FloatArray(chars.size) { chars[it].second.centerY },
             keyWidth,
             keyHeight,
         )
@@ -76,6 +81,11 @@ class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : Sugges
     override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions = withOthers { handles ->
         val found = suggest(handles, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
         Suggestions(found.drop(1).filterNotNull(), correction = found[0])
+    }
+
+    override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? = withOthers { handles ->
+        val all = first + space + second
+        rejoin(handles, first.size, typed(all), xs(all), ys(all), times(all), before)
     }
 
     override fun revise(words: List<FinishedWord>, before: String, ends: Boolean): List<String?> = withOthers { handles ->
@@ -188,6 +198,16 @@ class NativeEngine(words: String, context: ByteArray?, net: ByteArray?) : Sugges
         private external fun suggest(
             handles: LongArray, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String, limit: Int,
         ): Array<String?>
+
+        /**
+         * Returns what two words should be if the space between them was a slip, or null.
+         *
+         * @param firstLength how many of the taps are the first word. The next one is the space.
+         */
+        @JvmStatic
+        private external fun rejoin(
+            handles: LongArray, firstLength: Int, typed: String, xs: FloatArray, ys: FloatArray, times: LongArray, before: String,
+        ): String?
 
         /**
          * Returns for each word what it should be, or null if it can stay.
