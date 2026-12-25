@@ -13,6 +13,12 @@ use crate::text;
 /// What every letter costs that the user has not typed yet, so that short completions come first.
 pub(crate) const COST_PER_MISSING_LETTER: f32 = 0.25;
 
+/// The shortest word that can be a part of a longer one, and how common it must be. Shorter ones are only parts if they
+/// are nouns, because "wichtich" is not made of "Wicht" and "ich".
+const SHORTEST_PART: usize = 4;
+const SHORTEST_NOUN: usize = 3;
+const RAREST_PART: f32 = 2.5;
+
 /// The shortest part of a word that can have different endings.
 const SHORTEST_STEM: usize = 2;
 
@@ -126,6 +132,8 @@ pub struct Words {
     endings: Vec<String>,
     /// The words that are written on purpose, like "yea".
     kept: HashSet<String>,
+    /// What can be between two words that make a longer one. Empty for languages that write them apart.
+    joints: Vec<String>,
     pub(crate) spelling: Spelling,
 }
 
@@ -145,7 +153,8 @@ impl Words {
     /// Reads lines of a word, a tab, and its Zipf frequency. Words to leave alone but never offer have another tab
     /// and "hidden". Lines that start with "=" and a tab have words that are written for each other, or with ">"
     /// the ones on the right that the one on the left is often written for. A line that starts with "~" and a tab has the
-    /// endings that make other forms of a word, and one with "!" has words that are written on purpose. Everything else is skipped.
+    /// endings that make other forms of a word, and one with "!" has words that are written on purpose. The
+    /// one with "+" has the letters that can join two words into a longer one. Everything else is skipped.
     pub fn parse(text: &str) -> Self {
         let entries = text.lines().filter_map(|line| {
             let mut fields = line.split('\t');
@@ -172,6 +181,9 @@ impl Words {
         words.endings = endings.map(str::to_owned).collect();
         let kept = text.lines().filter_map(|line| line.strip_prefix("!\t")).flat_map(str::split_whitespace);
         words.kept = kept.map(text::key).collect();
+        if let Some(joints) = text.lines().find_map(|line| line.strip_prefix("+\t")) {
+            words.joints = std::iter::once("").chain(joints.split_whitespace()).map(str::to_owned).collect();
+        }
         words
     }
 
@@ -270,6 +282,7 @@ impl Words {
             confused: HashMap::new(),
             endings: Vec::new(),
             kept: HashSet::new(),
+            joints: Vec::new(),
             spelling,
         }
     }
@@ -352,6 +365,25 @@ impl Words {
         forms
     }
 
+    /// Whether `key` is made of two or more listed words, like "Arbeitszimmer" in German.
+    pub(crate) fn is_compound(&self, key: &str) -> bool {
+        let is_part = |part: &str| {
+            let length = part.chars().count();
+            length >= SHORTEST_NOUN
+                && self.find(part).is_some_and(|entry| {
+                    let is_noun = || entry.text().starts_with(char::is_uppercase);
+                    !entry.hidden && entry.cost <= cost_of(RAREST_PART) && (length >= SHORTEST_PART || is_noun())
+                })
+        };
+        self.joints.iter().any(|joint| {
+            key.char_indices().skip(SHORTEST_NOUN).any(|(middle, _)| {
+                let (first, rest) = key.split_at(middle);
+                let Some(rest) = rest.strip_prefix(joint.as_str()) else { return false };
+                is_part(first) && (is_part(rest) || self.is_compound(rest))
+            })
+        })
+    }
+
     pub(crate) fn find(&self, key: &str) -> Option<Entry<'_>> {
         let node = key.chars().try_fold(ROOT, |node, letter| self.child(node, letter))?;
         self.word(node)
@@ -415,6 +447,20 @@ mod tests {
         assert_eq!(forms("goes"), ["going", "go"]);
         assert!(forms("as").is_empty());
         assert!(words.is_kept("yea") && !words.is_kept("go"));
+    }
+
+    #[test]
+    fn knows_words_made_of_others() {
+        let list = "Zimmer\t5\nArbeit\t5\nTür\t5\nWicht\t4\nich\t7\nTrull\t1\n";
+        let words = Words::parse(&format!("{list}+\ts es n\n"));
+        assert_eq!(words.len(), 6);
+        for word in ["arbeitszimmer", "zimmertür", "arbeitszimmertür"] {
+            assert!(words.is_compound(word), "{word}");
+        }
+        for word in ["arbeit", "arbeitszimer", "wichtich", "zimmertrull", "arbeitxtür", ""] {
+            assert!(!words.is_compound(word), "{word}");
+        }
+        assert!(!Words::parse(list).is_compound("zimmertür"));
     }
 
     #[test]
