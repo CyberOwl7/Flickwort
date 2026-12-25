@@ -4,11 +4,13 @@
     <cloud-backup>
         <include domain="file" path="learned_words.txt" />
         <include domain="file" path="hidden_words.txt" />
+        <include domain="file" path="shortcuts.txt" />
         <include domain="device_sharedpref" path="settings.xml" />
     </cloud-backup>
     <device-transfer>
         <include domain="file" path="learned_words.txt" />
         <include domain="file" path="hidden_words.txt" />
+        <include domain="file" path="shortcuts.txt" />
         <include domain="device_sharedpref" path="settings.xml" />
     </device-transfer>
 </data-extraction-rules>

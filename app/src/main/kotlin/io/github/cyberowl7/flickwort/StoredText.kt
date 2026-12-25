@@ -12,7 +12,7 @@ import java.util.concurrent.Executors
 
 /**
  * A small private text in the file [name], which is encrypted until the phone is unlocked for the first time after it
- * starts. Android copies it nowhere, because backup_rules.xml and data_extraction_rules.xml don't list it.
+ * starts. Android only copies it if backup_rules.xml and data_extraction_rules.xml list it.
  */
 class StoredText(private val context: Context, private val name: String) {
     private val file by lazy { AtomicFile(File(context.filesDir, name)) }

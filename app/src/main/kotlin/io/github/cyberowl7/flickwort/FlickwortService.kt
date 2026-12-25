@@ -46,6 +46,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private val preferences by lazy { Preferences(this) }
     private val store by lazy { EngineStore.of(this) }
     private val memory by lazy { WordMemory.of(this) }
+    private val shortcuts by lazy { ShortcutMemory.of(this) }
     private val mainThread = Handler(Looper.getMainLooper())
     private val shift = Shift()
 
@@ -129,6 +130,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     override fun onCreate() {
         super.onCreate()
         memory.load()
+        shortcuts.load()
         memory.listen(useLearnedWords)
         preferences.listen(showPreferences)
         applyLanguages()
@@ -247,18 +249,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     override fun onCreateInputView(): View {
         endSearch()
         val view = KeyboardView(this, this)
-        view.setOnApplyWindowInsetsListener { _, insets ->
-            view.setBottomInset(
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    insets.getInsets(WindowInsets.Type.navigationBars()).bottom
-                } else {
-                    @Suppress("DEPRECATION")
-                    insets.systemWindowInsetBottom
-                },
-            )
-            insets
+        // before Android 11, the window leaves room for the navigation bar itself
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.window?.setDecorFitsSystemWindows(false)
+            view.setOnApplyWindowInsetsListener { _, insets ->
+                view.setBottomInset(insets.getInsets(WindowInsets.Type.navigationBars()).bottom)
+                insets
+            }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) window.window?.setDecorFitsSystemWindows(false)
         keyboard = view
         applyPreferences(view)
         view.setLanguage(language, switches = languages.size > 1)
@@ -306,6 +304,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         session?.leave()
         // some apps ask not to learn from what is typed, for example in private tabs
         isPrivate = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        // like the clipboard, they are nobody's business while the phone is locked
+        val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         session = TypingSession(
             target ?: keyTarget ?: return,
             engine,
@@ -321,6 +321,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             glides = rules.glides,
             spacing = rules.spacing,
             background = background,
+            shortcuts = { if (isLocked) null else shortcuts.expand(it) },
+            expands = { rules.isProse },
         )
     }
 
@@ -337,6 +339,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         memory.load() // the phone may have been unlocked since
+        shortcuts.load()
         val view = keyboard ?: return
         applyPreferences(view)
         applyLanguages()

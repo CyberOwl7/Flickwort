@@ -45,9 +45,10 @@ fun LanguagesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(s
 fun TypingPage(
     preferences: Preferences,
     memory: WordMemory,
+    shortcutMemory: ShortcutMemory,
     checksSpelling: Boolean?,
     onBack: () -> Unit,
-    onOpenWords: () -> Unit,
+    onOpen: (Screen) -> Unit,
 ) =
     SettingsPage(stringResource(R.string.typing), onBack) {
         val context = LocalContext.current
@@ -59,6 +60,7 @@ fun TypingPage(
         var checksEverywhere by remember { mutableStateOf(preferences.checksEverywhere) }
         var offersNext by remember { mutableStateOf(preferences.offersNext) }
         val words = learnedWords(memory)
+        val shortcuts = shortcutsOf(shortcutMemory)
         var hasHabits by remember { mutableStateOf(memory.hasHabits) }
         var asksToForget by rememberSaveable { mutableStateOf(false) }
         Group {
@@ -70,8 +72,12 @@ fun TypingPage(
                 stringResource(R.string.learned_words),
                 if (words.isEmpty()) stringResource(R.string.learned_words_zero)
                 else pluralStringResource(R.plurals.learned_words_count, words.size, words.size),
-                onClick = onOpenWords,
-            )
+            ) { onOpen(Screen.LEARNED_WORDS) }
+            LinkRow(
+                stringResource(R.string.shortcuts),
+                if (shortcuts.isEmpty()) stringResource(R.string.shortcuts_none)
+                else pluralStringResource(R.plurals.shortcuts_count, shortcuts.size, shortcuts.size),
+            ) { onOpen(Screen.SHORTCUTS) }
         }
         Group {
             SwitchRow(stringResource(R.string.next_words), offersNext, stringResource(R.string.next_words_detail)) {
@@ -201,7 +207,7 @@ fun TipsPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.tips), o
     Group {
         val tips = listOf(
             R.string.tip_glide, R.string.tip_flick, R.string.tip_accents, R.string.tip_number_pad, R.string.tip_slide_space, R.string.tip_select, R.string.tip_slide_backspace,
-            R.string.tip_undo_button, R.string.tip_undo, R.string.tip_revisit, R.string.tip_hide, R.string.tip_emoji, R.string.tip_emoji_search,
+            R.string.tip_undo_button, R.string.tip_undo, R.string.tip_revisit, R.string.tip_hide, R.string.tip_shortcuts, R.string.tip_emoji, R.string.tip_emoji_search,
             R.string.tip_shift, R.string.tip_comma, R.string.tip_space,
         )
         for (tip in tips) {

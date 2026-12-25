@@ -46,6 +46,8 @@ enum class Spacing {
  * @param letters the letter keys, or null as long as they are not on the screen
  * @param glides whether to guess words from glides. Must be false for passwords.
  * @param background where the engine works, or null to wait for it
+ * @param shortcuts returns the text that the user has set for what was typed, or null if there is none
+ * @param expands whether a finished word is replaced with that text. Otherwise the text is only offered.
  */
 class TypingSession(
     field: TextTarget,
@@ -62,6 +64,8 @@ class TypingSession(
     private val glides: Boolean = suggests,
     private val spacing: Spacing = Spacing.SENTENCES,
     background: Background? = null,
+    private val shortcuts: (String) -> String? = { null },
+    private val expands: () -> Boolean = { false },
 ) {
     private val questions = Questions(background)
     private var ownEngine = engine
@@ -256,7 +260,7 @@ class TypingSession(
     /** Runs [key], which finishes the word being typed with [separator], as soon as it is known what that changes. */
     private fun finishing(separator: String, key: () -> Unit) {
         val engine = engine
-        if (engine == null || word.isEmpty()) return key()
+        if (engine == null || word.isEmpty() || ownExpansion() != null) return key()
         val (before, touches, typed) = Triple(before, word.toList(), typedWord())
         val earlier = recentIn(before)
         val (words, start) = earlier.map { it.finished() } to before.removeSuffix(textOf(earlier))
@@ -569,6 +573,7 @@ class TypingSession(
         }
         this.glided = null
         val typed = typedWord()
+        val expansion = expansion()
         if (word.isEmpty() && glided == null) before = target.textBefore(CONTEXT_LENGTH) // it is one of the next words
         if (revisited != null) {
             target.deleteBefore(revisited.left)
@@ -580,10 +585,16 @@ class TypingSession(
         }
         val others = glided?.words.orEmpty()
         remember(PastWord(suggestion, glided?.words?.first() ?: typed.ifEmpty { null }, word.toList(), others))
-        if (correction != null && suggestion == typed) learn(plainForm(typed, before))
+        // who does not want a shortcut now says nothing about the word
+        if (correction != null && suggestion == typed && expansion == null) learn(plainForm(typed, before))
         if (glided != null) recent.removeLastOrNull() // it is added again
         val separator = if (spacing == Spacing.SENTENCES) " " else ""
-        val revisions = add(RecentWord(suggestion, suggestion, separator), glided?.before ?: before) // the user has decided
+        val revisions = if (suggestion == expansion) {
+            recent.clear() // see finishShortcut()
+            Revisions(before, emptyList())
+        } else {
+            add(RecentWord(suggestion, suggestion, separator), glided?.before ?: before) // the user has decided
+        }
         word.clear()
         if (spacing == Spacing.SENTENCES) {
             target.commit("$suggestion ")
@@ -597,7 +608,10 @@ class TypingSession(
     }
 
     /** Whether [suggestion] is a word that [hide] works for. What was typed is only offered to keep it. */
-    fun canHide(suggestion: String) = suggestion.none { it.isWhitespace() } && suggestion != typedWord()
+    fun canHide(suggestion: String): Boolean {
+        val expansion = expansion() ?: revisited?.let { shortcuts(it.word) }
+        return suggestion.none { it.isWhitespace() } && suggestion != typedWord() && suggestion != expansion
+    }
 
     /** The user never wants to see [suggestion] again. The engine must know that already. */
     fun hide(suggestion: String) {
@@ -695,7 +709,7 @@ class TypingSession(
         }
         val past = history.find { it.shown == shown }
         val touches = past?.touches?.ifEmpty { null } ?: tapsFor(shown)
-        val known = listOfNotNull(past?.original) + past?.alternatives.orEmpty()
+        val known = listOfNotNull(shortcuts(shown), past?.original) + past?.alternatives.orEmpty()
         revisited = Revisited(shown, around.left.length, touches, before, known)
         refresh()
     }
@@ -845,6 +859,7 @@ class TypingSession(
      * @return the text before the cursor after that
      */
     private fun finishWord(separator: String): String {
+        ownExpansion()?.let { return finishShortcut(it, separator) }
         val touches = word.toList()
         val joined = engine?.takeIf { corrects() }?.let { doubtfulIn(before)?.rejoin(it, touches) }
         if (joined != null) return finishRejoined(joined, separator)
@@ -871,6 +886,29 @@ class TypingSession(
         rewrite(revisions)
         separate(separator)
         return revisions.before + shown + separator
+    }
+
+    /** What the user has set for the word being typed, if that is a shortcut. */
+    private fun expansion() = if (!suggests || word.isEmpty() || isAttached(before)) null else shortcuts(typedWord())
+
+    /** The same if it takes the place of the word by itself. */
+    private fun ownExpansion() = if (expands()) expansion() else null
+
+    /**
+     * Puts [text] in place of the shortcut being typed, and [separator] behind it.
+     *
+     * @return the text before the cursor after that
+     */
+    private fun finishShortcut(text: String, separator: String): String {
+        val typed = typedWord()
+        questions.drop()
+        word.clear()
+        recent.clear() // the engine can't judge words together with a whole text
+        remember(PastWord(text, typed))
+        target.mark(separator)
+        target.commit(text + separator)
+        undos += Undo(text + separator, typed + separator, Change(emptyList(), PastWord(typed, text), recent = null))
+        return before + text + separator
     }
 
     private fun finished(typed: String, shown: String, separator: String, touches: List<Touch>, before: String) =
@@ -1014,7 +1052,7 @@ class TypingSession(
 
     private fun remember(past: PastWord) {
         if (past.shown == past.original) return remember(PastWord(past.shown, null, past.touches, past.alternatives))
-        unstudied += past.shown
+        if (past.shown.none { it.isWhitespace() }) unstudied += past.shown
         history.addFirst(past)
         if (history.size > MOST_HISTORY) history.removeLast()
     }
@@ -1029,9 +1067,9 @@ class TypingSession(
         // until there is an answer, the old suggestions stay, so that nothing flickers
         val (typed, touches, before) = Triple(typedWord(), word.toList(), before)
         questions.ask({ engine.suggest(touches, before, SUGGESTIONS) }) { found ->
-            val new = correctionIn(found, before).takeIf { corrects() }
+            val new = ownExpansion() ?: correctionIn(found, before).takeIf { corrects() }
             correction = new
-            suggestions = (listOfNotNull(new, typed.takeIf { new != null }) + found.words).distinct().take(SUGGESTIONS)
+            suggestions = (listOfNotNull(new ?: expansion(), typed.takeIf { new != null }) + found.words).distinct().take(SUGGESTIONS)
         }
     }
 
@@ -1114,11 +1152,11 @@ class TypingSession(
 
         private fun endsJudged(separator: String) = separator.firstOrNull()?.let { it in ENDS_JUDGED } == true
 
-        /** The correction that was [found] for a word after [before], if words can be corrected there. */
         /** Whether [word] is worth learning, unless it is not a word. [before] is the text before it. */
         private fun isNew(engine: SuggestionEngine, word: String, before: String) =
             !engine.knows(word) && !engine.isSlip(word, before)
 
+        /** The correction that was [found] for a word after [before], if words can be corrected there. */
         private fun correctionIn(found: Suggestions, before: String) = found.correction.takeIf { !isAttached(before) }
 
         /** Whether a word after [before] is part of something longer, like a web address or a hashtag. */
