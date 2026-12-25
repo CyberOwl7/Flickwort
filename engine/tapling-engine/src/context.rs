@@ -133,7 +133,6 @@ impl Context {
 
     /// Reads the text before the word that is being typed.
     pub(crate) fn before(&self, text: &str) -> Before {
-        let mut before = Before::default();
         let mut words = [Some(SENTENCE_START); 2];
         for token in text::tokens(text) {
             words = match token {
@@ -142,7 +141,17 @@ impl Context {
                 Token::Word(word) => [words[1], self.find(&text::key(word))],
             };
         }
-        before.last = words[1];
+        self.between(words)
+    }
+
+    /// Goes on with the next word after `before`.
+    pub(crate) fn after(&self, before: &Before, key: &str) -> Before {
+        self.between([before.last, self.find(key)])
+    }
+
+    /// What two words in a row say. A word is `None` if it is unknown.
+    fn between(&self, words: [Option<u32>; 2]) -> Before {
+        let mut before = Before { last: words[1], ..Before::default() };
         let Some(last) = before.last else { return before };
         before.from_last = f32::from(self.data[self.fallbacks + last as usize]) / STEPS;
         if last != SENTENCE_START

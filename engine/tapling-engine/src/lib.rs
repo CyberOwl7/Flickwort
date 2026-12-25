@@ -9,11 +9,13 @@ mod context;
 mod correct;
 mod decode;
 mod glide;
+mod revise;
 mod spelling;
 pub mod text;
 mod words;
 
 pub use context::Context;
+pub use revise::{Finished, Input};
 pub use words::Words;
 
 use correct::Judge;
@@ -102,10 +104,11 @@ impl Engine {
         self.judge().suggest(touches, before, limit)
     }
 
-    /// Judges a finished word again after the next one, `after`, has been typed. Returns what the word should be, which
-    /// can be what was typed, or `None` if that is not certain.
-    pub fn reconsider(&self, touches: &[Touch], before: &str, after: &str) -> Option<String> {
-        self.judge().reconsider(touches, before, after)
+    /// Judges the last words of a sentence again, after the last one of them has been finished. `before` is the text
+    /// before the first one. Returns for each word but the last what it should be, or `None` if it can stay as it is.
+    /// That can also be what was typed, to take back a correction.
+    pub fn revise(&self, words: &[Finished], before: &str) -> Vec<Option<String>> {
+        self.judge().revise(words, before)
     }
 
     /// Returns up to `limit` words that gliding along `path` can mean, best first.

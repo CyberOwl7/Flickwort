@@ -5,7 +5,7 @@
 usage: build_words_de.py <wordfreq's large_de.msgpack.gz> <deu_sentences.tsv.bz2> <output>
 
 Needs the msgpack package for Python, and hunspell and hunspell-de-de from Debian. The sentences are described in
-sentences_de.py.
+sentences.py.
 
 wordfreq knows how common a word is, but it writes everything in lowercase and "ss" for "ß", and it holds typos and
 foreign words. igerman98 knows what is spelled correctly. Words that both know are kept. Where a word exists with and
@@ -13,7 +13,7 @@ without a capital, like "Essen" and "essen", the sentences show how often people
 wordfreq knows are marked as hidden if they are common: they are never offered, but not changed into something else.
 
 Each output line is a word and its Zipf frequency: the base 10 logarithm of how often it is used in a billion words.
-The lines from confused_de.txt follow after "=".
+The lines from confused_de.txt follow after "=", the ones from kept_de.txt after "!", and the endings of words after "~".
 """
 import gzip
 import math
@@ -28,7 +28,7 @@ from pathlib import Path
 
 import msgpack
 
-import sentences_de
+import sentences
 
 LIMIT = 1_000_000
 BATCH = 5_000
@@ -39,6 +39,9 @@ LETTERS = set("abcdefghijklmnopqrstuvwxyzäöü")
 DICTIONARY = Path("/usr/share/hunspell/de_DE.dic")
 EXTRA_WORDS = Path(__file__).with_name("extra_words_de.txt")
 CONFUSED_WORDS = Path(__file__).with_name("confused_de.txt")
+KEPT_WORDS = Path(__file__).with_name("kept_de.txt")
+# other forms of a word have these, or none
+ENDINGS = "e en er em es n r m s t st te"
 # in wordfreq, single letters are mostly abbreviations, and no German word has just one
 SHORTEST = 2
 SHORTEST_VERB = 4
@@ -96,7 +99,7 @@ def spelled_correctly(words):
 def count_spellings(path):
     """Counts words in sentences. Those at the start or after a quotation mark always have a capital, so they are left out."""
     counts = Counter()
-    for sentence in sentences_de.read(path):
+    for sentence in sentences.read(path):
         counts.update(word for word in re.findall(r"(?<=[a-zäöüß,] )[^\W\d_]+\b(?![-./@:]\w)", sentence))
     return counts
 
@@ -117,8 +120,8 @@ def with_sharp_s(word):
 def count_pairs(path):
     """Counts how often one word follows another."""
     counts = Counter()
-    for sentence in sentences_de.read(path):
-        words = [token and sentences_de.key(token) for token in sentences_de.tokens(sentence)]
+    for sentence in sentences.read(path):
+        words = [token and sentences.key(token) for token in sentences.tokens(sentence)]
         counts.update(pair for pair in pairwise(words) if all(pair))
     return counts
 
@@ -221,7 +224,8 @@ def main(frequencies, sentences, output):
     groups = read_lines(CONFUSED_WORDS)
     unknown = [word for group in groups for word in group.split(">")[-1].split() if word != ">" and word.lower() not in listed]
     assert not unknown, f"not in the word list: {unknown}"
-    Path(output).write_text("".join(lines + [f"=\t{group}\n" for group in groups]), encoding="utf-8")
+    rules = [f"~\t{ENDINGS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in read_lines(KEPT_WORDS))]
+    Path(output).write_text("".join(lines + rules), encoding="utf-8")
     print(f"{len(lines)} words, {len(hidden)} of them hidden")
 
 

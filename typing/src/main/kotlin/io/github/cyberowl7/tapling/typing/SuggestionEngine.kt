@@ -12,6 +12,12 @@ data class Suggestions(
     val correction: String? = null,
 )
 
+/**
+ * A finished word as it is [shown] in the text, and the taps or the glide that it came from. Without those, the user has
+ * decided about it, and it only says something about the words around it.
+ */
+data class FinishedWord(val shown: String, val touches: List<Touch> = emptyList(), val path: List<PathPoint> = emptyList())
+
 /** Turns taps into words. The Rust engine is behind this. */
 interface SuggestionEngine {
     /** Tells the engine where the letter keys are. Must be called again when the keyboard changes size. */
@@ -21,11 +27,13 @@ interface SuggestionEngine {
     fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions
 
     /**
-     * Judges a finished word again, now that [after] follows it.
+     * Judges the last words of a sentence again, after the last one of them has been finished.
      *
-     * @return what the word should be, which can be what was typed, or null if that is not certain
+     * @param before the text before the first one
+     * @return for each word what it should be, or null if it can stay as it is. That can be what was typed, to take back
+     *   a correction. The last word always stays.
      */
-    fun reconsider(touches: List<Touch>, before: String, after: String): String?
+    fun revise(words: List<FinishedWord>, before: String): List<String?>
 
     /**
      * Finds up to [limit] words that gliding along [path] can mean, best first.

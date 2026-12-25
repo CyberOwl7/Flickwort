@@ -95932,6 +95932,7 @@ zynga	2.63	hidden
 Zyrtec	1.84
 Zyuganov	1.58
 Zzz	2.21
+~	s es d ed ing
 =	their there they're
 =	your you're
 =	its it's
@@ -95961,6 +95962,15 @@ Zzz	2.21
 =	weak week
 =	hole whole
 =	threw through
+=	have has had
+=	is are
+=	was were
+=	do does
+=	go goes
+=	this these
+=	a an
+=	an and
+=	now know
 =	your > you're
 =	then > than
 =	to > too
@@ -95973,3 +95983,16 @@ Zzz	2.21
 =	quiet > quite
 =	whose > who's
 =	of > off
+=	now > know
+=	have > has
+=	has > have
+=	go > goes
+=	was > were
+=	were > was
+=	do > does
+=	is > are
+!	lol lmao rofl omg wtf idk tbh imo imho btw fyi irl nvm brb ttyl smh ikr af jk tho cuz cos til bae fam bro bros bruh sis
+!	haha hahaha hah heh hehe aww aw awww ugh umm uhh hmm hmmm mmm mmmm hm ahh ooh oooh ohh whoa woah yay nope nah yep yup
+!	yea yeh ya yo eh er gonna wanna gotta kinda sorta dunno lemme gimme coulda shoulda woulda
+!	u ur r ppl pls plz thx ty np pic pics vid vids
+!	soo sooo soooo uni too footie mon tue wed thu fri bye

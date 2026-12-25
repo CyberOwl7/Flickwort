@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Judges finished words again once there are words behind them, like "god" in "a god job".
+//!
+//! Every word can still mean other things. This goes through the likely ways to read all of them together, and adds up
+//! how likely each meaning is. A word only changes if it is wrong in nearly all of the ways that matter.
+
+use crate::context::{Before, Context};
+use crate::correct::{
+    CAPITALS, GLIDE_SENTENCE, Judge, Meaning, SURE, SURE_OF_CAPITAL, SURE_OF_KEPT, SURE_OF_TYPED, Typed,
+    starts_sentence,
+};
+use crate::decode::Tap;
+use crate::{Point, Touch, glide, text};
+
+/// How sure it must be to change a word into another one.
+const SURE_IN_HINDSIGHT: f32 = 0.95;
+/// The same for "a" and other single letters. They are changed for the grammar only.
+const SURE_OF_LETTER: f32 = 0.98;
+/// How many meanings of each word to look at, and how many ways to read the words.
+const MOST_MEANINGS: usize = 12;
+const MOST_WAYS: usize = 200;
+
+/// How a word came to be.
+#[derive(Clone, Copy, Debug)]
+pub enum Input<'a> {
+    Taps(&'a [Touch]),
+    Glide(&'a [Point]),
+    /// The user has decided about it, so that it never changes. It still says something about the words around it.
+    Decided,
+}
+
+/// A finished word, and how it is written in the text now.
+#[derive(Clone, Copy, Debug)]
+pub struct Finished<'a> {
+    pub input: Input<'a>,
+    pub shown: &'a str,
+}
+
+/// A way to read the words up to one of them.
+struct Way {
+    /// Which way it goes on from.
+    from: usize,
+    meaning: usize,
+    before: Before,
+    share: f32,
+}
+
+/// What a finished word can mean.
+struct Candidates {
+    typed: Typed,
+    is_glide: bool,
+    meanings: Vec<Meaning>,
+}
+
+impl Judge<'_> {
+    pub fn revise(&self, words: &[Finished], before_text: &str) -> Vec<Option<String>> {
+        let mut changes = vec![None; words.len()];
+        let Some(context) = self.context else { return changes };
+        let mut texts = vec![before_text.to_owned()];
+        for word in words {
+            texts.push(format!("{}{} ", texts[texts.len() - 1], word.shown));
+        }
+        let candidates: Vec<Candidates> =
+            words.iter().zip(&texts).map(|(word, before)| self.candidates(word, before)).collect();
+        let shares = shares(context, &candidates, context.before(before_text));
+        for index in 0..words.len().saturating_sub(1) {
+            let change = self.judge_finished(&candidates[index], &shares[index], &texts[index]);
+            changes[index] = change.filter(|text| text != words[index].shown);
+        }
+        changes
+    }
+
+    fn candidates(&self, word: &Finished, before_text: &str) -> Candidates {
+        let shown = text::key(word.shown);
+        let before = self.before(before_text);
+        let typed = match word.input {
+            Input::Taps(touches) => Typed::new(touches),
+            _ => Typed::of(word.shown.to_owned()),
+        };
+        let is_open =
+            !(typed.key.is_empty() || typed.is_code || typed.is_mixed || self.learned.find(&typed.key).is_some());
+        let mut meanings = match word.input {
+            Input::Taps(touches) if is_open => {
+                let taps: Vec<Tap> = touches.iter().map(|touch| Tap::new(self.keyboard, touch)).collect();
+                self.meanings(&typed, &taps, &before).0
+            }
+            Input::Glide(path) if is_open => self.glided(path, &before),
+            _ => Vec::new(),
+        };
+        // a capital that the sentence does not explain may be there because it is a name
+        if typed.is_upper || typed.starts_upper && !starts_sentence(before_text) {
+            for meaning in meanings.iter_mut().filter(|meaning| meaning.key != typed.key) {
+                meaning.taps += CAPITALS;
+                meaning.cost += CAPITALS;
+            }
+        }
+        if !meanings.iter().any(|meaning| meaning.key == shown) {
+            let alone = self.find(&shown).map(|entry| entry.cost);
+            meanings.push(Meaning {
+                text: word.shown.to_owned(),
+                key: shown.clone(),
+                cost: 0.0,
+                taps: 0.0,
+                alone,
+                entry: None,
+            });
+        }
+        // The words before can be wrong, so a meaning also counts as likely if it is on its own. What was typed and
+        // what is shown always take part.
+        let is_given = |meaning: &Meaning| meaning.key == typed.key || meaning.key == shown;
+        let likely = |meaning: &Meaning| meaning.cost.min(meaning.taps + meaning.alone.unwrap_or(0.0));
+        meanings.sort_by(|a, b| is_given(b).cmp(&is_given(a)).then(likely(a).total_cmp(&likely(b))));
+        meanings.truncate(MOST_MEANINGS);
+        Candidates { typed, is_glide: matches!(word.input, Input::Glide(_)), meanings }
+    }
+
+    /// Everything a glide can mean.
+    fn glided(&self, path: &[Point], before: &Before) -> Vec<Meaning> {
+        let mut meanings: Vec<Meaning> = Vec::new();
+        for words in [self.learned, self.words] {
+            for found in glide::decode(words, self.keyboard, path) {
+                let entry = found.entry;
+                if entry.hidden || meanings.iter().any(|other| other.key == entry.key) {
+                    continue;
+                }
+                let taps = found.taps / GLIDE_SENTENCE;
+                let (text, known) = self.write(before, entry);
+                let cost = taps + self.cost(before, entry);
+                let key = entry.key.to_owned();
+                meanings.push(Meaning { text, key, cost, taps, alone: Some(entry.cost), entry: Some(known) });
+            }
+        }
+        meanings
+    }
+
+    /// What a word should be, if that is certain, where `shares` is how likely each of its meanings is.
+    fn judge_finished(&self, word: &Candidates, shares: &[f32], before_text: &str) -> Option<String> {
+        let Candidates { typed, is_glide, meanings } = word;
+        let (best, &share) = shares.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1))?;
+        let best = &meanings[best];
+        // how it is written depends on the words before, which may have changed since
+        let written = self.find(&best.key).map(|entry| self.write(&self.before(before_text), entry));
+        if best.key == typed.key {
+            best.entry.as_ref()?; // decided
+            let (text, known) = written?;
+            let is_certain = !known.hidden && known.sure >= SURE_OF_CAPITAL;
+            return (share >= SURE_OF_TYPED)
+                .then(|| if is_certain { typed.match_case(&text) } else { typed.text.clone() });
+        }
+        if best.entry.as_ref().is_none_or(|known| known.hidden) {
+            return None;
+        }
+        let is_name = typed.is_upper || typed.starts_upper && !starts_sentence(before_text);
+        if is_name && best.key.contains(' ') {
+            return None;
+        }
+        let needed = if typed.key.chars().count() == 1 {
+            // people do write single letters, and "a" is the only one that has other forms
+            if self.words.confused(&typed.key).all(|(entry, _)| entry.key != best.key) {
+                return None;
+            }
+            SURE_OF_LETTER
+        } else if !is_glide && self.words.is_kept(&typed.key) {
+            SURE_OF_KEPT
+        } else if !is_glide && self.is_listed(&typed.key) {
+            SURE_IN_HINDSIGHT
+        } else {
+            SURE
+        };
+        (share >= needed).then(|| typed.match_case(&written.map_or_else(|| best.text.clone(), |written| written.0)))
+    }
+}
+
+/// How likely each meaning of each word is, given all the others.
+fn shares(context: &Context, words: &[Candidates], start: Before) -> Vec<Vec<f32>> {
+    let mut layers = vec![vec![Way { from: 0, meaning: 0, before: start, share: 1.0 }]];
+    for word in words {
+        let mut ways = Vec::new();
+        for (from, way) in layers[layers.len() - 1].iter().enumerate() {
+            for (meaning, Meaning { key, taps, alone, .. }) in word.meanings.iter().enumerate() {
+                let cost = taps + alone.map_or(0.0, |alone| context.cost(&way.before, key, alone));
+                let before = key.split(' ').fold(way.before, |before, key| context.after(&before, key));
+                // as a cost until they are all there
+                ways.push(Way { from, meaning, before, share: cost - way.share.ln() });
+            }
+        }
+        ways.sort_by(|a, b| a.share.total_cmp(&b.share));
+        ways.truncate(MOST_WAYS);
+        let best = ways[0].share;
+        let total: f32 = ways.iter().map(|way| (best - way.share).exp()).sum();
+        for way in &mut ways {
+            // never zero, whose logarithm is not a cost
+            way.share = ((best - way.share).exp() / total).max(f32::MIN_POSITIVE);
+        }
+        layers.push(ways);
+    }
+    // each way is followed back from its end
+    let mut ends: Vec<f32> = layers[layers.len() - 1].iter().map(|way| way.share).collect();
+    let mut shares: Vec<Vec<f32>> = words.iter().map(|word| vec![0.0; word.meanings.len()]).collect();
+    for index in (0..words.len()).rev() {
+        let mut starts = vec![0.0; layers[index].len()];
+        for (way, share) in layers[index + 1].iter().zip(&ends) {
+            shares[index][way.meaning] += share;
+            starts[way.from] += share;
+        }
+        ends = starts;
+    }
+    shares
+}

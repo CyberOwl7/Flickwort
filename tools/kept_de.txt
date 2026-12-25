@@ -1,0 +1,6 @@
+# Words that people write in messages on purpose, although other words look like them. They are only
+# changed into another one if that is nearly certain. Used by build_words_de.py.
+haha hahaha hihi hehe na naja nee ne nö jo joa jup jep nope ey hey hi huhu tschau ciao
+oh ah aha hä hm hmm mhm oje uff puh ups juhu yeah wow boah sorry super mega cool lol omg
+nen nem ner nix grad wär wärs hätt sowas sone son rum ran raus rein rauf runter rüber drauf drin drüber dran
+gehts gibts wars ists hats wirds obs wenns vllt evtl bzgl iwie iwas iwann bzw usw etc hab mal

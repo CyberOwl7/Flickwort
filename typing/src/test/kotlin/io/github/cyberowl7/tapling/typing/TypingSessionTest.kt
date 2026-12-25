@@ -60,7 +60,7 @@ private class FakeField(var text: String = "", private val sharesText: Boolean =
     }
 }
 
-/** Knows [words], offers the first ones, and makes [corrections] and changes in [hindsight], by "word next". */
+/** Knows [words], offers the first ones, and makes [corrections] and changes in [hindsight], by "word next" or "word * next". */
 private class FakeEngine(
     private vararg val words: String,
     private val corrections: Map<String, String> = emptyMap(),
@@ -79,7 +79,11 @@ private class FakeEngine(
         return Suggestions((listOfNotNull(correction) + words).distinct().take(limit), correction)
     }
 
-    override fun reconsider(touches: List<Touch>, before: String, after: String) = hindsight["${textOf(touches)} $after"]
+    override fun revise(words: List<FinishedWord>, before: String) = words.indices.map { index ->
+        val typed = textOf(words[index].touches)
+        val next = words.drop(index + 1).map { it.shown }
+        next.getOrNull(0)?.let { hindsight["$typed $it"] } ?: next.getOrNull(1)?.let { hindsight["$typed * $it"] }
+    }
 
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int) = emptyList<String>()
 
@@ -364,11 +368,11 @@ class TypingSessionTest {
     }
 
     @Test fun `words of another language are left alone`() {
-        val session = TypingSession(field, smart, true, { true }, learner, isOtherLanguage = { it == "teh" || it == "their" })
+        val session = TypingSession(field, smart, true, { true }, learner, isOtherLanguage = { it == "teh" || it == "sson" })
         session.enter("teh ")
         assertEquals(null, session.correction)
-        session.enter("their soon ")
-        assertEquals("teh their soon ", field.all)
+        session.enter("you ")
+        assertEquals("teh you ", field.all)
         assertTrue(learner.noticed.isEmpty())
         val german = FakeEngine("Hand", corrections = mapOf("hand" to "Hand"))
         TypingSession(field, german, true, { true }, isOtherLanguage = { it == "hand" }).enter("hand ")
@@ -382,7 +386,7 @@ class TypingSessionTest {
         assertEquals("see you there soon.", field.all)
         correcting.backspace()
         assertEquals("see you their soon.", field.all)
-        assertEquals(listOf("their"), learner.learned)
+        assertTrue(learner.learned.isEmpty()) // it is listed, and can be a slip elsewhere
         correcting.backspace()
         assertEquals("see you their soon", field.all)
     }
@@ -394,7 +398,7 @@ class TypingSessionTest {
         assertEquals("their soon ", field.all)
         correcting.backspace()
         assertEquals("their sson ", field.all)
-        assertEquals(listOf("their", "sson"), learner.learned)
+        assertEquals(listOf("sson"), learner.learned)
         correcting.backspace()
         assertEquals("their sson", field.all)
     }
@@ -430,8 +434,50 @@ class TypingSessionTest {
         correcting.backspace()
         correcting.enter("you ")
         assertEquals("their soon teh you ", field.all)
+    }
+
+    @Test fun `words belong together across a comma but not across a period`() {
         correcting.enter("their, soon ")
-        assertTrue(field.all.endsWith("their, soon "))
+        assertEquals("there, soon ", field.all)
+        correcting.backspace()
+        assertEquals("their, soon ", field.all)
+        correcting.enter("their. soon ")
+        assertTrue(field.all.endsWith("their. soon "))
+        correcting.enter("their  soon ")
+        assertTrue(field.all.endsWith("their  soon "))
+    }
+
+    @Test fun `a word can change after two more`() {
+        val engine = FakeEngine("god", hindsight = mapOf("god * done" to "good", "jib done" to "job"))
+        val session = TypingSession(field, engine, suggests = true, corrects = { true }, learner = learner)
+        session.enter("a god jib done ")
+        assertEquals("a good job done ", field.all)
+        session.backspace()
+        assertEquals("a god job done ", field.all)
+        session.backspace()
+        assertEquals("a god jib done ", field.all)
+        assertEquals(listOf("jib"), learner.learned) // "god" is listed, and can be a slip elsewhere
+        session.enter("done ")
+        assertEquals("a god jib done done ", field.all)
+    }
+
+    @Test fun `a picked word settles the one before`() {
+        correcting.enter("their so")
+        correcting.pick("soon")
+        assertEquals("there soon ", field.all)
+        correcting.type(Touch(0f, 0f, 0, ','))
+        assertEquals("there soon, ", field.all)
+    }
+
+    @Test fun `a word of two languages belongs to the one of the sentence`() {
+        val english = FakeEngine("he", "did", "a", "god", "job", "good", hindsight = mapOf("god job" to "good", "god hat" to "good"))
+        val german = setOf("god", "ein", "hat", "gesagt")
+        val session = TypingSession(field, english, suggests = true, corrects = { true }, isOtherLanguage = { it in german })
+        session.enter("he did a god job ")
+        assertEquals("he did a good job ", field.all)
+        session.newLine()
+        session.enter("ein god hat ")
+        assertTrue(field.all.endsWith("ein god hat "))
     }
 
     @Test fun `correction can be turned off`() {
