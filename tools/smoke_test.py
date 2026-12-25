@@ -134,6 +134,21 @@ class Keyboard:
         width = (self.right - self.left) / int((self.right - self.left) / (44 * dp))
         return int(self.left + (column + 0.5) * width), int(self.top + self.strip_height + (28 + (row + 0.5) * 44) * dp)
 
+    def open_search(self):
+        """Taps the magnifier above the emojis. The keys stay where they are, below one more strip."""
+        shell(f"input tap {int(self.left + 0.5 * (self.right - self.left) / 11)} {int(self.top + self.strip_height / 2)}")
+        time.sleep(2)
+
+    def found_position(self, index):
+        """Where one of the emojis is that were found."""
+        width = (self.right - self.left) / (int((self.right - self.left) / (46 * self.strip_height / self.STRIP)) + 0.5)
+        return int(self.left + (index + 0.5) * width), int(self.top + self.strip_height / 2)
+
+    def leave_search(self, to_text):
+        x = self.right - 28 * self.strip_height / self.STRIP if to_text else self.left + self.undo_width / 2
+        shell(f"input tap {int(x)} {int(self.top - self.strip_height / 2)}")
+        time.sleep(2)
+
     def tap_clip(self, index, button=None):
         """Pastes a copied text, or taps one of its buttons."""
         dp = self.strip_height / self.STRIP
@@ -472,6 +487,33 @@ def check_emojis(keyboard, screenshot):
     keyboard.tap_panel_key("ABC")
 
 
+def check_emoji_search(keyboard, screenshot):
+    select_all()
+    keyboard.tap("backspace")
+    keyboard.type("hi ")
+    keyboard.open_panel()
+    keyboard.open_search()
+    keyboard.type("gebrutstag")  # with a typo, in German
+    screenshot("38-emoji-search")
+    expect("Hi ")  # the keys type into the search
+    x, y = keyboard.found_position(0)
+    shell(f"input tap {x} {y}")
+    time.sleep(1)
+    expect("Hi 🎂")
+    keyboard.leave_search(to_text=False)
+    keyboard.open_search()
+    keyboard.type("fire")
+    keyboard.tap("enter")  # types the first one and goes back to the text
+    time.sleep(2)
+    keyboard.type(" ok ")
+    expect("Hi 🎂🔥 ok ")
+    keyboard.open_panel()
+    keyboard.open_search()
+    keyboard.leave_search(to_text=True)
+    keyboard.type("so ")
+    expect("Hi 🎂🔥 ok so ")
+
+
 def check_clipboard(keyboard, screenshot):
     select_all()
     keyboard.type("one")
@@ -751,6 +793,7 @@ def main(apk, folder):
         expect("Hello how are you. Wo bist du? Ich bin hier.")
 
         check_emojis(keyboard, screenshot)
+        check_emoji_search(keyboard, screenshot)
         check_clipboard(keyboard, screenshot)
         check_accents(keyboard)
         check_hiding(keyboard, screenshot)

@@ -20,8 +20,9 @@ import kotlin.math.hypot
  * below it a list that scrolls.
  *
  * @param T what can be tapped
+ * @param scrollsSideways whether the list is a row instead
  */
-abstract class Panel<T : Any>(context: Context, private val host: Host) {
+abstract class Panel<T : Any>(context: Context, private val host: Host, private val scrollsSideways: Boolean = false) {
     interface Host {
         fun redraw()
 
@@ -40,7 +41,7 @@ abstract class Panel<T : Any>(context: Context, private val host: Host) {
     protected var bottom = 0f
         private set
 
-    /** How far down the list is scrolled. */
+    /** How far down or to the right the list is scrolled. */
     protected var scroll = 0f
         private set
 
@@ -59,13 +60,17 @@ abstract class Panel<T : Any>(context: Context, private val host: Host) {
     private var tracker: VelocityTracker? = null
     private var startX = 0f
     private var startY = 0f
-    private var lastY = 0f
+
+    /** Where the finger was on the way that the list scrolls. */
+    private var last = 0f
     private var isScrolling = false
 
     /** Whether something was held and the finger is still down. */
     private var isHeld = false
 
-    protected abstract val listHeight: Float
+    /** How long the whole list is on the way that it scrolls. */
+    protected abstract val listLength: Float
+    private val furthest get() = (listLength - if (scrollsSideways) width else bottom - stripHeight).coerceAtLeast(0f)
 
     /** What is at [x], [y]. The strip ends at [stripHeight]. */
     protected abstract fun targetAt(x: Float, y: Float): T?
@@ -95,7 +100,7 @@ abstract class Panel<T : Any>(context: Context, private val host: Host) {
     }
 
     protected fun scrollTo(position: Float) {
-        scroll = position.coerceIn(0f, (listHeight - (bottom - stripHeight)).coerceAtLeast(0f))
+        scroll = position.coerceIn(0f, furthest)
         host.redraw()
     }
 
@@ -108,7 +113,7 @@ abstract class Panel<T : Any>(context: Context, private val host: Host) {
 
     /** Goes on with a scroll that a finger gave a push. */
     fun animate() {
-        if (scroller.computeScrollOffset()) scrollTo(scroller.currY.toFloat())
+        if (scroller.computeScrollOffset()) scrollTo((if (scrollsSideways) scroller.currX else scroller.currY).toFloat())
     }
 
     fun down(event: MotionEvent, x: Float, y: Float) {
@@ -118,7 +123,7 @@ abstract class Panel<T : Any>(context: Context, private val host: Host) {
         tracker = VelocityTracker.obtain().apply { addMovement(event) }
         startX = x
         startY = y
-        lastY = y
+        last = if (scrollsSideways) x else y
         // a tap on a moving list only stops it
         pressed = if (wasMoving && y > stripHeight) null else targetAt(x, y)
         if (pressed != null) handler.postDelayed(hold, holdMs)
@@ -140,14 +145,15 @@ abstract class Panel<T : Any>(context: Context, private val host: Host) {
             if (hypot(x - startX, y - startY) > slop) onDrag(x, y)
             return
         }
-        if (!isScrolling && startY > stripHeight && abs(y - startY) > slop) {
+        val now = if (scrollsSideways) x else y
+        if (!isScrolling && startY > stripHeight && abs(now - if (scrollsSideways) startX else startY) > slop) {
             isScrolling = true
             release()
-            lastY = y
+            last = now
         }
         if (isScrolling) {
-            scrollTo(scroll + lastY - y)
-            lastY = y
+            scrollTo(scroll + last - now)
+            last = now
         } else if (pressed != null && targetAt(x, y) != pressed) {
             release()
             host.redraw()
@@ -163,9 +169,12 @@ abstract class Panel<T : Any>(context: Context, private val host: Host) {
             onRelease()
         } else if (isScrolling) {
             tracker.computeCurrentVelocity(1000, mostFling)
-            val speed = -tracker.getYVelocity(pointer)
-            if (abs(speed) > leastFling) {
-                scroller.fling(0, scroll.toInt(), 0, speed.toInt(), 0, 0, 0, (listHeight - (bottom - stripHeight)).toInt().coerceAtLeast(0))
+            val speed = -if (scrollsSideways) tracker.getXVelocity(pointer) else tracker.getYVelocity(pointer)
+            if (abs(speed) <= leastFling) return cancel()
+            if (scrollsSideways) {
+                scroller.fling(scroll.toInt(), 0, speed.toInt(), 0, 0, furthest.toInt(), 0, 0)
+            } else {
+                scroller.fling(0, scroll.toInt(), 0, speed.toInt(), 0, 0, 0, furthest.toInt())
             }
         } else if (target != null) {
             host.onTouched(isHold = false)

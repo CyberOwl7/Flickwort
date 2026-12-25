@@ -130,6 +130,8 @@
         <item>Symbols</item>
         <item>Flags</item>
     </string-array>
+    <string name="emoji_search">Search emojis</string>
+    <string name="emoji_search_nothing">No emoji found</string>
     <string name="clipboard">Clipboard</string>
     <string name="clipboard_clear">Clear</string>
     <string name="clipboard_secret">Hidden text, tap to paste</string>
@@ -182,6 +184,7 @@
     <string name="tip_hide">Hold a suggestion you never want to see again to hide it.</string>
     <string name="tip_shortcuts">Add your own shortcuts under Typing, such as “mfg” for “Mit freundlichen Grüßen”.</string>
     <string name="tip_emoji">Tap the smiley above the keys for emojis and for what you copied. Hold a hand or a person to choose a skin tone.</string>
+    <string name="tip_emoji_search">Tap the magnifier above the emojis to find one by its name. Enter types the first one.</string>
     <string name="tip_comma">Hold the comma key to open Flickwort.</string>
     <string name="tip_space">Hold the space bar to switch keyboards.</string>
     <string name="tip_shift">Tap shift twice for capitals only.</string>

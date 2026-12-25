@@ -1,0 +1,22 @@
+// Words that people search emojis by and that CLDR does not have: emojis, a tab, and words with "|" between them.
+🇺🇸	USA|Amerika
+🇬🇧	England|Großbritannien
+🇪🇺	EU|Europa
+🇨🇿	Tschechische Republik
+🍀 🤞	viel Glück|viel Erfolg
+🤞 ✊	Daumen drücken|ich drück dir die Daumen
+💩	Scheiße|Scheisse|Kacke|Mist
+🖕	fick dich|leck mich
+🤬	Scheiße|verdammt|Mist
+🎂 🎉 🎁 🎈 🥳	alles Gute|Glückwunsch|herzlichen Glückwunsch
+🎆 🎇 🥂 🍾	Silvester|frohes neues Jahr|guten Rutsch
+🥂 🍻	Prost|zum Wohl
+😴 🌙 🌃 💤	gute Nacht|gn8
+☀️ 🌅 ☕	guten Morgen
+🎄 🎅	frohe Weihnachten|Xmas
+🐰 🥚 🐣	frohe Ostern|Ostern
+🍽️	guten Appetit|Mahlzeit|Essen
+😘	Küsschen|Bussi
+❤️ 😘 🥰	hab dich lieb|hdl|ich liebe dich
+🏖️ ✈️ 🧳 🌴	Urlaub|Ferien
+🧹 🧽	putzen|sauber machen
