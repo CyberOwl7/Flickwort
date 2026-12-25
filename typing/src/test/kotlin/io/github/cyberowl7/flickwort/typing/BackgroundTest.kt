@@ -105,9 +105,10 @@ class BackgroundTest {
     private val engine = RuleEngine()
     private val session = session(field, background)
 
-    private fun session(field: TextTarget, background: Background?) = TypingSession(
+    private fun session(field: TextTarget, background: Background?, shortcuts: Map<String, String> = emptyMap()) = TypingSession(
         field, engine, suggests = true, corrects = { true }, offersNext = { true },
         wantsCapital = { it.isEmpty() || it.endsWith(". ") }, background = background,
+        shortcuts = shortcuts::get, expands = { true },
     )
 
     @AfterTest fun stop() {
@@ -169,6 +170,18 @@ class BackgroundTest {
         assertEquals(0, engine.interruptions)
     }
 
+    @Test fun `a shortcut needs no engine`() {
+        val session = session(field, background, mapOf("ab" to "a b"))
+        val go = block()
+        "ab".forEach { session.type(touch(it)) }
+        session.space(1000)
+        assertFalse(session.isWaiting)
+        assertEquals("a b ", field.text)
+        go()
+        background.finish()
+        assertEquals(0, engine.interruptions)
+    }
+
     @Test fun `a key that waits is not for another text field`() {
         "ab".forEach { session.type(touch(it)) }
         session.space(1000)
@@ -179,10 +192,11 @@ class BackgroundTest {
     }
 
     @Test fun `the text is the same as if the engine took no time`() {
+        val shortcuts = mapOf("ab" to "a big b", "c" to "C", "dd" to "D\nd")
         repeat(300) { seed ->
             val random = Random(seed)
             val (waitingField, field) = CursorField("") to CursorField("")
-            val (waiting, session) = session(waitingField, null) to session(field, background)
+            val (waiting, session) = session(waitingField, null, shortcuts) to session(field, background, shortcuts)
             val keys = StringBuilder()
             var now = 0L
             repeat(60) {
