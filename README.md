@@ -4,11 +4,13 @@ A clean Android keyboard that stays out of your way, written from scratch.
 
 - **Four rows of keys and three suggestions.** No toolbar.
 - **Fixes typos, not you.** Tapling weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins, and backspace right after brings yours back for good.
+- **Tap or glide.** Draw a line through the letters of a word without lifting your finger. The sentence helps to pick the right word, and spaces come by themselves.
+- **Gestures instead of extra buttons.** Slide along the space bar to move the cursor, slide left from backspace to delete whole words, flick down on a letter for the symbol in its corner, and tap an earlier word to see what else it could be. Each can be turned off.
 - **Everything runs on your phone.** Tapling has no internet permission, so what you type cannot leave the device.
 - **One tap to switch languages.** With more than one turned on, a globe key next to the space bar changes the letters and the suggestions, even in the middle of a word.
 - **Looks the way you like.** 12 themes, one of them made from your wallpaper, and 6 key designs. Each has a light and a dark side, following the system or fixed.
 
-Tapling is a keyboard for English and German with suggestions and auto-correction. More gestures and glide typing come next.
+Tapling is a keyboard for English and German with suggestions, auto-correction and glide typing.
 
 ## Install a preview
 
@@ -26,7 +28,7 @@ Preview builds are signed with a key that is public in this repository, so only 
 | --- | --- |
 | `app` | The keyboard, its setup and its settings. Kotlin, with a custom view for the keys and Jetpack Compose for the rest |
 | `typing` | What key presses do to the text. Kotlin without Android, so its tests run anywhere |
-| `engine` | Turns taps into ranked words. Rust, called through a thin JNI layer |
+| `engine` | Turns taps and glides into ranked words. Rust, called through a thin JNI layer |
 
 The scripts in `scripts/` do the usual jobs with one click, on their own or from [RepoDeck](https://github.com/CyberOwl7/repodeck). Double-click the `.cmd` files on Windows. On Linux and macOS run the `.sh` files, which need PowerShell 7.
 
@@ -49,6 +51,8 @@ tools/smoke_test.py <apk> <folder>  # types on a running emulator and saves scre
 ```
 
 `cargo test --release --test replay -- --nocapture` types whole messages with simulated mistakes and prints how many are fixed and how many words are changed wrongly. The tests fail if fewer than 80% of the typos are fixed or 3% of the changes are wrong.
+
+`cargo test --release --test gliding -- --nocapture` does the same for glides, with simulated paths and with 1,000 real ones from [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org). The tests fail if the right word is the first choice in fewer than 9 of 10 real English glides or 8 of 10 German ones. `tools/swipes.py` prepares more of that collection for `TAPLING_SWIPES`.
 
 The data in `app/src/main/assets` comes from scripts in `tools`, which need Python and the packages named in them:
 

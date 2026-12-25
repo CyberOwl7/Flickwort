@@ -4,7 +4,7 @@
 use crate::context::{Before, Context};
 use crate::decode::{self, Tap};
 use crate::words::{Entry, Words};
-use crate::{Keyboard, Suggestions, Touch, text};
+use crate::{Capitals, Keyboard, Point, Suggestions, Touch, glide, text};
 
 /// How sure the engine must be to change a string that is not a word.
 const SURE: f32 = 0.9;
@@ -30,6 +30,8 @@ const UNLISTED: f32 = 6.0;
 const CAPITALS: f32 = 8.0;
 /// What an unfinished word costs, on top of the letters it lacks, compared to words that fit as they are.
 const UNFINISHED: f32 = 1.5;
+/// How much the sentence and how common a word is count for glides, compared to the path. Tuned with real glides.
+const GLIDE_SENTENCE: f32 = 1.7;
 /// The shortest text that can be two words without a space.
 const SHORTEST_SPLIT: usize = 4;
 
@@ -87,8 +89,7 @@ impl Typed {
     /// Writes `word` with the capitals that were typed.
     fn match_case(&self, word: &str) -> String {
         if self.is_upper {
-            // the capital "ß" is newer than the rules that Rust follows
-            word.replace('ß', "ẞ").to_uppercase()
+            upper(word)
         } else if self.starts_upper {
             text::capitalized(word)
         } else {
@@ -163,6 +164,40 @@ impl Judge<'_> {
         }
         words.truncate(limit);
         Suggestions { words, correction }
+    }
+
+    /// The words that a glide can mean, best first. There is no literal text to keep, so the best one always wins.
+    pub fn glide(&self, path: &[Point], capitals: Capitals, before_text: &str, limit: usize) -> Vec<String> {
+        let before = self.before(before_text);
+        let mut found: Vec<(f32, Entry)> = Vec::new();
+        for words in [self.learned, self.words] {
+            for word in glide::decode(words, self.keyboard, path) {
+                // learned words come first
+                if !word.entry.hidden && !found.iter().any(|other| other.1.key == word.entry.key) {
+                    found.push((word.taps + GLIDE_SENTENCE * self.cost(&before, word.entry), word.entry));
+                }
+            }
+        }
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut words: Vec<String> = Vec::new();
+        for (_, entry) in found {
+            let (text, known) = self.write(&before, entry);
+            let other = known.other.filter(|_| known.sure < 1.0 - WORTH_OFFERING);
+            for text in std::iter::once(text).chain(other) {
+                let text = match capitals {
+                    Capitals::None => text,
+                    Capitals::First => text::capitalized(&text),
+                    Capitals::All => upper(&text),
+                };
+                if words.len() < limit && !words.contains(&text) {
+                    words.push(text);
+                }
+            }
+            if words.len() >= limit {
+                break;
+            }
+        }
+        words
     }
 
     /// Judges a word again, now that `after` has been typed behind it. Returns what it should be, which can be what was
@@ -293,6 +328,12 @@ impl Judge<'_> {
         };
         (share(whole, cost(best), cost) >= needed.max(at_least)).then_some(text)
     }
+}
+
+/// `word` in capitals only.
+fn upper(word: &str) -> String {
+    // the capital "ß" is newer than the rules that Rust follows
+    word.replace('ß', "ẞ").to_uppercase()
 }
 
 /// How likely the meaning with the cost `best` is, compared to all of them.

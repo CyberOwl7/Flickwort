@@ -53,6 +53,11 @@ fun HomePage(
                 stringResource(if (preferences.corrects) R.string.typing_corrects else R.string.typing_suggests),
                 R.drawable.ic_typing,
             ) { onOpen(Screen.TYPING) }
+            LinkRow(
+                stringResource(R.string.gestures),
+                stringResource(if (preferences.gestures.glides) R.string.gestures_glide else R.string.gestures_no_glide),
+                R.drawable.ic_gestures,
+            ) { onOpen(Screen.GESTURES) }
             LinkRow(stringResource(R.string.touch), stringResource(touchSummary(preferences)), R.drawable.ic_touch) {
                 onOpen(Screen.TOUCH)
             }

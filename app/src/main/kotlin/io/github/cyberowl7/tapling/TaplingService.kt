@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.text.TextUtils
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
@@ -15,16 +16,19 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import io.github.cyberowl7.tapling.typing.Capitals
 import io.github.cyberowl7.tapling.typing.Key
 import io.github.cyberowl7.tapling.typing.KeyAction
 import io.github.cyberowl7.tapling.typing.KeyboardLayout
 import io.github.cyberowl7.tapling.typing.Language
 import io.github.cyberowl7.tapling.typing.Page
+import io.github.cyberowl7.tapling.typing.PathPoint
 import io.github.cyberowl7.tapling.typing.Shift
 import io.github.cyberowl7.tapling.typing.Touch
 import io.github.cyberowl7.tapling.typing.TypingSession
 import io.github.cyberowl7.tapling.typing.toCapital
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /** The keyboard, as Android sees it. */
 class TaplingService : InputMethodService(), KeyboardView.Listener {
@@ -147,6 +151,8 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         view.vibrates = preferences.vibrate
         view.clicks = preferences.clicks
         view.holdTime = preferences.holdTime
+        // words are only guessed where they are suggested, never in passwords
+        view.gestures = preferences.gestures.let { it.copy(glides = it.glides && rules.suggests) }
         val window = window.window ?: return
         @Suppress("DEPRECATION") // still needed before Android 15
         window.navigationBarColor = view.palette.backgroundEnd
@@ -183,6 +189,8 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
             corrects = { rules.corrects && preferences.corrects },
             makesPeriods = { preferences.doubleSpacePeriod },
             learner = memory.takeIf { !isPrivate },
+            wantsCapital = ::wantsCapitalAfter,
+            letters = { letters },
             isOtherLanguage = { word -> engines.any { (other, engine) -> other != language && engine.knows(word) } },
         )
     }
@@ -223,6 +231,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         super.onUpdateSelection(oldStart, oldEnd, start, end, composingStart, composingEnd)
         if (target?.onSelection(oldStart, oldEnd, start, end) != true) return
         session?.finish()
+        if (start == end) session?.revisit()
         refresh()
     }
 
@@ -236,10 +245,19 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun wantsCapital(): Boolean {
-        if (!preferences.capitalizes) return false
-        val inputType = currentInputEditorInfo?.inputType ?: return false
-        if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+        val inputType = capitalizedType() ?: return false
         return currentInputConnection?.getCursorCapsMode(inputType).let { it != null && it != 0 }
+    }
+
+    /** The same for a [text] that is not in the text field yet. */
+    private fun wantsCapitalAfter(text: String): Boolean {
+        val inputType = capitalizedType() ?: return false
+        return TextUtils.getCapsMode(text, text.length, inputType and CAPITAL_FLAGS) != 0
+    }
+
+    /** The type of the text field, if capitals can come by themselves there. */
+    private fun capitalizedType() = currentInputEditorInfo?.inputType?.takeIf {
+        preferences.capitalizes && it and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT
     }
 
     // the keys
@@ -308,6 +326,38 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
         return true
     }
 
+    override fun onGlide(path: List<PathPoint>) {
+        val capitals = when (shift.state) {
+            Shift.State.OFF -> Capitals.NONE
+            Shift.State.ONCE -> Capitals.FIRST
+            Shift.State.LOCKED -> Capitals.ALL
+        }
+        if (session?.glide(path, capitals) != true) return
+        shift.onTyped()
+        refresh()
+    }
+
+    override fun onSlideStart(key: Key): Boolean {
+        val session = session ?: return false
+        return if (rules.wantsKeyPresses) key.action == KeyAction.Space else session.startSlide()
+    }
+
+    override fun onSlide(key: Key, steps: Int, change: Int) {
+        when {
+            // no text to move in, but a terminal knows what arrow keys are
+            rules.wantsKeyPresses -> repeat(abs(change)) {
+                sendDownUpKeyEvents(if (change < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
+            }
+            key.action == KeyAction.Space -> session?.slideCursor(steps)
+            else -> session?.slideWords(steps)
+        }
+    }
+
+    override fun onSlideEnd(key: Key, isCancelled: Boolean) {
+        if (isCancelled) session?.cancelSlide() else session?.endSlide()
+        refresh()
+    }
+
     private fun openSettings(): Boolean {
         if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return false
         requestHideSelf(0)
@@ -323,5 +373,7 @@ class TaplingService : InputMethodService(), KeyboardView.Listener {
 
     private companion object {
         const val TAG = "Tapling"
+        const val CAPITAL_FLAGS = InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+            InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
     }
 }

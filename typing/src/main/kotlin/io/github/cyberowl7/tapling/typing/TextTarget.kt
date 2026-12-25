@@ -19,10 +19,22 @@ interface TextTarget {
      */
     fun textBefore(length: Int): String
 
+    /** Returns up to [length] characters after the cursor, or an empty string if the app doesn't say. */
+    fun textAfter(length: Int): String
+
     fun hasSelection(): Boolean
+
+    /** Where the cursor or the end of the selection is in the whole text, or null if the app doesn't say. */
+    fun cursorPosition(): Int?
+
+    /** Selects the text between two positions, or puts the cursor there if they are the same. */
+    fun select(start: Int, end: Int)
 
     /** Deletes [length] characters before the cursor. */
     fun deleteBefore(length: Int)
+
+    /** Deletes [length] characters after the cursor. */
+    fun deleteAfter(length: Int)
 
     /** Sends a backspace key press, for apps that don't share their text. */
     fun pressBackspace()
