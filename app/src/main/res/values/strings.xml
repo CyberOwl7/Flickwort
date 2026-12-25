@@ -18,7 +18,7 @@
     <string name="correct">Correct words as I type</string>
     <string name="correct_detail">Tapling changes a finished word only when it is certain what you meant. Press backspace right after to get your word back. Tapling then leaves it alone from now on.</string>
     <string name="learned_words">Learned words</string>
-    <string name="learned_words_none">None yet. Tapling learns words that you put back after a correction, and unknown ones that you type three times. They never leave this phone unless you save them to a file.</string>
+    <string name="learned_words_none">None yet. Tapling learns words that you put back after a correction, and unknown ones that you type three times. They stay on this phone unless you save them to a file or allow backups under About.</string>
     <string name="learned_words_forget">Forget %s</string>
     <string name="learned_words_save">Save to a file</string>
     <string name="learned_words_forget_all">Forget all</string>
@@ -75,7 +75,7 @@
         <item quantity="one">%d word</item>
         <item quantity="other">%d words</item>
     </plurals>
-    <string name="learned_words_detail">Tapling never corrects these words. They never leave this phone unless you save them to a file.</string>
+    <string name="learned_words_detail">Tapling never corrects these words. They stay on this phone unless you save them to a file or allow backups under About.</string>
 
     <!-- spell checker -->
     <string name="spell_checker">Spell checker</string>
@@ -129,6 +129,8 @@
     <string name="about">About</string>
     <string name="about_version">Version %s, free software under the GNU GPL 3.0</string>
     <string name="about_privacy">Tapling has no internet access, so what you type stays on this phone.</string>
+    <string name="allow_backup">Include in backups</string>
+    <string name="allow_backup_detail">Lets Android copy your learned words and settings to a new phone, and into its cloud backup if that is encrypted with your screen lock.</string>
     <string name="source_code">Source code</string>
     <string name="license">Tapling\'s license</string>
     <string name="library_licenses">Library licenses</string>

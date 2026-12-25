@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
                                 Screen.GESTURES -> GesturesPage(preferences, back)
                                 Screen.TOUCH -> TouchPage(preferences, back)
                                 Screen.TIPS -> TipsPage(back)
-                                Screen.ABOUT -> AboutPage(back) { screen = it }
+                                Screen.ABOUT -> AboutPage(preferences, back) { screen = it }
                                 Screen.GPL -> LicensesPage(R.string.license, listOf("gpl"), back)
                                 Screen.LIBRARY_LICENSES -> LicensesPage(R.string.library_licenses, listOf("libraries", "apache"), back)
                                 Screen.WORD_LICENSES -> LicensesPage(

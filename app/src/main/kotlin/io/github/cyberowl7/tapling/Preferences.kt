@@ -124,6 +124,11 @@ class Preferences(context: Context) {
         get() = stored.getBoolean("checks_everywhere", false)
         set(value) = stored.edit { putBoolean("checks_everywhere", value) }
 
+    /** Whether Android may copy the learned words and these settings into backups and to a new phone. */
+    var allowsBackup: Boolean
+        get() = stored.getBoolean("allows_backup", false)
+        set(value) = stored.edit { putBoolean("allows_backup", value) }
+
     /** The languages the user types in, never empty. Until they choose, English and the languages of the phone. */
     var languages: List<Language>
         get() {
