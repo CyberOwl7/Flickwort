@@ -12,6 +12,7 @@ mod data;
 mod decode;
 mod glide;
 mod habits;
+mod joined;
 mod languages;
 mod marks;
 mod net;

@@ -8,10 +8,10 @@ SCOWL says which words there are, and wordfreq (pip install wordfreq==3.1.1) how
 foreign words that only wordfreq has are listed too, unless codespell (pip install codespell==2.4.3) knows them as
 typos.
 Each output line is a word, a tab, and its Zipf frequency: the base-10 logarithm of its uses per billion words.
-Words that are not offered, only left alone when typed, have another tab and "hidden". Those with "rude" are like that as
-long as the user does not allow them. Lines that start with "=" and a
-tab have words that are written for each other, or with ">" the ones on the right that the one on the left is often
-written for.
+Words that are not offered, only left alone when typed, have another tab and "hidden", or "unsure" if only wordfreq has
+them. Those are still offered for glides if they are made of two other words, like "backend". Words with "rude" are only
+offered if the user allows them. Lines that start with "=" and a tab have words that are written for each other, or with
+">" the ones on the right that the one on the left is often written for. The ones after "/" are never a part of new words.
 """
 import math
 import re
@@ -33,6 +33,7 @@ EXTRA = {"I'm": 10, "I'll": 10, "I've": 10, "I'd": 10, "it's": 10, "that's": 10,
 EXTRA_WORDS = Path(__file__).with_name("extra_words_en.txt")
 CONFUSED_WORDS = Path(__file__).with_name("confused_en.txt")
 KEPT_WORDS = Path(__file__).with_name("kept_en.txt")
+APART_WORDS = Path(__file__).with_name("apart_en.txt")
 # other forms of a word have these, or none
 ENDINGS = "s es d ed ing"
 # mostly typed for "can't" and so on, which wordfreq counts as the word without the apostrophe
@@ -140,13 +141,15 @@ def main(source, output):
     for key, (_, _, word) in sorted(words.items()):
         starts_with = key.startswith if key.removesuffix("'s") not in ALLOWED else lambda _: False
         kind = ("\thidden" if starts_with(NEVER_OFFER) else "\trude" if starts_with(RUDE)
-                else "\thidden" if key in unlisted else "")
+                else "\tunsure" if key in unlisted else "")
         lines.append(f"{word}\t{frequency(key, frequencies):.2f}{kind}\n")
     groups = [line for line in CONFUSED_WORDS.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
     unknown = [word for group in groups for word in group.split() if word not in words and word != ">"]
     assert not unknown, f"not in the word list: {unknown}"
     kept = [line for line in KEPT_WORDS.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
-    rules = [f"~\t{ENDINGS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in kept)]
+    apart = [line for line in APART_WORDS.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
+    rules = [f"~\t{ENDINGS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in kept),
+             *(f"/\t{line}\n" for line in apart)]
     Path(output).write_text("".join(lines + rules), encoding="utf-8")
     print(f"{len(lines)} words")
 

@@ -587,7 +587,10 @@ class TypingSession(
         remember(PastWord(suggestion, glided?.words?.first() ?: typed.ifEmpty { null }, word.toList(), others))
         // who does not want a shortcut now says nothing about the word
         if (correction != null && suggestion == typed && expansion == null) learn(plainForm(typed, before))
-        if (glided != null) recent.removeLastOrNull() // it is added again
+        if (glided != null) {
+            recent.removeLastOrNull() // it is added again
+            if (isOneWord(suggestion)) learn(plainForm(suggestion, glided.before))
+        }
         val separator = if (spacing == Spacing.SENTENCES) " " else ""
         val revisions = if (suggestion == expansion) {
             recent.clear() // see finishShortcut()
@@ -647,7 +650,7 @@ class TypingSession(
     fun undo() {
         settle()
         broughtBack = emptyList() // the user only passed them on the way back
-        startKey()
+        startKey(noticesGlided = false)
         endWord()
         broughtBack = target.undo().orEmpty()
         revisit()
@@ -828,12 +831,15 @@ class TypingSession(
      * Forgets what only the next key may depend on.
      *
      * @param keepsGlided whether the glided word can still be replaced. If not, it is finished.
+     * @param noticesGlided whether the user has left the glided word as it is
      */
-    private fun startKey(keepsGlided: Boolean = false) {
-        if (glided != null && !keepsGlided) {
+    private fun startKey(keepsGlided: Boolean = false, noticesGlided: Boolean = true) {
+        val finished = glided
+        if (finished != null && !keepsGlided) {
             // first, because Flickwort's own text fields report the cursor before this returns, which can lead back here
             glided = null
             target.finishComposing()
+            if (noticesGlided) notice(finished)
         }
         broughtBack.forEach(::learn)
         broughtBack = emptyList()
@@ -1051,6 +1057,12 @@ class TypingSession(
         }
     }
 
+    /** The user has left the [glided] word as it is. If no list has it, it was made of two others, like "changelog". */
+    private fun notice(glided: Glided) {
+        val word = glided.words.first()
+        if (isOneWord(word) && engine?.knows(word) == false) learner?.notice(plainForm(word, glided.before))
+    }
+
     private fun remember(past: PastWord) {
         if (past.shown == past.original) return remember(PastWord(past.shown, null, past.touches, past.alternatives))
         if (past.shown.none { it.isWhitespace() }) unstudied += past.shown
@@ -1150,6 +1162,8 @@ class TypingSession(
 
         /** What ends a sentence for sure, so that its last word is judged again. */
         private const val ENDS_JUDGED = ".!?…\n"
+
+        private fun isOneWord(text: String) = text.none { it.isWhitespace() }
 
         private fun endsJudged(separator: String) = separator.firstOrNull()?.let { it in ENDS_JUDGED } == true
 

@@ -1,0 +1,10 @@
+# Words that are never a part of a new one, so that a glide over two words is not taken for a word like "changelog".
+# Used by build_words.py.
+the and that this these those for you your yours with was are were have has had but not nor they them their
+theirs his her hers she him its our ours who whom whose which what when where why how from into onto than then
+too very can could would should will shall may might must did does been being because though although while
+until unless since about also just only even ever never still yet any some each every such both either neither
+another other others own same few many much more most less least here there now again always often don won let
+lets got get gets getting said says say saying went goes gone going came yes yeah nah lol haha really maybe
+please thanks thank one two three four five six seven eight nine ten per via etc upon among between during
+within without against toward towards whether else mrs all

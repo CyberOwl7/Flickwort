@@ -46,3 +46,26 @@ São Müller García López Rodríguez Martínez Pérez Sánchez González Góme
 Joaquín Ramón Raúl César Andrés Nicolás Björk Björn Jürgen Günther Özil Malmö Zürich Düsseldorf Köln München Erdoğan Māori
 Bogotá Medellín Málaga Córdoba Curaçao Schrödinger Pelé Mbappé Søren Jørgen Bjørn Jérôme Gérard Stéphane Frédéric Hélène Céline
 Cézanne Dalí Rémy Amélie Thérèse Clément João
+
+# words made of two, most of them too new for SCOWL
+changelog changelogs codebase codebases bugfix bugfixes hotfix hotfixes backend backends frontend frontends dropdown
+dropdowns chatbot chatbots chatrooms keybind keybinds keycap keycaps lockscreen homescreen screenshare screenshared
+screensharing fullscreen splitscreen darkmode namespace hostname hostnames whitespace middleware workspaces
+toolchain toolkits navbar tooltip tooltips checkboxes textbox viewport webhook webhooks webapp webserver webcomic
+webcomics subreddit subreddits subfolder subfolders submenu substring hardcoded filetype filesystem timeframe
+timeframes timezones failsafe failover autocorrect autocomplete autofill autoplay autosave homelab smarthome
+mousepad trackpad trackpads touchpad gamepad gamepads powerbank speedrun speedruns speedrunner speedrunners
+speedrunning playthrough playthroughs walkthrough walkthroughs gamemode gamemodes platformer cooldown cooldowns
+headshot headshots killstreak killstreaks winstreak winstreaks watchstreak watchstreaks watchtime watchlist
+watchlists hitbox hitboxes loadout loadouts lootbox lootboxes respawn sidequest sidequests roguelike roguelikes
+battlepass esport esports singleplayer leaderboard leaderboards playstyle playstyles livestreams livestreamed
+livestreaming livestreamer livestreamers subathon viewbot viewbots clickbaity copypasta fanbase fanbases fanart
+fanfic fanfics fanfiction storylines worldbuilding spinoff spinoffs mixtape mixtapes audiobook audiobooks showrunner
+doomscrolling groupchat moodboard catfishing cosplayer cosplayers cosplaying lifehack lifehacks crowdsourced
+crowdsourcing coworking cybersecurity cyberbullying stablecoin hotspot hotspots staycation roadmap roadmaps standup
+rideshare roadtrip roadtrips bedsheet bedsheets countertop airfryer mindblowing jawdropping haircare eyeshadow
+lipgloss crewneck streetwear activewear loungewear grandkid grandkids playdate playdates fairytale fairytales
+rockstar rockstars overclock overclocked overclocking undervolt lightsaber photoshoot photoshoots greenscreen
+passcode passcodes logfile offscreen powerlifting deadlift deadlifts crossfit bodyweight trailhead upvote upvoted
+upvotes downvote downvoted downvotes crosspost reposted unfollow unfollowed nevermind frontline frontlines
+whistleblower whistleblowers dealbreaker gamechanger cheerleading sideloading sideload sideloaded

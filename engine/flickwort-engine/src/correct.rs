@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Decides which word was meant, and whether that is certain enough to change what was typed.
 
+use std::borrow::Cow;
+
 use crate::context::{Before, Context};
 use crate::decode::{self, Tap};
+use crate::joined::{self, Pair};
 use crate::net::{Mix, Net};
 use crate::words::{Entry, Words};
 use crate::{Capitals, Keyboard, Point, Touch, glide, text};
@@ -31,6 +34,12 @@ const UNLISTED: f32 = 6.0;
 pub(crate) const CAPITALS: f32 = 8.0;
 /// How much the sentence and how common a word is count for glides, compared to the path. Tuned with real glides.
 pub(crate) const GLIDE_SENTENCE: f32 = 1.45;
+/// Gliding two words that are known to follow each other in one go, like "high school".
+const APART: f32 = 8.0;
+/// How much it counts for a word like "changelog" how often the second part follows the first with a space.
+const FOLLOWS: f32 = 0.5;
+/// What it costs in addition if a word that is made of others is only known from texts, not from a dictionary.
+const ONLY_IN_TEXTS: f32 = 1.0;
 /// The shortest text that can be two words without a space.
 const SHORTEST_SPLIT: usize = 4;
 
@@ -48,6 +57,15 @@ pub(crate) struct Judge<'a> {
     pub context: Option<&'a Context>,
     pub net: Option<&'a Net>,
     pub keyboard: &'a Keyboard,
+}
+
+/// What a glide can mean.
+pub(crate) enum Glided<'a> {
+    Word(Entry<'a>),
+    /// Two words that are written as one, like "changelog".
+    Joined(Pair<'a>),
+    /// The same two with a space.
+    Apart(Pair<'a>),
 }
 
 /// A possible meaning of the taps.
@@ -182,9 +200,9 @@ impl Judge<'_> {
     /// The words that a glide can mean, best first. There is no literal text to keep, so the best one always wins.
     pub fn glide(&self, path: &[Point], capitals: Capitals, before_text: &str, limit: usize) -> Vec<String> {
         let before = self.before(before_text);
-        let mut found = self.glided_words(path, glide::trust(self.closest(path)), &before, before_text);
+        let mut found = self.glided_words(path, self.closest(path), &before, before_text);
         found.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let written = found.into_iter().map(|(_, entry)| self.write(&before, entry));
+        let written = found.into_iter().map(|(_, word)| self.write_glided(&before, word));
         offer_glided(written, capitals, limit)
     }
 
@@ -194,36 +212,70 @@ impl Judge<'_> {
         found.filter(|word| !word.entry.hidden).map(|word| word.taps).fold(f32::INFINITY, f32::min)
     }
 
-    /// The words that a glide can mean and what each costs, in no useful order. `trust` says how much the path counts,
-    /// and `before` is what `before_text` says.
+    /// The words that a glide can mean and what each costs, in no useful order. `closest` is
+    /// what the path costs for the closest word of all languages, and `before` is what `before_text` says.
     pub fn glided_words(
         &self,
         path: &[Point],
-        trust: f32,
+        closest: f32,
         before: &Before,
         before_text: &str,
-    ) -> Vec<(f32, Entry<'_>)> {
-        let mut found: Vec<(f32, Entry)> = Vec::new();
-        let mut sentence: Vec<f32> = Vec::new();
+    ) -> Vec<(f32, Glided<'_>)> {
+        let trust = glide::trust(closest);
+        let mut found: Vec<(f32, Glided)> = Vec::new();
+        let mut keys: Vec<(Cow<str>, f32)> = Vec::new();
         for words in [self.learned, self.words] {
             for word in glide::decode(words, self.keyboard, path) {
                 // learned words come first
-                if !word.entry.hidden && !found.iter().any(|other| other.1.key == word.entry.key) {
-                    found.push((trust * word.taps, word.entry));
-                    sentence.push(self.cost(before, word.entry));
+                if !word.entry.hidden && !keys.iter().any(|other| other.0 == word.entry.key) {
+                    found.push((trust * word.taps, Glided::Word(word.entry)));
+                    keys.push((word.entry.key.into(), self.cost(before, word.entry)));
                 }
             }
         }
+        // most paths are close to one word, which is far more likely then
+        let pairs =
+            if glide::may_be_pair(closest) { glide::decode_pairs(self.words, self.keyboard, path) } else { Vec::new() };
+        for pair in pairs {
+            let key = pair.key();
+            if !self.words.may_be_joined(&key) || keys.iter().any(|other| other.0 == key) {
+                continue;
+            }
+            let [first, second] = pair.words;
+            let between = self.context.map(|context| context.after(before, first.key)).unwrap_or_default();
+            let follows = self.cost(&between, second) - second.cost;
+            if !pair.has_joint && self.context.is_some_and(|context| context.knows_pair(&between, second.key)) {
+                let cost = APART + self.cost(before, first) + second.cost + follows;
+                found.push((trust * pair.taps, Glided::Apart(pair)));
+                keys.push((format!("{} {}", first.key, second.key).into(), cost));
+            }
+            let listed = self.words.find(&key).map_or(f32::INFINITY, |entry| entry.cost + ONLY_IN_TEXTS);
+            found.push((trust * pair.taps, Glided::Joined(pair)));
+            keys.push((key.into(), (pair.cost + FOLLOWS * follows).min(listed)));
+        }
+        let mut sentence: Vec<f32> = keys.iter().map(|key| key.1).collect();
         if let Some(net) = self.net {
             let place = net.place(before_text, "", false);
-            let costs: Vec<(&str, f32, f32)> =
-                found.iter().zip(&sentence).map(|((_, entry), &cost)| (entry.key, cost, 0.0)).collect();
+            let costs: Vec<(&str, f32, f32)> = keys.iter().map(|(key, cost)| (&**key, *cost, 0.0)).collect();
             sentence = net.mix(&place, &costs, Mix::GLIDE);
         }
         for ((cost, _), sentence) in found.iter_mut().zip(sentence) {
             *cost += GLIDE_SENTENCE * sentence;
         }
         found
+    }
+
+    /// How to write what was glided in this sentence.
+    pub fn write_glided(&self, before: &Before, word: Glided) -> (String, Known) {
+        let text = match word {
+            Glided::Word(entry) => return self.write(before, entry),
+            Glided::Joined(pair) => pair.text(),
+            Glided::Apart(Pair { words: [first, second], .. }) => {
+                let between = self.context.map(|context| context.after(before, first.key)).unwrap_or_default();
+                format!("{} {}", self.write(before, first).0, self.write(&between, second).0)
+            }
+        };
+        (text, Known { hidden: false, sure: 1.0, other: None })
     }
 
     /// Lets the network say how well the meanings of the word after `before_text` fit there. Nothing follows them yet.
@@ -269,7 +321,11 @@ impl Judge<'_> {
                     let (text, known) = self.write(before, owner);
                     (format!("{text}'s"), self.cost(before, owner) + 3.0, Some(known))
                 }
-                None => (typed.text.clone(), self.cost_of_unlisted(&typed.key), None),
+                None => {
+                    let joined = joined::cost_of(self.words, &typed.key);
+                    let cost = self.cost_of_unlisted(&typed.key).min(joined.unwrap_or(f32::INFINITY));
+                    (typed.text.clone(), cost, None)
+                }
             };
             let cost = literal + cost;
             whole.push(Meaning { text, key: typed.key.clone(), cost, taps: cost, alone: None, entry });
