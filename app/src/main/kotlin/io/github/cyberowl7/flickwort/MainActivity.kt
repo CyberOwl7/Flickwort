@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
             val back = { screen = screen.parent ?: Screen.HOME }
             BackHandler(screen != Screen.HOME, back)
             val states = rememberSaveableStateHolder() // keeps how far a screen was scrolled
-            FlickwortTheme(remember(look.theme, isDark) { look.theme.palette(this, isDark) }, isDark) {
+            FlickwortTheme(remember(look, isDark) { look.palette(this, isDark) }, isDark) {
                 Surface(Modifier.fillMaxSize()) {
                     AnimatedContent(
                         screen,

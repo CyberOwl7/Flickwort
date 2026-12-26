@@ -644,8 +644,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         return listOfNotNull(Page.EMOJIS.takeIf { rules.takesEmojis }, Page.CLIPBOARD.takeIf { !isPhoneLocked(this) })
     }
 
-    override fun onOpenPanel() {
-        panels().firstOrNull()?.let(::openPanel)
+    override fun onOpenPanel(panel: Page) {
+        if (panel in panels()) openPanel(panel) // the phone may have been locked since
     }
 
     private fun openPanel(page: Page) {

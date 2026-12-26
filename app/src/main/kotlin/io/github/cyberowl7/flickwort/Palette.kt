@@ -19,4 +19,13 @@ data class Palette(
     /** The [accent] where it is text on [background] or [key]. */
     val accentText: Int = accent,
     val popup: Int = key,
-)
+) {
+    val isGradient get() = backgroundEnd != background
+
+    /** The same keys on pure black, where OLED screens are off. A gradient stays, because that would leave nothing of it. */
+    fun onBlack() = if (isGradient) this else copy(background = BLACK, backgroundEnd = BLACK)
+
+    private companion object {
+        const val BLACK = 0xFF000000.toInt()
+    }
+}

@@ -69,7 +69,7 @@ class KeyPainter(private val palette: Palette, private val shape: KeyShape) {
     private var gradientHeight = 0f
 
     fun drawBackground(canvas: Canvas, width: Float, height: Float) {
-        if (palette.backgroundEnd != palette.background && height != gradientHeight) {
+        if (palette.isGradient && height != gradientHeight) {
             gradientHeight = height
             gradient.shader = LinearGradient(0f, 0f, 0f, height, palette.background, palette.backgroundEnd, Shader.TileMode.CLAMP)
         }
@@ -81,15 +81,18 @@ class KeyPainter(private val palette: Palette, private val shape: KeyShape) {
      * Draws a key that fills [bounds].
      *
      * @param unit how many pixels a dp has, or less to draw a small picture
+     * @param glow how much of the color of a pressed key is left after it was let go, from 0 to 1
      * @return how far down its label moves
      */
-    fun drawKey(canvas: Canvas, bounds: RectF, kind: KeyKind, isPressed: Boolean, unit: Float): Float {
-        val color = when {
+    fun drawKey(canvas: Canvas, bounds: RectF, kind: KeyKind, isPressed: Boolean, unit: Float, glow: Float = 0f): Float {
+        val rest = when {
             isPressed -> palette.pressed
             kind == KeyKind.ENTER -> palette.accent
             kind == KeyKind.FUNCTION -> palette.functionKey
             else -> palette.key
         }
+        val color = if (glow > 0) ColorUtils.blendARGB(rest, palette.pressed, glow) else rest
+        val glowing = ColorUtils.setAlphaComponent(palette.pressed, (glow * 255).toInt())
         val corner = min(shape.corner * unit, min(bounds.width(), bounds.height()) / 2)
         face.set(bounds)
         fill.color = color
@@ -109,7 +112,8 @@ class KeyPainter(private val palette: Palette, private val shape: KeyShape) {
                 return if (isPressed) edge / 2 else -edge / 2
             }
             KeyShape.OUTLINED -> {
-                if (isPressed || kind == KeyKind.ENTER || kind == KeyKind.FUNCTION) canvas.drawRoundRect(face, corner, corner, fill)
+                if (kind != KeyKind.ENTER && kind != KeyKind.FUNCTION && !isPressed) fill.color = glowing
+                canvas.drawRoundRect(face, corner, corner, fill)
                 if (kind != KeyKind.ENTER) {
                     line.color = ColorUtils.setAlphaComponent(palette.faint, OUTLINE_ALPHA)
                     line.strokeWidth = unit
@@ -121,6 +125,10 @@ class KeyPainter(private val palette: Palette, private val shape: KeyShape) {
                 isPressed || kind == KeyKind.ENTER -> canvas.drawRoundRect(face, corner, corner, fill)
                 kind == KeyKind.SPACE -> { // needs something to aim for
                     face.inset(0f, face.height() * 0.2f)
+                    canvas.drawRoundRect(face, corner, corner, fill)
+                }
+                glow > 0 -> {
+                    fill.color = glowing
                     canvas.drawRoundRect(face, corner, corner, fill)
                 }
             }

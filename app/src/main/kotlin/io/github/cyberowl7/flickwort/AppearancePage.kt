@@ -5,17 +5,19 @@ import android.graphics.Paint
 import android.graphics.RectF
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -71,18 +75,28 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
         )
         Tiles(
             stringResource(R.string.theme),
+            rows = 2,
             KeyboardTheme.available,
             look.theme,
             name = { stringResource(it.title) },
             onSelect = { onChange(look.copy(theme = it)) },
-        ) { ThemePicture(it, look.shape, isDark) }
+        ) { ThemePicture(look.copy(theme = it), isDark) }
+        // a theme with a gradient keeps it
+        if (isDark && !look.theme.dark.isGradient) {
+            Group {
+                SwitchRow(stringResource(R.string.black), look.isBlack, stringResource(R.string.black_detail)) {
+                    onChange(look.copy(isBlack = it))
+                }
+            }
+        }
         Tiles(
             stringResource(R.string.shape),
+            rows = 1,
             KeyShape.entries,
             look.shape,
             name = { stringResource(it.title) },
             onSelect = { onChange(look.copy(shape = it)) },
-        ) { ShapePicture(look.theme, it, isDark) }
+        ) { ShapePicture(look.copy(shape = it), isDark) }
         Group(stringResource(R.string.keys)) {
             RowHeightSlider(look.rowHeight) { onChange(look.copy(rowHeight = it)) }
             SwitchRow(stringResource(R.string.shows_number_row), look.showsNumberRow, stringResource(R.string.shows_number_row_detail)) {
@@ -154,25 +168,35 @@ private class PreviewListener : KeyboardView.Listener {
     override fun onLayout(layout: KeyboardLayout) = Unit
 }
 
-/** A choice between things that are easier to show than to describe. */
+/** A choice between things that are easier to show than to describe, in a few [rows] that scroll sideways. */
 @Composable
 private fun <T> Tiles(
     title: String,
+    rows: Int,
     options: List<T>,
     selected: T,
     name: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     picture: @Composable (T) -> Unit,
 ) = Group(title) {
-    BoxWithConstraints(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-        val columns = (maxWidth / 110.dp).toInt().coerceIn(3, 6)
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (row in options.chunked(columns)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (option in row) {
-                        Tile(name(option), option == selected, { onSelect(option) }, Modifier.weight(1f)) { picture(option) }
+    BoxWithConstraints {
+        val columns = options.chunked(rows)
+        // half of one more shows that there are others, unless all fit
+        val shown = ((maxWidth - TILES_PADDING * 2) / 100.dp).toInt().coerceAtLeast(2) + 0.5f
+        val width = if (columns.size <= shown) (maxWidth - TILES_PADDING * 2) / columns.size else (maxWidth - TILES_PADDING) / shown
+        val scroll = rememberScrollState()
+        val density = LocalDensity.current
+        LaunchedEffect(Unit) {
+            // begins with the chosen one on the screen
+            val column = columns.indexOfFirst { selected in it }
+            scroll.scrollTo(with(density) { (width * (column - 1)).roundToPx() }.coerceAtLeast(0))
+        }
+        Row(Modifier.selectableGroup().horizontalScroll(scroll).padding(horizontal = TILES_PADDING, vertical = 4.dp)) {
+            for (column in columns) {
+                Column(Modifier.width(width)) {
+                    for (option in column) {
+                        Tile(name(option), option == selected, { onSelect(option) }, Modifier.fillMaxWidth()) { picture(option) }
                     }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -212,10 +236,10 @@ private fun Tile(name: String, isSelected: Boolean, onSelect: () -> Unit, modifi
 
 /** The whole keyboard in small. */
 @Composable
-private fun ThemePicture(theme: KeyboardTheme, shape: KeyShape, isDark: Boolean) {
+private fun ThemePicture(look: Look, isDark: Boolean) {
     val context = LocalContext.current
-    val palette = remember(theme, isDark) { theme.palette(context, isDark) }
-    val painter = remember(palette, shape) { KeyPainter(palette, shape) }
+    val palette = remember(look, isDark) { look.palette(context, isDark) }
+    val painter = remember(palette, look.shape) { KeyPainter(palette, look.shape) }
     val words = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     Canvas(Modifier.fillMaxSize()) {
         val canvas = drawContext.canvas.nativeCanvas
@@ -241,10 +265,10 @@ private fun ThemePicture(theme: KeyboardTheme, shape: KeyShape, isDark: Boolean)
 
 /** A few keys, large enough to see their shape. */
 @Composable
-private fun ShapePicture(theme: KeyboardTheme, shape: KeyShape, isDark: Boolean) {
+private fun ShapePicture(look: Look, isDark: Boolean) {
     val context = LocalContext.current
-    val palette = remember(theme, isDark) { theme.palette(context, isDark) }
-    val painter = remember(palette, shape) { KeyPainter(palette, shape) }
+    val palette = remember(look, isDark) { look.palette(context, isDark) }
+    val painter = remember(palette, look.shape) { KeyPainter(palette, look.shape) }
     val label = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER } }
     Canvas(Modifier.fillMaxSize()) {
         painter.drawBackground(drawContext.canvas.nativeCanvas, size.width, size.height)
@@ -297,4 +321,5 @@ private fun RowHeightSlider(rowHeight: Int, onChange: (Int) -> Unit) {
 }
 
 private val PICTURE = RoundedCornerShape(12.dp)
+private val TILES_PADDING = 10.dp
 private const val PICTURED_WIDTH = 360 // in dp, as wide as many phones
