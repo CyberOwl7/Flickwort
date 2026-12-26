@@ -26,6 +26,7 @@ class SpellChecker : SpellCheckerService() {
     private val engines = HashMap<Language, NativeEngine>()
     private var learned = emptyList<String>()
     private var hidden = emptyList<String>()
+    private var isLocked = false
     private var isDestroyed = false
     private val lock = Any()
 
@@ -34,11 +35,13 @@ class SpellChecker : SpellCheckerService() {
         synchronized(lock) {
             learned = words
             hidden = unwanted
-            engines.values.forEach {
-                it.setLearned(words)
-                it.setHidden(unwanted)
-            }
+            engines.values.forEach(::teach)
         }
+    }
+
+    private fun teach(engine: NativeEngine) {
+        engine.setLearned(learned)
+        engine.setHidden(unofferedWords(learned, hidden, isLocked))
     }
 
     override fun onCreate() {
@@ -63,7 +66,12 @@ class SpellChecker : SpellCheckerService() {
     /** Returns the engines for the user's languages, with the likeliest one first. */
     private fun enginesFor(locale: String): List<NativeEngine> {
         val languages = preferences.languages
+        val isLockedNow = isPhoneLocked(this)
         synchronized(lock) {
+            if (isLockedNow != isLocked) {
+                isLocked = isLockedNow
+                engines.values.forEach(::teach)
+            }
             (engines.keys - languages.toSet()).forEach { unused ->
                 engines -= unused
                 store.giveBack(unused)
@@ -83,8 +91,7 @@ class SpellChecker : SpellCheckerService() {
                 store.giveBack(language)
                 return other
             }
-            borrowed.setLearned(learned)
-            borrowed.setHidden(hidden)
+            teach(borrowed)
             engines[language] = borrowed
             return borrowed
         }
