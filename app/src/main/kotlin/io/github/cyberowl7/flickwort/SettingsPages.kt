@@ -4,6 +4,7 @@ package io.github.cyberowl7.flickwort
 import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,7 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.cyberowl7.flickwort.typing.Gestures
@@ -64,15 +67,21 @@ fun TypingPage(
         val shortcuts = shortcutsOf(shortcutMemory)
         var hasHabits by remember { mutableStateOf(memory.hasHabits) }
         var asksToForget by rememberSaveable { mutableStateOf(false) }
-        Group {
+        Group(stringResource(R.string.typing_words)) {
             SwitchRow(stringResource(R.string.correct), corrects, stringResource(R.string.correct_detail)) {
                 corrects = it
                 preferences.corrects = it
+            }
+            SwitchRow(stringResource(R.string.next_words), offersNext, stringResource(R.string.next_words_detail)) {
+                offersNext = it
+                preferences.offersNext = it
             }
             SwitchRow(stringResource(R.string.rude_words), allowsRudeWords, stringResource(R.string.rude_words_detail)) {
                 allowsRudeWords = it
                 preferences.allowsRudeWords = it
             }
+        }
+        Group(stringResource(R.string.typing_yours)) {
             LinkRow(
                 stringResource(R.string.learned_words),
                 if (words.isEmpty()) stringResource(R.string.learned_words_zero)
@@ -83,27 +92,11 @@ fun TypingPage(
                 if (shortcuts.isEmpty()) stringResource(R.string.shortcuts_none)
                 else pluralStringResource(R.plurals.shortcuts_count, shortcuts.size, shortcuts.size),
             ) { onOpen(Screen.SHORTCUTS) }
-        }
-        Group {
-            SwitchRow(stringResource(R.string.next_words), offersNext, stringResource(R.string.next_words_detail)) {
-                offersNext = it
-                preferences.offersNext = it
-            }
             if (hasHabits) {
                 LinkRow(stringResource(R.string.forget_habits), stringResource(R.string.forget_habits_detail)) { asksToForget = true }
             }
         }
-        Group {
-            LinkRow(
-                stringResource(R.string.spell_checker),
-                stringResource(if (checksSpelling == true) R.string.spell_checker_on else R.string.spell_checker_detail),
-            ) { SpellChecker.openSettings(context) }
-            SwitchRow(stringResource(R.string.checks_everywhere), checksEverywhere, stringResource(R.string.checks_everywhere_detail)) {
-                checksEverywhere = it
-                preferences.checksEverywhere = it
-            }
-        }
-        Group {
+        Group(stringResource(R.string.typing_sentences)) {
             SwitchRow(stringResource(R.string.capitalize), capitalizes, stringResource(R.string.capitalize_detail)) {
                 capitalizes = it
                 preferences.capitalizes = it
@@ -117,7 +110,17 @@ fun TypingPage(
                 preferences.doubleSpacePeriod = it
             }
         }
-        Group {
+        Group(stringResource(R.string.typing_spelling)) {
+            LinkRow(
+                stringResource(R.string.spell_checker),
+                stringResource(if (checksSpelling == true) R.string.spell_checker_on else R.string.spell_checker_detail),
+            ) { SpellChecker.openSettings(context) }
+            SwitchRow(stringResource(R.string.checks_everywhere), checksEverywhere, stringResource(R.string.checks_everywhere_detail)) {
+                checksEverywhere = it
+                preferences.checksEverywhere = it
+            }
+        }
+        Group(stringResource(R.string.clipboard)) {
             SwitchRow(stringResource(R.string.remember_clips), remembersClips, stringResource(R.string.remember_clips_detail)) {
                 remembersClips = it
                 preferences.remembersClips = it
@@ -209,14 +212,17 @@ fun TouchPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(strin
 
 @Composable
 fun TipsPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.tips), onBack) {
-    Group {
-        val tips = listOf(
-            R.string.tip_glide, R.string.tip_flick, R.string.tip_accents, R.string.tip_number_pad, R.string.tip_slide_space, R.string.tip_select, R.string.tip_slide_backspace,
-            R.string.tip_undo_button, R.string.tip_undo, R.string.tip_revisit, R.string.tip_hide, R.string.tip_shortcuts, R.string.tip_emoji, R.string.tip_emoji_search,
-            R.string.tip_shift, R.string.tip_comma, R.string.tip_space,
-        )
-        for (tip in tips) {
-            Text(stringResource(tip), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+    val tips = listOf(
+        R.string.tips_write to R.array.tips_write,
+        R.string.tips_fix to R.array.tips_fix,
+        R.string.tips_more to R.array.tips_more,
+    )
+    for ((title, items) in tips) {
+        Group(stringResource(title)) {
+            // each gesture is followed by what it does
+            for ((gesture, effect) in stringArrayResource(items).toList().chunked(2)) {
+                RowText(gesture, effect, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).semantics(mergeDescendants = true) {})
+            }
         }
     }
 }

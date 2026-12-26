@@ -20,6 +20,8 @@ data class Look(
     val brightness: Brightness = Brightness.SYSTEM,
     val theme: KeyboardTheme = KeyboardTheme.SAPLING,
     val shape: KeyShape = KeyShape.SOFT,
+    /** Whether dark themes have a pure black background. */
+    val isBlack: Boolean = true,
     /** The height of a row of keys in dp, while the phone is upright. One of [ROW_HEIGHTS]. */
     val rowHeight: Int = 58,
     /** Whether the keys show what they type when they are held. */
@@ -31,6 +33,8 @@ data class Look(
     /** Whether to hide the bar that Android puts below the keys, with an arrow and a button to switch keyboards. */
     val hidesBar: Boolean = false,
 ) {
+    fun palette(context: Context, isDark: Boolean) = theme.palette(context, isDark).let { if (isDark && isBlack) it.onBlack() else it }
+
     companion object {
         /** Before Android 15, keyboards can't hide it. */
         val CAN_HIDE_BAR = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
@@ -64,6 +68,7 @@ class Preferences(context: Context) {
                 brightness = choice("theme", default.brightness),
                 theme = choice("colors", default.theme).takeIf { it in KeyboardTheme.available } ?: default.theme,
                 shape = choice("shape", default.shape),
+                isBlack = stored.getBoolean("black_background", default.isBlack),
                 rowHeight = rowHeight() ?: default.rowHeight,
                 showsHeld = stored.getBoolean("shows_held", default.showsHeld),
                 showsPopups = stored.getBoolean("shows_popups", default.showsPopups),
@@ -75,6 +80,7 @@ class Preferences(context: Context) {
             putString("theme", value.brightness.name)
             putString("colors", value.theme.name)
             putString("shape", value.shape.name)
+            putBoolean("black_background", value.isBlack)
             // the default is not stored, so that it can change
             remove(OLD_ROW_HEIGHT)
             if (value.rowHeight == Look().rowHeight) remove(ROW_HEIGHT) else putInt(ROW_HEIGHT, value.rowHeight)
