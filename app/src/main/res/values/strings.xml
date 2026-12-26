@@ -147,6 +147,8 @@
     <string name="clipboard_secret">Hidden text, tap to paste</string>
     <string name="clipboard_empty">What you copy shows up here for an hour. Pin what you want to keep.</string>
     <string name="clipboard_empty_off">What you copied last shows up here. Pin what you want to keep.</string>
+    <string name="offer_clips">Offer what I just copied</string>
+    <string name="offer_clips_detail">Shows it above the keys for five minutes, or until you start to type. Tap it to paste.</string>
     <string name="remember_clips">Remember what I copy</string>
     <string name="remember_clips_detail">For an hour, or until you remove it if you pin it. Nothing leaves this phone, and passwords that an app marks as secret are never kept.</string>
 
@@ -216,6 +218,8 @@
         <item>Lets you hide it for good.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Copy a text, then open a text field</item>
+        <item>Shows it above the keys. Tap it to paste.</item>
         <item>Tap the smiley above the keys</item>
         <item>Opens the emojis. Hold it for what you copied.</item>
         <item>Tap the magnifier above the emojis</item>
