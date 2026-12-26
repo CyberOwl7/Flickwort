@@ -44,6 +44,11 @@ const OFF_SHAPE: f32 = 3.4;
 /// Leaving out something that has no key, like an apostrophe.
 const NO_KEY: f32 = 0.5;
 
+/// A path that costs less than this for the closest word was drawn with care.
+const CAREFUL: f32 = 5.0;
+/// The most that a careful path can count, compared to others.
+const MOST_TRUST: f32 = 1.5;
+
 /// How many partial words to keep at each point.
 const BEAM: usize = 1200;
 /// Partial words that cost this much more than the best one are given up.
@@ -145,6 +150,12 @@ pub(crate) fn decode<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) 
         search(words, keyboard, path).into_iter().map(|found| (found.entry.number, found.taps)).collect()
     });
     found.into_iter().map(|(number, taps)| Match { entry: words.entry(number as usize), taps }).collect()
+}
+
+/// How much a path counts, by what it costs for the closest word. Who draws "loser" exactly does not mean "lower",
+/// although that is far more common, but in a hasty path the difference says little.
+pub(crate) fn trust(closest: f32) -> f32 {
+    (CAREFUL / closest.max(f32::MIN_POSITIVE)).sqrt().clamp(1.0, MOST_TRUST)
 }
 
 fn search<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Vec<Match<'a>> {

@@ -30,7 +30,7 @@ const UNLISTED: f32 = 6.0;
 /// Extra evidence it takes to change a word with capitals that the sentence does not explain. It may be a name.
 pub(crate) const CAPITALS: f32 = 8.0;
 /// How much the sentence and how common a word is count for glides, compared to the path. Tuned with real glides.
-pub(crate) const GLIDE_SENTENCE: f32 = 1.7;
+pub(crate) const GLIDE_SENTENCE: f32 = 1.45;
 /// The shortest text that can be two words without a space.
 const SHORTEST_SPLIT: usize = 4;
 
@@ -182,21 +182,34 @@ impl Judge<'_> {
     /// The words that a glide can mean, best first. There is no literal text to keep, so the best one always wins.
     pub fn glide(&self, path: &[Point], capitals: Capitals, before_text: &str, limit: usize) -> Vec<String> {
         let before = self.before(before_text);
-        let mut found = self.glided_words(path, &before, before_text);
+        let mut found = self.glided_words(path, glide::trust(self.closest(path)), &before, before_text);
         found.sort_by(|a, b| a.0.total_cmp(&b.0));
         let written = found.into_iter().map(|(_, entry)| self.write(&before, entry));
         offer_glided(written, capitals, limit)
     }
 
-    /// The words that a glide can mean and what each costs, in no useful order. `before` is what `before_text` says.
-    pub fn glided_words(&self, path: &[Point], before: &Before, before_text: &str) -> Vec<(f32, Entry<'_>)> {
+    /// What the path costs for the word that is closest to it.
+    pub fn closest(&self, path: &[Point]) -> f32 {
+        let found = [self.learned, self.words].into_iter().flat_map(|words| glide::decode(words, self.keyboard, path));
+        found.filter(|word| !word.entry.hidden).map(|word| word.taps).fold(f32::INFINITY, f32::min)
+    }
+
+    /// The words that a glide can mean and what each costs, in no useful order. `trust` says how much the path counts,
+    /// and `before` is what `before_text` says.
+    pub fn glided_words(
+        &self,
+        path: &[Point],
+        trust: f32,
+        before: &Before,
+        before_text: &str,
+    ) -> Vec<(f32, Entry<'_>)> {
         let mut found: Vec<(f32, Entry)> = Vec::new();
         let mut sentence: Vec<f32> = Vec::new();
         for words in [self.learned, self.words] {
             for word in glide::decode(words, self.keyboard, path) {
                 // learned words come first
                 if !word.entry.hidden && !found.iter().any(|other| other.1.key == word.entry.key) {
-                    found.push((word.taps, word.entry));
+                    found.push((trust * word.taps, word.entry));
                     sentence.push(self.cost(before, word.entry));
                 }
             }
