@@ -159,6 +159,11 @@ class Preferences(context: Context) {
         get() = stored.getBoolean("checks_everywhere", false)
         set(value) = stored.edit { putBoolean("checks_everywhere", value) }
 
+    /** Whether a text that was just copied is offered above the keys. */
+    var offersClips: Boolean
+        get() = stored.getBoolean("offers_clips", true)
+        set(value) = stored.edit { putBoolean("offers_clips", value) }
+
     /** Whether the texts that were copied in the last hour can still be pasted, and not only the latest. */
     var remembersClips: Boolean
         get() = stored.getBoolean("remembers_clips", true)

@@ -60,6 +60,7 @@ fun TypingPage(
         var capitalizes by remember { mutableStateOf(preferences.capitalizes) }
         var makesPeriods by remember { mutableStateOf(preferences.doubleSpacePeriod) }
         var choosesMarks by remember { mutableStateOf(preferences.choosesMarks) }
+        var offersClips by remember { mutableStateOf(preferences.offersClips) }
         var remembersClips by remember { mutableStateOf(preferences.remembersClips) }
         var checksEverywhere by remember { mutableStateOf(preferences.checksEverywhere) }
         var offersNext by remember { mutableStateOf(preferences.offersNext) }
@@ -121,6 +122,10 @@ fun TypingPage(
             }
         }
         Group(stringResource(R.string.clipboard)) {
+            SwitchRow(stringResource(R.string.offer_clips), offersClips, stringResource(R.string.offer_clips_detail)) {
+                offersClips = it
+                preferences.offersClips = it
+            }
             SwitchRow(stringResource(R.string.remember_clips), remembersClips, stringResource(R.string.remember_clips_detail)) {
                 remembersClips = it
                 preferences.remembersClips = it
