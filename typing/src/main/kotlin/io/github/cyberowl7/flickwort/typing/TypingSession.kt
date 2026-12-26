@@ -1029,6 +1029,11 @@ class TypingSession(
         }
         for (revision in revisions.all) {
             val word = revision.word
+            if (word.shown != word.typed) {
+                // it was a mistake, so it is not one of the user's words
+                word.noticed?.let { learner?.unnotice(it) }
+                word.noticed = null
+            }
             remember(PastWord(word.shown, word.typed.takeIf { it != word.shown }, word.touches))
             // if this already brought back what was typed, there is nothing to undo
             if (word.shown == word.typed) continue

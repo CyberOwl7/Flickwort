@@ -3577,7 +3577,7 @@ apical	2.87
 apically	1.73
 apiece	3.24
 aping	2.09
-apis	3.10	unsure
+APIs	3.10
 apish	1.13
 apishly	1.00
 aplenty	2.49
@@ -4415,7 +4415,7 @@ artilleryman	1.63
 artillerymen	1.83
 artiness	1.00
 artisan	3.26
-artisanal	2.79	unsure
+artisanal	2.79
 artisans	3.25
 artist	4.80
 artist's	3.52
@@ -4477,7 +4477,7 @@ ascetic	2.81
 ascetically	1.06
 asceticism	2.40
 ascetics	2.22
-ascii	2.92	unsure
+ASCII	2.92
 ascot	3.06
 ascots	1.17
 ascribable	1.10
@@ -4823,7 +4823,7 @@ astraddle	1.17
 astrakhan	2.17
 astral	3.13
 astray	3.13
-astrid	2.99	unsure
+Astrid	2.99
 astride	2.62
 astringency	1.78
 astringent	2.51
@@ -5459,7 +5459,7 @@ avionics	2.81
 Avior	1.00
 Avis	2.90
 avitaminosis	1.00
-aviv	3.53	unsure
+Aviv	3.53
 aviva	2.72	unsure
 avocado	3.45
 avocados	2.92
@@ -5551,7 +5551,7 @@ awwww	2.62	unsure
 ax	3.34
 axe	3.79
 axed	2.82
-axel	3.28	unsure
+Axel	3.28
 axelrod	2.69	unsure
 axes	3.41
 axial	3.15
@@ -5679,7 +5679,7 @@ Bach	3.53
 bachchan	2.69	unsure
 bachelor	3.97
 bachelor's	3.52
-bachelorette	3.18	unsure
+bachelorette	3.18
 bachelorhood	1.69
 bachelors	3.19
 bachman	2.63	unsure
@@ -6162,13 +6162,13 @@ bandaged	2.71
 bandages	3.06
 bandaging	2.05
 bandai	2.76	unsure
-bandana	2.75	unsure
+bandana	2.75
 bandanna	2.32
 bandannas	1.73
 bandar	2.62	unsure
 bandbox	1.55
 bandboxes	1.00
-bandcamp	2.74	unsure
+Bandcamp	2.74
 bandeau	1.98
 bandeaux	1.00
 banded	3.13
@@ -6397,7 +6397,8 @@ barcaroles	1.00
 Barcelona	4.23
 Barclay	3.19
 Barclays	3.23
-barcode	2.89	unsure
+barcode	2.89
+barcodes	2.36
 bard	3.34
 Bardeen	1.74
 bardic	2.05
@@ -7639,7 +7640,7 @@ Berliners	2.15
 Berlins	1.33
 Berlioz	2.45
 Berlitz	1.95
-berlusconi	2.77	unsure
+Berlusconi	2.77
 berm	2.40
 berman	3.16	unsure
 berms	2.03
@@ -7663,7 +7664,7 @@ bernd	2.57	unsure
 berne	2.75	unsure
 berners	2.64	unsure
 Bernese	2.23
-bernhard	2.85	unsure
+Bernhard	2.85
 Bernhardt	2.50
 Bernice	2.91
 Bernie	3.99
@@ -8182,13 +8183,13 @@ biodegrades	1.03
 biodegrading	1.00
 biodiesel	2.65	unsure
 biodiversity	3.47
-bioengineering	2.55	unsure
+bioengineering	2.55
 bioethics	2.60
 biofeedback	2.35
 biofilm	2.47
 biofilms	2.26
-biofuel	2.71	unsure
-biofuels	2.84	unsure
+biofuel	2.71
+biofuels	2.84
 biogas	2.57	unsure
 Biogen	1.98
 biographer	3.09
@@ -8213,8 +8214,8 @@ biomass	3.38
 biome	2.73	unsure
 biomechanics	2.54	unsure
 biomedical	3.47
-biometric	2.99	unsure
-biometrics	2.71	unsure
+biometric	2.99
+biometrics	2.71
 bionic	2.96
 bionically	1.00
 bionics	2.10
@@ -9196,7 +9197,7 @@ boggy	2.42
 bogie	2.46
 bogies	2.30
 bogo	2.52	unsure
-bogota	2.90	unsure
+Bogota	2.90
 Bogotá	2.63
 bogs	2.85
 bogus	3.43
@@ -9265,7 +9266,7 @@ bolls	1.40
 Bollywood	3.58
 bolo	2.68	unsure
 bologna	3.25
-bolognese	2.59	unsure
+bolognese	2.59
 Bolshevik	2.97
 Bolsheviki	1.16
 Bolsheviks	2.92
@@ -9500,7 +9501,8 @@ boosts	3.41
 boot	4.19
 bootblack	1.40
 bootblacks	1.00
-bootcamp	2.86	unsure
+bootcamp	2.86
+bootcamps	1.91
 booted	3.20
 bootee	1.00
 bootees	1.24
@@ -10509,7 +10511,7 @@ brokering	2.43
 brokers	3.67
 brollies	1.31
 brolly	2.06
-bromance	2.62	unsure
+bromance	2.62
 bromide	2.70
 bromides	1.90
 bromidic	1.00
@@ -10823,7 +10825,7 @@ Budweiser	2.90
 buell	2.58	unsure
 buena	2.96	unsure
 bueno	2.93	unsure
-buenos	3.61	unsure
+Buenos	3.61
 buff	3.59
 buffalo	4.14
 buffaloed	1.02
@@ -11051,7 +11053,7 @@ buncoing	1.00
 buncos	1.00
 bundaberg	2.52	unsure
 Bundesbank	2.22
-bundesliga	3.25	unsure
+Bundesliga	3.25
 Bundestag	2.50
 bundle	3.93
 bundled	3.32
@@ -12504,7 +12506,7 @@ carefully	4.46
 carefulness	1.61
 caregiver	3.11
 caregivers	3.24
-caregiving	2.66	unsure
+caregiving	2.66
 careless	3.60
 carelessly	2.90
 carelessness	2.83
@@ -14687,7 +14689,7 @@ Christmastime	2.35
 Christmastimes	1.00
 christology	2.26
 Christoper	1.58
-christoph	2.90	unsure
+Christoph	2.90
 christophe	3.00	unsure
 Christopher	4.22
 christos	2.55	unsure
@@ -15379,7 +15381,7 @@ clicking	3.91
 clicks	3.72
 client	4.54
 client's	3.33
-clientele	3.22	unsure
+clientele	3.22
 clients	4.45
 cliff	4.10
 cliffhanger	2.84
@@ -18876,7 +18878,7 @@ countering	3.06
 counterinsurgencies	1.00
 counterinsurgency	2.53
 counterintelligence	2.64
-counterintuitive	2.69	unsure
+counterintuitive	2.69
 counterman	1.28
 countermand	1.80
 countermanded	1.80
@@ -18928,7 +18930,7 @@ counterstrokes	1.00
 countersunk	1.76
 countertenor	1.80
 countertenors	1.08
-counterterrorism	2.85	unsure
+counterterrorism	2.85
 countertop	2.64
 countervail	1.25
 countervailed	1.00
@@ -19160,7 +19162,7 @@ Cozumel	2.32
 cozy	3.64
 CPR	3.42
 CPU	3.72
-cpus	2.90	unsure
+CPUs	2.90
 crab	3.76
 crabb	2.56	unsure
 Crabbe	2.48
@@ -19768,7 +19770,7 @@ crossest	1.00
 crossfire	3.08
 crossfires	1.00
 crossfit	3.16
-crosshairs	2.70	unsure
+crosshairs	2.70
 crosshatch	1.47
 crosshatched	1.24
 crosshatches	1.00
@@ -20194,7 +20196,7 @@ curate	3.03
 curated	3.44
 curates	2.39
 curating	2.58
-curation	2.63	unsure
+curation	2.63
 curative	2.66
 curatives	1.00
 curator	3.55
@@ -20434,7 +20436,7 @@ cyber	3.98
 cyberbullies	1.34
 cyberbully	1.55
 cyberbullying	2.69
-cybercrime	2.74	unsure
+cybercrime	2.74
 cybermen	2.56	unsure
 cybernetic	2.63
 cybernetics	2.59
@@ -20767,7 +20769,7 @@ dani	3.44	unsure
 Danial	1.77
 danica	2.71	unsure
 Daniel	4.62
-daniela	2.92	unsure
+Daniela	2.92
 daniele	2.58	unsure
 Danielle	3.62
 Daniels	3.69
@@ -23004,7 +23006,7 @@ Deuteronomy	2.87
 deutsch	2.99	unsure
 deutsche	3.66	unsure
 deutschen	2.58	unsure
-deutschland	2.92	unsure
+Deutschland	2.92
 deux	2.93	unsure
 deva	2.73	unsure
 devaluation	2.91
@@ -23138,7 +23140,7 @@ dexterous	2.28
 dexterously	1.43
 dexterousness	1.00
 dextrose	2.31
-dhabi	3.42	unsure
+Dhabi	3.42
 Dhaka	3.20
 dharma	3.27
 Dhaulagiri	1.66
@@ -23335,7 +23337,7 @@ die	5.07
 died	5.20
 Diefenbaker	2.01
 Diego	4.36
-diehard	2.81	unsure
+diehard	2.81
 dielectric	2.99
 dielectrics	1.88
 Diem	3.04
@@ -24952,12 +24954,12 @@ doggedly	2.38
 doggedness	1.55
 doggerel	1.79
 doggett	2.51	unsure
-doggie	3.00	unsure
+doggie	3.00
 doggier	1.00
 doggies	2.53
 doggiest	1.00
 dogging	2.68
-doggo	2.89	unsure
+doggo	2.89
 doggone	2.13
 doggoner	1.00
 doggones	1.00
@@ -25220,7 +25222,7 @@ dopier	1.00
 dopiest	1.00
 dopiness	1.00
 doping	3.47
-doppelganger	2.61	unsure
+doppelganger	2.61
 doppelgänger	2.28
 doppelgängers	1.63
 Doppler	3.13
@@ -25413,7 +25415,7 @@ downfall	3.54
 downfallen	1.00
 downfalls	2.16
 downfield	2.58
-downforce	2.50	unsure
+downforce	2.50
 downgrade	3.23
 downgraded	3.14
 downgrades	2.48
@@ -25957,7 +25959,7 @@ Dublin	4.08
 dubois	3.17	unsure
 Dubrovnik	2.68
 dubs	3.01
-dubstep	3.03	unsure
+dubstep	3.03
 dubuque	2.77	unsure
 ducal	2.39
 ducat	1.96
@@ -26256,7 +26258,7 @@ duvall	2.70	unsure
 duvet	2.99
 duvets	2.06
 DVD	4.25
-dvds	3.46	unsure
+DVDs	3.46
 Dvina	1.46
 dvorak	2.57	unsure
 dwarf	3.75
@@ -26265,7 +26267,7 @@ dwarfing	2.15
 dwarfish	1.57
 dwarfism	2.38
 dwarfs	3.17
-dwarves	3.14	unsure
+dwarves	3.14
 Dwayne	3.35
 dweeb	2.37
 dweebs	1.98
@@ -27567,7 +27569,7 @@ empiricists	1.66
 emplacement	2.35
 emplacements	2.24
 employ	3.96
-employability	2.57	unsure
+employability	2.57
 employable	2.42
 employed	4.42
 employee	4.50
@@ -28083,7 +28085,7 @@ Enrique	3.48
 enrol	2.67
 enroll	3.45
 enrolled	3.92
-enrollees	2.66	unsure
+enrollees	2.66
 enrolling	3.17
 enrollment	3.92
 enrollments	2.66
@@ -28550,7 +28552,7 @@ erasures	1.67
 Erato	1.67
 Eratosthenes	1.96
 erbium	1.87
-erdogan	3.24	unsure
+Erdogan	3.24
 Erdoğan	2.61
 ere	3.14
 Erebus	2.49
@@ -28584,7 +28586,7 @@ Erich	2.99
 Erick	2.89
 Ericka	1.91
 Erickson	3.06
-ericsson	3.02	unsure
+Ericsson	3.02
 Eridanus	1.31
 Erie	3.57
 Erik	3.68
@@ -28880,7 +28882,7 @@ Ethiopians	2.71
 ethmoid	1.62
 ethnic	4.33
 ethnically	3.12
-ethnicities	3.02	unsure
+ethnicities	3.02
 ethnicity	3.73
 ethnics	2.04
 ethno	2.69	unsure
@@ -28999,8 +29001,8 @@ European	5.08
 Europeans	3.87
 europium	1.97
 euros	3.78
-eurovision	3.20	unsure
-eurozone	3.17	unsure
+Eurovision	3.20
+Eurozone	3.17
 Eurydice	2.33
 eusebius	2.58	unsure
 eustace	2.78	unsure
@@ -29675,7 +29677,8 @@ expiry	3.00
 explain	4.89
 explainable	2.28
 explained	4.59
-explainer	2.53	unsure
+explainer	2.53
+explainers	1.56
 explaining	4.23
 explains	4.42
 explanation	4.44
@@ -30038,7 +30041,7 @@ eyestrain	1.93
 eyeteeth	1.13
 eyetooth	1.00
 eyewash	1.73
-eyewear	2.78	unsure
+eyewear	2.78
 eyewitness	3.32
 eyewitnesses	2.91
 Eyre	3.13
@@ -30078,7 +30081,7 @@ facecloth	1.00
 facecloths	1.00
 faced	4.49
 faceless	2.98
-facelift	2.93	unsure
+facelift	2.93
 faceoff	2.61	unsure
 facepalm	2.52
 facepalmed	1.10
@@ -30256,7 +30259,7 @@ fakes	3.23
 faking	3.44
 fakir	2.17
 fakirs	1.60
-falafel	2.64	unsure
+falafel	2.64
 Falasha	1.09
 falcao	2.95	unsure
 falco	2.95	unsure
@@ -30830,7 +30833,7 @@ feigning	2.62
 feigns	2.05
 fein	2.89	unsure
 feinberg	2.65	unsure
-feinstein	2.97	unsure
+Feinstein	2.97
 feint	2.52
 feinted	1.54
 feinting	1.48
@@ -31133,7 +31136,7 @@ fibrils	2.26
 fibrin	2.21
 fibroblasts	2.64	unsure
 fibroid	2.07
-fibromyalgia	2.63	unsure
+fibromyalgia	2.63
 fibrosis	3.19
 fibrous	2.94
 fibs	2.04
@@ -31332,7 +31335,7 @@ filminess	1.00
 filming	4.19
 filmmaker	3.62
 filmmakers	3.51
-filmmaking	3.23	unsure
+filmmaking	3.23
 films	4.64
 filmstrip	1.58
 filmstrips	1.32
@@ -32139,7 +32142,7 @@ florescence	1.40
 florescent	1.91
 floret	1.76
 florets	2.49
-florian	2.79	unsure
+Florian	2.79
 florid	2.39
 Florida	4.76
 Floridan	1.47
@@ -33433,7 +33436,7 @@ friedcake	1.00
 friedcakes	1.00
 Friedman	3.47
 Friedmann	2.09
-friedrich	3.34	unsure
+Friedrich	3.34
 friend	5.37
 friend's	3.95
 friended	2.03
@@ -33576,8 +33579,9 @@ frontispiece	2.35
 frontispieces	1.22
 frontline	3.35
 frontlines	2.52
-frontman	3.17	unsure
-frontrunner	2.69	unsure
+frontman	3.17
+frontrunner	2.69
+frontrunners	2.17
 fronts	3.56
 frontward	1.00
 frontwards	1.21
@@ -33726,7 +33730,7 @@ Fujitsu	2.63
 Fujiwara	2.37
 Fujiyama	1.71
 Fukuoka	2.69
-fukushima	3.26	unsure
+Fukushima	3.26
 Fukuyama	2.25
 Fulani	2.65
 Fulbright	2.85
@@ -34032,7 +34036,7 @@ Gacrux	1.00
 gad	2.92
 gadabout	1.42
 gadabouts	1.00
-gaddafi	3.16	unsure
+Gaddafi	3.16
 gadded	1.00
 gadder	1.00
 gadders	1.00
@@ -34441,7 +34445,7 @@ gasholders	1.04
 gasket	2.98
 gaskets	2.60
 gaslight	2.63
-gaslighting	2.52	unsure
+gaslighting	2.52
 gaslights	1.51
 gasman	1.56
 gasmen	1.00
@@ -34660,7 +34664,7 @@ geist	2.57	unsure
 gel	3.84
 gelatin	3.00
 gelatinous	2.53
-gelato	2.78	unsure
+gelato	2.78
 Gelbvieh	1.00
 gelcap	1.00
 geld	2.10
@@ -34880,7 +34884,7 @@ geophysics	2.72
 geopolitical	3.15
 geopolitics	2.82
 geordie	2.81	unsure
-georg	3.14	unsure
+Georg	3.14
 George	5.04
 George's	3.58
 Georges	3.41
@@ -34893,7 +34897,7 @@ Georgians	2.67
 georgie	3.04	unsure
 Georgina	3.08
 geoscience	2.57	unsure
-geospatial	2.59	unsure
+geospatial	2.59
 geostationary	2.40
 geosynchronous	2.12
 geosyncline	1.00
@@ -34915,7 +34919,7 @@ gerbils	2.23
 gerd	2.72	unsure
 gerda	2.56	unsure
 Gere	2.55
-gerhard	2.97	unsure
+Gerhard	2.97
 gerhardt	2.52	unsure
 geri	2.65	unsure
 geriatric	2.95
@@ -35616,7 +35620,7 @@ glyph	2.70
 glyphosate	2.69	unsure
 glyphs	2.67	unsure
 Gmail	3.32
-gmbh	3.24	unsure
+GmbH	3.24
 gmos	2.84	unsure
 gnarl	1.23
 gnarled	2.37
@@ -35813,7 +35817,7 @@ golds	3.13
 goldschmidt	2.55	unsure
 goldsmith	3.21
 goldsmiths	2.59
-goldstein	3.25	unsure
+Goldstein	3.25
 Goldwater	2.81
 Goldwyn	2.55
 golem	2.79	unsure
@@ -35874,7 +35878,7 @@ Goode	2.97
 goodell	2.92	unsure
 goodfellas	2.62	unsure
 goodhearted	1.55
-goodie	2.80	unsure
+goodie	2.80
 goodies	3.42
 gooding	2.57	unsure
 goodish	1.57
@@ -36179,7 +36183,7 @@ Granada	3.22
 granaries	2.17
 granary	2.57
 grand	4.91
-grandad	2.99	unsure
+grandad	2.99
 grandam	1.06
 grandams	1.00
 grandaunt	1.01
@@ -36213,7 +36217,7 @@ grandkids	3.11
 grandly	2.32
 grandma	4.11
 grandmas	2.69
-grandmaster	2.91	unsure
+grandmaster	2.91
 grandmother	4.14
 grandmotherly	1.54
 grandmothers	2.99
@@ -36388,7 +36392,7 @@ grayish	2.62
 grayling	2.64	unsure
 grayness	1.40
 grays	2.83
-grayson	3.46	unsure
+Grayson	3.46
 graz	2.53	unsure
 graze	3.02
 grazed	2.89
@@ -36495,7 +36499,7 @@ gregarious	2.71
 gregariously	1.26
 gregariousness	1.24
 Gregg	3.43
-gregor	3.19	unsure
+Gregor	3.19
 Gregorian	2.74
 Gregorio	2.87
 Gregory	3.87
@@ -37003,7 +37007,7 @@ guider	1.78
 guiders	1.01
 guides	3.99
 guiding	3.71
-guido	3.17	unsure
+Guido	3.17
 guild	3.93
 guilder	2.02
 guilders	2.38
@@ -37349,7 +37353,8 @@ hachette	2.60	unsure
 hacienda	2.78
 haciendas	1.89
 hack	4.05
-hackathon	2.55	unsure
+hackathon	2.55
+hackathons	1.97
 hacked	3.82
 hackensack	2.50	unsure
 hacker	3.67
@@ -37639,7 +37644,7 @@ ham	4.12
 hama	2.71	unsure
 hamad	2.66	unsure
 Haman	2.34
-hamas	3.63	unsure
+Hamas	3.63
 Hamburg	3.62
 hamburger	3.45
 hamburgers	2.99
@@ -38620,7 +38625,7 @@ Hebraisms	1.00
 Hebrew	3.91
 Hebrews	3.18
 Hebrides	2.84
-hebron	3.03	unsure
+Hebron	3.03
 Hecate	2.26
 hecht	2.60	unsure
 heck	4.02
@@ -38808,7 +38813,7 @@ Helmholtz	2.55
 helms	2.89
 helmsman	2.51
 helmsmen	1.44
-helmut	2.87	unsure
+Helmut	2.87
 helot	1.30
 helots	1.72
 help	5.75
@@ -39013,7 +39018,7 @@ heritable	2.48
 heritage	4.36
 heritages	2.18
 Herman	3.65
-hermann	3.23	unsure
+Hermann	3.23
 hermaphrodite	2.48
 hermaphrodites	2.16
 hermaphroditic	1.90
@@ -39591,7 +39596,7 @@ hoes	2.95
 Hoff	2.73
 Hoffa	2.51
 Hoffman	3.66
-hoffmann	2.91	unsure
+Hoffmann	2.91
 hofmann	2.55	unsure
 Hofstadter	2.28
 hog	3.57
@@ -39748,7 +39753,7 @@ homebody	2.14
 homeboy	2.79
 homeboys	2.19
 homebrew	2.66	unsure
-homebuyers	2.66	unsure
+homebuyers	2.66
 homecoming	3.54
 homecomings	1.69
 homed	2.22
@@ -39786,8 +39791,8 @@ homeroom	2.54
 homerooms	1.30
 homers	3.10
 homes	4.69
-homeschool	2.85	unsure
-homeschooled	2.54	unsure
+homeschool	2.85
+homeschooled	2.54
 homeschooling	2.74
 homescreen	2.17
 homesick	2.93
@@ -40229,8 +40234,8 @@ hotbox	1.85
 hotboxes	1.00
 hotcake	1.27
 hotcakes	2.18
-hotdog	2.80	unsure
-hotdogs	2.70	unsure
+hotdog	2.80
+hotdogs	2.70
 hotel	4.95
 hotelier	2.39
 hoteliers	2.31
@@ -40414,7 +40419,7 @@ https	4.42	unsure
 Huang	3.39
 huarache	1.86
 huaraches	1.45
-huawei	3.28	unsure
+Huawei	3.28
 hub	4.08
 Hubbard	3.32
 hubbell	2.55	unsure
@@ -41062,7 +41067,7 @@ Ibiza	3.18
 Iblis	1.97
 IBM	3.93
 Ibo	2.51
-ibrahim	3.57	unsure
+Ibrahim	3.57
 ibrahimovic	2.83	unsure
 ibrox	2.53	unsure
 Ibsen	2.62
@@ -41542,7 +41547,7 @@ immunological	2.55
 immunologist	2.02
 immunologists	1.70
 immunology	3.11
-immunotherapy	2.76	unsure
+immunotherapy	2.76
 immure	1.00
 immured	1.54
 immures	1.00
@@ -41557,7 +41562,7 @@ Imogene	2.20
 imp	3.23
 impact	4.92
 impacted	3.73
-impactful	2.96	unsure
+impactful	2.96
 impacting	3.24
 impacts	4.03
 impair	2.93
@@ -42165,7 +42170,7 @@ inclusions	2.90
 inclusive	3.97
 inclusively	1.93
 inclusiveness	2.61
-inclusivity	2.51	unsure
+inclusivity	2.51
 incognito	3.06
 incognitos	1.00
 incoherence	2.32
@@ -42816,8 +42821,8 @@ inflow	2.89
 inflows	2.83
 influence	4.78
 influenced	4.20
-influencer	2.95	unsure
-influencers	3.10	unsure
+influencer	2.95
+influencers	3.10
 influences	4.05
 influencing	3.50
 influential	4.09
@@ -42826,8 +42831,8 @@ influenza	3.51
 influx	3.58
 influxes	1.80
 info	4.60
-infographic	3.07	unsure
-infographics	2.69	unsure
+infographic	3.07
+infographics	2.69
 infomercial	2.53
 infomercials	2.36
 inform	4.15
@@ -43060,7 +43065,7 @@ inkier	1.00
 inkiest	1.00
 inkiness	1.00
 inking	2.65
-inkjet	2.52	unsure
+inkjet	2.52
 inkling	2.90
 inklings	2.02
 inks	3.06
@@ -44434,7 +44439,7 @@ Isabella	3.49
 Isabelle	3.30
 isaf	2.54	unsure
 Isaiah	3.60
-isbn	3.11	unsure
+ISBN	3.11
 Iscariot	2.26
 ischaemia	1.59
 ischaemic	1.96
@@ -44796,7 +44801,7 @@ Jana	3.06
 Janacek	1.61
 janata	2.98	unsure
 Jane	4.42
-janeiro	3.52	unsure
+Janeiro	3.52
 Janell	1.47
 Janelle	2.88
 Janet	3.96
@@ -45016,7 +45021,7 @@ jennies	1.56
 Jennifer	4.19
 Jennings	3.62
 Jenny	3.89
-jens	3.02	unsure
+Jens	3.02
 Jensen	3.55
 jenson	2.73	unsure
 jeon	2.71	unsure
@@ -45093,7 +45098,7 @@ jeter	3.00	unsure
 jethro	2.87	unsure
 jetliner	2.07
 jetliners	1.89
-jetpack	2.70	unsure
+jetpack	2.70
 jetport	1.34
 jetports	1.00
 jets	4.09
@@ -45242,7 +45247,7 @@ jizz	2.78	rude
 jizzed	2.07	rude
 jk	3.47
 Jo	4.03
-joachim	3.12	unsure
+Joachim	3.12
 joakim	2.66	unsure
 Joan	4.01
 Joann	2.62
@@ -45449,7 +45454,7 @@ jouncing	1.03
 jouncy	1.00
 journal	4.77
 journalese	1.10
-journaling	2.51	unsure
+journaling	2.51
 journalism	4.12
 journalist	4.38
 journalistic	3.29
@@ -46252,7 +46257,7 @@ kickoffs	2.20
 kicks	4.07
 kickstand	2.25
 kickstands	1.04
-kickstart	2.78	unsure
+kickstart	2.78
 Kickstarter	3.59
 kicky	1.63
 kid	4.99
@@ -46364,7 +46369,7 @@ kimball	3.05	unsure
 kimber	2.64	unsure
 Kimberley	3.08
 Kimberly	3.40
-kimchi	2.84	unsure
+kimchi	2.84
 kimi	3.18	unsure
 kimmel	3.22	unsure
 kimmy	2.81	unsure
@@ -48131,7 +48136,7 @@ Leno	2.97
 Lenoir	2.40
 Lenora	2.12
 Lenore	2.61
-lenovo	3.27	unsure
+Lenovo	3.27
 lenox	2.86	unsure
 lens	4.17
 lenses	3.77
@@ -48507,7 +48512,7 @@ lifeboat	3.19
 lifeboats	2.82
 lifebuoy	1.70
 lifebuoys	1.00
-lifecycle	2.87	unsure
+lifecycle	2.87
 lifeforms	2.27
 lifeguard	3.07
 lifeguards	2.66
@@ -48556,7 +48561,8 @@ ligatured	1.00
 ligatures	2.27
 ligaturing	1.00
 light	5.33
-lightbulb	2.71	unsure
+lightbulb	2.71
+lightbulbs	2.38
 lighted	3.16
 lighten	3.35
 lightened	2.63
@@ -50355,7 +50361,7 @@ magnolias	2.32
 magnon	2.15
 magnum	3.39
 magnums	2.05
-magnus	3.46	unsure
+Magnus	3.46
 Magog	2.34
 Magoo	2.20
 magpie	2.90
@@ -50646,7 +50652,7 @@ malleable	2.82
 mallet	3.00
 mallets	2.23
 Mallomars	1.17
-mallorca	2.81	unsure
+Mallorca	2.81
 Mallory	3.15
 mallow	2.39
 mallows	1.81
@@ -51208,7 +51214,7 @@ marksmanship	2.57
 marksmen	2.50
 markup	3.09
 markups	2.14
-markus	3.12	unsure
+Markus	3.12
 marl	2.56
 Marla	2.75
 Marlboro	3.02
@@ -51276,7 +51282,7 @@ Marsala	2.34
 marsden	3.01	unsure
 Marseillaise	2.27
 Marseillaises	1.00
-marseille	3.24	unsure
+Marseille	3.24
 Marseilles	2.89
 marsh	3.87
 Marsha	3.01
@@ -51582,7 +51588,7 @@ maths	3.75
 matias	2.56	unsure
 matic	3.06	unsure
 Matilda	3.26
-matinee	2.82	unsure
+matinee	2.82
 mating	3.50
 matins	2.04
 matinée	1.70
@@ -52203,7 +52209,7 @@ Melanie	3.53
 melanin	2.83
 melanoma	3.18
 melanomas	2.17
-melatonin	2.96	unsure
+melatonin	2.96
 Melba	2.46
 Melbourne	4.36
 Melchior	2.23
@@ -52829,7 +52835,7 @@ Micawber	1.78
 mice	4.09
 Michael	5.08
 Michael's	3.47
-michaela	2.90	unsure
+Michaela	2.90
 Michaelmas	2.29
 Michaelmases	1.00
 Micheal	2.82
@@ -52864,7 +52870,7 @@ microbiological	2.45
 microbiologist	2.40
 microbiologists	2.02
 microbiology	3.25
-microbiome	2.65	unsure
+microbiome	2.65
 microbiota	2.53	unsure
 microbreweries	2.01
 microbrewery	2.10
@@ -54105,7 +54111,7 @@ modest	4.03
 modestly	3.06
 Modesto	2.79
 modesty	3.24
-modi	3.80	unsure
+Modi	3.80
 modicum	2.71
 modicums	1.00
 modifiable	2.25
@@ -54156,7 +54162,7 @@ mohair	2.42
 mohamad	2.60	unsure
 Mohamed	3.57
 Mohammad	3.62
-mohammed	3.75	unsure
+Mohammed	3.75
 Mohammedan	2.25
 Mohammedanism	1.38
 Mohammedanisms	1.00
@@ -54392,7 +54398,7 @@ mongrel	2.65
 mongrels	2.18
 Monica	3.96
 monies	3.15
-monika	2.92	unsure
+Monika	2.92
 moniker	3.06
 monikers	2.03
 Monique	3.13
@@ -54561,7 +54567,7 @@ Monticello	2.81
 montmartre	2.57	unsure
 Montoya	2.88
 Montpelier	2.61
-montpellier	2.84	unsure
+Montpellier	2.84
 Montrachet	1.77
 Montreal	4.07
 montreux	2.59	unsure
@@ -55989,7 +55995,7 @@ nasals	1.97
 NASCAR	3.76
 nascence	1.00
 nascent	3.08
-nasdaq	3.41	unsure
+Nasdaq	3.41
 Nash	3.84
 Nashua	2.67
 Nashville	3.98
@@ -56391,8 +56397,8 @@ neoconservatives	2.13
 neocortex	2.22
 neodymium	2.34
 Neogene	2.05
-neoliberal	3.01	unsure
-neoliberalism	2.79	unsure
+neoliberal	3.01
+neoliberalism	2.79
 Neolithic	2.99
 neologism	2.01
 neologisms	2.01
@@ -56465,7 +56471,7 @@ Nestor	2.90
 Nestorius	2.05
 nests	3.43
 net	4.76
-netanyahu	3.33	unsure
+Netanyahu	3.33
 netball	3.09
 netbook	2.37
 netbooks	1.95
@@ -56507,7 +56513,7 @@ neuritics	1.00
 neuritis	1.89
 neuro	3.06	unsure
 neurobiology	2.61	unsure
-neurodegenerative	2.68	unsure
+neurodegenerative	2.68
 neurologic	2.56	unsure
 neurological	3.54
 neurologically	2.13
@@ -56520,8 +56526,8 @@ neuronal	3.12
 neurons	3.71
 neuropathy	2.83	unsure
 neuroscience	3.45
-neuroscientist	2.70	unsure
-neuroscientists	2.55	unsure
+neuroscientist	2.70
+neuroscientists	2.55
 neuroses	2.34
 neurosis	2.57
 neurosurgeon	2.80
@@ -56628,7 +56634,7 @@ newscasts	2.30
 newsday	2.56	unsure
 newsdealer	1.00
 newsdealers	1.00
-newsfeed	2.53	unsure
+newsfeed	2.53
 newsflash	2.59
 newsflashes	1.00
 newsgirl	1.00
@@ -56686,7 +56692,7 @@ Neymar	3.47
 NFL	4.54
 Ngaliema	1.00
 NGO	3.43
-ngos	3.47	unsure
+NGOs	3.47
 Nguyen	3.23
 NHL	4.02
 nhtsa	2.72	unsure
@@ -57458,7 +57464,7 @@ norcross	2.54	unsure
 nord	3.10	unsure
 Nordic	3.52
 Nordics	2.18
-nordstrom	2.98	unsure
+Nordstrom	2.98
 Noreen	2.39
 norepinephrine	2.61	unsure
 Norfolk	3.84
@@ -57889,7 +57895,7 @@ nutcase	2.46
 nutcases	1.88
 nutcracker	2.86
 nutcrackers	1.77
-nutella	2.84	unsure
+Nutella	2.84
 nuthatch	2.00
 nuthatches	1.64
 nuthouse	1.61
@@ -58601,7 +58607,7 @@ Olduvai	1.85
 oleaginous	1.73
 oleander	2.18
 oleanders	1.39
-oleg	3.14	unsure
+Oleg	3.14
 oleksandr	2.55	unsure
 Olen	1.75
 Olenek	1.00
@@ -58723,7 +58729,7 @@ onerously	1.00
 onerousness	1.00
 ones	5.07
 oneself	3.55
-onesie	2.69	unsure
+onesie	2.69
 onetime	2.58
 ongoing	4.32
 onion	3.89
@@ -59256,7 +59262,7 @@ Oshkosh	2.69
 osier	1.54
 osiers	1.00
 Osiris	3.02
-oskar	2.97	unsure
+Oskar	2.97
 Oslo	3.51
 Osman	2.93
 osmium	2.05
@@ -59884,7 +59890,7 @@ overfill	1.77
 overfilled	1.84
 overfilling	1.56
 overfills	1.00
-overfishing	2.55	unsure
+overfishing	2.55
 overflew	1.26
 overflies	1.00
 overflight	1.93
@@ -60770,7 +60776,7 @@ panicked	3.40
 panicking	3.22
 panicky	2.63
 panics	2.81
-panini	2.68	unsure
+panini	2.68
 Pankhurst	2.32
 Panmunjom	1.91
 panned	3.02
@@ -62511,7 +62517,7 @@ personalises	1.00
 personalising	1.55
 personalities	3.90
 personality	4.55
-personalization	2.57	unsure
+personalization	2.57
 personalize	2.69
 personalized	3.53
 personalizes	1.44
@@ -62520,7 +62526,7 @@ personally	4.57
 personals	2.56
 personalty	1.73
 personas	2.80
-personhood	2.76	unsure
+personhood	2.76
 personification	2.82
 personifications	1.96
 personified	2.91
@@ -62871,7 +62877,7 @@ Philemon	2.30
 philharmonic	3.19
 philharmonics	1.00
 Philip	4.28
-philipp	2.90	unsure
+Philipp	2.90
 philippa	2.78	unsure
 Philippe	3.55
 Philippians	2.68
@@ -63911,7 +63917,7 @@ playhouses	1.96
 playing	5.37
 playlist	3.61
 playlists	3.19
-playmaker	2.92	unsure
+playmaker	2.92
 playmaking	2.50	unsure
 playmate	2.82
 playmates	2.59
@@ -64348,7 +64354,7 @@ polemically	1.31
 polemicist	1.74
 polemicists	1.39
 polemics	2.39
-polenta	2.53	unsure
+polenta	2.53
 poles	3.88
 polestar	2.00
 polestars	1.00
@@ -64869,7 +64875,7 @@ positives	3.38
 positivism	2.41
 positivist	2.20
 positivists	1.73
-positivity	3.33	unsure
+positivity	3.33
 positron	2.64
 positrons	2.05
 posits	2.75
@@ -65328,7 +65334,7 @@ preciser	1.00
 precises	1.00
 precisest	1.00
 precision	4.01
-preclinical	2.61	unsure
+preclinical	2.61
 preclude	3.03
 precluded	2.68
 precludes	2.66
@@ -65971,7 +65977,7 @@ primed	3.15
 primer	3.50
 primers	2.80
 primes	2.89
-primetime	3.21	unsure
+primetime	3.21
 primeval	2.71
 priming	2.89
 primitive	3.80
@@ -66146,8 +66152,8 @@ probed	2.88
 probes	3.43
 probing	3.21
 probings	1.00
-probiotic	2.60	unsure
-probiotics	2.70	unsure
+probiotic	2.60
+probiotics	2.70
 probity	2.39
 problem	5.40
 problematic	3.87
@@ -67421,7 +67427,7 @@ pus	3.02
 Pusan	2.20
 Pusey	2.13
 push	4.82
-pushback	2.77	unsure
+pushback	2.77
 pushbike	1.35
 pushbikes	1.00
 pushcart	2.09
@@ -68090,7 +68096,7 @@ racking	3.15
 racks	3.37
 raconteur	2.13
 raconteurs	1.79
-racquet	2.70	unsure
+racquet	2.70
 racquetball	2.44
 racquetballs	1.00
 racy	2.82
@@ -68290,7 +68296,7 @@ rainey	2.79	unsure
 rainfall	3.82
 rainfalls	2.05
 rainforest	3.39
-rainforests	2.74	unsure
+rainforests	2.74
 rainier	2.87
 rainiest	1.63
 raining	3.72
@@ -69063,7 +69069,7 @@ reattempting	1.00
 reattempts	1.00
 reauthorise	1.00
 reauthorises	1.00
-reauthorization	2.54	unsure
+reauthorization	2.54
 reauthorize	2.07
 reauthorized	1.97
 reauthorizes	1.15
@@ -69112,9 +69118,9 @@ rebound	3.53
 rebounded	2.86
 rebounding	3.00
 rebounds	3.76
-rebrand	2.89	unsure
-rebranded	2.93	unsure
-rebranding	2.88	unsure
+rebrand	2.89
+rebranded	2.93
+rebranding	2.88
 rebroadcast	2.32
 rebroadcasting	1.54
 rebroadcasts	1.44
@@ -69682,7 +69688,7 @@ redeposited	1.25
 redepositing	1.00
 redeposits	1.00
 redesign	3.42
-redesignated	2.81	unsure
+redesignated	2.81
 redesigned	3.30
 redesigning	2.62
 redesigns	2.30
@@ -70367,7 +70373,7 @@ reigniting	1.86
 reigns	3.52
 reiki	2.59	unsure
 Reilly	3.33
-reimagined	2.64	unsure
+reimagined	2.64
 reimagining	2.57	unsure
 reimbursable	1.97
 reimburse	3.06
@@ -70886,7 +70892,7 @@ renegotiating	2.18
 renegotiation	2.63
 renew	3.73
 renewable	3.91
-renewables	3.15	unsure
+renewables	3.15
 renewal	3.84
 renewals	2.77
 renewed	4.04
@@ -71145,7 +71151,7 @@ repossession	2.39
 repossessions	1.80
 repost	3.60
 reposted	2.79
-reposting	2.70	unsure
+reposting	2.70
 reprehend	1.11
 reprehended	1.00
 reprehending	1.00
@@ -71561,8 +71567,8 @@ respond	4.53
 responded	4.26
 respondent	3.09
 respondents	3.78
-responder	2.81	unsure
-responders	3.29	unsure
+responder	2.81
+responders	3.29
 responding	4.07
 responds	3.80
 response	5.03
@@ -72135,8 +72141,8 @@ rewash	1.17
 rewashed	1.00
 rewashes	1.00
 rewashing	1.00
-rewatch	2.97	unsure
-rewatching	2.81	unsure
+rewatch	2.97
+rewatching	2.81
 reweave	1.00
 reweaves	1.00
 reweaving	1.00
@@ -72891,7 +72897,7 @@ rolled	4.21
 roller	3.99
 Rollerblade	1.82
 rollerblading	2.14
-rollercoaster	3.15	unsure
+rollercoaster	3.15
 rollers	3.31
 rollerskating	1.67
 rollick	1.00
@@ -73223,7 +73229,7 @@ roundish	2.05
 roundly	2.58
 roundness	2.18
 rounds	4.30
-roundtable	3.11	unsure
+roundtable	3.11
 roundup	3.29
 roundups	2.20
 roundworm	1.89
@@ -73453,7 +73459,7 @@ Ruiz	3.20
 Rukeyser	1.50
 rukh	2.59	unsure
 rule	4.94
-rulebook	2.67	unsure
+rulebook	2.67
 ruled	4.30
 rulemaking	2.54	unsure
 ruler	3.84
@@ -74044,7 +74050,7 @@ salvo	2.86
 salvos	2.16
 Salween	1.47
 Salyut	1.65
-salzburg	3.00	unsure
+Salzburg	3.00
 Sam	4.64
 Sam's	3.39
 Samantha	3.75
@@ -74337,7 +74343,7 @@ sashayed	1.60
 sashaying	1.53
 sashays	1.29
 sashes	2.50
-sashimi	2.61	unsure
+sashimi	2.61
 Saskatchewan	3.45
 Saskatoon	2.92
 Sasquatch	2.68
@@ -74473,7 +74479,7 @@ Saussure	2.27
 Sauternes	1.80
 sauté	2.52
 sautéed	2.44
-sauvignon	2.87	unsure
+sauvignon	2.87
 savable	1.20
 savage	4.05
 savaged	2.27
@@ -74586,7 +74592,7 @@ scaffolding	3.10
 scaffolds	2.48
 Scala	3.01
 scalability	2.69
-scalable	2.93	unsure
+scalable	2.93
 scalar	2.93
 scalars	1.96
 scalawag	1.43
@@ -74723,7 +74729,7 @@ scarlatina	1.24
 Scarlatti	2.01
 scarlet	3.64
 scarlets	2.59	unsure
-scarlett	3.45	unsure
+Scarlett	3.45
 scarp	2.28
 scarped	1.00
 scarper	1.55
@@ -74954,7 +74960,7 @@ Schrödinger	2.24
 Schubert	2.95
 Schultz	3.48
 Schulz	3.08
-schumacher	3.21	unsure
+Schumacher	3.21
 Schumann	2.84
 schumer	3.17	unsure
 Schumpeter	1.97
@@ -75559,8 +75565,8 @@ seasoning	3.28
 seasonings	2.61
 seasons	4.52
 seat	4.82
-seatbelt	3.07	unsure
-seatbelts	2.76	unsure
+seatbelt	3.07
+seatbelts	2.76
 seated	3.89
 seater	3.10	unsure
 seating	3.77
@@ -76782,7 +76788,7 @@ sheerest	1.03
 sheering	1.48
 sheerness	2.06
 sheers	1.88
-sheesh	2.99	unsure
+sheesh	2.99
 sheet	4.40
 sheeting	2.73
 sheetlike	1.00
@@ -81312,8 +81318,8 @@ starriest	1.00
 starring	4.08
 starry	3.15
 stars	4.86
-starship	3.26	unsure
-starships	2.50	unsure
+starship	3.26
+starships	2.50
 starstruck	2.48
 start	5.56
 started	5.39
@@ -83331,10 +83337,10 @@ superbest	1.00
 superbly	3.00
 Superbowl	3.06
 superboy	2.55	unsure
-supercar	3.00	unsure
+supercar	3.00
 supercargo	1.37
 supercargoes	1.00
-supercars	2.78	unsure
+supercars	2.78
 supercell	2.55	unsure
 supercharge	2.36
 supercharged	2.82
@@ -84511,7 +84517,7 @@ take	5.92
 takeaway	3.32
 takeaways	2.96
 takeda	2.72	unsure
-takedown	3.03	unsure
+takedown	3.03
 taken	5.33
 takeoff	3.35
 takeoffs	2.22
@@ -84877,7 +84883,7 @@ task	4.65
 taskbar	2.35
 tasked	3.53
 tasker	2.63	unsure
-taskforce	2.62	unsure
+taskforce	2.62
 tasking	2.76
 taskmaster	2.37
 taskmasters	1.43
@@ -85717,7 +85723,7 @@ tetrahedrons	1.26
 tetrameter	1.45
 tetrameters	1.00
 tetras	1.75
-tetris	2.93	unsure
+Tetris	2.93
 Teuton	1.49
 Teutonic	2.75
 Teutons	1.73
@@ -85831,7 +85837,7 @@ theme	4.62
 themed	3.94
 themes	4.19
 Themistocles	2.07
-themself	2.60	unsure
+themself	2.60
 themselves	5.16
 then	6.07
 thence	3.07
@@ -86526,7 +86532,7 @@ timeservers	1.00
 timeserving	1.00
 timeshare	2.63
 timeshares	1.76
-timeslot	2.51	unsure
+timeslot	2.51
 timestamp	2.62
 timestamped	1.37
 timestamps	2.22
@@ -86787,7 +86793,7 @@ Tobago	3.41
 tobe	2.57	unsure
 tobey	2.66	unsure
 tobi	2.59	unsure
-tobias	3.29	unsure
+Tobias	3.29
 tobin	3.02	unsure
 Tobit	2.01
 toboggan	2.31
@@ -87659,7 +87665,7 @@ transformable	1.67
 transformation	4.21
 transformational	3.00
 transformations	3.40
-transformative	3.14	unsure
+transformative	3.14
 transformed	4.08
 transformer	3.37
 transformers	3.57
@@ -89122,7 +89128,7 @@ UFC	3.85
 ufologist	1.19
 ufologists	1.26
 ufology	1.62
-ufos	2.92	unsure
+UFOs	2.92
 Uganda	3.78
 Ugandan	3.20
 Ugandans	2.30
@@ -89164,7 +89170,7 @@ ullman	2.59	unsure
 ulna	2.35
 ulnae	1.00
 ulnar	2.39
-ulrich	3.05	unsure
+Ulrich	3.05
 Ulster	3.55
 ulsters	1.00
 ulta	2.60	unsure
@@ -89267,7 +89273,7 @@ unaesthetic	1.30
 unaffected	3.34
 unaffectedly	1.01
 unaffiliated	2.76
-unaffordable	2.66	unsure
+unaffordable	2.66
 unafraid	2.71
 unaided	2.63
 unalienable	2.09
@@ -89289,7 +89295,7 @@ unanswerable	2.27
 unanswered	3.31
 unanticipated	2.72
 unapologetic	2.79
-unapologetically	2.61	unsure
+unapologetically	2.61
 unapparent	1.00
 unappealing	2.61
 unappealingly	1.00
@@ -89808,7 +89814,7 @@ undersecretary	2.82
 undersell	1.90
 underselling	1.77
 undersells	1.19
-underserved	2.81	unsure
+underserved	2.81
 undersexed	1.06
 undershirt	2.28
 undershirts	1.79
@@ -89905,7 +89911,7 @@ undetermined	2.89
 undeterred	2.56
 undeveloped	3.11
 undeviating	1.26
-undiagnosed	2.78	unsure
+undiagnosed	2.78
 undid	2.53
 undies	2.89
 undifferentiated	2.49
@@ -89977,7 +89983,7 @@ uneconomically	1.00
 unedifying	1.55
 unedited	2.77
 uneducated	3.24
-unelected	2.77	unsure
+unelected	2.77
 unembarrassed	1.51
 unemotional	2.33
 unemotionally	1.32
@@ -90025,7 +90031,7 @@ unexpected	4.23
 unexpectedly	3.71
 unexpectedness	1.45
 unexpired	2.23
-unexplainable	2.59	unsure
+unexplainable	2.59
 unexplained	3.28
 unexploded	2.52	unsure
 unexploited	1.79
@@ -90398,7 +90404,7 @@ university	5.39
 university's	3.78
 univision	2.78	unsure
 univocal	1.39
-unix	3.31	unsure
+Unix	3.31
 unjust	3.43
 unjustifiable	2.60
 unjustifiably	2.20
@@ -91373,7 +91379,7 @@ urination	2.72
 urine	3.84
 Uris	2.15
 URL	3.86
-urls	2.78	unsure
+URLs	2.78
 urn	3.24
 urns	2.71
 urogenital	1.97
@@ -92340,8 +92346,8 @@ videodiscs	1.00
 videoed	1.97
 videogame	2.93	unsure
 videogames	3.03	unsure
-videographer	2.59	unsure
-videography	2.67	unsure
+videographer	2.59
+videography	2.67
 videoing	1.93
 videophone	1.57
 videophones	1.05
@@ -92742,7 +92748,7 @@ vlog	2.76
 vlogs	2.55	unsure
 vmas	2.52	unsure
 vmware	2.85	unsure
-vocab	2.58	unsure
+vocab	2.58
 vocable	1.00
 vocables	1.20
 vocabularies	2.47
@@ -92779,7 +92785,7 @@ vociferation	1.00
 vociferous	2.45
 vociferously	2.26
 vociferousness	1.00
-vodafone	3.12	unsure
+Vodafone	3.12
 vodka	3.83
 vodkas	2.19
 vogel	3.13	unsure
@@ -92794,7 +92800,8 @@ voicelessly	1.00
 voicelessness	1.03
 voicemail	3.32
 voicemails	2.58
-voiceover	3.07	unsure
+voiceover	3.07
+voiceovers	2.22
 voices	4.35
 voicing	3.24
 void	4.01
@@ -93158,7 +93165,7 @@ Walgreens	3.08
 walid	2.69	unsure
 waling	1.52
 walk	5.08
-walkable	2.60	unsure
+walkable	2.60
 walkabout	2.51
 walkabouts	1.59
 walkaway	1.97
@@ -93717,7 +93724,7 @@ weaponry	3.36
 weapons	4.75
 wear	4.92
 wearable	3.29
-wearables	2.76	unsure
+wearables	2.76
 wearer	3.08
 wearers	2.61
 wearied	2.15
@@ -93921,7 +93928,7 @@ Weill	2.61
 weimar	2.92	unsure
 Weinberg	2.91
 weiner	3.22	unsure
-weinstein	3.25	unsure
+Weinstein	3.25
 weir	3.52
 weird	4.81
 weirder	3.02
@@ -94013,7 +94020,7 @@ were	6.34
 weren't	4.68
 werewolf	3.33
 werewolves	2.98
-werner	3.34	unsure
+Werner	3.34
 Wesak	1.00
 Wesley	3.70
 Wesleyan	3.05
@@ -94069,7 +94076,7 @@ wetlands	3.39
 wetly	1.41
 wetness	2.61
 wets	2.31
-wetsuit	2.55	unsure
+wetsuit	2.55
 wetter	2.91
 wetters	1.25
 wettest	2.77
@@ -94874,7 +94881,7 @@ winstreak	1.00
 winstreaks	1.00
 winter	4.89
 wintered	2.12
-winterfell	2.75	unsure
+Winterfell	2.75
 wintergreen	2.36
 wintering	2.64
 winterise	1.00
@@ -95294,7 +95301,8 @@ workable	3.12
 workaday	2.03
 workaholic	2.64
 workaholics	2.26
-workaround	2.71	unsure
+workaround	2.71
+workarounds	2.33
 workbasket	1.00
 workbaskets	1.00
 workbench	2.59
@@ -95925,7 +95933,8 @@ yodellers	1.00
 yodelling	1.81
 yodels	1.53
 yoga	4.20
-yoghurt	3.01	unsure
+yoghurt	3.01
+yoghurts	1.73
 yogi	3.16
 yogic	2.30
 yogis	2.28
@@ -96311,7 +96320,7 @@ Zubeneschamali	1.00
 zucchini	2.96
 zucchinis	1.47
 zucker	2.67	unsure
-zuckerberg	3.26	unsure
+Zuckerberg	3.26
 zuckerman	2.61	unsure
 zuko	2.58	unsure
 Zukor	1.38

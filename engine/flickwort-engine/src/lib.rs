@@ -38,7 +38,7 @@ pub use revise::{Finished, Input};
 pub use words::Words;
 
 use correct::Judge;
-use words::{Word, cost_of};
+use words::{Offered, Word, cost_of};
 
 /// How common a learned word is taken to be, as a Zipf frequency.
 const LEARNED_ZIPF: f32 = 5.0;
@@ -119,10 +119,12 @@ impl Engine {
         let entry = |word: &'a str| {
             let key = text::key(word);
             let listed = self.words.find(&key);
+            // the user knows better than the texts that it is a word
+            let offered = Some(self.words.offered(&key)).filter(|offered| *offered != Offered::IfJoined);
             Word {
                 text: word,
                 cost: cost_of(LEARNED_ZIPF).min(listed.map_or(f32::INFINITY, |listed| listed.cost)),
-                offered: self.words.offered(&key),
+                offered: offered.unwrap_or_default(),
             }
         };
         let entries = words.into_iter().filter(|word| !word.is_empty()).map(entry).collect();

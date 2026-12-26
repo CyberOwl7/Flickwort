@@ -7,6 +7,7 @@ use crate::context::{Before, Context};
 use crate::decode::{self, Tap};
 use crate::joined::{self, Pair};
 use crate::net::{Mix, Net};
+use crate::text::Token;
 use crate::words::{Entry, Words};
 use crate::{Capitals, Keyboard, Point, Touch, glide, text};
 
@@ -32,6 +33,8 @@ pub(crate) const SURE_OF_TYPED: f32 = 0.6;
 const UNLISTED: f32 = 6.0;
 /// Extra evidence it takes to change a word with capitals that the sentence does not explain. It may be a name.
 pub(crate) const CAPITALS: f32 = 8.0;
+/// The longest text in capitals that is taken for an abbreviation, like "JSON". It never becomes another word.
+const LONGEST_ABBREVIATION: usize = 4;
 /// How much the sentence and how common a word is count for glides, compared to the path. Tuned with real glides.
 pub(crate) const GLIDE_SENTENCE: f32 = 1.45;
 /// Gliding two words that are known to follow each other in one go, like "high school".
@@ -86,6 +89,15 @@ pub(crate) struct Known {
     /// How likely it is that the word is written this way in this sentence, and not the other way.
     pub sure: f32,
     pub other: Option<String>,
+    /// Whether a capital makes it a name. In German all nouns have one.
+    pub tells_names: bool,
+}
+
+impl Known {
+    /// There is only one way to write it.
+    fn certain() -> Self {
+        Known { hidden: false, sure: 1.0, other: None, tells_names: false }
+    }
 }
 
 /// How the user typed the word.
@@ -120,12 +132,20 @@ impl Typed {
         }
     }
 
+    /// Whether this may be an abbreviation, if nothing around it is in capitals, and the word `key` is not just the same
+    /// with an apostrophe.
+    pub fn may_abbreviate(&self, key: &str) -> bool {
+        self.is_upper
+            && self.key.chars().count() <= LONGEST_ABBREVIATION
+            && !key.chars().filter(|&c| !text::is_apostrophe(c)).eq(self.key.chars())
+    }
+
     /// Writes `word` with the capitals that were typed.
     pub fn match_case(&self, word: &str) -> String {
         if self.is_upper {
             upper(word)
         } else if self.starts_upper {
-            text::capitalized(word)
+            text::starting_upper(word)
         } else {
             word.to_owned()
         }
@@ -166,8 +186,9 @@ impl Judge<'_> {
     /// How to write `entry` in this sentence.
     pub fn write(&self, before: &Before, entry: Entry) -> (String, Known) {
         let text = entry.text();
+        let (hidden, tells_names) = (entry.hidden, !self.words.joins_words());
         let Some((other, cost)) = entry.other() else {
-            return (text, Known { hidden: entry.hidden, sure: 1.0, other: None });
+            return (text, Known { hidden, sure: 1.0, other: None, tells_names });
         };
         // the context knows the word in lowercase, which stands for both ways, and with its capitals
         let share = match self.context {
@@ -181,16 +202,35 @@ impl Judge<'_> {
             None => (entry.cost - cost).exp(),
         };
         let (text, other, sure) = if share > 0.5 { (other, text, share) } else { (text, other, 1.0 - share) };
-        (text, Known { hidden: entry.hidden, sure, other: Some(other) })
+        (text, Known { hidden, sure, other: Some(other), tells_names })
     }
 
     pub fn find(&self, key: &str) -> Option<Entry<'_>> {
         self.learned.find(key).or_else(|| self.words.find(key))
     }
 
+    /// Whether the last word of `text` is in capitals that it does not need, so that the ones next to it are too.
+    pub fn ends_shouted(&self, text: &str) -> bool {
+        let words = text::tokens(text).filter_map(|token| match token {
+            Token::Word(word) => Some(word),
+            _ => None,
+        });
+        // "I" says nothing
+        words.filter(|word| word.chars().nth(1).is_some()).last().is_some_and(|word| {
+            let is_other = |entry: Entry| !entry.hidden && entry.text() != word;
+            Typed::of(word.to_owned()).is_upper && self.find(&text::key(word)).is_some_and(is_other)
+        })
+    }
+
     /// The listed form of a word, or of what a listed word belongs to, as in "Anna's".
     pub fn is_listed(&self, key: &str) -> bool {
         self.find(key).is_some() || key.strip_suffix("'s").is_some_and(|owner| self.find(owner).is_some())
+    }
+
+    /// Whether it is listed and may be offered.
+    pub fn offers(&self, key: &str) -> bool {
+        let offers = |key: &str| self.find(key).is_some_and(|entry| !entry.hidden);
+        offers(key) || key.strip_suffix("'s").is_some_and(offers)
     }
 
     pub fn before(&self, text: &str) -> Before {
@@ -275,7 +315,7 @@ impl Judge<'_> {
                 format!("{} {}", self.write(before, first).0, self.write(&between, second).0)
             }
         };
-        (text, Known { hidden: false, sure: 1.0, other: None })
+        (text, Known::certain())
     }
 
     /// Lets the network say how well the meanings of the word after `before_text` fit there. Nothing follows them yet.
@@ -385,7 +425,7 @@ impl Judge<'_> {
                     cost,
                     taps: cost,
                     alone: None,
-                    entry: Some(Known { hidden: false, sure: 1.0, other: None }),
+                    entry: Some(Known::certain()),
                 });
             }
         }
@@ -408,7 +448,7 @@ pub(crate) fn offer_glided(
         for text in std::iter::once(text).chain(other) {
             let text = match capitals {
                 Capitals::None => text,
-                Capitals::First => text::capitalized(&text),
+                Capitals::First => text::starting_upper(&text),
                 Capitals::All => upper(&text),
             };
             if words.len() < limit && !words.contains(&text) {
@@ -450,6 +490,9 @@ pub(crate) fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], bef
     }
     if judges.iter().any(|judge| judge.learned.find(&typed.key).is_some()) {
         return None; // the user wants it that way
+    }
+    if typed.may_abbreviate(&best.key) && !judges.iter().any(|judge| judge.ends_shouted(before)) {
+        return None;
     }
     // a word far shorter or longer does not explain the letters, however well it fits the sentence: "qqqqqqq" is no "I"
     let (length, other_length) = (typed.key.chars().count(), best.key.chars().count());
