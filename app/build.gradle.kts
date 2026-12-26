@@ -74,6 +74,7 @@ android {
     lint {
         warningsAsErrors = false
         abortOnError = true
+        error += "InconsistentArrays" // a list with fewer lines in one language, such as the tips
     }
 }
 
