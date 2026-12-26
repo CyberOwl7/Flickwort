@@ -360,3 +360,42 @@ fn leaves_two_words_apart() {
         assert_eq!(rejoin(text), None, "{text}");
     }
 }
+
+#[test]
+fn treats_rude_words_like_others_if_that_is_allowed() {
+    let mut engine = ENGLISH.engine();
+    let offers = |engine: &Engine, typed: &str, before: &str, word: &str| {
+        engine.suggest(&taps(typed), before, 3).words.iter().any(|offered| offered == word)
+    };
+    let cases = [("assho", "you are an ", "asshole"), ("fuc", "what the ", "fuck"), ("bullsh", "that is ", "bullshit")];
+    for (typed, before, word) in cases {
+        assert!(offers(&engine, typed, before, word), "{word}");
+    }
+    assert_eq!(engine.suggest(&taps("asshoel"), "you are an ", 3).correction.as_deref(), Some("asshole"));
+    engine.allow_rude(false);
+    engine.set_learned(["Asshole"]);
+    for (typed, before, word) in cases {
+        assert!(!offers(&engine, typed, before, word), "{word}");
+        assert_eq!(engine.suggest(&taps(word), before, 3).correction, None, "{word}"); // still a right word
+    }
+}
+
+#[test]
+fn does_not_make_words_rude() {
+    for text in
+        ["what the duck", "please shut", "I will count", "a nice shot", "the beach", "a new shirt", "he is a chick"]
+    {
+        assert_eq!(correct(text), text.rsplit(' ').next().unwrap(), "{text}");
+    }
+    for (typed, right) in [("I need a shrit", "shirt"), ("at the beahc", "beach"), ("we can coutn", "count")] {
+        assert_eq!(correct(typed), right, "{typed}");
+    }
+}
+
+#[test]
+fn never_offers_slurs() {
+    for typed in ["nigge", "faggo", "trann"] {
+        let words = suggest(typed);
+        assert!(words.iter().all(|word| !word.starts_with(typed)), "{typed}: {words:?}");
+    }
+}

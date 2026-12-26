@@ -11,6 +11,7 @@ wordfreq knows how common a word is, but it writes everything in lowercase and "
 foreign words. igerman98 knows what is spelled correctly. Words that both know are kept. Where a word exists with and
 without a capital, like "Essen" and "essen", the sentences show how often people write each of them. Words that only
 wordfreq knows are marked as hidden if they are common: they are never offered, but not changed into something else.
+The ones from rude_de.txt are marked as rude: they are treated the same way as long as the user does not allow them.
 
 Each output line is a word and its Zipf frequency: the base 10 logarithm of how often it is used in a billion words.
 The lines from confused_de.txt follow after "=", the ones from kept_de.txt after "!", and the endings of words after "~".
@@ -40,6 +41,7 @@ LETTERS = set("abcdefghijklmnopqrstuvwxyzäöü")
 DICTIONARY = Path("/usr/share/hunspell/de_DE.dic")
 EXTRA_WORDS = Path(__file__).with_name("extra_words_de.txt")
 CONFUSED_WORDS = Path(__file__).with_name("confused_de.txt")
+RUDE_WORDS = Path(__file__).with_name("rude_de.txt")
 KEPT_WORDS = Path(__file__).with_name("kept_de.txt")
 # other forms of a word have these, or none
 ENDINGS = "e en er em es n r m s t st te"
@@ -72,7 +74,8 @@ TYPO_RATIO = 1.5
 COMMON_PAIR = 30
 # abbreviations that igerman98 knows only with a period
 NOT_WORDS = {"bzw", "usw", "ca", "vgl", "evtl", "ggf", "inkl", "zzgl", "bspw", "sog", "nr", "str", "tel", "abs", "bd"}
-# still typed normally, just never offered: a word is dropped if it starts with one of these
+# never listed: slurs against groups of people, and vulgar words that rude_de.txt does not have. A word is dropped if it
+# starts with one of these
 NEVER_SUGGEST = ("arschl", "fick", "gefickt", "verfick", "fotze", "hure", "hurens", "kanake", "missgeburt", "neger",
                  "nigger", "nutte", "schlampe", "schwuchtel", "spast", "wichs", "wixer", "zigeuner", "bitch", "fuck",
                  "motherfuck", "tunte", "transe", "kümmeltürk", "schlitzaug", "judensau")
@@ -204,7 +207,8 @@ def main(frequencies, sentences, output):
                   and not word.startswith(NEVER_SUGGEST)]
     extra = [word for line in read_lines(EXTRA_WORDS) for word in line.split()]
     words = {word: common.get(word.lower(), RAREST) for word in ["Flickwort", *extra]}
-    extra_keys = {word.lower() for word in extra}
+    rude = {word: common.get(as_in_wordfreq(word), RAREST) for line in read_lines(RUDE_WORDS) for word in line.split()}
+    extra_keys = {word.lower() for word in extra} | {as_in_wordfreq(word) for word in rude}
     candidates = [(word, zipf) for word, zipf in candidates if word not in extra_keys]
     unlisted = []
     batches = [candidates[start:start + BATCH] for start in range(0, len(candidates), BATCH)]
@@ -222,14 +226,14 @@ def main(frequencies, sentences, output):
     listed = {word.lower(): zipf for word, zipf in words.items()}
     pairs = count_pairs(sentences)
     hidden = {word: zipf for word, zipf in unlisted if not is_typo(word, zipf, listed, pairs)}
-    lines = [f"{word}\t{zipf:.2f}" + "\thidden" * (word in hidden) + "\n" for word, zipf in
-             sorted((words | hidden).items(), key=lambda item: (item[0].lower(), item[0]))]
+    lines = [f"{word}\t{zipf:.2f}" + "\thidden" * (word in hidden) + "\trude" * (word in rude) + "\n" for word, zipf in
+             sorted((words | hidden | rude).items(), key=lambda item: (item[0].lower(), item[0]))]
     groups = read_lines(CONFUSED_WORDS)
     unknown = [word for group in groups for word in group.split(">")[-1].split() if word != ">" and word.lower() not in listed]
     assert not unknown, f"not in the word list: {unknown}"
     rules = [f"~\t{ENDINGS}\n", f"+\t{JOINTS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in read_lines(KEPT_WORDS))]
     Path(output).write_text("".join(lines + rules), encoding="utf-8")
-    print(f"{len(lines)} words, {len(hidden)} of them hidden")
+    print(f"{len(lines)} words, {len(hidden)} of them hidden, {len(rude)} rude")
 
 
 if __name__ == "__main__":

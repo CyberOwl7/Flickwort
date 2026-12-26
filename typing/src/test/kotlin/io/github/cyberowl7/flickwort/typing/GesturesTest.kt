@@ -137,6 +137,20 @@ class GlidingTest {
         assertEquals("good job a", field.text)
     }
 
+    @Test fun `a field can answer in the middle of finishing a glided word`() {
+        lateinit var session: TypingSession
+        val answering = object : TextTarget by field {
+            override fun finishComposing() {
+                field.finishComposing()
+                session.finish() // as the keyboard does when the cursor is somewhere else
+            }
+        }
+        session = TypingSession(answering, engine, suggests = true)
+        session.glide(listOf(PathPoint(0f, 0f, 0)), Capitals.NONE)
+        session.finish()
+        assertEquals("hello", field.text)
+    }
+
     @Test fun `a glided word that was swapped stays`() {
         val session = session(GlideEngine(listOf("good", "god"), listOf("job"), revised = mapOf("god" to "good")), corrects = true)
         session.glide(listOf(PathPoint(0f, 0f, 0)), Capitals.NONE)

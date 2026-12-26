@@ -3547,6 +3547,7 @@ aperitifs	1.58
 aperture	3.47
 apertures	2.52
 apes	3.45
+apeshit	2.11	rude
 apex	3.71
 apexes	1.62
 aphasia	2.60
@@ -4341,8 +4342,8 @@ arroyo	2.95
 arroyos	1.68
 arse	3.57
 arsed	2.71
-arsehole	2.80	hidden
-arseholes	2.40	hidden
+arsehole	2.80	rude
+arseholes	2.40	rude
 arsenal	4.31
 arsenals	2.60
 arsene	3.12	hidden
@@ -4695,8 +4696,10 @@ asseverated	1.00
 asseverates	1.00
 asseverating	1.00
 asseveration	1.00
-asshole	4.34	hidden
-assholes	3.71	hidden
+asshat	2.42	rude
+asshats	2.00	rude
+asshole	4.34	rude
+assholes	3.71	rude
 assiduity	1.33
 assiduous	2.15
 assiduously	2.44
@@ -4771,6 +4774,7 @@ assuredly	2.78
 assureds	1.00
 assures	3.23
 assuring	3.12
+asswipe	2.13	rude
 Assyria	2.72
 Assyrian	2.96
 Assyrians	2.62
@@ -6742,7 +6746,7 @@ batmobile	2.69	hidden
 baton	3.64
 batons	2.58
 bats	3.82
-batshit	2.58	hidden
+batshit	2.58	rude
 batsman	3.40
 batsmen	2.99
 batt	2.57	hidden
@@ -8335,12 +8339,16 @@ bissell	2.53	hidden
 bistro	3.05
 bistros	1.89
 bit	5.37
-bitch	4.76	hidden
-bitched	2.45	hidden
-bitches	3.84	hidden
-bitchin	2.63	hidden
-bitching	3.19	hidden
-bitchy	3.08	hidden
+bitch	4.76	rude
+bitched	2.45	rude
+bitches	3.84	rude
+bitchier	1.35	rude
+bitchiest	1.37	rude
+bitchily	1.00	rude
+bitchin	2.63	rude
+bitchiness	1.89	rude
+bitching	3.19	rude
+bitchy	3.08	rude
 bitcoin	4.24
 bitcoins	3.38
 bite	4.31
@@ -8889,8 +8897,8 @@ blowier	1.00
 blowiest	1.00
 blowin	2.55	hidden
 blowing	4.20
-blowjob	3.35
-blowjobs	2.87
+blowjob	3.35	rude
+blowjobs	2.87	rude
 blowlamp	1.00
 blowlamps	1.00
 blown	4.21
@@ -10962,9 +10970,12 @@ bullring	2.24
 bullrings	1.00
 bulls	3.97
 bullseye	2.80
-bullshit	4.47	hidden
-bullshitter	2.12	hidden
-bullshitting	2.78	hidden
+bullshit	4.47	rude
+bullshits	1.69	rude
+bullshitted	1.83	rude
+bullshitter	2.12	rude
+bullshitters	1.73	rude
+bullshitting	2.78	rude
 bullwhip	1.88
 bullwhips	1.00
 Bullwinkle	2.21
@@ -14248,8 +14259,8 @@ chickenhearted	1.00
 chickening	1.57
 chickenpox	2.47
 chickens	3.82
-chickenshit	2.20
-chickenshits	1.01
+chickenshit	2.20	rude
+chickenshits	1.01	rude
 chickpea	2.50
 chickpeas	2.70
 chicks	3.87
@@ -14365,6 +14376,7 @@ chines	1.99
 Chinese	5.01
 chink	2.61	hidden
 chinked	1.10
+chinking	1.40	hidden
 chinks	2.28	hidden
 chinless	1.55
 chinned	1.82
@@ -15623,6 +15635,7 @@ clunks	1.42
 clunky	2.84
 cluster	3.99
 clustered	3.09
+clusterfuck	2.22	rude
 clustering	3.03
 clusters	3.68
 clutch	3.88
@@ -15816,8 +15829,9 @@ cockroaches	3.11
 cocks	3.46
 cockscomb	1.44
 cockscombs	1.00
-cocksucker	2.44
-cocksuckers	2.07
+cocksucker	2.44	rude
+cocksuckers	2.07	rude
+cocksucking	2.15	rude
 cocksure	1.99
 cocktail	3.89
 cocktails	3.60
@@ -18186,6 +18200,8 @@ coombs	2.74	hidden
 coon	3.07	hidden
 cooney	2.73
 coons	2.52	hidden
+coonskin	1.58	hidden
+coonskins	1.00	hidden
 coop	3.41
 cooped	2.47
 cooper	4.26
@@ -20092,7 +20108,8 @@ cumming	3.21
 Cummings	3.46
 cummins	3.13	hidden
 cums	2.62
-cumshot	2.55	hidden
+cumshot	2.55	rude
+cumshots	2.06	rude
 cumulative	3.55
 cumulatively	2.44
 cumuli	1.00
@@ -20107,8 +20124,8 @@ cunninger	1.00
 cunningest	1.00
 Cunningham	3.54
 cunningly	2.35
-cunt	3.87	hidden
-cunts	3.33	hidden
+cunt	3.87	rude
+cunts	3.33	rude
 cuny	2.56	hidden
 cuomo	3.28	hidden
 cup	5.11
@@ -20778,6 +20795,8 @@ darkening	2.75
 darkens	2.36
 darker	3.93
 darkest	3.58
+darkie	1.84	hidden
+darkies	1.99	hidden
 darkly	2.97
 darkness	4.30
 darkroom	2.66
@@ -23221,8 +23240,8 @@ dickers	1.07
 Dickerson	2.83
 dickey	2.89
 dickeys	1.06
-dickhead	3.25
-dickheads	2.73
+dickhead	3.25	rude
+dickheads	2.73	rude
 dickie	2.94	hidden
 Dickinson	3.42
 dicks	3.63
@@ -23591,7 +23610,8 @@ dippiest	1.00
 dipping	3.48
 dippy	2.23
 dips	3.30
-dipshit	2.83	hidden
+dipshit	2.83	rude
+dipshits	2.06	rude
 dipso	1.00
 dipsomania	1.00
 dipsomaniac	1.30
@@ -24926,6 +24946,7 @@ dognapper	1.00
 dogs	4.77
 dogsbodies	1.00
 dogsbody	1.37
+dogshit	2.28	rude
 dogsled	1.73
 dogsleds	1.00
 dogtrot	1.00
@@ -25275,7 +25296,8 @@ doubtless	3.09
 doubtlessly	2.09
 doubts	3.95
 douche	3.37
-douchebag	2.89	hidden
+douchebag	2.89	rude
+douchebags	2.32	rude
 douched	1.17
 douches	2.26
 douching	1.77
@@ -25997,8 +26019,8 @@ duma	2.97	hidden
 Dumas	2.89
 dumb	4.54
 dumbarton	2.76	hidden
-dumbass	3.57	hidden
-dumbasses	2.58	hidden
+dumbass	3.57	rude
+dumbasses	2.58	rude
 dumbbell	2.63
 dumbbells	2.46
 dumber	3.14
@@ -26231,6 +26253,7 @@ dyes	3.29
 dyestuff	1.26
 dying	4.63
 dyke	3.37	hidden
+dyked	1.00	hidden
 dykes	2.89	hidden
 dyking	1.00
 Dylan	4.05
@@ -30106,9 +30129,15 @@ Fafnir	1.94
 fafsa	2.70	hidden
 fag	3.32	hidden
 fagan	2.76
+fagged	1.47	hidden
+fagging	1.33	hidden
 faggot	3.48	hidden
+faggoting	1.00	hidden
 faggots	2.94	hidden
 fagin	2.29
+fagot	1.98	hidden
+fagoting	1.00	hidden
+fagots	1.45	hidden
 fags	2.94	hidden
 Fahd	2.29
 fahey	2.63	hidden
@@ -30488,6 +30517,7 @@ fatalists	1.00
 fatalities	3.45
 fatality	3.16
 fatally	3.33
+fatass	2.35	rude
 fatback	1.68
 fate	4.36
 fated	3.19
@@ -33592,22 +33622,23 @@ ftse	2.76	hidden
 Fuchs	2.81
 fuchsia	2.69
 fuchsias	1.63
-fuck	5.39	hidden
-fuckable	2.28	hidden
-fuckboy	2.08	hidden
-fucked	4.59	hidden
-fucken	2.63	hidden
-fucker	3.67	hidden
-fuckers	3.44	hidden
-fuckery	2.77	hidden
-fuckface	2.31	hidden
-fuckhead	2.29	hidden
-fuckin	4.33	hidden
-fucking	5.33	hidden
-fucks	3.90	hidden
-fucktard	2.12	hidden
-fuckup	2.27	hidden
-fuckwit	2.15	hidden
+fuck	5.39	rude
+fuckable	2.28	rude
+fuckboy	2.08	rude
+fucked	4.59	rude
+fucken	2.63	rude
+fucker	3.67	rude
+fuckers	3.44	rude
+fuckery	2.77	rude
+fuckface	2.31	rude
+fuckhead	2.29	rude
+fuckheads	1.72	rude
+fuckin	4.33	rude
+fucking	5.33	rude
+fucks	3.90	rude
+fucktard	2.12	rude
+fuckup	2.27	rude
+fuckwit	2.15	rude
 fuddle	1.48
 fuddled	1.28
 fuddles	1.00
@@ -35825,6 +35856,7 @@ googly	2.58
 gooier	1.00
 gooiest	1.00
 gook	2.29	hidden
+gooks	1.66	hidden
 Goolagong	1.32
 goon	3.11
 goons	3.21
@@ -37663,7 +37695,8 @@ handily	2.84
 handiness	1.42
 handing	3.77
 handiwork	2.73
-handjob	2.73	hidden
+handjob	2.73	rude
+handjobs	2.25	rude
 handkerchief	3.18
 handkerchiefs	2.55
 handle	4.79
@@ -39810,6 +39843,7 @@ honk	2.95
 honked	2.43
 honker	1.63
 honkers	1.79
+honkies	1.34	hidden
 honking	2.84
 honks	2.23
 honky	2.79	hidden
@@ -40022,7 +40056,7 @@ horseracing	2.50	hidden
 horseradish	2.68
 horseradishes	1.00
 horses	4.45
-horseshit	2.78
+horseshit	2.78	rude
 horseshoe	3.16
 horseshoed	1.00
 horseshoeing	1.19
@@ -44725,6 +44759,7 @@ jap	2.99	hidden
 japan	4.89
 japan's	3.65
 japanese	4.81
+Japaneses	1.18	hidden
 japanned	1.19
 japanning	1.27
 japans	1.99
@@ -44735,6 +44770,7 @@ japheth	2.00
 japing	1.00
 japonica	2.43
 japs	2.49	hidden
+Japura	1.00	hidden
 jar	3.93
 jardin	2.75	hidden
 jardine	2.70	hidden
@@ -44941,6 +44977,7 @@ jerkin	2.19
 jerkiness	1.36
 jerking	3.21
 jerkins	1.79
+jerkoff	2.10	rude
 jerks	3.28
 jerkwater	1.00
 jerky	3.10
@@ -45128,7 +45165,8 @@ jive	3.08
 jived	1.34
 jives	1.68
 jiving	1.86
-jizz	2.78	hidden
+jizz	2.78	rude
+jizzed	2.07	rude
 jk	3.47
 Jo	4.03
 joachim	3.12	hidden
@@ -46174,6 +46212,7 @@ Kieth	1.79
 Kiev	3.48
 Kigali	2.65
 kike	2.40	hidden
+kikes	1.77	hidden
 kiki	3.08	hidden
 kiko	2.64	hidden
 Kikuyu	2.44
@@ -53150,6 +53189,7 @@ minded	4.15
 mindedness	2.86
 minder	2.43
 minders	2.10
+mindfuck	2.06	rude
 mindful	3.49
 mindfully	2.03
 mindfulness	3.41
@@ -54006,7 +54046,8 @@ Moe	3.50
 Moet	2.30
 moffat	3.09	hidden
 moffett	2.64	hidden
-mofo	2.62	hidden
+mofo	2.62	rude
+mofos	2.10	rude
 Mogadishu	2.92
 mogg	2.51	hidden
 moggie	1.14
@@ -54740,11 +54781,11 @@ mother's	4.37
 motherboard	3.16
 motherboards	2.54
 mothered	1.87
-motherfuck	2.00	hidden
-motherfucker	3.61	hidden
-motherfuckers	3.25	hidden
-motherfuckin	2.60	hidden
-motherfucking	3.24	hidden
+motherfuck	2.00	rude
+motherfucker	3.61	rude
+motherfuckers	3.25	rude
+motherfuckin	2.60	rude
+motherfucking	3.24	rude
 motherhood	3.37
 mothering	2.62
 motherland	3.05
@@ -55474,6 +55515,7 @@ muteness	1.52
 muter	1.37
 mutes	2.45
 mutest	1.00
+muthafucka	2.01	rude
 mutilate	2.45
 mutilated	3.16
 mutilates	1.77
@@ -56641,7 +56683,12 @@ Nigerian	4.06
 Nigerians	3.16
 Nigerien	1.66
 nigga	3.63	hidden
+niggard	1.37	hidden
+niggardliness	1.00	hidden
+niggardly	1.81	hidden
+niggards	1.00	hidden
 niggas	3.13	hidden
+niggaz	1.96	hidden
 nigger	3.35	hidden
 niggers	2.97	hidden
 niggle	2.04
@@ -63410,7 +63457,7 @@ pisses	3.48
 pissing	3.58
 pissoir	1.00
 pissoirs	1.00
-pissy	2.72	hidden
+pissy	2.72	rude
 pistachio	2.76
 pistachios	2.56
 piste	2.39
@@ -71579,12 +71626,15 @@ retaliation	3.55
 retaliations	1.70
 retaliative	1.00
 retaliatory	2.85
-retard	3.37	hidden
+retard	3.37	rude
 retardant	2.64
 retardants	2.17
-retardation	2.89	hidden
-retarded	3.73	hidden
-retards	2.89	hidden
+retardation	2.89	rude
+retarded	3.73	rude
+retarder	1.75
+retarders	1.38
+retarding	1.97
+retards	2.89	rude
 retaught	1.02
 retch	2.04
 retched	1.68
@@ -76858,28 +76908,28 @@ shirttails	1.04
 shirtwaist	1.71
 shirtwaists	1.00
 shirty	1.68
-shit	5.48	hidden
-shitbag	2.24	hidden
-shite	3.31	hidden
-shitfaced	2.23	hidden
-shithead	2.85	hidden
-shitheads	2.37	hidden
-shithole	2.95	hidden
-shithouse	2.27	hidden
-shitless	2.66	hidden
-shitload	2.84	hidden
-shitpost	2.16	hidden
-shitposting	2.09	hidden
-shits	3.64	hidden
-shitshow	2.27	hidden
-shitstorm	2.29	hidden
-shitted	2.01	hidden
-shitter	2.55	hidden
-shittier	2.19	hidden
-shittiest	2.58	hidden
-shittin	2.14	hidden
-shitting	3.40	hidden
-shitty	4.04	hidden
+shit	5.48	rude
+shitbag	2.24	rude
+shite	3.31	rude
+shitfaced	2.23	rude
+shithead	2.85	rude
+shitheads	2.37	rude
+shithole	2.95	rude
+shithouse	2.27	rude
+shitless	2.66	rude
+shitload	2.84	rude
+shitpost	2.16	rude
+shitposting	2.09	rude
+shits	3.64	rude
+shitshow	2.27	rude
+shitstorm	2.29	rude
+shitted	2.01	rude
+shitter	2.55	rude
+shittier	2.19	rude
+shittiest	2.58	rude
+shittin	2.14	rude
+shitting	3.40	rude
+shitty	4.04	rude
 shiv	3.09
 Shiva	3.33
 shiver	3.05
@@ -77854,7 +77904,9 @@ sizzles	2.31
 sizzling	3.13
 Sjaelland	1.00
 ska	3.05
-skank	2.68	hidden
+skank	2.68	rude
+skanks	2.06	rude
+skanky	2.10	rude
 skate	3.74
 skateboard	3.21
 skateboarded	1.28
@@ -78544,9 +78596,12 @@ slushier	1.00
 slushiest	1.00
 slushiness	1.00
 slushy	2.41
-slut	3.76	hidden
-sluts	3.19	hidden
-slutty	3.12	hidden
+slut	3.76	rude
+sluts	3.19	rude
+sluttier	1.48	rude
+sluttiest	1.58	rude
+sluttish	1.36	rude
+slutty	3.12	rude
 sly	3.40
 slyer	1.00
 slyest	1.00
@@ -78578,7 +78633,7 @@ smarmier	1.00
 smarmiest	1.00
 smarmy	2.24
 smart	4.83
-smartass	2.61	hidden
+smartass	2.61	rude
 smarted	1.67
 smarten	2.13
 smartened	1.62
@@ -79461,6 +79516,7 @@ sonnet	2.96
 sonnets	2.88
 sonnies	1.00
 sonny	3.64
+sonofabitch	2.09	rude
 sonogram	2.21
 sonograms	1.52
 sonoma	3.15	hidden
@@ -80130,6 +80186,7 @@ spiciest	1.77
 spicily	1.00
 spiciness	2.04
 spicing	2.18
+spics	1.46	hidden
 spicule	1.18
 spicules	1.84
 spicy	3.80
@@ -86531,10 +86588,10 @@ titter	1.86
 tittered	1.12
 tittering	1.65
 titters	1.60
-titties	3.24
+titties	3.24	rude
 tittle	2.55
 tittles	1.33
-titty	3.01
+titty	3.01	rude
 titular	2.90
 Titus	3.32
 tivo	2.62	hidden
@@ -88647,8 +88704,8 @@ twanging	1.62
 twangs	1.43
 twangy	1.87
 twas	3.01
-twat	3.29
-twats	2.62
+twat	3.29	rude
+twats	2.62	rude
 tweak	3.27
 tweaked	3.08
 tweaking	3.13
@@ -93038,13 +93095,13 @@ wanglers	1.00
 wangles	1.00
 wangling	1.00
 waning	3.05
-wank	2.94
-wanked	1.84
+wank	2.94	rude
+wanked	1.84	rude
 Wankel	1.77
-wanker	2.95
-wankers	2.66
-wanking	2.59
-wanks	1.87
+wanker	2.95	rude
+wankers	2.66	rude
+wanking	2.59	rude
+wanks	1.87	rude
 wanly	1.43
 wanna	5.04
 wannabe	3.26
@@ -93824,6 +93881,8 @@ westwards	2.51
 westwood	3.31	hidden
 westworld	2.51	hidden
 wet	4.54
+wetback	1.81	hidden
+wetbacks	1.54	hidden
 wetland	3.14
 wetlands	3.39
 wetly	1.41
@@ -94224,9 +94283,11 @@ whopper	2.70
 whoppers	2.15
 whopping	3.22
 whops	1.00
-whore	3.86	hidden
-whorehouse	2.25	hidden
-whores	3.35	hidden
+whore	3.86	rude
+whorehouse	2.25	rude
+whorehouses	1.39	rude
+whoreish	1.00	rude
+whores	3.35	rude
 whoring	2.59
 whorish	1.86
 whorl	2.56
@@ -95019,6 +95080,7 @@ woozily	1.00
 wooziness	1.00
 woozy	2.40
 wop	2.87	hidden
+wops	1.67	hidden
 Worcester	3.59
 Worcesters	1.00
 Worcestershire	3.08

@@ -69,6 +69,8 @@ const WORD_BLOCK: usize = WORD_FLAGS + BLOCK;
 
 /// Never offer this word.
 const HIDDEN: u8 = 1;
+/// Only offer this word if the user allows rude ones.
+const RUDE: u8 = 4;
 /// The word is usually written with a capital, and the other way without.
 const CAPITAL: u8 = 2;
 
@@ -95,8 +97,17 @@ pub(crate) struct Word<'a> {
     /// The word as it is written.
     pub text: &'a str,
     pub cost: f32,
-    /// Never offer this word, but don't change it either.
-    pub hidden: bool,
+    pub offered: Offered,
+}
+
+/// Whether a word may be offered. The others are not changed either when they are typed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Offered {
+    #[default]
+    Always,
+    /// Only if the user allows rude words.
+    IfRudeIsAllowed,
+    Never,
 }
 
 /// A word from the list.
@@ -108,6 +119,7 @@ pub(crate) struct Entry<'a> {
     pub number: u32,
     /// The cost of the word, however it is written.
     pub cost: f32,
+    /// Whether not to offer it now, for whatever reason.
     pub hidden: bool,
     text: Written<'a>,
     other: Option<(Written<'a>, f32)>,
@@ -164,6 +176,8 @@ pub struct Words {
     joints: Vec<String>,
     /// The words that the user does not want to see, by their index, in order.
     hidden_by_user: Vec<usize>,
+    /// Whether to treat rude words like all others.
+    allows_rude: bool,
     pub(crate) spelling: Spelling,
     /// What the latest taps and glides can mean.
     pub(crate) recent_taps: RecentTaps,
@@ -184,7 +198,7 @@ pub(crate) fn cost_of(zipf: f32) -> f32 {
 
 impl Words {
     /// Reads lines of a word, a tab, and its Zipf frequency. Words to leave alone but never offer have another tab
-    /// and "hidden". Lines that start with "=" and a tab have words that are written for each other, or with ">"
+    /// and "hidden", or "rude" if the user can allow them. Lines that start with "=" and a tab have words that are written for each other, or with ">"
     /// the ones on the right that the one on the left is often written for. A line that starts with "~" and a tab has the
     /// endings that make other forms of a word, and one with "!" has words that are written on purpose. The
     /// one with "+" has the letters that can join two words into a longer one. Everything else is skipped.
@@ -195,8 +209,12 @@ impl Words {
             if word.is_empty() || !zipf.is_finite() {
                 return None;
             }
-            let hidden = fields.next().is_some_and(|field| field.trim() == "hidden");
-            Some(Word { text: word, cost: cost_of(zipf), hidden })
+            let offered = match fields.next().map(str::trim) {
+                Some("hidden") => Offered::Never,
+                Some("rude") => Offered::IfRudeIsAllowed,
+                _ => Offered::Always,
+            };
+            Some(Word { text: word, cost: cost_of(zipf), offered })
         });
         Self::packed(pack(entries.collect(), text))
     }
@@ -254,6 +272,7 @@ impl Words {
             kept,
             joints,
             hidden_by_user: Vec::new(),
+            allows_rude: false,
             spelling,
             recent_taps: RecentTaps::default(),
             recent_glides: RecentGlides::default(),
@@ -313,10 +332,30 @@ impl Words {
         self.hidden_by_user = hidden;
     }
 
+    /// Whether to offer rude words like all others.
+    pub(crate) fn allow_rude(&mut self, allowed: bool) {
+        self.allows_rude = allowed;
+    }
+
+    /// Whether the word `key` may be offered, no matter what the user chose.
+    pub(crate) fn offered(&self, key: &str) -> Offered {
+        let Some(entry) = self.find(key) else { return Offered::Always };
+        let (block, place) = self.word_block(entry.number as usize);
+        match block[WORD_FLAGS + place] {
+            flags if flags & HIDDEN != 0 => Offered::Never,
+            flags if flags & RUDE != 0 => Offered::IfRudeIsAllowed,
+            _ => Offered::Always,
+        }
+    }
+
+    /// The block that the word with this number is in, and its place there.
+    fn word_block(&self, index: usize) -> (&[u8; WORD_BLOCK], usize) {
+        (block(&self.data, self.words, index), index % BLOCK)
+    }
+
     /// The word with this number.
     pub(crate) fn entry(&self, index: usize) -> Entry<'_> {
-        let block: &[u8; WORD_BLOCK] = block(&self.data, self.words, index);
-        let place = index % BLOCK;
+        let (block, place) = self.word_block(index);
         let lengths = &block[WORD_LENGTHS..][..BLOCK];
         let start = self.keys + number(block, 0) + sum(lengths, place);
         let key = self.data.get(start..start + usize::from(lengths[place]));
@@ -332,7 +371,9 @@ impl Words {
             key,
             number: index as u32,
             cost: cost_from(short(block, WORD_COSTS + 2 * place)),
-            hidden: flags & HIDDEN != 0 || self.hidden_by_user.binary_search(&index).is_ok(),
+            hidden: flags & HIDDEN != 0
+                || flags & RUDE != 0 && !self.allows_rude
+                || self.hidden_by_user.binary_search(&index).is_ok(),
             text,
             other: (other_cost != NONE).then(|| (other, cost_from(other_cost))),
         }
@@ -483,7 +524,7 @@ struct Pair<'a> {
     other: Option<&'a str>,
     cost: f32,
     other_cost: Option<f32>,
-    hidden: bool,
+    offered: Offered,
 }
 
 /// Makes a file from `words`, and from the lines of `text` that have rules.
@@ -542,7 +583,12 @@ fn pack(words: Vec<Word<'_>>, text: &str) -> Vec<u8> {
             block[WORD_LENGTHS + place] = pair.key.len() as u8;
             block[WORD_COSTS + 2 * place..][..2].copy_from_slice(&stored(pair.cost));
             block[WORD_OTHER_COSTS + 2 * place..][..2].copy_from_slice(&other_cost);
-            block[WORD_FLAGS + place] = (u8::from(pair.hidden) * HIDDEN) | (u8::from(is_capital) * CAPITAL);
+            let offered = match pair.offered {
+                Offered::Always => 0,
+                Offered::IfRudeIsAllowed => RUDE,
+                Offered::Never => HIDDEN,
+            };
+            block[WORD_FLAGS + place] = offered | (u8::from(is_capital) * CAPITAL);
         }
         bytes.extend(block);
     }
@@ -583,7 +629,7 @@ fn pair(words: Vec<Word<'_>>) -> Vec<Pair<'_>> {
             other: other.map(|other| other.text),
             cost: other.map_or(word.cost, |other| -((-word.cost).exp() + (-other.cost).exp()).ln()),
             other_cost: other.map(|other| other.cost),
-            hidden: word.hidden,
+            offered: word.offered,
         }
     })
     .collect()
@@ -652,6 +698,19 @@ mod tests {
         assert!(polish.cost < cost_of(4.5));
         assert!(words.find("rare").unwrap().other().is_none());
         assert!(words.find("bad").unwrap().hidden);
+    }
+
+    #[test]
+    fn hides_rude_words_until_they_are_allowed() {
+        let mut words = Words::parse("bad\t5\trude\nworse\t5\thidden\ngood\t5\n");
+        let hidden = |words: &Words| ["bad", "worse", "good"].map(|key| words.find(key).unwrap().hidden);
+        assert_eq!(hidden(&words), [true, true, false]);
+        words.allow_rude(true);
+        assert_eq!(hidden(&words), [false, true, false]);
+        words.hide(&["bad".to_owned()]);
+        assert_eq!(hidden(&words), [true, true, false]);
+        let offered = ["bad", "worse", "good", "new"].map(|key| words.offered(key));
+        assert_eq!(offered, [Offered::IfRudeIsAllowed, Offered::Never, Offered::Always, Offered::Always]);
     }
 
     #[test]

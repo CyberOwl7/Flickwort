@@ -831,8 +831,9 @@ class TypingSession(
      */
     private fun startKey(keepsGlided: Boolean = false) {
         if (glided != null && !keepsGlided) {
-            target.finishComposing()
+            // first, because Flickwort's own text fields report the cursor before this returns, which can lead back here
             glided = null
+            target.finishComposing()
         }
         broughtBack.forEach(::learn)
         broughtBack = emptyList()

@@ -16,8 +16,24 @@ class EngineStore private constructor(context: Context) {
     }
 
     private val assets = context.assets
+    private val preferences = Preferences(context)
     private val shared = HashMap<Language, Shared>()
     private val closer = Executors.newSingleThreadExecutor()
+
+    /** Whether the engines treat rude words like all others. */
+    private var allowsRude = preferences.allowsRudeWords
+
+    init {
+        // this lives as long as the app, so it never stops listening. Like closing, it must not wait on the main thread
+        preferences.listen { closer.execute(::applyPreferences) }
+    }
+
+    @Synchronized
+    private fun applyPreferences() {
+        if (allowsRude == preferences.allowsRudeWords) return
+        allowsRude = !allowsRude
+        shared.values.forEach { it.engine.allowRude(allowsRude) }
+    }
 
     /**
      * Returns the engine of [language], until [giveBack] is called once for it. This reads files, so it is not
@@ -49,6 +65,7 @@ class EngineStore private constructor(context: Context) {
         // until the keyboard is on the screen, which may never happen if only the spell checker is used
         val layout = KeyboardLayout(Page.LETTERS, WIDTH, HEIGHT, language = language)
         engine.setKeyboard(layout.keys, layout.columnWidth, layout.rowHeight)
+        engine.allowRude(allowsRude)
         engine
     } catch (error: Exception) {
         Log.e(TAG, "no suggestions for ${language.code}", error)

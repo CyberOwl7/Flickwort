@@ -53,6 +53,7 @@ fun TypingPage(
     SettingsPage(stringResource(R.string.typing), onBack) {
         val context = LocalContext.current
         var corrects by remember { mutableStateOf(preferences.corrects) }
+        var allowsRudeWords by remember { mutableStateOf(preferences.allowsRudeWords) }
         var capitalizes by remember { mutableStateOf(preferences.capitalizes) }
         var makesPeriods by remember { mutableStateOf(preferences.doubleSpacePeriod) }
         var choosesMarks by remember { mutableStateOf(preferences.choosesMarks) }
@@ -67,6 +68,10 @@ fun TypingPage(
             SwitchRow(stringResource(R.string.correct), corrects, stringResource(R.string.correct_detail)) {
                 corrects = it
                 preferences.corrects = it
+            }
+            SwitchRow(stringResource(R.string.rude_words), allowsRudeWords, stringResource(R.string.rude_words_detail)) {
+                allowsRudeWords = it
+                preferences.allowsRudeWords = it
             }
             LinkRow(
                 stringResource(R.string.learned_words),
