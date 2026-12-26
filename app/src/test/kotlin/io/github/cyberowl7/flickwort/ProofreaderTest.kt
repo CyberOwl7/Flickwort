@@ -22,4 +22,19 @@ class ProofreaderTest {
         assertTrue(partsOf(texts[0]).dropLast(1).all { texts[0].substring(it).endsWith(". ") })
         assertTrue(partsOf(texts[1]).all { texts[1].substring(it).endsWith("word ") })
     }
+
+    @Test fun `replaces what would move the places of all words behind it`() {
+        val text = "x" + "😀".repeat(300) + " hello"
+        val rest = text.substring(partsOf(text)[1])
+        assertEquals("\uDE00 hello", rest)
+        assertEquals("\uFFFD hello", rest.wellFormed())
+        assertEquals("a\uFFFDb\uFFFD", "a\u0000b\uD83D".wellFormed())
+        assertEquals("\uFFFD😀\uFFFD", "\uD83D😀\uDE00".wellFormed())
+        assertEquals("fine 😀 text", "fine 😀 text".wellFormed())
+    }
+
+    @Test fun `offers no learned words while the phone is locked`() {
+        assertEquals(listOf("bad"), unofferedWords(listOf("Kaelyn"), listOf("bad"), isLocked = false))
+        assertEquals(listOf("bad", "Kaelyn"), unofferedWords(listOf("Kaelyn"), listOf("bad"), isLocked = true))
+    }
 }
