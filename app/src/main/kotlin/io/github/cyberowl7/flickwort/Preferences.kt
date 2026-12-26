@@ -154,6 +154,11 @@ class Preferences(context: Context) {
         get() = stored.getBoolean("offers_next", true)
         set(value) = stored.edit { putBoolean("offers_next", value) }
 
+    /** Whether to write down which words were wrong. Off until the user wants it, because these are words that they wrote. */
+    var keepsReport: Boolean
+        get() = stored.getBoolean("keeps_report", false)
+        set(value) = stored.edit { putBoolean("keeps_report", value) }
+
     /** Whether the keyboard looks for mistakes itself, for apps that no spell checker works in. */
     var checksEverywhere: Boolean
         get() = stored.getBoolean("checks_everywhere", false)

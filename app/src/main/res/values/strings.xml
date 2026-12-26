@@ -119,6 +119,49 @@
     <string name="shortcut_save">Save</string>
     <string name="shortcut_delete">Delete</string>
 
+    <!-- typing report -->
+    <string name="report">Typing report</string>
+    <string name="report_off">See what Flickwort gets wrong for you</string>
+    <plurals name="report_on">
+        <item quantity="one">%,d word so far</item>
+        <item quantity="other">%,d words so far</item>
+    </plurals>
+    <string name="report_keep">Keep a report</string>
+    <string name="report_keep_detail">Notes which corrections you undo and which words you fix by hand.</string>
+    <string name="report_privacy">Only single words are kept, never sentences, numbers, or where you wrote them. Nothing from passwords, private tabs or the locked phone. The report stays on this phone, is never in backups, and only leaves it if you share it.</string>
+    <string name="report_empty">Nothing yet. Type as usual and come back in a few days.</string>
+    <!-- followed by a date -->
+    <string name="report_since">Since %s</string>
+    <plurals name="report_words">
+        <item quantity="one">%,d word</item>
+        <item quantity="other">%,d words</item>
+    </plurals>
+    <string name="report_words_glided">%,d of them glided</string>
+    <plurals name="report_corrections">
+        <item quantity="one">%,d correction by Flickwort</item>
+        <item quantity="other">%,d corrections by Flickwort</item>
+    </plurals>
+    <string name="report_corrections_undone">%,d of them undone</string>
+    <string name="report_by_hand">Fixed by hand</string>
+    <string name="report_by_hand_detail">%1$,d after gliding, %2$,d after typing</string>
+    <!-- titles of lists of changes -->
+    <string name="report_undone">Corrections you undid</string>
+    <string name="report_glided">Glides that came out wrong</string>
+    <string name="report_fixed">Typed words you fixed</string>
+    <!-- the wrong word and the right one -->
+    <string name="report_change">%1$s → %2$s</string>
+    <plurals name="report_times">
+        <item quantity="one">%d time</item>
+        <item quantity="other">%d times</item>
+    </plurals>
+    <!-- read aloud by screen readers. A change, as above -->
+    <string name="report_remove">Remove %s</string>
+    <string name="report_share">Share</string>
+    <string name="report_share_detail">Sharing sends everything on this page to the app you choose. Remove what you want to keep to yourself first.</string>
+    <string name="report_shared_title">Flickwort typing report, version %s</string>
+    <string name="report_delete">Delete the report</string>
+    <string name="report_delete_question">Delete everything in the report? If it is on, it starts over from now. This cannot be undone.</string>
+
     <!-- spell checker -->
     <string name="spell_checker">Spell checker</string>
     <string name="spell_checker_detail">Underlines mistakes in other apps. Choose Flickwort in Android\'s settings.</string>
