@@ -86,6 +86,7 @@ impl Language {
         let context = file("CONTEXT", self.context).map(|context| Context::read(context).expect("a context file"));
         let net = file("NET", self.net).map(|net| Net::read(net).expect("a network"));
         let mut engine = Engine::new(Words::parse(self.words), context, net);
+        engine.allow_rude(true); // the default in the app
         engine.set_keyboard(self.keyboard());
         engine
     }

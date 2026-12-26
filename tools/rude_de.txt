@@ -1,0 +1,14 @@
+# Vulgar words and insults, which are only offered as long as the user allows that. Used by build_words_de.py, because the
+# spelling dictionary has few of them. Each is written as it should be typed.
+fick ficke fickst fickt ficken fickte fickten fickend fickende gefickt gefickte gefickten gefickter Ficker Fickerei Fickfresse
+verfickt verfickte verfickten verfickter verficktes abgefickt durchgefickt durchficken rumficken fremdficken fremdgefickt
+zerfickt zerficken Mutterficker Arschfick Arschficker Arschficken
+Arschloch Arschlochs Arschlöcher Arschlöchern Arschlochkind Riesenarschloch Arschfotze Arschfotzen
+Fotze Fotzen Drecksfotze Hure Huren Hurensohn Hurensohns Hurensöhne Hurensöhnen Hurenkind Hurenkinder
+Nutte Nutten Nuttensohn Schlampe Schlampen Drecksschlampe Missgeburt Missgeburten Spast Spasten Spasti Spastis
+Wichser Wichsern wichsen wichse wichst wichste gewichst Gewichse Flachwichser Wixer Wixxer
+verpiss verpisse verpisst verpissen kack Kacke kacken kackt kackst kackte Kackscheiße verkackt verkackte verkackten
+verkackter verkacktes verkacken verkacke verkackst
+Scheißdreck scheißegal Scheißhaus Scheißhaufen Scheißtag Scheißidee Scheißjob Scheißladen Scheißwetter Scheißding Kleinscheiß
+Riesenscheiße Hundescheiße
+Bitch Bitches fuck fucking fucked Fucker Motherfucker shit shitty Shithole Shitstorm Shitstorms

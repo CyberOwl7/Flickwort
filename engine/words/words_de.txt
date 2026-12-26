@@ -1400,6 +1400,7 @@ Abgefeuerten	0.77
 abgefeuerten	2.05
 Abgefeuerter	-0.21
 abgefeuerter	1.07
+abgefickt	1.82	rude
 Abgefischt	0.52
 abgefischt	1.80
 Abgeflacht	1.13
@@ -21415,12 +21416,13 @@ Arsch	4.84
 Arschbombe	2.19
 Arschbomben	1.63
 Arsches	1.24
-Arschfick	2.83
-Arschficker	2.14
+Arschfick	2.83	rude
+Arschficken	2.59	rude
+Arschficker	2.14	rude
 Arschficks	1.20
 Arschficksong	1.09
-Arschfotze	2.74
-Arschfotzen	1.50
+Arschfotze	2.74	rude
+Arschfotzen	1.50	rude
 Arschgeburt	1.34
 Arschgeige	2.47
 Arschgeigen	2.72
@@ -21431,6 +21433,11 @@ Arschhaare	1.56
 Arschkarte	2.42
 Arschkeks	1.16
 Arschkrebs	1.01
+Arschloch	4.35	rude
+Arschlochkind	1.31	rude
+Arschlochs	1.69	rude
+Arschlöcher	3.80	rude
+Arschlöchern	2.83	rude
 Arschtritt	2.60
 Arschtritte	1.71
 Arschwasser	1.63
@@ -54463,6 +54470,8 @@ Bistümer	2.88
 Bistümern	2.49
 bisweilen	3.78
 Bit	3.92
+Bitch	3.47	rude
+Bitches	2.95	rude
 bitcoin	4.03	hidden
 bitcoins	3.44	hidden
 Bitfolge	1.02
@@ -75109,7 +75118,7 @@ Dreckschuhen	1.00
 Dreckschwein	2.12
 Dreckschweine	2.03
 Drecksding	1.70
-Drecksfotze	1.22
+Drecksfotze	1.22	rude
 Dreckshaufen	1.26
 Drecksjob	1.14
 Drecksjobs	1.52
@@ -75128,7 +75137,7 @@ Drecksnazis	1.49
 Drecksnutte	1.31
 Dreckspatz	1.43
 Dreckssau	1.02
-Drecksschlampe	1.60
+Drecksschlampe	1.60	rude
 Drecksschwein	1.86
 Drecksschweine	1.34
 Drecksseite	1.49
@@ -77544,6 +77553,7 @@ Durchfallquoten	1.47
 Durchfalls	1.48
 Durchfechten	0.35
 durchfechten	1.63
+durchficken	2.62	rude
 Durchfliegen	0.80
 durchfliegen	2.08
 Durchfliegt	0.21
@@ -77706,6 +77716,7 @@ Durchgefallenen	0.11
 durchgefallenen	1.39
 Durchgefegt	-0.26
 durchgefegt	1.02
+durchgefickt	2.50	rude
 Durchgeflogen	0.02
 durchgeflogen	1.30
 Durchgefochten	0.17
@@ -110375,6 +110386,18 @@ Fichtenwälder	1.78
 Fichtenwäldern	1.59
 Fichtenzapfen	1.47
 Fichtenzweigen	1.00
+fick	4.47	rude
+ficke	3.21	rude
+ficken	4.48	rude
+fickend	1.22	rude
+fickende	2.31	rude
+Ficker	3.24	rude
+Fickerei	1.91	rude
+Fickfresse	2.12	rude
+fickst	2.93	rude
+fickt	3.95	rude
+fickte	2.82	rude
+fickten	1.83	rude
 fiction	3.75	hidden
 Fidel	2.96
 fidel	2.94
@@ -112738,7 +112761,7 @@ Flachwasserbereich	1.37
 Flachwasserbereiche	1.12
 Flachwasserzone	1.64
 Flachwasserzonen	1.64
-Flachwichser	1.71
+Flachwichser	1.71	rude
 Flachwitz	1.98
 Flachwitze	2.01
 Flachzange	1.97
@@ -117076,6 +117099,8 @@ Fotowünsche	1.63
 Fotozelle	1.60
 Fotozellen	1.36
 Fotozubehör	1.22
+Fotze	3.89	rude
+Fotzen	3.48	rude
 Foul	3.51
 Fouls	2.87
 Foulspiel	2.38
@@ -119175,6 +119200,7 @@ Fremdes	2.71
 fremdes	3.36
 Fremdevaluation	1.26
 Fremdfick	1.75
+fremdficken	1.75	rude
 Fremdfinanziert	0.33
 fremdfinanziert	1.61
 Fremdfinanzierte	-0.44
@@ -119184,6 +119210,7 @@ fremdfinanzierten	1.22
 Fremdfinanzierung	2.24
 Fremdfirma	1.68
 Fremdfirmen	2.06
+fremdgefickt	1.45	rude
 Fremdgefährdung	2.05
 Fremdgehen	2.85
 fremdgehen	2.83
@@ -121108,6 +121135,10 @@ fuchtelt	2.19
 fuchtelte	2.07
 Fuchtelten	-0.16
 fuchtelten	1.12
+fuck	4.29	rude
+fucked	2.75	rude
+Fucker	2.22	rude
+fucking	3.87	rude
 Fuder	2.18
 fuer	4.43	hidden
 Fug	2.79
@@ -127444,6 +127475,10 @@ Gefeuerte	0.35
 gefeuerte	1.63
 Gefeuerten	0.37
 gefeuerten	1.65
+gefickt	4.00	rude
+gefickte	2.00	rude
+gefickten	1.28	rude
+gefickter	1.11	rude
 Gefiebert	0.40
 gefiebert	1.68
 Gefieder	2.94
@@ -141021,8 +141056,8 @@ gewettet	3.06
 Gewetzt	0.25
 gewetzt	1.84
 gewichen	3.00
-Gewichst	1.34
-gewichst	2.62
+Gewichse	1.31	rude
+gewichst	2.64	rude
 Gewicht	4.57
 Gewichte	3.36
 gewichte	2.43
@@ -168643,6 +168678,7 @@ Hunderunde	1.49
 Hundes	3.47
 Hundesalon	1.66
 Hundeschau	1.25
+Hundescheiße	2.68	rude
 Hundeschlitten	2.22
 Hundeschlittenrennen	1.34
 Hundeschnauze	1.50
@@ -168804,6 +168840,14 @@ hupt	2.60
 hupte	1.95
 Hupten	0.02
 hupten	1.30
+Hure	3.88	rude
+Huren	3.72	rude
+Hurenkind	1.92	rude
+Hurenkinder	2.06	rude
+Hurensohn	4.23	rude
+Hurensohns	1.00	rude
+Hurensöhne	3.36	rude
+Hurensöhnen	2.16	rude
 Hurra	3.11
 hurra	3.56
 hurricane	3.06	hidden
@@ -179778,9 +179822,13 @@ Kacheln	2.95
 Kachelofen	2.63
 Kachelofens	1.53
 Kachelöfen	2.23
-kack	3.36	hidden
-kacke	4.02	hidden
-kacken	3.49	hidden
+kack	3.36	rude
+Kacke	4.02	rude
+kacken	3.49	rude
+Kackscheiße	2.49	rude
+kackst	2.25	rude
+kackt	2.93	rude
+kackte	1.17	rude
 Kadaver	2.99
 Kadavern	2.08
 Kadavers	1.67
@@ -188021,6 +188069,7 @@ Kleinreparaturen	1.30
 Kleinrussen	1.20
 Kleinrussland	1.33
 Kleinsatelliten	1.10
+Kleinscheiß	1.81	rude
 Kleinschmetterlinge	1.32
 Kleinschneiden	0.47
 kleinschneiden	2.06
@@ -226920,6 +226969,8 @@ Missgebildeten	0.25
 missgebildeten	1.53
 Missgebildeter	-0.29
 missgebildeter	0.99
+Missgeburt	2.90	rude
+Missgeburten	2.48	rude
 Missgelaunt	0.10
 missgelaunt	1.38
 Missgeschick	3.13
@@ -231018,6 +231069,7 @@ Motels	2.38
 mother	3.36	hidden
 Motherboard	2.74
 Motherboards	1.72
+Motherfucker	2.71	rude
 motion	3.50	hidden
 Motiv	4.29
 Motivation	4.32
@@ -232798,7 +232850,7 @@ Mutterbruder	1.01
 Mutterbrust	1.86
 Muttererde	1.64
 Mutterersatz	1.35
-Mutterficker	2.09
+Mutterficker	2.09	rude
 Mutterfigur	1.71
 Mutterfirma	1.96
 Mutterfreuden	1.24
@@ -243337,6 +243389,9 @@ Nut	3.05
 Nute	1.88
 Nutella	3.51
 Nuten	2.48
+Nutte	3.64	rude
+Nutten	3.68	rude
+Nuttensohn	1.17	rude
 nutz	3.37	hidden
 Nutzanwendung	1.56
 nutzbar	3.70
@@ -275761,7 +275816,7 @@ Riesenapparat	1.12
 Riesenapplaus	1.91
 Riesenarbeit	1.30
 Riesenarsch	1.29
-Riesenarschloch	1.57
+Riesenarschloch	1.57	rude
 Riesenaufgabe	1.46
 Riesenaufgebot	1.04
 Riesenauftrag	1.06
@@ -275925,6 +275980,7 @@ Riesensatz	1.33
 Riesensauerei	2.15
 Riesenschaden	1.00
 Riesenschaukel	1.02
+Riesenscheiße	1.78	rude
 Riesenschere	1.00
 Riesenschiff	1.31
 Riesenschildkröte	1.77
@@ -278430,6 +278486,7 @@ rumdrehen	2.09
 rumdrücken	1.24
 rumdümpeln	1.01
 rumfahren	2.73
+rumficken	1.49	rude
 rumfuchteln	1.94
 rumfuchtelt	1.13
 rumfummeln	2.00
@@ -284177,8 +284234,6 @@ Scheinwerfers	1.92
 Scheinwiderstand	1.37
 Scheinzypresse	1.41
 Scheinzypressen	1.36
-scheissdreck	3.30	hidden
-scheissegal	3.74	hidden
 Scheit	2.34
 Scheite	2.05
 Scheitel	3.10
@@ -284210,12 +284265,22 @@ scheiterte	4.01
 scheiterten	3.51
 Scheiß	4.85
 scheiß	4.12
+Scheißding	1.84	rude
+Scheißdreck	3.30	rude
 Scheiße	5.01
 scheiße	4.48
+scheißegal	3.74	rude
 scheißen	3.59
+Scheißhaufen	2.69	rude
+Scheißhaus	2.74	rude
+Scheißidee	2.27	rude
+Scheißjob	2.27	rude
 Scheißkerl	2.64
 Scheißkerle	1.46
+Scheißladen	2.20	rude
 scheißt	3.30
+Scheißtag	2.42	rude
+Scheißwetter	2.00	rude
 Schellack	2.45
 Schellackplatte	1.32
 Schellackplatten	1.64
@@ -286053,6 +286118,8 @@ Schlammvulkan	1.00
 Schlammvulkane	1.38
 Schlammvulkanen	1.00
 Schlammwasser	1.24
+Schlampe	4.18	rude
+Schlampen	3.59	rude
 schlampig	3.13
 schlampige	2.65
 Schlampigen	0.84
@@ -299034,7 +299101,11 @@ Shirleys	1.52
 shirt	4.33	hidden
 shirts	4.01	hidden
 shisha	3.20	hidden
-shitstorm	3.43	hidden
+shit	4.04	rude
+Shithole	2.21	rude
+Shitstorm	3.43	rude
+Shitstorms	2.66	rude
+shitty	2.18	rude
 shock	3.00	hidden
 Shogun	2.51
 shooter	3.52	hidden
@@ -305297,6 +305368,10 @@ Sparzulage	1.48
 Sparzwang	1.99
 Sparzwänge	1.43
 Sparzwängen	1.47
+Spast	3.00	rude
+Spasten	2.69	rude
+Spasti	2.81	rude
+Spastis	2.43	rude
 Spatel	2.30
 Spaten	3.24
 Spatens	1.25
@@ -352934,6 +353009,11 @@ Verfeuerten	-0.16
 verfeuerten	1.12
 Verficht	0.16
 verficht	1.44
+verfickt	2.89	rude
+verfickte	3.39	rude
+verfickten	3.18	rude
+verfickter	2.65	rude
+verficktes	2.66	rude
 verfiel	3.18
 Verfiele	-0.25
 verfiele	1.03
@@ -354847,7 +354927,14 @@ Verkabelten	0.15
 verkabelten	1.43
 Verkabelung	2.78
 Verkabelungen	1.60
-verkackt	3.42	hidden
+verkacke	1.48	rude
+verkacken	2.81	rude
+verkackst	1.86	rude
+verkackt	3.42	rude
+verkackte	2.51	rude
+verkackten	2.58	rude
+verkackter	1.95	rude
+verkacktes	1.67	rude
 Verkalken	0.39
 verkalken	1.67
 verkalkt	2.18
@@ -358024,9 +358111,10 @@ Verpfändeten	0.97
 verpfändeten	2.25
 Verpfändung	2.69
 Verpfändungen	1.97
-verpiss	3.50	hidden
-verpissen	3.15	hidden
-verpisst	3.19	hidden
+verpiss	3.50	rude
+verpisse	1.33	rude
+verpissen	3.15	rude
+verpisst	3.19	rude
 Verplanen	0.44
 verplanen	2.03
 Verplant	1.64
@@ -381171,6 +381259,12 @@ wich	3.44
 Wiche	0.27
 wiche	1.55
 wichen	2.83
+wichse	2.91	rude
+wichsen	3.59	rude
+Wichser	3.65	rude
+Wichsern	2.08	rude
+wichst	2.91	rude
+wichste	2.30	rude
 Wicht	2.89
 wicht	2.08
 Wichte	2.16
@@ -384930,6 +385024,8 @@ Witzigste	1.25
 witzigste	2.53
 Witzigsten	0.87
 witzigsten	2.46
+Wixer	2.35	rude
+Wixxer	2.57	rude
 Wizard	2.81
 Wizards	2.43
 Wladimir	3.87
@@ -391016,6 +391112,8 @@ Zerfetzter	0.24
 zerfetzter	1.52
 Zerfetztes	0.37
 zerfetztes	1.65
+zerficken	1.99	rude
+zerfickt	2.39	rude
 zerfiel	2.86
 Zerfielen	0.50
 zerfielen	2.09

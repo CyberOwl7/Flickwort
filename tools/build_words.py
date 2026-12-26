@@ -8,7 +8,8 @@ SCOWL says which words there are, and wordfreq (pip install wordfreq==3.1.1) how
 foreign words that only wordfreq has are listed too, unless codespell (pip install codespell==2.4.3) knows them as
 typos.
 Each output line is a word, a tab, and its Zipf frequency: the base-10 logarithm of its uses per billion words.
-Words that are not offered, only left alone when typed, have another tab and "hidden". Lines that start with "=" and a
+Words that are not offered, only left alone when typed, have another tab and "hidden". Those with "rude" are like that as
+long as the user does not allow them. Lines that start with "=" and a
 tab have words that are written for each other, or with ">" the ones on the right that the one on the left is often
 written for.
 """
@@ -48,15 +49,19 @@ TYPO_RATIO = 2.2
 # SCOWL's other two-letter words with capitals are mostly chemical elements
 SHORT_CAPITALS = {"Mr", "Dr", "Ms", "TV", "UK", "Al", "Ed", "UN", "EU", "DC", "NY", "Jr", "PC", "CD", "HD", "AI",
                   "PR", "VR", "UI", "IQ", "GE", "BP", "Jo", "Oz", "St", "Sr", "Li", "OK"}
-# known so that they are never changed into something else, but never offered: words that start with one of these
-NEVER_OFFER = ("fuck", "motherfuck", "shit", "bullshit", "cunt", "negro", "nigger", "nigga", "faggot", "fag", "kike",
-               "spic", "wetback", "chink", "gook", "tranny", "trannies", "whore", "slut", "retard", "darkie", "darky",
-               "coon", "dyke", "raghead", "towelhead", "paki", "wop", "jap", "honky", "honkie", "bitch", "asshole",
-               "arsehole")
+# vulgar words and insults, which are only offered as long as the user allows that: words that start with one of these
+RUDE = ("fuck", "motherfuck", "muthafuck", "clusterfuck", "mindfuck", "mofo", "shit", "bullshit", "horseshit", "batshit",
+        "dipshit", "dogshit", "chickenshit", "apeshit", "cunt", "bitch", "sonofabitch", "asshole", "arsehole", "asshat",
+        "asswipe", "dumbass", "smartass", "fatass", "whore", "slut", "skank", "twat", "wank", "dickhead", "douchebag",
+        "cocksuck", "blowjob", "handjob", "cumshot", "jizz", "jerkoff", "pissy", "titty", "titties", "retard")
+# known so that they are never changed into something else, but never offered: slurs against groups of people
+NEVER_OFFER = ("negro", "nigger", "nigga", "faggot", "fag", "kike", "spic", "wetback", "chink", "gook", "tranny",
+               "trannies", "darkie", "darky", "coon", "dyke", "raghead", "towelhead", "paki", "wop", "jap", "honky",
+               "honkie")
 ALLOWED = {"spice", "spiced", "spices", "spicy", "spicier", "spiciest", "spiciness", "spicily", "spicing", "spick",
            "spicule", "spicules", "chinked", "japan", "japanese", "japanned", "japans", "japanning", "pakistan",
-           "pakistani", "pakistanis", "retardant", "retardants", "japes", "jape", "japed", "japing", "japonica",
-           "japonicas", "fagin", "fagan", "cooney", "spica", "spicer", "japheth"}
+           "pakistani", "pakistanis", "retardant", "retardants", "retarder", "retarders", "retarding", "japes", "jape",
+           "japed", "japing", "japonica", "japonicas", "fagin", "fagan", "cooney", "spica", "spicer", "japheth", "wankel"}
 
 
 def frequency(key, frequencies):
@@ -116,7 +121,7 @@ def main(source, output):
                 key = word.lower()
                 if key.endswith("'s") or not key.isascii() or not key.replace("'", "").isalpha():
                     continue
-                if len(key) == 1 and key not in ("a", "i") or key == "ing":
+                if len(key) == 1 and key not in ("a", "i") or key in ("ing", "es"):
                     continue
                 if len(key) == 2 and word != key and word not in SHORT_CAPITALS:
                     continue
@@ -124,7 +129,7 @@ def main(source, output):
     for key in frequencies:
         if key.endswith("'s") and key[:-2] in words and frequency(key, frequencies) >= COMMON_POSSESSIVE:
             add(words[key[:-2]][2] + "'s", 0)
-        elif key.startswith(NEVER_OFFER) and re.fullmatch("[a-z]+", key) and frequency(key, frequencies) >= 2:
+        elif key.startswith(RUDE + NEVER_OFFER) and re.fullmatch("[a-z]+", key) and frequency(key, frequencies) >= 2:
             add(key, 0)
 
     unlisted = set(unlisted_words(words, frequencies))
@@ -133,9 +138,10 @@ def main(source, output):
 
     lines = []
     for key, (_, _, word) in sorted(words.items()):
-        is_rude = key.startswith(NEVER_OFFER) and key.removesuffix("'s") not in ALLOWED
-        hidden = "\thidden" if is_rude or key in unlisted else ""
-        lines.append(f"{word}\t{frequency(key, frequencies):.2f}{hidden}\n")
+        starts_with = key.startswith if key.removesuffix("'s") not in ALLOWED else lambda _: False
+        kind = ("\thidden" if starts_with(NEVER_OFFER) else "\trude" if starts_with(RUDE)
+                else "\thidden" if key in unlisted else "")
+        lines.append(f"{word}\t{frequency(key, frequencies):.2f}{kind}\n")
     groups = [line for line in CONFUSED_WORDS.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
     unknown = [word for group in groups for word in group.split() if word not in words and word != ">"]
     assert not unknown, f"not in the word list: {unknown}"
