@@ -373,7 +373,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Whether this page can be on screen in a text field that starts with [first]. */
     private fun Page.isFor(first: Page) =
-        this == first || isPanel && this in panels() || first == Page.LETTERS && this in listOf(Page.SYMBOLS, Page.MORE_SYMBOLS, Page.NUMBER_PAD)
+        this == first || isPanel && this in panels() || this in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS) || first == Page.LETTERS && this == Page.NUMBER_PAD
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
@@ -518,8 +518,22 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         // on the other pages, the place says nothing about the letters
         val isOnLetters = keyboard?.page == Page.LETTERS
         val touch = Touch(if (isOnLetters) x else Float.NaN, if (isOnLetters) y else Float.NaN, timeMs, char)
+        val isRefused = if (rules.page == Page.NUMBER && char in DECIMAL_MARKS) refusal() else null
         session.type(if (shift.isOn) touch.copy(typed = char.toCapital()) else touch)
+        if (isRefused?.invoke() == true) session.type(touch.copy(typed = DECIMAL_MARKS.first { it != char }))
         shift.onTyped()
+    }
+
+    /**
+     * Returns a way to find out whether the app has ignored what is typed next. Many number fields only take a period or
+     * only a comma, whichever the user is used to. Null if the app doesn't say what is in the field, or if there is a
+     * decimal mark already, because then neither fits.
+     */
+    private fun refusal(): (() -> Boolean)? {
+        val target = target ?: return null
+        val text = target.wholeText()?.text ?: return null
+        if (text.any { it in DECIMAL_MARKS }) return null
+        return { target.wholeText()?.text?.none { it in DECIMAL_MARKS } == true }
     }
 
     private fun enter(session: TypingSession) {
@@ -541,7 +555,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         val action = key.action
         when {
             held != null -> onPickHeld(key, held)
-            heldPage != null -> keyboard?.show(heldPage)
+            // a text field for numbers has its own pad to go back to
+            heldPage != null -> keyboard?.show(if (rules.page.isPad) rules.page else heldPage)
             action == KeyAction.Space -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             action == KeyAction.Type(rules.leftOfSpace) && rules.page == Page.LETTERS -> return openSettings()
             else -> return false
@@ -754,6 +769,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     private companion object {
         const val TAG = "Flickwort"
+        const val DECIMAL_MARKS = ".,"
         const val CAPITAL_FLAGS = InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
             InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
     }
