@@ -84,6 +84,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** A text that was just copied, until the user pastes it or types something else. */
     private var offer: PasteChoice? = null
+
+    /** The type of the text field that it was looked for in. */
+    private var offeredType = InputType.TYPE_NULL
     private val endOffer = Runnable { dropOffer() }
 
     /** The emojis that this phone can show. Empty until they are loaded. */
@@ -375,8 +378,10 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             view.show(rules.page, rules.leftOfSpace)
         }
         session?.start()
-        // not when the app restarts typing, because the user may have gone on without it
-        if (!restarting) findOffer()
+        // Not when the app only restarts typing, because the user may have gone on without it. Browsers also say that when
+        // the user goes from one field of a website to another.
+        if (!restarting || info.inputType != offeredType) findOffer()
+        offeredType = info.inputType
         refresh()
     }
 
@@ -424,7 +429,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         val view = keyboard ?: return
         view.suggestions = session?.suggestions.orEmpty()
         view.showsCorrection = session?.correction != null
-        view.offer = offer?.takeIf(::isWelcome)
+        // someone could look at the screen, and what goes into a password field is most likely a password
+        view.offer = offer?.takeIf(::isWelcome)?.let { if (rules.isPassword) it.copy(isSecret = true) else it }
     }
 
     private val checksSpelling get() = preferences.checksEverywhere && rules.checksSpelling
@@ -780,8 +786,6 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private fun findOffer() {
         mainThread.removeCallbacks(endOffer)
         offer = if (isPhoneLocked(this)) null else clipboard.offered()
-        // someone could look at the screen, and what goes into a password field is most likely a password
-        if (rules.isPassword) offer = offer?.copy(isSecret = true)
         if (offer != null) mainThread.postDelayed(endOffer, clipboard.offerTimeLeft())
     }
 
