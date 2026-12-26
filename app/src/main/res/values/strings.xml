@@ -77,6 +77,11 @@
     <string name="shows_popups_detail">Never in passwords.</string>
     <string name="hides_bar">Hide the bar below the keys</string>
     <string name="hides_bar_detail">Android\'s arrow and keyboard button. Go back to close the keyboard, and hold the space bar to switch. Only with gesture navigation.</string>
+    <string name="side">One-handed</string>
+    <string name="side_left">Left</string>
+    <string name="side_both">Off</string>
+    <string name="side_right">Right</string>
+    <string name="side_detail">Moves all keys within reach of one thumb. Hold the enter key to turn this on or off while you type. Only while the phone is upright.</string>
     <string name="reset_look">Back to the original look</string>
 
     <!-- typing -->
@@ -222,6 +227,8 @@
         <item>Finds one by its name. Enter types the first one.</item>
         <item>Hold a hand or a person</item>
         <item>Lets you choose a skin tone.</item>
+        <item>Hold the enter key</item>
+        <item>Makes the keyboard small for one hand. Hold it again to go back.</item>
         <item>Hold the comma key</item>
         <item>Opens Flickwort.</item>
         <item>Hold the space bar</item>

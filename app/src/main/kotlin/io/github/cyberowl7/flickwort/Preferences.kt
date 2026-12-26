@@ -15,6 +15,9 @@ enum class Brightness { SYSTEM, LIGHT, DARK }
 /** How long to hold a key for what it does then. */
 enum class HoldTime(val ms: Long) { SHORT(220), NORMAL(350), LONG(550) }
 
+/** Which side of the screen the keys are on. With [LEFT] and [RIGHT] they are narrower, so that one thumb reaches them all. */
+enum class Side { BOTH, LEFT, RIGHT }
+
 /** Everything about how the keyboard looks. */
 data class Look(
     val brightness: Brightness = Brightness.SYSTEM,
@@ -32,6 +35,8 @@ data class Look(
     val showsNumberRow: Boolean = false,
     /** Whether to hide the bar that Android puts below the keys, with an arrow and a button to switch keyboards. */
     val hidesBar: Boolean = false,
+    /** Where the keys are while the phone is upright. */
+    val side: Side = Side.BOTH,
 ) {
     fun palette(context: Context, isDark: Boolean) = theme.palette(context, isDark).let { if (isDark && isBlack) it.onBlack() else it }
 
@@ -74,6 +79,7 @@ class Preferences(context: Context) {
                 showsPopups = stored.getBoolean("shows_popups", default.showsPopups),
                 showsNumberRow = stored.getBoolean("shows_number_row", default.showsNumberRow),
                 hidesBar = stored.getBoolean("hides_bar", default.hidesBar),
+                side = choice("side", default.side),
             )
         }
         set(value) = stored.edit {
@@ -88,7 +94,13 @@ class Preferences(context: Context) {
             putBoolean("shows_popups", value.showsPopups)
             putBoolean("shows_number_row", value.showsNumberRow)
             putBoolean("hides_bar", value.hidesBar)
+            putString("side", value.side.name)
+            if (value.side != Side.BOTH) putString("last_side", value.side.name)
         }
+
+    /** The side where the keys were last while they were only on one. */
+    val lastSide: Side
+        get() = choice("last_side", Side.RIGHT)
 
     /** The height that the user chose, or null. Earlier versions also stored their default, along with every other choice. */
     private fun rowHeight() = stored.getInt(ROW_HEIGHT, stored.getInt(OLD_ROW_HEIGHT, OLD_DEFAULT_ROW_HEIGHT))
