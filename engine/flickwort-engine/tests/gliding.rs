@@ -140,34 +140,29 @@ fn finds_most_german_words() {
     finds_most_words(&GERMAN);
 }
 
+/// The word, the text before it, and the path in keys.
+fn read_swipe(line: &str) -> (&str, &str, Vec<Point>) {
+    let fields: Vec<&str> = line.split('\t').collect();
+    let &[word, before, path] = &fields[..] else { panic!("not a swipe: {line}") };
+    let point = |point: &str| {
+        let numbers: Vec<f32> = point.split(',').map(|number| number.parse().unwrap()).collect();
+        Point { x: numbers[0], y: numbers[1], time_ms: numbers[2] as i64 }
+    };
+    (word, before, path.split(' ').map(point).collect())
+}
+
 /// Glides that people made, as written by `tools/swipes.py`. Returns the share that is right, of words in the list.
 ///
 /// With `other`, that language is on as well, and it is the one to expect at first.
 fn replay_real(language: &Language, other: Option<&Language>, name: &str, swipes: &str) -> f32 {
-    let mut engine = language.engine();
-    let mut keyboard = language.keyboard();
-    for key in &mut keyboard.keys {
-        *key = (key.0, key.1 / keyboard.key_width, key.2 / keyboard.key_height);
-    }
-    (keyboard.key_width, keyboard.key_height) = (1.0, 1.0);
-    let mut other = other.map(Language::engine);
-    if let Some(other) = &mut other {
-        other.set_keyboard(keyboard.clone());
-    }
-    engine.set_keyboard(keyboard);
+    let engine = language.engine_in_keys(language);
+    let other = other.map(|other| other.engine_in_keys(language));
     let engines: Vec<_> = other.iter().chain([&engine]).collect();
     let languages = Languages::new(&engines);
     let shows = std::env::var("FLICKWORT_SHOW").is_ok();
     let (mut glides, mut known, mut first, mut offered) = (0, 0, 0, 0);
     let mut times = Vec::new();
-    for line in swipes.lines().filter(|line| !line.starts_with('#')) {
-        let fields: Vec<&str> = line.split('\t').collect();
-        let &[word, before, path] = &fields[..] else { panic!("not a swipe: {line}") };
-        let point = |point: &str| {
-            let numbers: Vec<f32> = point.split(',').map(|number| number.parse().unwrap()).collect();
-            Point { x: numbers[0], y: numbers[1], time_ms: numbers[2] as i64 }
-        };
-        let path: Vec<Point> = path.split(' ').map(point).collect();
+    for (word, before, path) in swipes.lines().filter(|line| !line.starts_with('#')).map(read_swipe) {
         glides += 1;
         if !engine.knows(word) {
             continue;
@@ -210,6 +205,58 @@ fn finds_them_without_knowing_the_language() {
     let german = replay_real(&GERMAN, Some(&ENGLISH), "German, both on", include_str!("data/swipes_de.txt"));
     assert!(english >= 0.88, "only {english} right in English");
     assert!(german >= 0.78, "only {german} right in German");
+}
+
+#[test]
+fn finds_words_that_no_list_has() {
+    let swipes = include_str!("data/swipes_joined.txt");
+    let (right, offered) = replay_joined(&ENGLISH, None, "English", swipes);
+    let (right_with_both, _) = replay_joined(&ENGLISH, Some(&GERMAN), "English, both on", swipes);
+    assert!(right >= 0.55 && offered >= 0.7, "only {right} right and {offered} offered");
+    assert!(right_with_both >= 0.55, "only {right_with_both} right with both on");
+}
+
+/// Some of these are listed because they are common, and the others are only made of listed words.
+#[test]
+fn finds_words_made_of_two() {
+    let (english, german) = (ENGLISH.engine(), GERMAN.engine_on(&ENGLISH));
+    let joined = ["speedboost", "streamchat", "soupspoon", "watermonkey", "gardenlamp"];
+    assert!(joined.iter().all(|word| !english.knows(word)));
+    let listed = ["changelog", "watchstreak", "backend", "homelab", "speedrun"];
+    for word in listed.into_iter().chain(joined) {
+        for languages in [vec![&english], vec![&english, &german]] {
+            let right = times_right(&ENGLISH, &Languages::new(&languages), "look at the ", word);
+            println!("{word}: {right} of 40 with {} on", languages.len());
+            assert!(right >= 26, "only {right} of 40 for {word} with {} on", languages.len());
+        }
+    }
+    let german = GERMAN.engine();
+    for word in ["Kaffeeroboter", "Synchronisationsfehler", "Pinguinfutter"] {
+        assert!(!german.knows(word));
+        let right = times_right(&GERMAN, &Languages::new(&[&german]), "das ist ein ", word);
+        println!("{word}: {right} of 40");
+        // the German list has far more words that can get in the way
+        assert!(right >= 20, "only {right} of 40 for {word}");
+    }
+}
+
+/// Words that belong apart are offered with their space as well, and slurs never.
+#[test]
+fn offers_two_words_with_and_without_a_space() {
+    let mut engine = ENGLISH.engine();
+    let precise = Glider { name: "precise", scatter: 0.0, aim: 0.0, cut: 0.2, wobble: 0.0 };
+    let glide = |engine: &flickwort_engine::Engine, word: &str| {
+        let path = draw(&ENGLISH, &mut Random(5), &precise, word, (0.0, 0.0)).unwrap();
+        engine.glide(&path, Capitals::First, "", 3)
+    };
+    for (joined, apart) in [("Highschool", "High school"), ("Icecream", "Ice cream")] {
+        let found = glide(&engine, &joined.to_lowercase());
+        assert!(found.iter().any(|word| word == joined) && found.iter().any(|word| word == apart), "{found:?}");
+    }
+    assert!(!glide(&engine, "towelhead").iter().any(|word| text::key(word).replace(' ', "") == "towelhead"));
+    assert_eq!(glide(&engine, "streamchat")[0], "Streamchat");
+    engine.set_hidden(["streamchat"]);
+    assert!(!glide(&engine, "streamchat").contains(&"Streamchat".to_owned()));
 }
 
 /// How many of 40 glides that miss the keys a little are this word.
@@ -268,12 +315,39 @@ fn keeps_rare_words_when_the_sentence_goes_on() {
     }
 }
 
-/// Tries other recordings: `FLICKWORT_SWIPES=file.txt`, or `FLICKWORT_GERMAN_SWIPES=file.txt`.
+/// Glides of words that are made of two and that no list has. Returns the shares that are right and that are offered.
+fn replay_joined(language: &Language, other: Option<&Language>, name: &str, swipes: &str) -> (f32, f32) {
+    let engines: Vec<_> = other.into_iter().chain([language]).map(|one| one.engine_in_keys(language)).collect();
+    let engines: Vec<_> = engines.iter().collect();
+    let languages = Languages::new(&engines);
+    let shows = std::env::var("FLICKWORT_SHOW").is_ok();
+    let (mut glides, mut first, mut offered) = (0, 0, 0);
+    for (word, before, path) in swipes.lines().filter(|line| !line.starts_with('#')).map(read_swipe) {
+        let words = languages.glide(&path, Capitals::None, before, 3);
+        let is_right = |found: &String| text::key(found) == text::key(word);
+        glides += 1;
+        first += usize::from(words.first().is_some_and(is_right));
+        offered += usize::from(words.iter().any(is_right));
+        if shows && !words.first().is_some_and(is_right) {
+            println!("  {before}[{word}] {words:?}");
+        }
+    }
+    let share = |count: usize| count as f32 / glides as f32;
+    let (first, offered) = (share(first), share(offered));
+    println!("{name}: {glides} glides of joined words, {:.1}% right, {:.1}% offered", 100.0 * first, 100.0 * offered);
+    (first, offered)
+}
+
+/// Tries other recordings: `FLICKWORT_SWIPES=file.txt`, `FLICKWORT_GERMAN_SWIPES=file.txt`, or
+/// `FLICKWORT_JOINED_SWIPES=file.txt` for words that no list has.
 #[test]
 fn finds_words_in_other_recordings() {
     for (variable, language) in [("FLICKWORT_SWIPES", &ENGLISH), ("FLICKWORT_GERMAN_SWIPES", &GERMAN)] {
         for file in std::env::var(variable).iter().flat_map(|files| files.split(':')) {
             replay_real(language, None, file, &std::fs::read_to_string(file).expect("the file is readable"));
         }
+    }
+    for file in std::env::var("FLICKWORT_JOINED_SWIPES").iter().flat_map(|files| files.split(':')) {
+        replay_joined(&ENGLISH, None, file, &std::fs::read_to_string(file).expect("the file is readable"));
     }
 }

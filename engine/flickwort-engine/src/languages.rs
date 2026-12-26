@@ -8,7 +8,8 @@
 use crate::context::Before;
 use crate::correct::{GLIDE_SENTENCE, Judge, Known, Meaning, offer_glided};
 use crate::text::{self, Token};
-use crate::{Capitals, Engine, Finished, Habits, Input, Point, glide};
+use crate::words::Offered;
+use crate::{Capitals, Engine, Finished, Habits, Input, Point};
 
 /// How often the next word is in another language.
 pub(crate) const SWITCH: f32 = 0.02;
@@ -50,14 +51,14 @@ impl<'a> Languages<'a> {
         let leans = self.read(before_text).leans;
         let befores: Vec<Before> = self.judges.iter().map(|judge| judge.before(before_text)).collect();
         // the same for all languages, or their words could not be compared
-        let trust = glide::trust(self.judges.iter().map(|judge| judge.closest(path)).fold(f32::INFINITY, f32::min));
+        let closest = self.judges.iter().map(|judge| judge.closest(path)).fold(f32::INFINITY, f32::min);
         let mut found = Vec::new();
         for (index, judge) in self.judges.iter().enumerate() {
-            let words = judge.glided_words(path, trust, &befores[index], before_text).into_iter();
-            found.extend(words.map(|(cost, entry)| (cost + GLIDE_SENTENCE * leans[index], index, entry)));
+            let words = judge.glided_words(path, closest, &befores[index], before_text).into_iter();
+            found.extend(words.map(|(cost, word)| (cost + GLIDE_SENTENCE * leans[index], index, word)));
         }
         found.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let written = found.into_iter().map(|(_, index, entry)| self.judges[index].write(&befores[index], entry));
+        let written = found.into_iter().map(|(_, index, word)| self.judges[index].write_glided(&befores[index], word));
         offer_glided(written, capitals, limit)
     }
 
@@ -82,7 +83,10 @@ impl<'a> Languages<'a> {
         };
         let stays = |index: usize| {
             let key = text::key(words[index].shown);
-            let is_foreign = !judge.is_listed(&key) && self.judges.iter().any(|other| other.is_listed(&key));
+            // "Sarah" is only known from texts in German, but it is a name in English
+            let is_foreign = self.judges.iter().any(|other| {
+                !judge.is_listed(&key) && other.is_listed(&key) || !judge.offers(&key) && other.offers(&key)
+            });
             is_foreign || read(index).is_some_and(|other| other != language)
         };
         let words: Vec<Finished> = words
@@ -93,10 +97,16 @@ impl<'a> Languages<'a> {
         judge.revise(&words, before_text, ends)
     }
 
-    /// Whether `word` is in one of the languages, or one of the user's own.
+    /// Whether `word` is in one of the languages, or one of the user's own. Words that are only known from texts don't
+    /// count, or they could never be learned.
     pub fn knows(&self, word: &str) -> bool {
         let key = text::key(word);
-        self.judges.iter().any(|judge| judge.is_listed(&key))
+        let is_sure = |judge: &Judge, key: &str| {
+            judge.learned.find(key).is_some()
+                || judge.words.find(key).is_some() && judge.words.offered(key) != Offered::IfJoined
+        };
+        let owner = key.strip_suffix("'s");
+        self.judges.iter().any(|judge| is_sure(judge, &key) || owner.is_some_and(|owner| is_sure(judge, owner)))
     }
 
     /// How likely each language is for the word after `text`, as a cost.
@@ -205,6 +215,12 @@ fn add(best: &mut Meaning, less: Meaning) {
     let share = 1.0 / (1.0 + (best.cost - less.cost).exp());
     best.cost += share.ln();
     match (&mut best.entry, less.entry) {
+        // a word that is only known from texts is listed in lowercase, whether it is a name or not
+        (Some(known), Some(other)) if known.hidden && !other.hidden && other.tells_names => {
+            best.text = less.text;
+            *known = other;
+        }
+        (Some(known), Some(other)) if other.hidden && !known.hidden && known.tells_names => {}
         (Some(known), Some(other)) => {
             // how likely the other language writes it the same way
             let same = if less.text == best.text {

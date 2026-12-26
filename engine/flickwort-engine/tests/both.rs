@@ -173,6 +173,23 @@ fn fixes_typos_in_the_language_of_the_sentence() {
 }
 
 #[test]
+fn names_that_one_list_has_only_from_texts_get_their_capital() {
+    let text = "ich habe gestern sarah getroffen und mit chris und mike geredet";
+    let right = "ich habe gestern Sarah getroffen und mit Chris und Mike geredet";
+    for keys in [&ENGLISH, &GERMAN] {
+        assert_eq!(result(text, keys), right);
+        assert_eq!(result(right, keys), right);
+        assert_eq!(result("mein iphone ist kaputt", keys), "mein iPhone ist kaputt");
+        // a noun in German, so that says nothing about English, and a word that only looks like the name "Ned"
+        assert_eq!(result("i want a chipset for it", keys), "I want a chipset for it");
+        assert_eq!(result("das war ned so gut", keys), "das war ned so gut");
+    }
+    let engines = [GERMAN.engine(), ENGLISH.engine_on(&GERMAN)];
+    let both = Languages::new(&[&engines[0], &engines[1]]);
+    assert_eq!(both.suggest(&GERMAN.taps("sar"), "ich habe gestern ", 3).words[0], "Sarah");
+}
+
+#[test]
 fn types_what_the_smoke_test_expects() {
     assert_eq!(result("Wir treffen uns morgrn after wrok", &ENGLISH), "Wir treffen uns morgen after work");
     assert_eq!(result("Hey zu süß", &GERMAN), "Hey zu süß");
