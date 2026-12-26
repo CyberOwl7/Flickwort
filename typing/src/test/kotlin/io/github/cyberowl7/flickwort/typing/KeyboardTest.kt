@@ -112,6 +112,19 @@ class KeyboardLayoutTest {
         assertTrue(types.containsAll("0123456789,.+-".toList()))
     }
 
+    @Test fun `every pad has a period, a comma and all digits, and leads to the letters`() {
+        for (page in Page.entries.filter { it.isPad }) {
+            val layout = KeyboardLayout(page, 1000f, 800f)
+            val types = layout.keys.mapNotNull { (it.action as? KeyAction.Type)?.char }
+            assertTrue(types.containsAll("0123456789.,".toList()), "$page")
+            val leave = if (page == Page.NUMBER_PAD) KeyAction.Back else KeyAction.GoTo(Page.LETTERS)
+            assertEquals(leave, layout.keyAt(1f, 799f).action, "$page")
+            val chars = types + layout.keys.mapNotNull { it.held }
+            assertEquals(chars.size, chars.toSet().size, "$page")
+            assertEquals(4, layout.keys.map { it.top }.toSet().size, "$page")
+        }
+    }
+
     @Test fun `every letter has a capital`() {
         assertEquals("AZÄÖÜẞ", "azäöüß".map { it.toCapital() }.joinToString(""))
         assertEquals('ẞ', 'ẞ'.toCapital())

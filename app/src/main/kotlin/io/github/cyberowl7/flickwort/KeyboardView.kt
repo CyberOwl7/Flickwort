@@ -785,7 +785,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             KeyAction.Backspace -> icons.draw(canvas, R.drawable.ic_backspace, x, y, color)
             KeyAction.Enter -> icons.draw(canvas, if (isSearching) R.drawable.ic_done else enterIcon, x, y, color)
             KeyAction.NextLanguage -> icons.draw(canvas, R.drawable.ic_language, x, y, color)
-            KeyAction.Space -> if (page == Page.NUMBER_PAD) {
+            KeyAction.Space -> if (page.isPad) {
                 icons.draw(canvas, R.drawable.ic_space, x, y, color)
             } else if (hasLanguageKey) {
                 label.color = palette.faint

@@ -7,13 +7,17 @@ enum class Page {
     /** Large digits with what often goes with them, for a text field that takes any text. */
     NUMBER_PAD,
 
-    // for text fields that only take these
-    NUMBER, PHONE, DATE_TIME,
+    // For text fields that ask for these. Apps and websites often ask for the wrong one, so all of them have a period, a
+    // comma and a way to the letters.
+    NUMBER, PIN, PHONE, DATE_TIME,
 
     // these have only the last row of keys, below what there is to choose from
     EMOJIS, CLIPBOARD;
 
     val isPanel get() = this == EMOJIS || this == CLIPBOARD
+
+    /** Whether this has large digits instead of letters or symbols. */
+    val isPad get() = this == NUMBER_PAD || this == NUMBER || this == PIN || this == PHONE || this == DATE_TIME
 
     /** Whether there can be a row of digits above the other keys. The remaining pages have large digits or none. */
     internal val takesNumberRow get() = this == LETTERS || this == SYMBOLS || this == MORE_SYMBOLS
@@ -72,16 +76,15 @@ class KeyboardLayout(
     private val hasNumberRow: Boolean = false,
 ) {
     /** The height of every row but the one with the digits, which is lower. */
-    val rowHeight = height / if (page == Page.NUMBER_PAD || page in PADS) ROWS.toFloat() else rows(hasNumberRow)
+    val rowHeight = height / if (page.isPad) ROWS.toFloat() else rows(hasNumberRow)
 
     /** Where the last row begins, and what is above it on the pages without other keys ends. */
     val lastRowTop = height - rowHeight
     private val numberRowHeight = if (hasNumberRow && page.takesNumberRow) rowHeight * NUMBER_ROW else 0f
     private val columns = when (page) {
-        in PADS -> PAD_COLUMNS
-        Page.NUMBER_PAD -> NUMBER_PAD_COLUMNS
+        Page.PIN -> PIN_COLUMNS
         Page.LETTERS -> language.rows.maxOf { it.length }
-        else -> SYMBOL_COLUMNS
+        else -> if (page.isPad) PAD_COLUMNS else SYMBOL_COLUMNS
     }
     val columnWidth = width / columns
     private val rowCount = if (numberRowHeight > 0) ROWS + 1 else ROWS
@@ -145,15 +148,17 @@ class KeyboardLayout(
                 between(KeyAction.GoTo(Page.SYMBOLS), "\\©®™[]…"),
                 bottomRow(Page.LETTERS),
             )
-            Page.NUMBER_PAD -> listOf(
-                sides("+-", "()") + digits("123") + Spec(KeyAction.Backspace, 1.5f),
-                sides("/:", "*=") + digits("456") + Spec(KeyAction.Space, 1.5f),
-                sides("%€", "#$") + digits("789") + Spec(KeyAction.Type('°'), 1.5f, held = '²'),
-                listOf(Spec(KeyAction.Back, 2.5f)) + digits(",0.") + Spec(KeyAction.Enter, 1.5f),
+            Page.NUMBER_PAD -> pad(KeyAction.Back, "+-", "()", "/:", "*=", "%€", "#$", '°', '²', ",0.")
+            Page.NUMBER -> pad(TO_LETTERS, "+-", "()", "/:", "*=", "%€", "#$", '°', '²', ",0.")
+            Page.PHONE -> pad(TO_LETTERS, "+-", "", "()", "", ",.", ";:", '/', null, "*0#")
+            Page.DATE_TIME -> pad(TO_LETTERS, "/-", "", ":+", "", "()", "", '\'', null, ",0.")
+            // only what a code needs, with the largest keys
+            Page.PIN -> listOf(
+                types("123-"),
+                types("456."),
+                types("789") + Spec(KeyAction.Backspace),
+                listOf(Spec(TO_LETTERS)) + types("0,") + Spec(KeyAction.Enter),
             )
-            Page.NUMBER -> pad("123-", "456+", "789", ",0.")
-            Page.PHONE -> pad("123-", "456+", "789", "*0#")
-            Page.DATE_TIME -> pad("123/", "456:", "789", "-0.")
             Page.EMOJIS, Page.CLIPBOARD -> List(ROWS - 1) { emptyList<Spec>() } + listOf(panelRow())
         }
     }
@@ -175,15 +180,15 @@ class KeyboardLayout(
         /** The height of the row of digits, in other rows. It is lower, so that less of the app is covered. */
         private const val NUMBER_ROW = 0.8f
         private const val DIGITS = "1234567890"
-        private const val NUMBER_PAD_COLUMNS = 10
         private const val SYMBOL_COLUMNS = 10
-        private const val PAD_COLUMNS = 4
-        private val PADS = setOf(Page.NUMBER, Page.PHONE, Page.DATE_TIME)
+        private const val PAD_COLUMNS = 10
+        private const val PIN_COLUMNS = 4
+        private val TO_LETTERS = KeyAction.GoTo(Page.LETTERS)
 
         /** How many times as high as a row of letters the keyboard is. */
         fun rows(hasNumberRow: Boolean) = if (hasNumberRow) ROWS + NUMBER_ROW else ROWS.toFloat()
 
-        /** The large keys in the middle of the number pad. */
+        /** The large keys in the middle of a pad. */
         private fun digits(chars: String) = chars.map { Spec(KeyAction.Type(it), 2f) }
 
         /** The narrow keys left of them. */
@@ -195,11 +200,25 @@ class KeyboardLayout(
         private fun between(first: KeyAction, chars: String, held: String = "") =
             listOf(Spec(first, 1.5f)) + types(chars, held) + Spec(KeyAction.Backspace, 1.5f)
 
-        private fun pad(first: String, second: String, third: String, fourth: String) = listOf(
-            types(first),
-            types(second),
-            types(third) + Spec(KeyAction.Backspace),
-            types(fourth) + Spec(KeyAction.Enter),
+        /**
+         * The digits, with two narrow keys on the left of each row, and what those keys hold.
+         *
+         * @param leave what the key in the corner does
+         * @param right the key below the space key
+         * @param last the large keys in the last row
+         */
+        private fun pad(
+            leave: KeyAction,
+            first: String, heldFirst: String,
+            second: String, heldSecond: String,
+            third: String, heldThird: String,
+            right: Char, heldRight: Char?,
+            last: String,
+        ) = listOf(
+            sides(first, heldFirst) + digits("123") + Spec(KeyAction.Backspace, 1.5f),
+            sides(second, heldSecond) + digits("456") + Spec(KeyAction.Space, 1.5f),
+            sides(third, heldThird) + digits("789") + Spec(KeyAction.Type(right), 1.5f, heldRight),
+            listOf(Spec(leave, 2.5f)) + digits(last) + Spec(KeyAction.Enter, 1.5f),
         )
     }
 }
