@@ -8,7 +8,7 @@
 use crate::context::Before;
 use crate::correct::{GLIDE_SENTENCE, Judge, Known, Meaning, offer_glided};
 use crate::text::{self, Token};
-use crate::{Capitals, Engine, Finished, Habits, Input, Point, glide};
+use crate::{Capitals, Engine, Finished, Habits, Input, Point};
 
 /// How often the next word is in another language.
 pub(crate) const SWITCH: f32 = 0.02;
@@ -50,14 +50,14 @@ impl<'a> Languages<'a> {
         let leans = self.read(before_text).leans;
         let befores: Vec<Before> = self.judges.iter().map(|judge| judge.before(before_text)).collect();
         // the same for all languages, or their words could not be compared
-        let trust = glide::trust(self.judges.iter().map(|judge| judge.closest(path)).fold(f32::INFINITY, f32::min));
+        let closest = self.judges.iter().map(|judge| judge.closest(path)).fold(f32::INFINITY, f32::min);
         let mut found = Vec::new();
         for (index, judge) in self.judges.iter().enumerate() {
-            let words = judge.glided_words(path, trust, &befores[index], before_text).into_iter();
-            found.extend(words.map(|(cost, entry)| (cost + GLIDE_SENTENCE * leans[index], index, entry)));
+            let words = judge.glided_words(path, closest, &befores[index], before_text).into_iter();
+            found.extend(words.map(|(cost, word)| (cost + GLIDE_SENTENCE * leans[index], index, word)));
         }
         found.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let written = found.into_iter().map(|(_, index, entry)| self.judges[index].write(&befores[index], entry));
+        let written = found.into_iter().map(|(_, index, word)| self.judges[index].write_glided(&befores[index], word));
         offer_glided(written, capitals, limit)
     }
 
