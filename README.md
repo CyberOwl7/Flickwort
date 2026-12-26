@@ -18,7 +18,7 @@ A clean Android keyboard that stays out of your way, written from scratch.
 - **Everything runs on your phone.** Flickwort has no internet permission, so it cannot send what you type anywhere. Android only copies your learned and hidden words, your shortcuts and your settings into backups or to a new phone if you allow it, and never what the next words are learned from.
 - **All your languages at once.** Turn on English and German, and type either of them, or both in one sentence. Flickwort notices which language each word is in. A globe key next to the space bar changes the letters on the keys.
 - **Numbers within reach.** A number pad is one flick away, and comes by itself where only numbers fit. If you type many, turn on a number row that always stays above the letters.
-- **Looks the way you like.** 12 themes, one of them made from your wallpaper, and 6 key designs. Each has a light and a dark side, following the system or fixed.
+- **Looks the way you like.** 12 themes, one of them made from your wallpaper, and 6 key designs. Each has a light and a dark side, following the system or fixed. With gesture navigation on Android 15 or later, you can also hide the bar that Android puts below the keys.
 
 Flickwort is a keyboard for English and German with suggestions, auto-correction and glide typing.
 

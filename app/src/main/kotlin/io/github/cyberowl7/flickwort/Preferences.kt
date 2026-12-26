@@ -4,6 +4,7 @@ package io.github.cyberowl7.flickwort
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.os.Build
 import android.os.LocaleList
 import androidx.core.content.edit
 import io.github.cyberowl7.flickwort.typing.Gestures
@@ -27,8 +28,13 @@ data class Look(
     val showsPopups: Boolean = true,
     /** Whether there is always a row of digits above the letters. */
     val showsNumberRow: Boolean = false,
+    /** Whether to hide the bar that Android puts below the keys, with an arrow and a button to switch keyboards. */
+    val hidesBar: Boolean = false,
 ) {
     companion object {
+        /** Before Android 15, keyboards can't hide it. */
+        val CAN_HIDE_BAR = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+
         val ROW_HEIGHTS = 46..70 step 4
     }
 }
@@ -62,6 +68,7 @@ class Preferences(context: Context) {
                 showsHeld = stored.getBoolean("shows_held", default.showsHeld),
                 showsPopups = stored.getBoolean("shows_popups", default.showsPopups),
                 showsNumberRow = stored.getBoolean("shows_number_row", default.showsNumberRow),
+                hidesBar = stored.getBoolean("hides_bar", default.hidesBar),
             )
         }
         set(value) = stored.edit {
@@ -74,6 +81,7 @@ class Preferences(context: Context) {
             putBoolean("shows_held", value.showsHeld)
             putBoolean("shows_popups", value.showsPopups)
             putBoolean("shows_number_row", value.showsNumberRow)
+            putBoolean("hides_bar", value.hidesBar)
         }
 
     /** The height that the user chose, or null. Earlier versions also stored their default, along with every other choice. */
