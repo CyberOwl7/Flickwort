@@ -20,7 +20,7 @@ use std::ops::Range;
 
 use crate::data::Data;
 use crate::decode::RecentTaps;
-use crate::glide::RecentGlides;
+use crate::glide::{RecentGlides, RecentPairs};
 use crate::net::Reader;
 use crate::spelling::Spelling;
 use crate::text;
@@ -36,6 +36,10 @@ const RAREST_PART: f32 = 2.5;
 
 /// The shortest part of a word that can have different endings.
 const SHORTEST_STEM: usize = 2;
+
+/// How common the parts of a word like "changelog" must be, which no list has, and how long.
+const RAREST_JOINED: f32 = 2.3;
+const SHORTEST_JOINED: usize = 3;
 
 pub(crate) const ROOT: usize = 0;
 
@@ -71,6 +75,8 @@ const WORD_BLOCK: usize = WORD_FLAGS + BLOCK;
 const HIDDEN: u8 = 1;
 /// Only offer this word if the user allows rude ones.
 const RUDE: u8 = 4;
+/// Never offer this word either, but nothing speaks against it. It is only known from texts, so it may be a name.
+const UNSURE: u8 = 8;
 /// The word is usually written with a capital, and the other way without.
 const CAPITAL: u8 = 2;
 
@@ -107,6 +113,8 @@ pub(crate) enum Offered {
     Always,
     /// Only if the user allows rude words.
     IfRudeIsAllowed,
+    /// Not by itself. It can be a name, or a word like "backend" that is made of others.
+    IfJoined,
     Never,
 }
 
@@ -174,14 +182,19 @@ pub struct Words {
     kept: HashSet<String>,
     /// What can be between two words that make a longer one. Empty for languages that write them apart.
     joints: Vec<String>,
+    /// The words that are never a part of a new one, like "the".
+    apart: HashSet<String>,
     /// The words that the user does not want to see, by their index, in order.
     hidden_by_user: Vec<usize>,
+    /// The same as they are looked up, with the ones that are not listed.
+    hidden_keys: HashSet<String>,
     /// Whether to treat rude words like all others.
     allows_rude: bool,
     pub(crate) spelling: Spelling,
     /// What the latest taps and glides can mean.
     pub(crate) recent_taps: RecentTaps,
     pub(crate) recent_glides: RecentGlides,
+    pub(crate) recent_pairs: RecentPairs,
 }
 
 impl Default for Words {
@@ -198,10 +211,11 @@ pub(crate) fn cost_of(zipf: f32) -> f32 {
 
 impl Words {
     /// Reads lines of a word, a tab, and its Zipf frequency. Words to leave alone but never offer have another tab
-    /// and "hidden", or "rude" if the user can allow them. Lines that start with "=" and a tab have words that are written for each other, or with ">"
-    /// the ones on the right that the one on the left is often written for. A line that starts with "~" and a tab has the
-    /// endings that make other forms of a word, and one with "!" has words that are written on purpose. The
-    /// one with "+" has the letters that can join two words into a longer one. Everything else is skipped.
+    /// and "hidden", "unsure" if they are only known from texts, or "rude" if the user can allow them. The other lines
+    /// start with a character and a tab. Those with "=" have words that are written for each other, or with ">" the
+    /// ones on the right that the one on the left is often written for. "~" has the endings that make other forms of a
+    /// word, "!" words that are written on purpose, "/" words that are never a part of new ones, like "the", and "+" the
+    /// letters that can join two words into a longer one. Everything else is skipped.
     pub fn parse(text: &str) -> Self {
         let entries = text.lines().filter_map(|line| {
             let mut fields = line.split('\t');
@@ -211,6 +225,7 @@ impl Words {
             }
             let offered = match fields.next().map(str::trim) {
                 Some("hidden") => Offered::Never,
+                Some("unsure") => Offered::IfJoined,
                 Some("rude") => Offered::IfRudeIsAllowed,
                 _ => Offered::Always,
             };
@@ -258,7 +273,7 @@ impl Words {
             return None;
         }
         let (confused, endings) = (HashMap::new(), Vec::new());
-        let (kept, joints) = (HashSet::new(), Vec::new());
+        let (kept, joints, apart) = (HashSet::new(), Vec::new(), HashSet::new());
         let mut words = Words {
             data,
             node_count,
@@ -271,11 +286,14 @@ impl Words {
             endings,
             kept,
             joints,
+            apart,
             hidden_by_user: Vec::new(),
+            hidden_keys: HashSet::new(),
             allows_rude: false,
             spelling,
             recent_taps: RecentTaps::default(),
             recent_glides: RecentGlides::default(),
+            recent_pairs: RecentPairs::default(),
         };
         words.add_rules(&rules);
         Some(words)
@@ -297,6 +315,8 @@ impl Words {
         self.endings = endings.map(str::to_owned).collect();
         let kept = text.lines().filter_map(|line| line.strip_prefix("!\t")).flat_map(str::split_whitespace);
         self.kept = kept.map(text::key).collect();
+        let apart = text.lines().filter_map(|line| line.strip_prefix("/\t")).flat_map(str::split_whitespace);
+        self.apart = apart.map(text::key).collect();
         if let Some(joints) = text.lines().find_map(|line| line.strip_prefix("+\t")) {
             self.joints = std::iter::once("").chain(joints.split_whitespace()).map(str::to_owned).collect();
         }
@@ -330,6 +350,7 @@ impl Words {
         let mut hidden: Vec<usize> = keys.iter().filter_map(|key| Some(self.find(key)?.number as usize)).collect();
         hidden.sort_unstable();
         self.hidden_by_user = hidden;
+        self.hidden_keys = keys.iter().cloned().collect();
     }
 
     /// Whether to offer rude words like all others.
@@ -343,6 +364,7 @@ impl Words {
         let (block, place) = self.word_block(entry.number as usize);
         match block[WORD_FLAGS + place] {
             flags if flags & HIDDEN != 0 => Offered::Never,
+            flags if flags & UNSURE != 0 => Offered::IfJoined,
             flags if flags & RUDE != 0 => Offered::IfRudeIsAllowed,
             _ => Offered::Always,
         }
@@ -371,7 +393,7 @@ impl Words {
             key,
             number: index as u32,
             cost: cost_from(short(block, WORD_COSTS + 2 * place)),
-            hidden: flags & HIDDEN != 0
+            hidden: flags & (HIDDEN | UNSURE) != 0
                 || flags & RUDE != 0 && !self.allows_rude
                 || self.hidden_by_user.binary_search(&index).is_ok(),
             text,
@@ -399,6 +421,12 @@ impl Words {
     pub(crate) fn best(&self, node: usize) -> f32 {
         let (block, place) = self.node(node);
         cost_from(short(block, NODE_COSTS + 2 * place))
+    }
+
+    /// Whether a word ends at `node`.
+    pub(crate) fn is_word(&self, node: usize) -> bool {
+        let (block, place) = self.node(node);
+        number(block, NODE_ENDS) >> place & 1 == 1
     }
 
     /// The word that ends at `node`.
@@ -439,9 +467,35 @@ impl Words {
         forms
     }
 
+    /// Whether `key` is a listed word with an ending, like "books".
+    pub(crate) fn has_ending(&self, key: &str) -> bool {
+        let stems = self.endings.iter().filter_map(|ending| key.strip_suffix(ending.as_str()));
+        stems.filter(|stem| stem.len() >= SHORTEST_JOINED).any(|stem| {
+            let is_common = |entry: Entry| !entry.hidden && entry.cost <= cost_of(RAREST_JOINED);
+            // "making" comes from "make"
+            self.find(stem).is_some_and(is_common) || self.find(&format!("{stem}e")).is_some_and(is_common)
+        })
+    }
+
     /// Whether the language writes several words as one, like German.
     pub(crate) fn joins_words(&self) -> bool {
         !self.joints.is_empty()
+    }
+
+    /// Whether to offer `key`, which is made of two words. That can be a word that is listed but not offered otherwise.
+    pub(crate) fn may_be_joined(&self, key: &str) -> bool {
+        !self.hidden_keys.contains(key) && matches!(self.offered(key), Offered::Always | Offered::IfJoined)
+    }
+
+    /// Whether `entry` can be a part of a new word, like "change" and "log" in "changelog".
+    pub(crate) fn can_be_joined(&self, entry: &Entry) -> bool {
+        entry.cost <= cost_of(RAREST_JOINED)
+            && !entry.hidden
+            && entry.key.chars().count() >= SHORTEST_JOINED
+            && !entry.key.contains('\'')
+            // names are not, but German nouns are
+            && (self.joins_words() || matches!(entry.text, Written::Same))
+            && !self.apart.contains(entry.key)
     }
 
     /// Whether `key` is made of two or more listed words, like "Arbeitszimmer" in German.
@@ -536,8 +590,10 @@ fn pack(words: Vec<Word<'_>>, text: &str) -> Vec<u8> {
     // in the order of their nodes, a node only needs to know that it has a word, and not which one
     let ends: Vec<&Pair> = nodes.iter().filter_map(|node| node.word).map(|word| &pairs[word]).collect();
 
-    let rules: Vec<&str> =
-        text.lines().filter(|line| ["=\t", "~\t", "!\t", "+\t"].iter().any(|kind| line.starts_with(kind))).collect();
+    let rules: Vec<&str> = text
+        .lines()
+        .filter(|line| ["=\t", "~\t", "!\t", "/\t", "+\t"].iter().any(|kind| line.starts_with(kind)))
+        .collect();
     let rules = rules.join("\n");
     let mut unusual = String::new();
     for (index, pair) in ends.iter().enumerate() {
@@ -586,6 +642,7 @@ fn pack(words: Vec<Word<'_>>, text: &str) -> Vec<u8> {
             let offered = match pair.offered {
                 Offered::Always => 0,
                 Offered::IfRudeIsAllowed => RUDE,
+                Offered::IfJoined => UNSURE,
                 Offered::Never => HIDDEN,
             };
             block[WORD_FLAGS + place] = offered | (u8::from(is_capital) * CAPITAL);

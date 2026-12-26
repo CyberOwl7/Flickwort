@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Decides which word was meant, and whether that is certain enough to change what was typed.
 
+use std::borrow::Cow;
+
 use crate::context::{Before, Context};
 use crate::decode::{self, Tap};
+use crate::joined::{self, Pair};
 use crate::net::{Mix, Net};
+use crate::text::Token;
 use crate::words::{Entry, Words};
 use crate::{Capitals, Keyboard, Point, Touch, glide, text};
 
@@ -29,8 +33,16 @@ pub(crate) const SURE_OF_TYPED: f32 = 0.6;
 const UNLISTED: f32 = 6.0;
 /// Extra evidence it takes to change a word with capitals that the sentence does not explain. It may be a name.
 pub(crate) const CAPITALS: f32 = 8.0;
+/// The longest text in capitals that is taken for an abbreviation, like "JSON". It never becomes another word.
+const LONGEST_ABBREVIATION: usize = 4;
 /// How much the sentence and how common a word is count for glides, compared to the path. Tuned with real glides.
 pub(crate) const GLIDE_SENTENCE: f32 = 1.45;
+/// Gliding two words that are known to follow each other in one go, like "high school".
+const APART: f32 = 8.0;
+/// How much it counts for a word like "changelog" how often the second part follows the first with a space.
+const FOLLOWS: f32 = 0.5;
+/// What it costs in addition if a word that is made of others is only known from texts, not from a dictionary.
+const ONLY_IN_TEXTS: f32 = 1.0;
 /// The shortest text that can be two words without a space.
 const SHORTEST_SPLIT: usize = 4;
 
@@ -48,6 +60,15 @@ pub(crate) struct Judge<'a> {
     pub context: Option<&'a Context>,
     pub net: Option<&'a Net>,
     pub keyboard: &'a Keyboard,
+}
+
+/// What a glide can mean.
+pub(crate) enum Glided<'a> {
+    Word(Entry<'a>),
+    /// Two words that are written as one, like "changelog".
+    Joined(Pair<'a>),
+    /// The same two with a space.
+    Apart(Pair<'a>),
 }
 
 /// A possible meaning of the taps.
@@ -68,6 +89,15 @@ pub(crate) struct Known {
     /// How likely it is that the word is written this way in this sentence, and not the other way.
     pub sure: f32,
     pub other: Option<String>,
+    /// Whether a capital makes it a name. In German all nouns have one.
+    pub tells_names: bool,
+}
+
+impl Known {
+    /// There is only one way to write it.
+    fn certain() -> Self {
+        Known { hidden: false, sure: 1.0, other: None, tells_names: false }
+    }
 }
 
 /// How the user typed the word.
@@ -102,12 +132,20 @@ impl Typed {
         }
     }
 
+    /// Whether this may be an abbreviation, if nothing around it is in capitals, and the word `key` is not just the same
+    /// with an apostrophe.
+    pub fn may_abbreviate(&self, key: &str) -> bool {
+        self.is_upper
+            && self.key.chars().count() <= LONGEST_ABBREVIATION
+            && !key.chars().filter(|&c| !text::is_apostrophe(c)).eq(self.key.chars())
+    }
+
     /// Writes `word` with the capitals that were typed.
     pub fn match_case(&self, word: &str) -> String {
         if self.is_upper {
             upper(word)
         } else if self.starts_upper {
-            text::capitalized(word)
+            text::starting_upper(word)
         } else {
             word.to_owned()
         }
@@ -148,8 +186,9 @@ impl Judge<'_> {
     /// How to write `entry` in this sentence.
     pub fn write(&self, before: &Before, entry: Entry) -> (String, Known) {
         let text = entry.text();
+        let (hidden, tells_names) = (entry.hidden, !self.words.joins_words());
         let Some((other, cost)) = entry.other() else {
-            return (text, Known { hidden: entry.hidden, sure: 1.0, other: None });
+            return (text, Known { hidden, sure: 1.0, other: None, tells_names });
         };
         // the context knows the word in lowercase, which stands for both ways, and with its capitals
         let share = match self.context {
@@ -163,16 +202,35 @@ impl Judge<'_> {
             None => (entry.cost - cost).exp(),
         };
         let (text, other, sure) = if share > 0.5 { (other, text, share) } else { (text, other, 1.0 - share) };
-        (text, Known { hidden: entry.hidden, sure, other: Some(other) })
+        (text, Known { hidden, sure, other: Some(other), tells_names })
     }
 
     pub fn find(&self, key: &str) -> Option<Entry<'_>> {
         self.learned.find(key).or_else(|| self.words.find(key))
     }
 
+    /// Whether the last word of `text` is in capitals that it does not need, so that the ones next to it are too.
+    pub fn ends_shouted(&self, text: &str) -> bool {
+        let words = text::tokens(text).filter_map(|token| match token {
+            Token::Word(word) => Some(word),
+            _ => None,
+        });
+        // "I" says nothing
+        words.filter(|word| word.chars().nth(1).is_some()).last().is_some_and(|word| {
+            let is_other = |entry: Entry| !entry.hidden && entry.text() != word;
+            Typed::of(word.to_owned()).is_upper && self.find(&text::key(word)).is_some_and(is_other)
+        })
+    }
+
     /// The listed form of a word, or of what a listed word belongs to, as in "Anna's".
     pub fn is_listed(&self, key: &str) -> bool {
         self.find(key).is_some() || key.strip_suffix("'s").is_some_and(|owner| self.find(owner).is_some())
+    }
+
+    /// Whether it is listed and may be offered.
+    pub fn offers(&self, key: &str) -> bool {
+        let offers = |key: &str| self.find(key).is_some_and(|entry| !entry.hidden);
+        offers(key) || key.strip_suffix("'s").is_some_and(offers)
     }
 
     pub fn before(&self, text: &str) -> Before {
@@ -182,9 +240,9 @@ impl Judge<'_> {
     /// The words that a glide can mean, best first. There is no literal text to keep, so the best one always wins.
     pub fn glide(&self, path: &[Point], capitals: Capitals, before_text: &str, limit: usize) -> Vec<String> {
         let before = self.before(before_text);
-        let mut found = self.glided_words(path, glide::trust(self.closest(path)), &before, before_text);
+        let mut found = self.glided_words(path, self.closest(path), &before, before_text);
         found.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let written = found.into_iter().map(|(_, entry)| self.write(&before, entry));
+        let written = found.into_iter().map(|(_, word)| self.write_glided(&before, word));
         offer_glided(written, capitals, limit)
     }
 
@@ -194,36 +252,70 @@ impl Judge<'_> {
         found.filter(|word| !word.entry.hidden).map(|word| word.taps).fold(f32::INFINITY, f32::min)
     }
 
-    /// The words that a glide can mean and what each costs, in no useful order. `trust` says how much the path counts,
-    /// and `before` is what `before_text` says.
+    /// The words that a glide can mean and what each costs, in no useful order. `closest` is
+    /// what the path costs for the closest word of all languages, and `before` is what `before_text` says.
     pub fn glided_words(
         &self,
         path: &[Point],
-        trust: f32,
+        closest: f32,
         before: &Before,
         before_text: &str,
-    ) -> Vec<(f32, Entry<'_>)> {
-        let mut found: Vec<(f32, Entry)> = Vec::new();
-        let mut sentence: Vec<f32> = Vec::new();
+    ) -> Vec<(f32, Glided<'_>)> {
+        let trust = glide::trust(closest);
+        let mut found: Vec<(f32, Glided)> = Vec::new();
+        let mut keys: Vec<(Cow<str>, f32)> = Vec::new();
         for words in [self.learned, self.words] {
             for word in glide::decode(words, self.keyboard, path) {
                 // learned words come first
-                if !word.entry.hidden && !found.iter().any(|other| other.1.key == word.entry.key) {
-                    found.push((trust * word.taps, word.entry));
-                    sentence.push(self.cost(before, word.entry));
+                if !word.entry.hidden && !keys.iter().any(|other| other.0 == word.entry.key) {
+                    found.push((trust * word.taps, Glided::Word(word.entry)));
+                    keys.push((word.entry.key.into(), self.cost(before, word.entry)));
                 }
             }
         }
+        // most paths are close to one word, which is far more likely then
+        let pairs =
+            if glide::may_be_pair(closest) { glide::decode_pairs(self.words, self.keyboard, path) } else { Vec::new() };
+        for pair in pairs {
+            let key = pair.key();
+            if !self.words.may_be_joined(&key) || keys.iter().any(|other| other.0 == key) {
+                continue;
+            }
+            let [first, second] = pair.words;
+            let between = self.context.map(|context| context.after(before, first.key)).unwrap_or_default();
+            let follows = self.cost(&between, second) - second.cost;
+            if !pair.has_joint && self.context.is_some_and(|context| context.knows_pair(&between, second.key)) {
+                let cost = APART + self.cost(before, first) + second.cost + follows;
+                found.push((trust * pair.taps, Glided::Apart(pair)));
+                keys.push((format!("{} {}", first.key, second.key).into(), cost));
+            }
+            let listed = self.words.find(&key).map_or(f32::INFINITY, |entry| entry.cost + ONLY_IN_TEXTS);
+            found.push((trust * pair.taps, Glided::Joined(pair)));
+            keys.push((key.into(), (pair.cost + FOLLOWS * follows).min(listed)));
+        }
+        let mut sentence: Vec<f32> = keys.iter().map(|key| key.1).collect();
         if let Some(net) = self.net {
             let place = net.place(before_text, "", false);
-            let costs: Vec<(&str, f32, f32)> =
-                found.iter().zip(&sentence).map(|((_, entry), &cost)| (entry.key, cost, 0.0)).collect();
+            let costs: Vec<(&str, f32, f32)> = keys.iter().map(|(key, cost)| (&**key, *cost, 0.0)).collect();
             sentence = net.mix(&place, &costs, Mix::GLIDE);
         }
         for ((cost, _), sentence) in found.iter_mut().zip(sentence) {
             *cost += GLIDE_SENTENCE * sentence;
         }
         found
+    }
+
+    /// How to write what was glided in this sentence.
+    pub fn write_glided(&self, before: &Before, word: Glided) -> (String, Known) {
+        let text = match word {
+            Glided::Word(entry) => return self.write(before, entry),
+            Glided::Joined(pair) => pair.text(),
+            Glided::Apart(Pair { words: [first, second], .. }) => {
+                let between = self.context.map(|context| context.after(before, first.key)).unwrap_or_default();
+                format!("{} {}", self.write(before, first).0, self.write(&between, second).0)
+            }
+        };
+        (text, Known::certain())
     }
 
     /// Lets the network say how well the meanings of the word after `before_text` fit there. Nothing follows them yet.
@@ -269,7 +361,11 @@ impl Judge<'_> {
                     let (text, known) = self.write(before, owner);
                     (format!("{text}'s"), self.cost(before, owner) + 3.0, Some(known))
                 }
-                None => (typed.text.clone(), self.cost_of_unlisted(&typed.key), None),
+                None => {
+                    let joined = joined::cost_of(self.words, &typed.key);
+                    let cost = self.cost_of_unlisted(&typed.key).min(joined.unwrap_or(f32::INFINITY));
+                    (typed.text.clone(), cost, None)
+                }
             };
             let cost = literal + cost;
             whole.push(Meaning { text, key: typed.key.clone(), cost, taps: cost, alone: None, entry });
@@ -329,7 +425,7 @@ impl Judge<'_> {
                     cost,
                     taps: cost,
                     alone: None,
-                    entry: Some(Known { hidden: false, sure: 1.0, other: None }),
+                    entry: Some(Known::certain()),
                 });
             }
         }
@@ -352,7 +448,7 @@ pub(crate) fn offer_glided(
         for text in std::iter::once(text).chain(other) {
             let text = match capitals {
                 Capitals::None => text,
-                Capitals::First => text::capitalized(&text),
+                Capitals::First => text::starting_upper(&text),
                 Capitals::All => upper(&text),
             };
             if words.len() < limit && !words.contains(&text) {
@@ -394,6 +490,9 @@ pub(crate) fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], bef
     }
     if judges.iter().any(|judge| judge.learned.find(&typed.key).is_some()) {
         return None; // the user wants it that way
+    }
+    if typed.may_abbreviate(&best.key) && !judges.iter().any(|judge| judge.ends_shouted(before)) {
+        return None;
     }
     // a word far shorter or longer does not explain the letters, however well it fits the sentence: "qqqqqqq" is no "I"
     let (length, other_length) = (typed.key.chars().count(), best.key.chars().count());
