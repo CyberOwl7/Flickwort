@@ -168327,7 +168327,7 @@ Huhn	3.79
 Huhnes	1.67
 Huhns	2.05
 huhu	3.06
-hui	3.62	unsure
+hui	3.62
 Huldige	0.64
 huldige	1.92
 Huldigen	1.69
@@ -238365,7 +238365,7 @@ neckst	1.34
 neckt	2.31
 neckte	1.78
 neckten	1.39
-ned	4.20	unsure
+ned	4.20
 nee	4.35
 need	3.67	unsure
 Neffe	3.73
@@ -238436,7 +238436,7 @@ negierte	1.60
 Negierten	0.10
 negierten	1.38
 Negligee	1.87
-Negro	2.93
+negro	1.00	hidden
 nehm	4.07	unsure
 nehme	4.71
 nehmen	5.45
@@ -241502,7 +241502,7 @@ Nigerianisches	0.03
 nigerianisches	1.31
 Nigerias	2.67
 Nigers	1.61
-nigga	3.12	unsure
+nigga	1.00	hidden
 Nihilist	2.17
 Nihilisten	2.03
 Nihilistin	1.00
@@ -332278,7 +332278,7 @@ Trankst	-0.60
 trankst	0.99
 Trankt	-0.54
 trankt	1.05
-tranny	3.14	unsure
+tranny	1.00	hidden
 Tranquilizer	1.89
 Trans	3.07
 trans	3.75
@@ -388347,7 +388347,7 @@ yves	3.35	unsure
 Yvonne	3.59
 Yvonnes	1.67
 zacharias	3.08	unsure
-zack	3.92	unsure
+zack	3.92
 Zacken	2.95
 Zackenbarsch	1.69
 zackig	2.75

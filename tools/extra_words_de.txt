@@ -1,6 +1,7 @@
 # Words that people write in messages and that igerman98 doesn't list. Used by build_words_de.py.
 okay ok haha hahaha hihi hehe na naja nee ne nö jo joa jup jep nope ey hey hi huhu hallöchen tschau ciao tschüssi yay
 oh ah aha hä hm hmm mhm oje uff puh ups juhu yeah wow boah sorry super supi mega cool krass lol omg
+hui zack ned
 nen nem ner nix grad wär wärs hätt sowas irgendwas irgendwie sone son sonen
 rum ran raus rein rauf runter rüber drauf drin drüber dran
 gehts gibts wars ists hats wirds obs wenns

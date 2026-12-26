@@ -71,6 +71,11 @@ pub fn capitalized(word: &str) -> String {
     with_capital(word).collect()
 }
 
+/// `word` as it starts a sentence. One that has its capitals further on, like "iPhone", stays as it is.
+pub fn starting_upper(word: &str) -> String {
+    if word.chars().skip(1).any(char::is_uppercase) { word.to_owned() } else { capitalized(word) }
+}
+
 /// Whether `text` is `word` with a capital at the start.
 pub fn is_capitalized(text: &str, word: &str) -> bool {
     text.chars().eq(with_capital(word))

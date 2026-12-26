@@ -235,6 +235,11 @@ fn follows_the_capitals_that_were_typed() {
     assert_eq!(suggest("HWLLO")[0], "HELLO");
     assert_eq!(suggest("Im")[0], "I'm");
     assert_eq!(suggest("monday")[0], "Monday");
+    // these have their capitals further on, also at the start of a sentence
+    for (typed, right) in [("Iphone", "iPhone"), ("Ebay", "eBay"), ("iphone", "iPhone"), ("IPHONE", "IPHONE")] {
+        assert_eq!(correct(typed), right);
+    }
+    assert_eq!(suggest("Iphon")[0], "iPhone");
 }
 
 #[test]
@@ -252,6 +257,30 @@ fn never_changes_a_learned_word() {
     assert_eq!(corrects(&engine, "eilidh").as_deref(), Some("Eilidh"));
     engine.set_learned([]);
     assert_eq!(corrects(&engine, "teh").as_deref(), Some("the"));
+}
+
+#[test]
+fn learns_words_that_are_only_known_from_texts() {
+    let mut engine = ENGLISH.engine();
+    let knows = |engine: &Engine, word: &str| Languages::new(&[engine]).knows(word);
+    assert!(!knows(&engine, "Kirkman") && !knows(&engine, "Kirkman's"));
+    assert!(engine.suggest(&taps("Kirkma"), "I saw ", 3).words.iter().all(|word| word != "Kirkman"));
+    engine.set_learned(["Kirkman"]);
+    assert!(knows(&engine, "Kirkman") && knows(&engine, "kirkman's"));
+    assert_eq!(engine.suggest(&taps("Kirkma"), "I saw ", 3).words[0], "Kirkman");
+    assert_eq!(engine.suggest(&taps("kirkman"), "I saw ", 3).correction.as_deref(), Some("Kirkman"));
+    // slurs are known, so that nobody has to learn them, and are not offered even then
+    assert!(knows(&engine, "tranny"));
+}
+
+#[test]
+fn abbreviations_stay_unless_everything_is_in_capitals() {
+    for text in ["we use JSON", "the SDK", "a CSV", "my RTX", "the JVM"] {
+        assert_eq!(write(&format!("{text} for that")), format!("{text} for that"));
+    }
+    assert_eq!(write("WHAT IS TEH PROBLEM"), "WHAT IS THE PROBLEM");
+    assert_eq!(write("TEH DOG IS HERE"), "THE DOG IS HERE");
+    assert_eq!(write("I DONT KNOW"), "I DON'T KNOW");
 }
 
 #[test]
