@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.flickwort
 
-import android.app.KeyguardManager
 import android.content.Intent
 import android.graphics.Paint
 import android.inputmethodservice.InputMethodService
@@ -106,6 +105,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** Whether the app asks to remember nothing, for example in private tabs. */
     private var isPrivate = false
 
+    /** Whether the phone was locked when the last text field was opened. Then nothing may tell what its owner writes. */
+    private var isLocked = false
+
     /** Looks for mistakes, with the current language first. */
     private val proofreader by lazy {
         Proofreader(this) { languages.sortedByDescending { it == language }.mapNotNull(engines::get) }
@@ -147,16 +149,21 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     private val useLearnedWords = {
-        engines.values.forEach {
-            it.setLearned(memory.words)
-            it.setHidden(memory.hidden)
-        }
+        engines.values.forEach(::teach)
         useHabits()
     }
 
-    /** Lets what the user writes decide what is offered, unless they don't want that or this is no text field for prose. */
+    private fun teach(engine: NativeEngine) {
+        engine.setLearned(memory.words)
+        engine.setHidden(unofferedWords(memory.words, memory.hidden, isLocked))
+    }
+
+    /**
+     * Lets what the user writes decide what is offered, unless they don't want that, this is no text field for prose, or
+     * someone else may be typing on the locked phone.
+     */
     private fun useHabits() {
-        val habits = memory.habits.takeIf { rules.isProse && preferences.offersNext }
+        val habits = memory.habits.takeIf { rules.isProse && preferences.offersNext && !isLocked }
         engines.values.forEach { it.habits = habits }
     }
 
@@ -205,8 +212,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         // the language can have been turned off, or off and on again, since loading began
         if (isDestroyed || language !in requested || language in engines) return store.giveBack(language)
         engines[language] = loaded
-        loaded.setLearned(memory.words)
-        loaded.setHidden(memory.hidden)
+        teach(loaded)
         useHabits()
         letters?.let(::onLayout)
         connectEngines()
@@ -299,7 +305,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     private fun startSession(info: EditorInfo) {
         rules = FieldRules.of(info.inputType)
-        useHabits()
+        val wasLocked = isLocked
+        isLocked = isPhoneLocked(this)
+        if (isLocked != wasLocked) useLearnedWords() else useHabits()
         enterAction = if (rules.wantsKeyPresses) EnterAction.KEY_PRESS else EnterAction.of(info.imeOptions, rules.isMultiLine)
         target = if (rules.wantsKeyPresses) null else ConnectionTarget(info, { currentInputConnection }, ::sendDownUpKeyEvents)
         keyTarget = if (rules.wantsKeyPresses) keyTarget() else null
@@ -308,15 +316,13 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         session?.leave()
         // some apps ask not to learn from what is typed, for example in private tabs
         isPrivate = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
-        // like the clipboard, they are nobody's business while the phone is locked
-        val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         session = TypingSession(
             target ?: keyTarget ?: return,
             engine,
             rules.suggests,
             corrects = { rules.corrects && preferences.corrects },
             makesPeriods = { rules.isProse && preferences.doubleSpacePeriod },
-            learner = learner.takeIf { rules.isProse && !isPrivate },
+            learner = learner.takeIf { rules.isProse && !isPrivate && !isLocked },
             wantsCapital = ::wantsCapitalAfter,
             remembersSteps = !rules.isPassword && !rules.wantsKeyPresses,
             offersNext = { rules.isProse && preferences.offersNext },
@@ -325,6 +331,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             glides = rules.glides,
             spacing = rules.spacing,
             background = background,
+            // like the clipboard, they are nobody's business while the phone is locked
             shortcuts = { if (isLocked) null else shortcuts.expand(it) },
             expands = { rules.isProse },
         )
@@ -578,7 +585,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun openSettings(): Boolean {
-        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return false
+        if (isPhoneLocked(this)) return false
         requestHideSelf(0)
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         return true
@@ -592,7 +599,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         if (isReviewing) reviewNext()
     }
 
-    override fun canHide(suggestion: String) = memory.isLoaded && session?.canHide(suggestion) == true
+    override fun canHide(suggestion: String) = memory.isLoaded && !isLocked && session?.canHide(suggestion) == true
 
     override fun onHide(suggestion: String) {
         memory.hide(suggestion)
@@ -619,8 +626,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** What can be opened here. What was copied is nobody's business while the phone is locked. */
     private fun panels(): List<Page> {
-        val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        return listOfNotNull(Page.EMOJIS.takeIf { rules.takesEmojis }, Page.CLIPBOARD.takeIf { !isLocked })
+        return listOfNotNull(Page.EMOJIS.takeIf { rules.takesEmojis }, Page.CLIPBOARD.takeIf { !isPhoneLocked(this) })
     }
 
     override fun onOpenPanel() {

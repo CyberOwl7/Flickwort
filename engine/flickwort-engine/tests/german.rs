@@ -5,7 +5,7 @@ mod keyboard;
 
 use std::sync::LazyLock;
 
-use flickwort_engine::{Engine, Touch};
+use flickwort_engine::{Engine, Touch, Verdict, check};
 use keyboard::GERMAN;
 
 static ENGINE: LazyLock<Engine> = LazyLock::new(|| GERMAN.engine());
@@ -57,6 +57,16 @@ fn leaves_rare_words_and_compounds_alone() {
         assert_eq!(correct(word).to_lowercase(), word);
     }
     assert_eq!(correct("garnicht"), "gar nicht");
+}
+
+#[test]
+fn takes_long_words_apart_in_no_time() {
+    // there are more ways to do that than anyone could try
+    let word = format!("{}qx", "eisenbahnhof".repeat(20));
+    let start = std::time::Instant::now();
+    let checked = check(&[&*ENGINE], &word, 3);
+    assert_eq!(checked[0].verdict, Verdict::Misspelled);
+    assert!(start.elapsed().as_secs() < 10);
 }
 
 #[test]
