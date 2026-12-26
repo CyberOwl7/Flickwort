@@ -6910,6 +6910,7 @@ beams	3.76
 bean	3.98
 beanbag	2.36
 beanbags	1.90
+beaneater	1.00	hidden
 beaned	1.61
 beanfeast	1.00
 beanfeasts	1.00
@@ -11893,6 +11894,7 @@ camcorders	2.15
 Camden	3.53
 came	5.50
 camel	3.64
+camelfucker	1.00	hidden
 camelhair	1.00
 camellia	2.52
 camellias	2.21
@@ -18762,6 +18764,7 @@ cottoned	1.74
 cottoning	1.00
 cottonmouth	2.10
 cottonmouths	1.33
+cottonpicker	1.00	hidden
 cottons	2.19
 cottonseed	1.99
 cottonseeds	1.00
@@ -35669,6 +35672,7 @@ goaltending	2.68	unsure
 goat	4.02
 goatee	2.68
 goatees	1.45
+goatfucker	1.00	hidden
 goatherd	1.81
 goatherds	1.28
 goats	3.72
@@ -45651,6 +45655,7 @@ Jung	3.78
 Jungfrau	1.97
 Jungian	2.43
 jungle	4.12
+junglebunny	1.00	hidden
 jungles	2.99
 junior	4.49
 juniors	3.43
@@ -64727,6 +64732,7 @@ porcelain	3.56
 porcelains	1.80
 porch	3.85
 porches	2.74
+porchmonkey	1.00	hidden
 porcine	2.48
 porcupine	2.88
 porcupines	2.22
@@ -68219,6 +68225,8 @@ raggedly	1.58
 raggedness	1.00
 raggedy	2.54
 ragging	2.28
+raghead	1.27	hidden
+ragheads	1.23	hidden
 raging	3.65
 ragingly	1.05
 raglan	2.58
@@ -74163,6 +74171,7 @@ sandlotter	1.00
 sandlotters	1.00
 sandman	2.98
 sandmen	1.00
+sandmonkey	1.00	hidden
 sandor	2.66	unsure
 Sandoval	2.92
 sandown	2.60	unsure
@@ -87321,6 +87330,8 @@ towel	3.94
 toweled	1.20
 towelette	1.32
 towelettes	1.56
+towelhead	1.00	hidden
+towelheads	1.00	hidden
 toweling	1.50
 towelings	1.00
 towelled	1.00
@@ -96223,6 +96234,8 @@ Ziploc	2.30
 zipped	2.75
 zipper	3.30
 zippered	2.13
+zipperhead	1.00	hidden
+zipperheads	1.00	hidden
 zippering	1.00
 zippers	2.57
 zippier	1.00
@@ -96398,3 +96411,4 @@ Zürich	2.53
 /	lets got get gets getting said says say saying went goes gone going came yes yeah nah lol haha really maybe
 /	please thanks thank one two three four five six seven eight nine ten per via etc upon among between during
 /	within without against toward towards whether else mrs all
+/	next last good great nice sure want wants wanted need needs needed know knows knew think thinks thought going make makes made take takes took come comes look looks feel feels tell tells told give gives gave see seen seems able almost together tomorrow today yesterday tonight

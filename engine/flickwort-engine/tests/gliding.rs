@@ -207,6 +207,58 @@ fn finds_them_without_knowing_the_language() {
     assert!(german >= 0.78, "only {german} right in German");
 }
 
+#[test]
+fn finds_words_that_no_list_has() {
+    let swipes = include_str!("data/swipes_joined.txt");
+    let (right, offered) = replay_joined(&ENGLISH, None, "English", swipes);
+    let (right_with_both, _) = replay_joined(&ENGLISH, Some(&GERMAN), "English, both on", swipes);
+    assert!(right >= 0.55 && offered >= 0.7, "only {right} right and {offered} offered");
+    assert!(right_with_both >= 0.55, "only {right_with_both} right with both on");
+}
+
+/// Some of these are listed because they are common, and the others are only made of listed words.
+#[test]
+fn finds_words_made_of_two() {
+    let (english, german) = (ENGLISH.engine(), GERMAN.engine_on(&ENGLISH));
+    let joined = ["speedboost", "streamchat", "soupspoon", "watermonkey", "gardenlamp"];
+    assert!(joined.iter().all(|word| !english.knows(word)));
+    let listed = ["changelog", "watchstreak", "backend", "homelab", "speedrun"];
+    for word in listed.into_iter().chain(joined) {
+        for languages in [vec![&english], vec![&english, &german]] {
+            let right = times_right(&ENGLISH, &Languages::new(&languages), "look at the ", word);
+            println!("{word}: {right} of 40 with {} on", languages.len());
+            assert!(right >= 26, "only {right} of 40 for {word} with {} on", languages.len());
+        }
+    }
+    let german = GERMAN.engine();
+    for word in ["Kaffeeroboter", "Synchronisationsfehler", "Pinguinfutter"] {
+        assert!(!german.knows(word));
+        let right = times_right(&GERMAN, &Languages::new(&[&german]), "das ist ein ", word);
+        println!("{word}: {right} of 40");
+        // the German list has far more words that can get in the way
+        assert!(right >= 20, "only {right} of 40 for {word}");
+    }
+}
+
+/// Words that belong apart are offered with their space as well, and slurs never.
+#[test]
+fn offers_two_words_with_and_without_a_space() {
+    let mut engine = ENGLISH.engine();
+    let precise = Glider { name: "precise", scatter: 0.0, aim: 0.0, cut: 0.2, wobble: 0.0 };
+    let glide = |engine: &flickwort_engine::Engine, word: &str| {
+        let path = draw(&ENGLISH, &mut Random(5), &precise, word, (0.0, 0.0)).unwrap();
+        engine.glide(&path, Capitals::First, "", 3)
+    };
+    for (joined, apart) in [("Highschool", "High school"), ("Icecream", "Ice cream")] {
+        let found = glide(&engine, &joined.to_lowercase());
+        assert!(found.iter().any(|word| word == joined) && found.iter().any(|word| word == apart), "{found:?}");
+    }
+    assert!(!glide(&engine, "towelhead").iter().any(|word| text::key(word).replace(' ', "") == "towelhead"));
+    assert_eq!(glide(&engine, "streamchat")[0], "Streamchat");
+    engine.set_hidden(["streamchat"]);
+    assert!(!glide(&engine, "streamchat").contains(&"Streamchat".to_owned()));
+}
+
 /// How many of 40 glides that miss the keys a little are this word.
 fn times_right(language: &Language, languages: &Languages, before: &str, word: &str) -> usize {
     let precise = Glider { name: "precise", scatter: 0.12, aim: 0.0, cut: 0.4, wobble: 0.03 };

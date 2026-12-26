@@ -178360,6 +178360,7 @@ Judenrats	1.10
 Judenrepublik	1.08
 Judenretter	1.16
 Judenräte	1.40
+judensau	1.00	hidden
 Judenschaft	1.78
 Judenschule	1.35
 Judenschutz	1.03
@@ -178374,6 +178375,7 @@ Judensterne	1.11
 Judensterns	1.26
 Judensteuer	1.14
 Judenstraße	1.42
+judensäue	1.00	hidden
 Judentum	3.69
 Judentums	3.18
 Judenverfolgung	2.73
@@ -203334,6 +203336,8 @@ Küken	3.55
 Kükens	1.55
 Kümmel	3.04
 Kümmels	1.26
+kümmeltürke	1.00	hidden
+kümmeltürken	1.00	hidden
 Kümmer	1.77
 kümmer	3.05
 kümmere	3.39
@@ -286811,6 +286815,8 @@ Schlittschuhläufer	1.86
 Schlittschuhläuferin	1.00
 Schlittschuhläufern	1.22
 Schlitz	3.36
+schlitzauge	1.00	hidden
+schlitzaugen	1.00	hidden
 Schlitze	2.89
 Schlitzen	2.75
 Schlitzes	1.66

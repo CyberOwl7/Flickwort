@@ -197,6 +197,18 @@ fn types_what_the_smoke_test_expects() {
 }
 
 #[test]
+fn leaves_words_made_of_two_together() {
+    for word in ["changelog", "watchstreak", "homelab", "gamepad", "voicechat", "gardenlamp", "streamchat"] {
+        assert_eq!(correct(&format!("I looked at the {word}")), word);
+    }
+    // the strip has the other way to write it
+    assert!(suggest("voicechat").contains(&"voice chat".to_owned()));
+    for (typed, right) in [("nextweek", "next week"), ("goodmorning", "good morning"), ("andthen", "and then")] {
+        assert_eq!(correct(typed), right);
+    }
+}
+
+#[test]
 fn completes_words() {
     assert_eq!(suggest("tomorr")[0], "tomorrow");
     assert!(suggest("keyb").contains(&"keyboard".to_owned()));
