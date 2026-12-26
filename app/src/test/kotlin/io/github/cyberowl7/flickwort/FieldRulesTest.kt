@@ -85,8 +85,18 @@ class FieldRulesTest {
     @Test fun `opens the right page`() {
         assertEquals(Page.PHONE, FieldRules.of(InputType.TYPE_CLASS_PHONE).page)
         assertEquals(Page.NUMBER, FieldRules.of(InputType.TYPE_CLASS_NUMBER).page)
+        assertEquals(Page.DATE_TIME, FieldRules.of(InputType.TYPE_CLASS_DATETIME).page)
+        assertEquals(Page.PIN, FieldRules.of(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD).page)
         assertTrue(FieldRules.of(InputType.TYPE_NULL).wantsKeyPresses)
         assertTrue(FieldRules.of(InputType.TYPE_NULL).glides)
+    }
+
+    @Test fun `words can be glided on the letters of number fields, but nothing is suggested or learned`() {
+        for (type in listOf(InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME)) {
+            val rules = FieldRules.of(type)
+            assertTrue(rules.glides)
+            assertFalse(rules.suggests || rules.corrects || rules.isProse)
+        }
     }
 
     @Test fun `enter follows the text field`() {

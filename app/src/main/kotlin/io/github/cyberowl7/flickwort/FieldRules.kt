@@ -8,6 +8,7 @@ import io.github.cyberowl7.flickwort.typing.Spacing
 
 /** What kind of typing a text field needs. */
 data class FieldRules(
+    /** The first page. From each of them, there is a way to the letters. */
     val page: Page,
     /** The key left of the space bar, for a character the field needs often. */
     val leftOfSpace: Char = ',',
@@ -45,11 +46,13 @@ data class FieldRules(
         fun of(inputType: Int): FieldRules {
             val variation = inputType and InputType.TYPE_MASK_VARIATION
             return when (inputType and InputType.TYPE_MASK_CLASS) {
-                InputType.TYPE_CLASS_NUMBER -> FieldRules(
-                    Page.NUMBER, isPassword = variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD,
-                )
-                InputType.TYPE_CLASS_PHONE -> FieldRules(Page.PHONE)
-                InputType.TYPE_CLASS_DATETIME -> FieldRules(Page.DATE_TIME)
+                InputType.TYPE_CLASS_NUMBER -> if (variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) {
+                    FieldRules(Page.PIN, isPassword = true)
+                } else {
+                    FieldRules(Page.NUMBER, glides = true) // on the letters, which are one tap away
+                }
+                InputType.TYPE_CLASS_PHONE -> FieldRules(Page.PHONE, glides = true)
+                InputType.TYPE_CLASS_DATETIME -> FieldRules(Page.DATE_TIME, glides = true)
                 InputType.TYPE_CLASS_TEXT -> ofText(inputType, variation)
                 // TYPE_NULL and anything Android may add
                 else -> FieldRules(Page.LETTERS, glides = true, wantsKeyPresses = true)
