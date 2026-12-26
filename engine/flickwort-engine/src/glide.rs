@@ -6,14 +6,17 @@
 //! the two, with moving in another direction, and with how far from the center each key is passed. Partial words are
 //! always compared at the same point of the path, so the unlikely ones can be given up early. What is left is compared
 //! once more with the whole path, as an ideal line through all the letters.
+//!
+//! If no word is close to the path, it may mean two that are written as one, see [`crate::joined`].
 
 use crate::decode::{Match, plain};
+use crate::joined::{self, End, Pair};
 use crate::recent::Recent;
-use crate::words::{Entry, ROOT, Words};
+use crate::words::{ROOT, Words};
 use crate::{Keyboard, Point};
 
 /// A place on the keyboard. All lengths are in keys: the width of a key across, and [`ROW`] for its height down.
-type Place = (f32, f32);
+pub(crate) type Place = (f32, f32);
 
 // These numbers were tuned with a few thousand real glides, see `tools/swipes.py`. They are lower than chance alone
 // would explain, because the points of a path are not independent of each other.
@@ -49,6 +52,9 @@ const CAREFUL: f32 = 5.0;
 /// The most that a careful path can count, compared to others.
 const MOST_TRUST: f32 = 1.5;
 
+/// A path that costs less than this for a word is not taken for two of them.
+const CLOSE: f32 = 8.0;
+
 /// How many partial words to keep at each point.
 const BEAM: usize = 1200;
 /// Partial words that cost this much more than the best one are given up.
@@ -58,7 +64,54 @@ const MOST_WORDS: usize = 60;
 const SHAPE_POINTS: usize = 40;
 
 /// The letter keys in the units used here.
-struct Keys(Vec<(char, Place)>);
+pub(crate) struct Keys(Vec<(char, Place)>);
+
+/// The path as points at equal distances.
+pub(crate) struct Path {
+    points: Vec<Place>,
+    /// The distance between two points.
+    step: f32,
+    /// How many points there are up to the last one that is close enough to each key to mean it.
+    lasts: Vec<(Place, usize)>,
+}
+
+impl Path {
+    fn new(places: &[Place], steps: usize, keys: &Keys) -> Self {
+        let points = resample(places, steps + 1);
+        let last = |place: Place| {
+            let is_close = |index: &usize| distance(points[*index], place) <= reach_at(*index + 1 == points.len());
+            (0..points.len()).rev().find(is_close).map_or(0, |index| index + 1)
+        };
+        let lasts = keys.0.iter().map(|key| (key.1, last(key.1))).collect();
+        Path { points, step: length(places) / steps as f32, lasts }
+    }
+
+    pub fn len(&self) -> usize {
+        self.points.len()
+    }
+
+    /// Whether the key at `place` can still be meant behind the point `index`.
+    pub fn returns_to(&self, place: Place, index: usize) -> bool {
+        self.lasts.iter().any(|&(key, count)| key == place && count > index + 1)
+    }
+
+    /// What it costs to get from the point before `index` to that one, on the way between two keys.
+    pub fn travel(&self, index: usize, from: Place, to: Place) -> f32 {
+        let (before, point) = (self.points[index - 1], self.points[index]);
+        self.step * travel(point, (point.0 - before.0, point.1 - before.1), from, to)
+    }
+
+    /// What it costs to mean the key at `place` with the point `index`, or `None` if that is too far away.
+    pub fn miss(&self, index: usize, place: Place) -> Option<f32> {
+        let is_end = index + 1 == self.points.len();
+        let distance = distance(self.points[index], place);
+        (distance <= reach_at(is_end)).then(|| miss(distance, if is_end { SPREAD_AT_END } else { SPREAD }))
+    }
+}
+
+fn reach_at(is_end: bool) -> f32 {
+    if is_end { REACH_AT_END } else { REACH }
+}
 
 impl Keys {
     fn new(keyboard: &Keyboard) -> Self {
@@ -68,7 +121,7 @@ impl Keys {
     }
 
     /// The place of `letter`, or of the plain one if the keyboard has none with its mark.
-    fn find(&self, letter: char) -> Option<Place> {
+    pub fn find(&self, letter: char) -> Option<Place> {
         let find = |letter| self.0.iter().find(|key| key.0 == letter).map(|key| key.1);
         find(letter).or_else(|| find(plain(letter)))
     }
@@ -90,26 +143,32 @@ struct State {
 struct Search<'a, 'k> {
     words: &'a Words,
     keys: &'k Keys,
+    path: &'k Path,
     states: Vec<State>,
     /// Where to find each node in `states`, plus one. Only right if the state there has that node.
     slots: Vec<u32>,
     /// The words that end here.
     ended: Vec<Match<'a>>,
+    /// The words that end before the path does.
+    ended_early: Vec<End>,
 }
 
 impl Search<'_, '_> {
     /// Goes on from `node`, whose letter is at `here`, which the path has just reached.
-    fn reach(&mut self, node: usize, here: Place, path: f32, is_end: bool) {
-        if is_end && let Some(entry) = self.words.word(node) {
-            self.ended.push(Match { entry, taps: path });
-        }
+    fn reach(&mut self, index: usize, node: usize, here: Place, path: f32) {
+        let is_end = index + 1 == self.path.len();
         let words = self.words;
+        if is_end && let Some(entry) = words.word(node) {
+            self.ended.push(Match { entry, taps: path });
+        } else if !is_end && words.is_word(node) {
+            self.ended_early.push(End { index, node: node as u32, here, path });
+        }
         for (child, letter) in words.children(node) {
             match self.keys.find(letter) {
                 // the same key twice looks like once
-                Some(to) if to == here => self.reach(child, here, path, is_end),
+                Some(to) if to == here => self.reach(index, child, here, path),
                 Some(to) if !is_end => self.head_for(child, here, to, path),
-                None if letter == '\'' => self.reach(child, here, path + NO_KEY, is_end),
+                None if letter == '\'' => self.reach(index, child, here, path + NO_KEY),
                 _ => {}
             }
         }
@@ -141,8 +200,12 @@ impl Search<'_, '_> {
     }
 }
 
-/// The latest glides with their keyboards and what they can mean: the number of each word and what the path costs.
-pub(crate) type RecentGlides = Recent<(Vec<Point>, Keyboard), Vec<(u32, f32)>, 8>;
+/// The latest glides with their keyboards.
+type Glide = (Vec<Point>, Keyboard);
+/// What they can mean: the number of each word and what the path costs.
+pub(crate) type RecentGlides = Recent<Glide, Vec<(u32, f32)>, 8>;
+/// The same for pairs, with whether they have a joint.
+pub(crate) type RecentPairs = Recent<Glide, Vec<([u32; 2], bool, f32)>, 8>;
 
 /// Returns words for `path`, in no useful order.
 pub(crate) fn decode<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Vec<Match<'a>> {
@@ -152,65 +215,112 @@ pub(crate) fn decode<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) 
     found.into_iter().map(|(number, taps)| Match { entry: words.entry(number as usize), taps }).collect()
 }
 
+/// Returns two words for `path` that are written as one, in no useful order.
+pub(crate) fn decode_pairs<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Vec<Pair<'a>> {
+    let found = words.recent_pairs.answer((path.to_vec(), keyboard.clone()), |(path, keyboard)| {
+        let pairs = search_pairs(words, keyboard, path).into_iter();
+        pairs.map(|pair| (pair.words.map(|word| word.number), pair.has_joint, pair.taps)).collect()
+    });
+    let entries = |numbers: [u32; 2]| numbers.map(|number| words.entry(number as usize));
+    found.into_iter().map(|(numbers, has_joint, taps)| Pair::new(words, entries(numbers), has_joint, taps)).collect()
+}
+
+/// Whether a path that costs this much for the closest word may mean two of them.
+pub(crate) fn may_be_pair(closest: f32) -> bool {
+    closest > CLOSE
+}
+
 /// How much a path counts, by what it costs for the closest word. Who draws "loser" exactly does not mean "lower",
 /// although that is far more common, but in a hasty path the difference says little.
 pub(crate) fn trust(closest: f32) -> f32 {
     (CAREFUL / closest.max(f32::MIN_POSITIVE)).sqrt().clamp(1.0, MOST_TRUST)
 }
 
+/// A path and the keys that it was drawn on.
+struct Drawing {
+    keys: Keys,
+    path: Path,
+    shape: Vec<Place>,
+}
+
+impl Drawing {
+    /// Returns `None` if no word looks like this.
+    fn new(keyboard: &Keyboard, path: &[Point]) -> Option<Self> {
+        let keys = Keys::new(keyboard);
+        let places = path.iter().map(|point| (point.x / keyboard.key_width, point.y / keyboard.key_height * ROW));
+        let places: Vec<Place> = places.filter(|place| place.0.is_finite() && place.1.is_finite()).collect();
+        let steps = (length(&places) / STEP).ceil() as usize;
+        if steps == 0 || steps > MOST_STEPS {
+            return None;
+        }
+        let path = Path::new(&places, steps, &keys);
+        Some(Drawing { keys, path, shape: resample(&places, SHAPE_POINTS) })
+    }
+
+    /// What the whole path costs for the word `key`.
+    fn off_shape(&self, key: &str) -> f32 {
+        OFF_SHAPE * off_shape(&self.shape, &self.keys, key)
+    }
+}
+
 fn search<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Vec<Match<'a>> {
-    let keys = Keys::new(keyboard);
-    let places = path.iter().map(|point| (point.x / keyboard.key_width, point.y / keyboard.key_height * ROW));
-    let places: Vec<Place> = places.filter(|place| place.0.is_finite() && place.1.is_finite()).collect();
-    let steps = (length(&places) / STEP).ceil() as usize;
-    if words.is_empty() || steps == 0 || steps > MOST_STEPS {
-        return Vec::new();
-    }
-    let points = resample(&places, steps + 1);
-    let step = length(&places) / steps as f32;
-
-    let mut search =
-        Search { words, keys: &keys, states: Vec::new(), slots: vec![0; words.node_count()], ended: Vec::new() };
-    for (node, letter) in words.children(ROOT) {
-        let Some(place) = keys.find(letter) else { continue };
-        let distance = distance(points[0], place);
-        if distance <= REACH {
-            search.reach(node, place, miss(distance, SPREAD_AT_START), false);
-        }
-    }
-    search.prune();
-    for index in 1..points.len() {
-        let is_end = index + 1 == points.len();
-        let (before, point) = (points[index - 1], points[index]);
-        let direction = (point.0 - before.0, point.1 - before.1);
-        let (spread, reach) = if is_end { (SPREAD_AT_END, REACH_AT_END) } else { (SPREAD, REACH) };
-        for slot in 0..search.states.len() {
-            let state = &mut search.states[slot];
-            state.path += step * travel(point, direction, state.from, state.to);
-            let State { path, node, .. } = *state;
-            state.total = path + words.best(node as usize);
-        }
-        search.prune();
-        // new states come behind the ones of this point, and must not be advanced twice
-        for slot in 0..search.states.len() {
-            let State { path, node, to, .. } = search.states[slot];
-            let distance = distance(point, to);
-            if distance <= reach {
-                search.reach(node as usize, to, path + miss(distance, spread), is_end);
-            }
-        }
-    }
-
-    let mut found = search.ended;
+    let Some(drawing) = Drawing::new(keyboard, path) else { return Vec::new() };
+    let (mut found, _) = follow(words, &drawing);
     found.sort_by(|a, b| a.entry.key.cmp(b.entry.key).then(a.taps.total_cmp(&b.taps)));
     found.dedup_by(|a, b| a.entry.key == b.entry.key);
     found.sort_by(|a, b| (a.taps + a.entry.cost).total_cmp(&(b.taps + b.entry.cost)));
     found.truncate(MOST_WORDS);
-    let shape = resample(&places, SHAPE_POINTS);
     for word in &mut found {
-        word.taps += OFF_SHAPE * off_shape(&shape, &keys, &word.entry);
+        word.taps += drawing.off_shape(word.entry.key);
     }
     found
+}
+
+fn search_pairs<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Vec<Pair<'a>> {
+    let Some(drawing) = Drawing::new(keyboard, path) else { return Vec::new() };
+    let (_, ends) = follow(words, &drawing);
+    let mut pairs = joined::search(words, &drawing.keys, &drawing.path, ends);
+    for pair in &mut pairs {
+        pair.taps += drawing.off_shape(&pair.key());
+    }
+    pairs
+}
+
+/// Goes along the path. Returns the words that end with it, and the ones that end before.
+fn follow<'a>(words: &'a Words, Drawing { keys, path, .. }: &Drawing) -> (Vec<Match<'a>>, Vec<End>) {
+    let mut search = Search {
+        words,
+        keys,
+        path,
+        states: Vec::new(),
+        slots: vec![0; words.node_count()],
+        ended: Vec::new(),
+        ended_early: Vec::new(),
+    };
+    for (node, letter) in words.children(ROOT) {
+        let Some(place) = keys.find(letter) else { continue };
+        let distance = distance(path.points[0], place);
+        if distance <= REACH {
+            search.reach(0, node, place, miss(distance, SPREAD_AT_START));
+        }
+    }
+    search.prune();
+    for index in 1..path.len() {
+        for state in &mut search.states {
+            state.path += path.travel(index, state.from, state.to);
+            state.total = state.path + words.best(state.node as usize);
+        }
+        search.prune();
+        // new states come behind the ones of this point, and must not be advanced twice
+        for slot in 0..search.states.len() {
+            let state = search.states[slot];
+            if let Some(cost) = path.miss(index, state.to) {
+                search.reach(index, state.node as usize, state.to, state.path + cost);
+            }
+        }
+    }
+
+    (search.ended, search.ended_early)
 }
 
 /// The cost of passing a key at this distance from its center.
@@ -233,8 +343,8 @@ fn travel(point: Place, direction: Place, from: Place, to: Place) -> f32 {
 
 /// The average squared distance between the path and the straight lines between the letters of a word, comparing
 /// points that are equally far along both.
-fn off_shape(shape: &[Place], keys: &Keys, entry: &Entry) -> f32 {
-    let ideal: Vec<Place> = entry.key.chars().filter_map(|letter| keys.find(letter)).collect();
+fn off_shape(shape: &[Place], keys: &Keys, key: &str) -> f32 {
+    let ideal: Vec<Place> = key.chars().filter_map(|letter| keys.find(letter)).collect();
     let ideal = resample(&ideal, shape.len());
     shape.iter().zip(&ideal).map(|(&a, &b)| square(distance(a, b))).sum::<f32>() / shape.len() as f32
 }

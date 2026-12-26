@@ -1,0 +1,11 @@
+# Words that are never a part of a new one, so that a glide over two words is not taken for a word like "changelog".
+# Used by build_words_de.py.
+der die das den dem des ein eine einen einem einer eines kein keine keinen keinem keiner und oder aber denn
+weil dass wenn ob als wie ich mich mir mein meine meinen meinem meiner dich dir dein deine deinen deinem
+deiner sie ihn ihm ihr ihre ihren ihrem ihrer sein seine seinen seinem seiner uns unser unsere euch euer eure
+ist bin bist sind seid war waren warst hat habe haben hast hatte hatten wird werde werden wirst wurde wurden
+würde würden kann kannst können konnte könnte muss musst müssen musste soll sollte sollen will willst wollen
+wollte darf dürfen nicht nichts noch nur auch schon sehr mal doch dann hier dort jetzt immer nie heute morgen
+gestern was wer wen wem wo wann warum wieso für mit von vom zum zur bei aus auf nach vor über unter durch
+gegen ohne bis seit beim ins ans ja nein danke bitte man etwas alle alles diese dieser dieses diesen diesem
+jede jeder jedes jeden jedem welche welcher welches so ganz mehr viel viele wieder

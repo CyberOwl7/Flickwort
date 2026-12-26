@@ -98,6 +98,18 @@ impl Language {
         engine
     }
 
+    /// The same where all lengths are in keys.
+    pub fn engine_in_keys(&self, keys: &Language) -> Engine {
+        let mut keyboard = keys.keyboard();
+        for key in &mut keyboard.keys {
+            *key = (key.0, key.1 / keyboard.key_width, key.2 / keyboard.key_height);
+        }
+        (keyboard.key_width, keyboard.key_height) = (1.0, 1.0);
+        let mut engine = self.engine();
+        engine.set_keyboard(keyboard);
+        engine
+    }
+
     /// The center of a letter key. Everything else is typed on another page, far away from the letters.
     pub fn center(&self, letter: char) -> (f32, f32) {
         let keys = self.keyboard().keys;
