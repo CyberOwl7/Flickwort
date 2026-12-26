@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.media.AudioManager
@@ -122,7 +123,10 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     /** Whether there is an undo button next to the suggestions. */
     var hasUndo = true
-        set(value) = change(field, value) { field = it }
+        set(value) {
+            change(field, value) { field = it }
+            tellLoginPlace()
+        }
 
     /** Whether there is something to undo. If not, the button is dimmed. */
     var canUndo = false
@@ -131,6 +135,17 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     /** How many mistakes are in the text. The number is only shown if there are any. */
     var mistakes = 0
         set(value) = change(field, value) { field = it }
+
+    /** Whether logins from a password manager are in place of the suggestions and the mistakes. */
+    var hasLogins = false
+        set(value) {
+            hiding = null
+            change(field, value) { field = it }
+        }
+
+    /** Called with where logins can be, or null while something else is there, whenever that changes. */
+    var onLoginPlace: (Rect?) -> Unit = {}
+    private var loginPlace: Rect? = null
 
     /** What can be opened with the button at the right end of the suggestions. Without any, there is no button. */
     var panels = listOf(Page.EMOJIS, Page.CLIPBOARD)
@@ -320,6 +335,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             val key = press.key
             if (press.slid != null && key != null) listener.onSlideEnd(key, isCancelled = true)
         }
+        tellLoginPlace()
         invalidate()
     }
 
@@ -340,7 +356,17 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         this.layout = layout
         listener.onLayout(layout)
         panel?.place(width.toFloat(), stripHeight, if (isSearching) keysTop else keysTop + layout.lastRowTop)
+        tellLoginPlace()
         invalidate()
+    }
+
+    private fun tellLoginPlace() {
+        // what a held key offers is drawn right there
+        val isCovered = panel != null || presses.values.any { it.choices != null }
+        val place = if (isCovered || width == 0) null else Rect(undoWidth.toInt(), 0, (width - panelButtonWidth).toInt(), stripHeight.toInt())
+        if (place == loginPlace) return
+        loginPlace = place
+        onLoginPlace(place)
     }
 
     override fun onDetachedFromWindow() {
@@ -390,6 +416,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             }
             MotionEvent.ACTION_CANCEL -> cancelPresses()
         }
+        tellLoginPlace()
         return true
     }
 
@@ -453,6 +480,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val choices = layout?.let { HeldChoices.of(it, key, isCapital = shift != Shift.State.OFF) }
         if (choices != null) press.choices = choices else if (listener.onHold(key)) press.isUsed = true else return
         if (vibrates) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        tellLoginPlace()
         invalidate()
     }
 
@@ -632,12 +660,12 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     // the button for the panels, and before it the mistakes.
 
     private val undoWidth get() = if (hasUndo) UNDO_WIDTH * density else 0f
-    private val reviewWidth get() = if (mistakes > 0) REVIEW_WIDTH * density else 0f
+    private val reviewWidth get() = if (mistakes > 0 && !hasLogins) REVIEW_WIDTH * density else 0f
     private val panelButtonWidth get() = if (panels.isNotEmpty()) PANEL_BUTTON_WIDTH * density else 0f
     private val slotWidth get() = (width - undoWidth - reviewWidth - panelButtonWidth) / STRIP_ORDER.size
 
     private fun suggestionAt(x: Float): Int {
-        if (panel != null || x < undoWidth || x >= width - panelButtonWidth - reviewWidth) return -1
+        if (panel != null || hasLogins || x < undoWidth || x >= width - panelButtonWidth - reviewWidth) return -1
         val slot = ((x - undoWidth) / slotWidth).toInt().coerceIn(STRIP_ORDER.indices)
         return STRIP_ORDER[slot].takeIf { it < suggestions.size } ?: -1
     }
@@ -651,9 +679,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         if (panel != null) {
             panel.draw(canvas, painter, palette)
         } else {
-            if (mistakes > 0) drawMistakes(canvas)
+            if (mistakes > 0 && !hasLogins) drawMistakes(canvas)
             if (panels.isNotEmpty()) drawPanelButton(canvas)
-            hiding?.let { drawQuestion(canvas, it) } ?: drawSuggestions(canvas)
+            if (!hasLogins) hiding?.let { drawQuestion(canvas, it) } ?: drawSuggestions(canvas)
         }
         val layout = layout ?: return
         val pressed = presses.values.filter { it.kind != Stroke.Kind.GLIDE }.mapNotNull { it.key }
@@ -860,6 +888,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private fun drawPopup(canvas: Canvas, layout: KeyboardLayout, press: Press) {
         val key = press.key ?: return
+        if (hasLogins && key.top == 0f) return // it would be behind them
         val typed = (key.action as? KeyAction.Type)?.char ?: return
         val char = if (press.kind == Stroke.Kind.FLICK) key.held ?: typed else typed
         val halfWidth = layout.rowHeight * 0.45f
