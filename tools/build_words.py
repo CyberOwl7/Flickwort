@@ -59,6 +59,9 @@ RUDE = ("fuck", "motherfuck", "muthafuck", "clusterfuck", "mindfuck", "mofo", "s
 NEVER_OFFER = ("negro", "nigger", "nigga", "faggot", "fag", "kike", "spic", "wetback", "chink", "gook", "tranny",
                "trannies", "darkie", "darky", "coon", "dyke", "raghead", "towelhead", "paki", "wop", "jap", "honky",
                "honkie")
+# the same for those that are made of two harmless words, or the keyboard would put them together for a glide
+SLURS_OF_TWO = ("towelhead", "towelheads", "raghead", "ragheads", "wetback", "wetbacks", "zipperhead", "zipperheads",
+                "porchmonkey", "junglebunny", "cottonpicker", "beaneater", "camelfucker", "goatfucker", "sandmonkey")
 ALLOWED = {"spice", "spiced", "spices", "spicy", "spicier", "spiciest", "spiciness", "spicily", "spicing", "spick",
            "spicule", "spicules", "chinked", "japan", "japanese", "japanned", "japans", "japanning", "pakistan",
            "pakistani", "pakistanis", "retardant", "retardants", "retarder", "retarders", "retarding", "japes", "jape",
@@ -133,6 +136,9 @@ def main(source, output):
         elif key.startswith(RUDE + NEVER_OFFER) and re.fullmatch("[a-z]+", key) and frequency(key, frequencies) >= 2:
             add(key, 0)
 
+    for key in SLURS_OF_TWO:
+        add(key, 0)
+
     unlisted = set(unlisted_words(words, frequencies))
     for word in unlisted:
         add(word, 0)
@@ -140,7 +146,7 @@ def main(source, output):
     lines = []
     for key, (_, _, word) in sorted(words.items()):
         starts_with = key.startswith if key.removesuffix("'s") not in ALLOWED else lambda _: False
-        kind = ("\thidden" if starts_with(NEVER_OFFER) else "\trude" if starts_with(RUDE)
+        kind = ("\thidden" if starts_with(NEVER_OFFER) or key in SLURS_OF_TWO else "\trude" if starts_with(RUDE)
                 else "\tunsure" if key in unlisted else "")
         lines.append(f"{word}\t{frequency(key, frequencies):.2f}{kind}\n")
     groups = [line for line in CONFUSED_WORDS.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
