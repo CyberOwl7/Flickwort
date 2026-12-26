@@ -701,6 +701,12 @@ class TypingSession(
         refresh()
     }
 
+    /** Goes on with the same [letters] after they have moved, even in the middle of a word. */
+    fun moveKeys(letters: KeyboardLayout) {
+        history.replaceAll { PastWord(it.shown, it.original, alternatives = it.alternatives) } // without the old places
+        switchTo(ownEngine, letters)
+    }
+
     /** The user put the cursor somewhere. If that is in or at a finished word, offers what else it may be. */
     fun revisit() {
         settle()
