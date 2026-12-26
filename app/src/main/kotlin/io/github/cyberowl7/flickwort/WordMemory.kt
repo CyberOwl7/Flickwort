@@ -2,6 +2,7 @@
 package io.github.cyberowl7.flickwort
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.Context
 import android.os.UserManager
 import android.util.AtomicFile
@@ -13,6 +14,14 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.Executors
+
+fun isPhoneLocked(context: Context) = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+/**
+ * The words that the engines must not offer: the ones that the user has [hidden], and all [learned] ones as long as the
+ * phone [isLocked], because they can be names and other things that are nobody's business. They still count as right.
+ */
+fun unofferedWords(learned: List<String>, hidden: List<String>, isLocked: Boolean) = if (isLocked) hidden + learned else hidden
 
 /**
  * Keeps the user's own words on the phone, and which ones they write after each other, for the keyboard and the settings
@@ -119,14 +128,17 @@ class WordMemory private constructor(private val context: Context) : Learner {
     }
 
     fun forget(word: String) {
-        habits?.takeIf { hasHabits }?.let {
-            it.forget(word)
-            storeHabits(it)
-        }
+        forgetInHabits(listOf(word))
         change {
             it.forget(word)
             true
         }
+    }
+
+    private fun forgetInHabits(words: List<String>) {
+        val habits = habits?.takeIf { hasHabits && words.isNotEmpty() } ?: return
+        habits.forget(words)
+        storeHabits(habits)
     }
 
     /** Never offers [word] again, and forgets it if it was learned. */
@@ -148,9 +160,12 @@ class WordMemory private constructor(private val context: Context) : Learner {
         writer.execute { write(hiddenFile, text) }
     }
 
-    fun forgetAll() = change {
-        it.forgetAll()
-        true
+    fun forgetAll() {
+        forgetInHabits(words)
+        change {
+            it.forgetAll()
+            true
+        }
     }
 
     /** Makes a change and stores it. [change] returns whether [words] are different now. */

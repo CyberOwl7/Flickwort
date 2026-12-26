@@ -129,6 +129,20 @@ private fun userDictionary(context: Context): Set<String> = try {
     emptySet()
 }
 
+/**
+ * This text with another character in place of halves of emojis and of zeros, which can't be passed on to the engine: every
+ * place that it finds behind them would be wrong. Apps and [partsOf] can cut an emoji in half.
+ */
+internal fun String.wellFormed(): String {
+    val isWrong = { index: Int ->
+        val char = this[index]
+        char == '\u0000' || char.isHighSurrogate() && getOrNull(index + 1)?.isLowSurrogate() != true ||
+            char.isLowSurrogate() && getOrNull(index - 1)?.isHighSurrogate() != true
+    }
+    if (indices.none(isWrong)) return this
+    return String(CharArray(length) { if (isWrong(it)) '\uFFFD' else this[it] })
+}
+
 /** How long the parts of a text are that are checked at once. */
 private const val PART = 600
 

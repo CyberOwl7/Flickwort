@@ -446,6 +446,15 @@ impl Words {
 
     /// Whether `key` is made of two or more listed words, like "Arbeitszimmer" in German.
     pub(crate) fn is_compound(&self, key: &str) -> bool {
+        self.is_compound_from(key, &mut HashSet::new())
+    }
+
+    /// The same for what is left of a longer word. `failed` has the lengths of the rests that are known to be none, because
+    /// a long word can be taken apart in millions of ways that all end in the same few rests.
+    fn is_compound_from(&self, key: &str, failed: &mut HashSet<usize>) -> bool {
+        if failed.contains(&key.len()) {
+            return false;
+        }
         let is_part = |part: &str| {
             let length = part.chars().count();
             length >= SHORTEST_NOUN
@@ -454,13 +463,17 @@ impl Words {
                     !entry.hidden && entry.cost <= cost_of(RAREST_PART) && (length >= SHORTEST_PART || is_noun())
                 })
         };
-        self.joints.iter().any(|joint| {
+        let is_compound = self.joints.iter().any(|joint| {
             key.char_indices().skip(SHORTEST_NOUN).any(|(middle, _)| {
                 let (first, rest) = key.split_at(middle);
                 let Some(rest) = rest.strip_prefix(joint.as_str()) else { return false };
-                is_part(first) && (is_part(rest) || self.is_compound(rest))
+                is_part(first) && (is_part(rest) || self.is_compound_from(rest, failed))
             })
-        })
+        });
+        if !is_compound {
+            failed.insert(key.len());
+        }
+        is_compound
     }
 
     pub(crate) fn find(&self, key: &str) -> Option<Entry<'_>> {
