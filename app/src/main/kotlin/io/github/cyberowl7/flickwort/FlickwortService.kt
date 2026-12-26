@@ -46,6 +46,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private val store by lazy { EngineStore.of(this) }
     private val memory by lazy { WordMemory.of(this) }
     private val shortcuts by lazy { ShortcutMemory.of(this) }
+    private val report by lazy { ReportMemory.of(this) }
     private val mainThread = Handler(Looper.getMainLooper())
     private val shift = Shift()
 
@@ -133,6 +134,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         super.onCreate()
         memory.load()
         shortcuts.load()
+        report.load()
         memory.listen(useLearnedWords)
         preferences.listen(showPreferences)
         applyLanguages()
@@ -236,6 +238,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     override fun onDestroy() {
         isDestroyed = true
         session?.leave()
+        report.store()
         session = null
         memory.stopListening(useLearnedWords)
         preferences.stopListening(showPreferences)
@@ -316,13 +319,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         session?.leave()
         // some apps ask not to learn from what is typed, for example in private tabs
         isPrivate = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        val maySeeWords = rules.isProse && !isPrivate && !isLocked
         session = TypingSession(
             target ?: keyTarget ?: return,
             engine,
             rules.suggests,
             corrects = { rules.corrects && preferences.corrects },
             makesPeriods = { rules.isProse && preferences.doubleSpacePeriod },
-            learner = learner.takeIf { rules.isProse && !isPrivate && !isLocked },
+            learner = learner.takeIf { maySeeWords },
             wantsCapital = ::wantsCapitalAfter,
             remembersSteps = !rules.isPassword && !rules.wantsKeyPresses,
             offersNext = { rules.isProse && preferences.offersNext },
@@ -334,6 +338,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             // like the clipboard, they are nobody's business while the phone is locked
             shortcuts = { if (isLocked) null else shortcuts.expand(it) },
             expands = { rules.isProse },
+            reporter = report.takeIf { maySeeWords && preferences.keepsReport },
         )
     }
 
@@ -351,6 +356,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         super.onStartInputView(info, restarting)
         memory.load() // the phone may have been unlocked since
         shortcuts.load()
+        report.load()
         val view = keyboard ?: return
         applyPreferences(view)
         applyLanguages()
@@ -380,12 +386,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         keyboard?.cancelPresses()
         endSearch()
         session?.finish()
+        report.store()
         proofreader.cancel()
     }
 
     override fun onFinishInput() {
         super.onFinishInput()
         session?.leave()
+        report.store()
         session = null
         target = null
         keyTarget = null

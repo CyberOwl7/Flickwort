@@ -128,14 +128,16 @@ class WordMemory private constructor(private val context: Context) : Learner {
     }
 
     fun forget(word: String) {
-        forgetInHabits(listOf(word))
+        forgetElsewhere(listOf(word))
         change {
             it.forget(word)
             true
         }
     }
 
-    private fun forgetInHabits(words: List<String>) {
+    /** Takes [words] out of the habits and the typing report. */
+    private fun forgetElsewhere(words: List<String>) {
+        ReportMemory.of(context).forget(words)
         val habits = habits?.takeIf { hasHabits && words.isNotEmpty() } ?: return
         habits.forget(words)
         storeHabits(habits)
@@ -161,7 +163,7 @@ class WordMemory private constructor(private val context: Context) : Learner {
     }
 
     fun forgetAll() {
-        forgetInHabits(words)
+        forgetElsewhere(words)
         change {
             it.forgetAll()
             true

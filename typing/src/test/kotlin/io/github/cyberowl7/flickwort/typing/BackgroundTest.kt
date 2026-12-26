@@ -105,10 +105,15 @@ class BackgroundTest {
     private val engine = RuleEngine()
     private val session = session(field, background)
 
-    private fun session(field: TextTarget, background: Background?, shortcuts: Map<String, String> = emptyMap()) = TypingSession(
+    private fun session(
+        field: TextTarget,
+        background: Background?,
+        shortcuts: Map<String, String> = emptyMap(),
+        reporter: Reporter? = null,
+    ) = TypingSession(
         field, engine, suggests = true, corrects = { true }, offersNext = { true },
         wantsCapital = { it.isEmpty() || it.endsWith(". ") }, background = background,
-        shortcuts = shortcuts::get, expands = { true },
+        shortcuts = shortcuts::get, expands = { true }, reporter = reporter,
     )
 
     @AfterTest fun stop() {
@@ -203,7 +208,9 @@ class BackgroundTest {
         repeat(300) { seed ->
             val random = Random(seed)
             val (waitingField, field) = CursorField("") to CursorField("")
-            val (waiting, session) = session(waitingField, null, shortcuts) to session(field, background, shortcuts)
+            val (waitingReport, report) = TypingReport() to TypingReport()
+            val waiting = session(waitingField, null, shortcuts, waitingReport)
+            val session = session(field, background, shortcuts, report)
             val keys = StringBuilder()
             var now = 0L
             repeat(60) {
@@ -243,6 +250,7 @@ class BackgroundTest {
             assertEquals(waitingField.text, field.text, "seed $seed after $keys")
             assertEquals(waiting.suggestions, session.suggestions, "seed $seed after $keys")
             assertEquals(waiting.canUndo, session.canUndo)
+            assertEquals(waitingReport.toString(), report.toString(), "seed $seed after $keys")
         }
     }
 }
