@@ -2,6 +2,8 @@
 package io.github.cyberowl7.flickwort
 
 import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +43,17 @@ fun LanguagesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(s
         }
     }
     Note(stringResource(R.string.languages_detail))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val context = LocalContext.current
+        Group {
+            LinkRow(stringResource(R.string.app_language), stringResource(R.string.app_language_name)) {
+                val page = Intent(Settings.ACTION_APP_LOCALE_SETTINGS, "package:${context.packageName}".toUri())
+                // some phones may not have this page
+                runCatching { context.startActivity(page) }
+                    .recoverCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            }
+        }
+    }
 }
 
 /** @param checksSpelling whether Flickwort is the phone's spell checker, or null if that is unknown */
