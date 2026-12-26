@@ -94,6 +94,7 @@ internal class GlideEngine(
     private vararg val glides: List<String>,
     private val found: Suggestions = Suggestions(),
     private val revised: Map<String, String> = emptyMap(),
+    private val unlisted: Set<String> = emptySet(),
 ) : SuggestionEngine {
     val calls = mutableListOf<Pair<String, Capitals>>()
 
@@ -106,7 +107,7 @@ internal class GlideEngine(
         return glides.getOrElse(calls.size - 1) { emptyList() }
     }
 
-    override fun knows(word: String) = true
+    override fun knows(word: String) = word !in unlisted
 }
 
 class GlidingTest {
@@ -171,6 +172,32 @@ class GlidingTest {
         assertEquals("hello ", engine.calls.last().first)
         session.enter(". ")
         assertEquals("hello there. ", field.text)
+    }
+
+    /** What is learned when [use] writes something with glides of "Changelog" at the start of the text. */
+    private fun learned(use: TypingSession.() -> Unit): List<String> {
+        val calls = mutableListOf<String>()
+        val learner = object : Learner {
+            override fun learn(word: String) { calls += "learn $word" }
+            override fun notice(word: String) { calls += "notice $word" }
+            override fun unnotice(word: String) { calls += "unnotice $word" }
+            override fun study(text: String, words: List<String>) = Unit
+        }
+        val engine = GlideEngine(listOf("Changelog", "Change log", "Homelab", "Hello"), unlisted = setOf("Changelog", "changelog", "Homelab", "homelab"))
+        TypingSession(CursorField(""), engine, suggests = true, learner = learner).use()
+        return calls
+    }
+
+    @Test fun `words that no list has are noticed when they are left as they are`() {
+        assertEquals(listOf("notice changelog"), learned { glide(); enter(" ") })
+        assertEquals(emptyList(), learned { glide(); backspace() })
+        assertEquals(emptyList(), learned { glide(); undo() })
+    }
+
+    @Test fun `a word that no list has is learned when it is picked`() {
+        assertEquals(listOf("learn homelab"), learned { glide(); pick("Homelab"); enter("a ") }.take(1))
+        assertEquals(emptyList(), learned { glide(); pick("Change log") })
+        assertEquals(emptyList(), learned { glide(); pick("Hello") })
     }
 
     @Test fun `a glide without a word changes nothing`() {

@@ -427,6 +427,16 @@ class TypingSessionTest {
         assertEquals("see you their soon", field.all)
     }
 
+    @Test fun `a word that later turns out to be a mistake is not remembered`() {
+        val engine = FakeEngine("the", "soon", hindsight = mapOf("thwre soon" to "there"))
+        val session = TypingSession(field, engine, suggests = true, corrects = { true }, learner = learner)
+        session.enter("yeet thwre ")
+        assertEquals(listOf("yeet", "thwre"), learner.noticed)
+        session.enter("soon ")
+        assertEquals("yeet there soon ", field.all)
+        assertEquals(listOf("yeet"), learner.noticed)
+    }
+
     @Test fun `both words can change at once and come back one by one`() {
         correcting.enter("their sson ")
         assertEquals("there soon ", field.all)

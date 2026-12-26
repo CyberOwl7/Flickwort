@@ -10,12 +10,14 @@ sentences.py.
 wordfreq knows how common a word is, but it writes everything in lowercase and "ss" for "ß", and it holds typos and
 foreign words. igerman98 knows what is spelled correctly. Words that both know are kept. Where a word exists with and
 without a capital, like "Essen" and "essen", the sentences show how often people write each of them. Words that only
-wordfreq knows are marked as hidden if they are common: they are never offered, but not changed into something else.
+wordfreq knows are marked as unsure if they are common: they are not offered by themselves, but not changed into
+something else.
 The ones from rude_de.txt are marked as rude: they are treated the same way as long as the user does not allow them.
 
 Each output line is a word and its Zipf frequency: the base 10 logarithm of how often it is used in a billion words.
 The lines from confused_de.txt follow after "=", the ones from kept_de.txt after "!", and the endings of words after "~".
-The letters that can join two words into a longer one follow after "+".
+The letters that can join two words into a longer one follow after "+", and the words from apart_de.txt, which are never a
+part of new ones, after "/".
 """
 import gzip
 import math
@@ -43,6 +45,7 @@ EXTRA_WORDS = Path(__file__).with_name("extra_words_de.txt")
 CONFUSED_WORDS = Path(__file__).with_name("confused_de.txt")
 RUDE_WORDS = Path(__file__).with_name("rude_de.txt")
 KEPT_WORDS = Path(__file__).with_name("kept_de.txt")
+APART_WORDS = Path(__file__).with_name("apart_de.txt")
 # other forms of a word have these, or none
 ENDINGS = "e en er em es n r m s t st te"
 # what can be between two words that make a longer one, or nothing, as in "Arbeitszimmer" and "durchzuarbeiten"
@@ -79,6 +82,12 @@ NOT_WORDS = {"bzw", "usw", "ca", "vgl", "evtl", "ggf", "inkl", "zzgl", "bspw", "
 NEVER_SUGGEST = ("arschl", "fick", "gefickt", "verfick", "fotze", "hure", "hurens", "kanake", "missgeburt", "neger",
                  "nigger", "nutte", "schlampe", "schwuchtel", "spast", "wichs", "wixer", "zigeuner", "bitch", "fuck",
                  "motherfuck", "tunte", "transe", "kümmeltürk", "schlitzaug", "judensau")
+
+
+# slurs that are made of two harmless words are listed as hidden, or the keyboard would put them together for a glide
+SLURS_OF_TWO = ("schlitzauge", "schlitzaugen", "kümmeltürke", "kümmeltürken", "judensau", "judensäue")
+# English slurs that German texts have too. Listed as hidden as well, or the English list alone could not hide them
+ENGLISH_SLURS = ("negro", "nigga", "tranny")
 
 
 def by_frequency(path):
@@ -208,7 +217,7 @@ def main(frequencies, sentences, output):
     extra = [word for line in read_lines(EXTRA_WORDS) for word in line.split()]
     words = {word: common.get(word.lower(), RAREST) for word in ["Flickwort", *extra]}
     rude = {word: common.get(as_in_wordfreq(word), RAREST) for line in read_lines(RUDE_WORDS) for word in line.split()}
-    extra_keys = {word.lower() for word in extra} | {as_in_wordfreq(word) for word in rude}
+    extra_keys = {word.lower() for word in extra} | {as_in_wordfreq(word) for word in rude} | {*ENGLISH_SLURS}
     candidates = [(word, zipf) for word, zipf in candidates if word not in extra_keys]
     unlisted = []
     batches = [candidates[start:start + BATCH] for start in range(0, len(candidates), BATCH)]
@@ -226,12 +235,14 @@ def main(frequencies, sentences, output):
     listed = {word.lower(): zipf for word, zipf in words.items()}
     pairs = count_pairs(sentences)
     hidden = {word: zipf for word, zipf in unlisted if not is_typo(word, zipf, listed, pairs)}
-    lines = [f"{word}\t{zipf:.2f}" + "\thidden" * (word in hidden) + "\trude" * (word in rude) + "\n" for word, zipf in
-             sorted((words | hidden | rude).items(), key=lambda item: (item[0].lower(), item[0]))]
+    slurs = {word: RAREST for word in SLURS_OF_TWO + ENGLISH_SLURS}
+    lines = [f"{word}\t{zipf:.2f}" + "\tunsure" * (word in hidden) + "\trude" * (word in rude) + "\thidden" * (word in slurs) + "\n" for word, zipf in
+             sorted((words | hidden | rude | slurs).items(), key=lambda item: (item[0].lower(), item[0]))]
     groups = read_lines(CONFUSED_WORDS)
     unknown = [word for group in groups for word in group.split(">")[-1].split() if word != ">" and word.lower() not in listed]
     assert not unknown, f"not in the word list: {unknown}"
-    rules = [f"~\t{ENDINGS}\n", f"+\t{JOINTS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in read_lines(KEPT_WORDS))]
+    rules = [f"~\t{ENDINGS}\n", f"+\t{JOINTS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in read_lines(KEPT_WORDS)),
+             *(f"/\t{line}\n" for line in read_lines(APART_WORDS))]
     Path(output).write_text("".join(lines + rules), encoding="utf-8")
     print(f"{len(lines)} words, {len(hidden)} of them hidden, {len(rude)} rude")
 

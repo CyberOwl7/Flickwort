@@ -108,12 +108,13 @@ impl<'a> Outlook<'a> {
     }
 
     /// How to write a word here, in the language that it is likeliest in, and what it costs there without a sentence.
+    /// Languages that may not offer it only count if no other one has it.
     pub fn write(&self, key: &str) -> Option<(String, Known, f32)> {
         let found = self.views.iter().filter_map(|view| {
             let entry = view.judge.find(key)?;
             Some((view.likely(entry), view, entry))
         });
-        let (_, view, entry) = found.max_by(|a, b| a.0.total_cmp(&b.0))?;
+        let (_, view, entry) = found.max_by(|a, b| b.2.hidden.cmp(&a.2.hidden).then(a.0.total_cmp(&b.0)))?;
         let (text, known) = view.judge.write(&view.before, entry);
         Some((text, known, entry.cost))
     }

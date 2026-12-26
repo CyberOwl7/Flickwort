@@ -50,6 +50,8 @@ struct Way {
 struct Candidates {
     typed: Typed,
     is_glide: bool,
+    /// Whether a word next to it is in capitals without a need, so that it is no abbreviation.
+    is_shouted: bool,
     meanings: Vec<Meaning>,
 }
 
@@ -62,8 +64,11 @@ impl Judge<'_> {
         for word in words {
             texts.push(format!("{}{} ", texts[texts.len() - 1], word.shown));
         }
-        let candidates: Vec<Candidates> =
+        let mut candidates: Vec<Candidates> =
             words.iter().zip(&texts).map(|(word, before)| self.candidates(word, before)).collect();
+        for (word, behind) in candidates.iter_mut().zip(words.iter().skip(1)) {
+            word.is_shouted |= word.typed.is_upper && self.ends_shouted(behind.shown);
+        }
         let mut shares = shares(context, &candidates, context.before(before_text));
         let judged = if ends { words.len() } else { words.len().saturating_sub(1) };
         if let Some(net) = self.net {
@@ -121,7 +126,8 @@ impl Judge<'_> {
         let likely = |meaning: &Meaning| meaning.cost.min(meaning.taps + meaning.alone.unwrap_or(0.0));
         meanings.sort_by(|a, b| is_given(b).cmp(&is_given(a)).then(likely(a).total_cmp(&likely(b))));
         meanings.truncate(MOST_MEANINGS);
-        Candidates { typed, is_glide: matches!(word.input, Input::Glide(_)), meanings }
+        let is_shouted = typed.is_upper && self.ends_shouted(before_text);
+        Candidates { typed, is_glide: matches!(word.input, Input::Glide(_)), is_shouted, meanings }
     }
 
     /// Everything a glide can mean.
@@ -146,7 +152,7 @@ impl Judge<'_> {
 
     /// What a word should be, if that is certain, where `shares` is how likely each of its meanings is.
     fn judge_finished(&self, word: &Candidates, shares: &[f32], before_text: &str) -> Option<String> {
-        let Candidates { typed, is_glide, meanings } = word;
+        let Candidates { typed, is_glide, is_shouted, meanings } = word;
         let (best, &share) = shares.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1))?;
         let best = &meanings[best];
         // how it is written depends on the words before, which may have changed since
@@ -162,7 +168,7 @@ impl Judge<'_> {
             return None;
         }
         let is_name = typed.is_upper || typed.starts_upper && !starts_sentence(before_text);
-        if is_name && best.key.contains(' ') {
+        if is_name && best.key.contains(' ') || !is_shouted && !is_glide && typed.may_abbreviate(&best.key) {
             return None;
         }
         let needed = if typed.key.chars().count() == 1 {
