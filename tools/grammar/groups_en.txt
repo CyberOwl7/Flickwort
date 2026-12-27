@@ -1,0 +1,183 @@
+# English words that people mix up, one group in each line, as the tools in this folder read them.
+# "/or" and "/oder" stand for the end of "and/or" and "und/oder".
+a an the
+this these that those
+is are am was were be been being 's
+do does did done doing
+have has had having of
+go goes went gone going
+i me my mine myself
+he him his himself
+she her hers herself
+we us our ours
+they them their theirs there they're
+you your you're yours
+it its it's
+their there they're
+then than
+to too two
+loose lose
+were where we're wear
+whose who's
+who whom which that
+of off
+of have
+know no now
+here hear
+quite quiet
+weather whether
+accept except
+affect effect effects affects
+buy by bye
+past passed
+lead led
+new knew
+right write rite
+are our or
+advice advise
+breath breathe
+desert dessert
+peace piece
+principal principle
+weak week
+hole whole
+threw through though thorough thought
+in on at to into onto for of from by with about
+much many
+less fewer
+few little
+some any
+will would
+can could
+shall should
+may might
+since for
+good well
+bad badly
+one won
+were was
+isn't aren't
+wasn't weren't
+don't doesn't didn't
+hasn't haven't hadn't
+let's lets
+every all each
+other another others
+your you
+my me
+so such
+as like than
+and or but /or our
+say tell said told
+says tells
+speak talk
+make do
+makes does
+made did
+bring take
+borrow lend
+teach learn
+learned taught
+fun funny
+interested interesting
+bored boring
+excited exciting
+confused confusing
+tired tiring
+surprised surprising
+everyone every
+what which
+if whether
+during while
+because cause
+chose choose
+sense since
+one's ones
+who's whose
+aloud allowed
+brake break
+bare bear
+board bored
+coarse course
+complement compliment
+dose does
+fair fare
+for four
+hour our
+its it is
+know now
+meat meet
+passed past
+plain plane
+site sight cite
+sale sail
+seen scene saw
+son sun
+steal steel
+stationary stationery
+suit suite
+tail tale
+waist waste
+wait weight
+wander wonder
+where wear were
+aisle isle
+altogether together
+angel angle
+brought bought
+clothes cloths close
+costume custom
+form from
+lay lie laid lain
+rise raise
+rose raised
+sit set
+tough though
+trail trial
+us use
+until by
+want won't
+wont won't
+were we're
+worse worst
+latter later
+moral morale
+personal personnel
+quit quite
+than that then
+thing think
+there's theirs
+at it as is
+he the
+an and
+hat that
+not now
+on one
+if of is it
+i'd i'll i've i'm
+you'd you'll you've you're
+he'd he'll he's
+she'd she'll she's
+we'd we'll we've we're
+they'd they'll they've they're
+it'd it'll it's
+person people persons
+ago before
+already yet still
+very too
+also too either
+neither either
+nor or
+somewhere anywhere
+something anything
+someone anyone
+somebody anybody
+sometimes sometime
+may maybe
+used use
+hard hardly
+late lately
+near nearly
+most almost
+beside besides
+up out off down

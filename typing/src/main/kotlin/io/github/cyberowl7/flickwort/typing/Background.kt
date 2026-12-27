@@ -108,6 +108,7 @@ private class RememberingEngine(private val engine: SuggestionEngine) : Suggesti
     private val glides = HashMap<Any, List<String>>()
     private val slips = HashMap<Any, Boolean>()
     private val joined = HashMap<Any, Optional<String>>()
+    private val mended = HashMap<Any, List<TextChange>>()
 
     override fun suggest(touches: List<Touch>, before: String, limit: Int) =
         suggestions.getOrPut(Triple(touches.toList(), before, limit)) { engine.suggest(touches, before, limit) }
@@ -118,6 +119,8 @@ private class RememberingEngine(private val engine: SuggestionEngine) : Suggesti
 
     override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) =
         revisions.getOrPut(Triple(words, before, ends)) { engine.revise(words, before, ends) }
+
+    override fun mend(text: String, ends: Boolean) = mended.getOrPut(text to ends) { engine.mend(text, ends) }
 
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int) =
         glides.getOrPut(listOf(path, capitals, before, limit)) { engine.glide(path, capitals, before, limit) }

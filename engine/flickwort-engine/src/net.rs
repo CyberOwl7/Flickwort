@@ -46,7 +46,7 @@ impl Table {
     }
 
     /// Adds the rows from `first` on to `output`, each as often as `inputs` says.
-    fn add(&self, data: &[u8], first: usize, output: &mut [f32], inputs: impl Iterator<Item = f32>) {
+    pub fn add(&self, data: &[u8], first: usize, output: &mut [f32], inputs: impl Iterator<Item = f32>) {
         for (index, input) in inputs.enumerate() {
             if input != 0.0 {
                 let row = self.row(data, first + index);
