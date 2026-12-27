@@ -36,7 +36,11 @@ import io.github.cyberowl7.flickwort.typing.Language
 // The smaller screens of the settings.
 
 @Composable
-fun LanguagesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.languages), onBack) {
+fun LanguagesPage(
+    preferences: Preferences,
+    onBack: () -> Unit,
+    onOpen: (Screen) -> Unit,
+) = SettingsPage(stringResource(R.string.languages), onBack) {
     var languages by remember { mutableStateOf(preferences.languages) }
     var choice by remember { mutableStateOf(preferences.languageChoice) }
     var ranks by remember { mutableStateOf(preferences.ranksLanguages) }
@@ -50,6 +54,13 @@ fun LanguagesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(s
                 preferences.languages = languages
             }
         }
+    }
+    Group {
+        val packs = WordPack.entries.filter { pack -> languages.any { pack in preferences.packs(it) } }
+        LinkRow(
+            stringResource(R.string.word_packs),
+            if (packs.isEmpty()) stringResource(R.string.word_packs_none) else packs.map { stringResource(it.title) }.joinToString(),
+        ) { onOpen(Screen.WORD_PACKS) }
     }
     if (languages.size > 1) {
         Group(stringResource(R.string.language_choice)) {
@@ -110,6 +121,25 @@ fun LanguagesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(s
             }
         }
     }
+}
+
+/** Lets the user turn on words that only some people write, for each of their languages. */
+@Composable
+fun WordPacksPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.word_packs), onBack) {
+    val languages = remember { preferences.languages }
+    Note(stringResource(if (languages.size > 1) R.string.word_packs_detail_each else R.string.word_packs_detail))
+    for (language in languages) {
+        var packs by remember { mutableStateOf(preferences.packs(language)) }
+        Group(language.ownName) {
+            for (pack in WordPack.entries) {
+                SwitchRow(stringResource(pack.title), pack in packs, pack.examples(language)) {
+                    packs = if (it) packs + pack else packs - pack
+                    preferences.setPacks(language, packs)
+                }
+            }
+        }
+    }
+    TryIt()
 }
 
 /** One of several things in an order that the user can change. */

@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use flickwort_engine::{Engine, text};
-use keyboard::{ENGLISH, Field, GERMAN, Language};
+use keyboard::{ENGLISH, Field, GERMAN, Language, PACKS};
 use random::Random;
 use typist::{CAREFUL, HASTY, NORMAL, Typist, type_word};
 
@@ -73,6 +73,7 @@ macro_rules! in_both_languages {
 
 in_both_languages! {
     fixes_most_typos_and_breaks_little
+    stays_as_good_with_all_packs
     tells_confused_words_apart_by_the_sentence
     fixes_misspellings_without_a_sentence
     leaves_unusual_words_alone
@@ -148,15 +149,22 @@ fn lines(name: &str, language: &Language, default: &str) -> String {
 }
 
 fn fixes_most_typos_and_breaks_little(language: &Language) {
-    let engine = language.engine();
+    fixes_most_typos(language, &language.engine(), language.name);
+}
+
+fn stays_as_good_with_all_packs(language: &Language) {
+    fixes_most_typos(language, &language.engine_with(&PACKS), &format!("{} + packs", language.name));
+}
+
+fn fixes_most_typos(language: &Language, engine: &Engine, title: &str) {
     let list = lines("MISSPELLINGS", language, language.misspellings);
     let mut misspellings: HashMap<String, Vec<&str>> = HashMap::new();
     for (wrong, right) in list.lines().filter(|line| !line.starts_with('#')).filter_map(|line| line.split_once(' ')) {
         misspellings.entry(text::key(right)).or_default().push(wrong);
     }
     for (name, typist) in [("careful", CAREFUL), ("normal", NORMAL), ("hasty", HASTY)] {
-        let score = replay(language, &engine, &typist, &misspellings);
-        score.print(&format!("{} {name}", language.name));
+        let score = replay(language, engine, &typist, &misspellings);
+        score.print(&format!("{title} {name}"));
         assert!(score.fixed_share() >= 0.8, "{name}: too few typos are fixed");
         assert!(score.wrong_share() < 0.03, "{name}: too many changes are wrong");
         assert!(score.broken * 500 <= score.words, "{name}: too many right words are changed");

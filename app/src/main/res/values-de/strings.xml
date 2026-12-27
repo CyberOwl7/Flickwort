@@ -14,6 +14,15 @@
     <!-- settings -->
     <string name="languages">Sprachen</string>
     <string name="languages_one">Schalte alle Sprachen ein, in denen du schreibst.</string>
+    <string name="word_packs">Wortpakete</string>
+    <string name="word_packs_none">Gaming-Slang, Twitch-Emotes und mehr</string>
+    <string name="word_packs_detail">Schalte die Wörter ein, die du und deine Leute benutzen. Flickwort schlägt sie dann vor, korrigiert Tippfehler darin und macht keine anderen Wörter mehr daraus.</string>
+    <string name="word_packs_detail_each">Schalte für jede Sprache die Wörter ein, die du und deine Leute benutzen. Flickwort schlägt sie dann vor, korrigiert Tippfehler darin und macht keine anderen Wörter mehr daraus.</string>
+    <string name="pack_gaming">Gaming</string>
+    <string name="pack_twitch">Twitch</string>
+    <string name="pack_internet">Internet-Slang</string>
+    <string name="pack_anime">Anime und Manga</string>
+    <string name="pack_tech">Programmieren und Technik</string>
     <string name="language_choice">Welche Sprache gilt</string>
     <string name="language_found">Erkennen</string>
     <string name="language_mixed">Mischen</string>

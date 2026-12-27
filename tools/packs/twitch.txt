@@ -1,0 +1,39 @@
+# Twitch emotes, written the way they have to be written to work, and words from streams, in any language. The emotes are the
+# most used ones of 7TV, BetterTTV, FrankerFaceZ and Twitch itself, see tools/build_packs.py. Compiled for Flickwort.
+# A word after "*" is rude.
+# laughing
+LUL LULW KEKW OMEGALUL KEKWait KEKL LULE LOLW MEGALUL PepeLaugh pepeLaugh xdd xdding xdx ICANT EleGiggle Kapp Kappa KappaPride
+Keepo Kippa Klappa peepoGiggle peepoGiggles weebGiggles catLaugh HACKERMANS OMEGALULiguess KEKLEO KEKYou omE sadKEK
+# excited
+Pog pog PogU PogChamp POGGERS poggers POGGIES poggies Pogey PagMan PagChomp Poggies peepoPog VeryPog POGSLIDE POGCRAZY HYPERS
+LETSGO LETSGOOO WICKED GIGACHAD Gigachad GoodOne SeemsGood HYPERCLAP Clap peepoClap EZY FeelsGoodMan FeelsAmazingMan
+FeelsStrongMan FeelsOkayMan FeelsBirthdayMan FeelsDankMan happie HAPPIES Gladge COGGERS peepoHappy widepeepoHappy YEP NODDERS
+catJAM ratJAM pepeJAM pepeJAMJAM pepeD PepePls SourPls AlienPls forsenPls GachiPls duckPls pugPls donkJam dogJAM VIBE vibePls
+pepeDS peepoDJ blobDance PartyParrot RapThis TRUEING TRUE BASED Based baseg GAMBA borpaSpin Borpa BANGER VisLaud Kreygasm
+# sad or angry
+Sadge SadgeCry widepeepoSad peepoSad peepoCry FeelsBadMan FeelsWeakMan FeelsRainMan BibleThump PepeHands SadCat SAJ Smadge Madge
+Madgeclap Despairge TrollDespair Deadge Pepepains NotLikeThis FailFish ResidentSleeper Bedge Wokege Tuckge peepoSleep BabyRage
+RAGEY SwiftRage PepoRage pepeMeltdown Concerned AINTNOWAY NOWAYING DESPAIR muted
+# worried, surprised or thinking
+monkaS monkaW monkaGIGA monkaHmm monkaTOS monkaEyes monkaLaugh monkaStop monkaGun monkaOMEGA monkaSTEER monkaSpeed MONKA HUH huh
+WutFace DansGame WeirdChamp Weirdge FeelsWeirdMan WaitWhat modCheck Hmm Hmmge Thonk PauseChamp PepoThink PepeThink
+Susge SUSSY Sussy Clueless Aware Copege COPIUM HOPIUM Copium Hopium DIESOFCRINGE CAUGHT SCHIZO LookingSussy Shruge
+eShrug peepoShrug Stare Staring veryCat ReallyMad uuh NOTED Nerdge NOPERS Listening DonoWall donowall
+# doing something
+Chatting peepoTalk peepoChat peepoHey peepoBye peepoLeave peepoArrive peepoRun peepoRiot peepoHug dankHug peepoLove peepoShy
+peepoBlush peepoComfy peepoBlanket widepeepoBlanket peepoSit peepoFat peepoFAT peepoFinger peepoKnife peepoClown PepeClown
+catKISS Kissahomie HandsUp DinkDonk dinkDonk PETTHEMODS PETTHESTREAMER MODS FLASHBANG GuitarTime TeaTime SmokeTime DrumTime
+Prayge Okayge Okayeg Jamgie Jammies Jigglin Binoculars RIPBOZO PressF VoteYea VoteNay TwitchUnity GlitchCathedral
+Oldge Stronge Handshakege essaying ppHop ppOverheat ppL popCat buh glorp plink PianoTime SnowTime WineTime LETHIMCOOK
+# others
+Pepega PepegaPhone Pepege Pepe pepe peepo Peepo KKona KKonaW KKomrade KKool forsen forsenE forsenCD AYAYA AYAYAY LuL
+TriHard CiGrip SMOrc OSFrog CoolCat CoolStoryBob BloodTrail Jebaited BigBrother MrDestructoid HeyGuys PogBones TheIlluminati
+TheVoices BatChest AngelThump DatSheffy BOP BOGGED MONKE Amogus YouDied NaM MLADY WideHard WideHardo WEEBSDETECTED
+MercyWing BOOMER ThisIsFine StinkyCheese CorgiDerp FrankerZ RalpherZ OhMyDog PJSalt
+# the ones that are words as well, for people who mean the word
+based huh clap muted aware caught listening noted concerned stare hmm yep banger vibe wicked boomer despair true
+* BOOBA gachiGASM gachiHYPER gachiBASS SEXO
+# words from streams
+Twitch TTS VOD VODs IRL AMA ASMR DMCA OBS LSF raid raids bits Prime hype sub subs mod mods emote emotes
+Streamlabs StreamElements Nightbot Fossabot Chatterino BTTV FFZ Discord YouTube TikTok Kick VTuber VTubers
+offline subathon subathons poggers copium hopium simp simps NPC GOAT lurk pepega monka kekw sadge

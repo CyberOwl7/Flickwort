@@ -7,12 +7,16 @@ import android.util.Log
 import io.github.cyberowl7.flickwort.typing.KeyboardLayout
 import io.github.cyberowl7.flickwort.typing.Language
 import io.github.cyberowl7.flickwort.typing.Page
+import java.io.IOException
 import java.util.concurrent.Executors
 
 /** Shares the engines between the keyboard and the spell checker, because each has to be loaded. */
 class EngineStore private constructor(context: Context) {
     private class Shared(val engine: NativeEngine) {
         var users = 0
+
+        /** The word packs that the engine has. */
+        var packs = emptySet<WordPack>()
     }
 
     private val assets = context.assets
@@ -28,7 +32,12 @@ class EngineStore private constructor(context: Context) {
 
     init {
         // this lives as long as the app, so it never stops listening. Like closing, it must not wait on the main thread
-        preferences.listen { closer.execute(::applyPreferences) }
+        preferences.listen {
+            closer.execute {
+                applyPreferences()
+                applyPacks()
+            }
+        }
     }
 
     @Synchronized
@@ -44,6 +53,21 @@ class EngineStore private constructor(context: Context) {
         }
     }
 
+    @Synchronized
+    private fun applyPacks() = shared.forEach { (language, shared) -> usePacks(language, shared) }
+
+    /** Gives an engine the packs that are turned on for its [language]. This reads files if there are others now. */
+    private fun usePacks(language: Language, shared: Shared) {
+        val packs = preferences.packs(language)
+        if (packs == shared.packs) return
+        try {
+            shared.engine.setPacks(packs.joinToString("") { pack -> assets.open(pack.file(language)).use { it.reader().readText() } })
+            shared.packs = packs
+        } catch (error: IOException) {
+            Log.e(TAG, "no word packs for ${language.code}", error)
+        }
+    }
+
     private fun ladder() = if (preferences.ranksLanguages) preferences.ladder else emptyList()
 
     /** How many languages the user prefers to this one. */
@@ -55,7 +79,10 @@ class EngineStore private constructor(context: Context) {
      */
     @Synchronized
     fun borrow(language: Language): NativeEngine? {
-        val entry = shared[language] ?: Shared(load(language) ?: return null).also { shared[language] = it }
+        val entry = shared[language] ?: Shared(load(language) ?: return null).also {
+            usePacks(language, it)
+            shared[language] = it
+        }
         entry.users++
         return entry.engine
     }

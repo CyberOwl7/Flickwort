@@ -47,6 +47,8 @@ pub use revise::{Finished, Input};
 pub use stroke::{Sentence, StrokeWord};
 pub use words::Words;
 
+use std::collections::HashSet;
+
 use correct::Judge;
 use words::{Offered, Word, cost_of};
 
@@ -104,10 +106,27 @@ pub struct Suggestions {
     pub correction: Option<String>,
 }
 
+/// A word that people write when they talk about something, like "respawn" or "KEKW".
+struct PackWord {
+    key: String,
+    text: String,
+    cost: f32,
+    offered: Offered,
+    /// This is how the word list writes it, and not the pack.
+    is_common: bool,
+}
+
 /// Everything needed to answer one key press, for one language.
 pub struct Engine {
     words: Words,
+    /// The user's own words and the ones of the packs that they turned on.
     learned: Words,
+    /// The words that `learned` is made of.
+    own: Vec<String>,
+    pack: Vec<PackWord>,
+    /// The keys of words that are only in `learned` because a pack has them, but that `words` offers as well.
+    common: HashSet<String>,
+    hidden: Vec<String>,
     allows_rude: bool,
     context: Option<Context>,
     net: Option<Net>,
@@ -122,6 +141,10 @@ impl Engine {
         Engine {
             words,
             learned: Words::default(),
+            own: Vec::new(),
+            pack: Vec::new(),
+            common: HashSet::new(),
+            hidden: Vec::new(),
             allows_rude: false,
             context,
             net,
@@ -142,7 +165,58 @@ impl Engine {
 
     /// Replaces the user's own words. They are never changed, and are offered like common words.
     pub fn set_learned<'a>(&mut self, words: impl IntoIterator<Item = &'a str>) {
-        let entry = |word: &'a str| {
+        self.own = words.into_iter().filter(|word| !word.is_empty()).map(str::to_owned).collect();
+        self.learn();
+    }
+
+    /// Replaces the words of the packs that the user turned on. Each line has a word, a tab, and its Zipf frequency, and
+    /// maybe another tab and "rude". Everything else is skipped. They are offered as often as that says, and not
+    /// changed into others, unless they are ordinary words too.
+    pub fn set_packs(&mut self, text: &str) {
+        self.pack.clear();
+        let mut seen: HashSet<String> = HashSet::new();
+        for line in text.lines() {
+            let mut fields = line.split('\t');
+            let (Some(word), Some(Ok(zipf))) = (fields.next(), fields.next().map(|zipf| zipf.trim().parse::<f32>()))
+            else {
+                continue;
+            };
+            if word.is_empty() || !zipf.is_finite() {
+                continue;
+            }
+            let is_rude = fields.next().is_some_and(|kind| kind.trim() == "rude");
+            let key = text::key(word);
+            let listed = self.words.offered(&key);
+            let offered = match listed {
+                Offered::Always | Offered::IfJoined if is_rude => Offered::IfRudeIsAllowed,
+                Offered::IfJoined => Offered::Always,
+                _ => listed,
+            };
+            let mut add = |text: String, cost: f32, offered: Offered, is_common: bool| {
+                self.pack.push(PackWord { key: key.clone(), text, cost, offered, is_common });
+            };
+            add(word.to_owned(), cost_of(zipf), offered, false);
+            // how the word list writes the same word, because "stare" is not always the emote "Stare"
+            if listed == Offered::Always
+                && let Some(entry) = self.words.find(&key)
+                && seen.insert(key.clone())
+            {
+                let (mut alone, other) = (entry.cost, entry.other());
+                if let Some((other, cost)) = other {
+                    // the cost of a word is the one for both ways to write it
+                    alone = -((-entry.cost).exp() - (-cost).exp()).max(f32::MIN_POSITIVE).ln();
+                    add(other, cost, listed, true);
+                }
+                add(entry.text(), alone, listed, true);
+            }
+        }
+        self.learn();
+    }
+
+    /// Makes one list of the user's own words and the ones of their packs.
+    fn learn(&mut self) {
+        let own_keys: HashSet<String> = self.own.iter().map(|word| text::key(word)).collect();
+        let own = self.own.iter().map(|word| {
             let key = text::key(word);
             let listed = self.words.find(&key);
             // the user knows better than the texts that it is a word
@@ -152,10 +226,14 @@ impl Engine {
                 cost: cost_of(LEARNED_ZIPF).min(listed.map_or(f32::INFINITY, |listed| listed.cost)),
                 offered: offered.unwrap_or_default(),
             }
-        };
-        let entries = words.into_iter().filter(|word| !word.is_empty()).map(entry).collect();
-        self.learned = Words::new(entries);
+        });
+        // they have decided how to write their own words
+        let pack = || self.pack.iter().filter(|word| !own_keys.contains(&word.key));
+        let all = own.chain(pack().map(|word| Word { text: &word.text, cost: word.cost, offered: word.offered }));
+        self.learned = Words::new(all.collect());
+        self.common = pack().filter(|word| word.is_common).map(|word| word.key.clone()).collect();
         self.learned.allow_rude(self.allows_rude);
+        self.learned.hide(&self.hidden);
     }
 
     /// Whether to treat rude words like all others. Until this is called they are neither offered nor changed.
@@ -167,9 +245,9 @@ impl Engine {
 
     /// Replaces the words that the user does not want to see. They are neither offered nor changed.
     pub fn set_hidden<'a>(&mut self, words: impl IntoIterator<Item = &'a str>) {
-        let keys: Vec<String> = words.into_iter().map(text::key).collect();
-        self.words.hide(&keys);
-        self.learned.hide(&keys);
+        self.hidden = words.into_iter().map(text::key).collect();
+        self.words.hide(&self.hidden);
+        self.learned.hide(&self.hidden);
     }
 
     /// Returns up to `limit` words for `touches`, where `before` is the text before the word being typed.
@@ -204,6 +282,7 @@ impl Engine {
         Judge {
             words: &self.words,
             learned: &self.learned,
+            common: &self.common,
             context: self.context.as_ref(),
             net: self.net.as_ref(),
             keyboard: &self.keyboard,
