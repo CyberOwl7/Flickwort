@@ -462,7 +462,7 @@ def check_selecting(keyboard, screenshot):
     keyboard.tap("backspace")
     keyboard.type("one two")
     keyboard.tap("shift")
-    keyboard.slide(" ", right=-4)
+    keyboard.slide(" ", right=-1.5)  # about four letters
     screenshot("32-selected")
     keyboard.tap("backspace")
     time.sleep(1)
