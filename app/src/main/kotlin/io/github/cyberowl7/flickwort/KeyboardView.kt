@@ -75,6 +75,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         override fun onForget(choice: PasteChoice) = Unit
         override fun onForgetAll() = Unit
 
+        /** The copied text above the keys was tapped, or the button next to it, which only [closes] it. */
+        fun onOffer(choice: PasteChoice, closes: Boolean) = Unit
+
         /** A finger glided along [path], measured from the top left of the keys. */
         fun onGlide(path: List<PathPoint>) = Unit
 
@@ -116,6 +119,13 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     /** The suggestion that was held, while the strip asks whether to hide it. */
     private var hiding: String? = null
         set(value) = change(field, value) { field = it }
+
+    /** A text that was just copied, which takes the place of the suggestions. */
+    var offer: PasteChoice? = null
+        set(value) {
+            if (value != null) hiding = null
+            change(field, value) { field = it }
+        }
 
     /** Whether the first suggestion will replace the word. The second one is then what was typed. */
     var showsCorrection = false
@@ -268,6 +278,10 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         /** Whether it is on the question about [hiding] a suggestion, and whether that is the "yes". */
         var isAnswer = false
         var isYes = false
+
+        /** The copied text that it is on, and whether it is on the button that closes it. */
+        var offer: PasteChoice? = null
+        var isClosing = false
 
         /** How far it slid from the space bar or backspace, or null if it does not slide. */
         var slid: Int? = null
@@ -448,14 +462,17 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val isPanelButton = isOnStrip && x >= width - panelButtonWidth
         val isReview = isOnStrip && !isPanelButton && x >= width - panelButtonWidth - reviewWidth
         val isAnswer = isOnStrip && !isUndo && !isReview && !isPanelButton && hiding != null
+        val offer = shownOffer?.takeIf { isOnStrip && !isAnswer && isOnMiddle(x) }
         val suggestion = if (isOnStrip && !isAnswer) suggestionAt(x) else -1
         val press = Press(key, suggestion, isUndo, isReview, isPanelButton, x, y - keysTop, stroke)
         press.isAnswer = isAnswer
         press.isYes = isAnswer && x < undoWidth + YES_SLOTS * slotWidth
+        press.offer = offer
+        press.isClosing = offer != null && x >= width - panelButtonWidth - reviewWidth - CLOSE_WIDTH * density
         if (!isAnswer) hiding = null
         presses[pointer] = press
         if (key != null) lastKeyMs = timeMs
-        val doesSomething = key != null || press.suggestion >= 0 || isUndo || isReview || isPanelButton || isAnswer
+        val doesSomething = key != null || press.suggestion >= 0 || isUndo || isReview || isPanelButton || isAnswer || offer != null
         if (vibrates && doesSomething) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         if (clicks && doesSomething) audio.playSoundEffect(soundOf(key), SYSTEM_VOLUME)
         if (isUndo) startTimer(press, REPEAT_DELAY_MS) { repeatUndo(press) }
@@ -502,7 +519,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     /** Whether a tap above the keys was meant for the letter below it. */
     private fun isForLetter(layout: KeyboardLayout, x: Float, y: Float, timeMs: Long): Boolean {
         if (layout.keyAt(x, 0f).letter == null) return false // a digit is rarely meant, so it could be anything
-        val isEmpty = panel == null && suggestionAt(x) < 0 && x >= undoWidth && x < width - panelButtonWidth - reviewWidth
+        val isEmpty = panel == null && shownOffer == null && suggestionAt(x) < 0 && isOnMiddle(x)
         return HighTaps.isForLetter((keysTop - y) / density, timeMs - lastKeyMs, isEmpty)
     }
 
@@ -625,6 +642,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 press.isUndo -> listener.onUndo()
                 press.isReview -> listener.onReview()
                 press.isPanelButton -> panels.firstOrNull()?.let(listener::onOpenPanel)
+                // it can have changed below the finger
+                press.offer != null -> press.offer?.takeIf { it == shownOffer }?.let { listener.onOffer(it, press.isClosing) }
                 press.isAnswer -> hiding?.let {
                     hiding = null
                     if (press.isYes) listener.onHide(it)
@@ -664,8 +683,14 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private val panelButtonWidth get() = if (panels.isNotEmpty()) PANEL_BUTTON_WIDTH * density else 0f
     private val slotWidth get() = (width - undoWidth - reviewWidth - panelButtonWidth) / STRIP_ORDER.size
 
+    /** The copied text, unless logins are there instead. */
+    private val shownOffer get() = offer.takeIf { !hasLogins }
+
+    /** Whether [x] is between the buttons above the keys. */
+    private fun isOnMiddle(x: Float) = x >= undoWidth && x < width - panelButtonWidth - reviewWidth
+
     private fun suggestionAt(x: Float): Int {
-        if (panel != null || hasLogins || x < undoWidth || x >= width - panelButtonWidth - reviewWidth) return -1
+        if (panel != null || hasLogins || shownOffer != null || !isOnMiddle(x)) return -1
         val slot = ((x - undoWidth) / slotWidth).toInt().coerceIn(STRIP_ORDER.indices)
         return STRIP_ORDER[slot].takeIf { it < suggestions.size } ?: -1
     }
@@ -681,7 +706,14 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         } else {
             if (mistakes > 0 && !hasLogins) drawMistakes(canvas)
             if (panels.isNotEmpty()) drawPanelButton(canvas)
-            if (!hasLogins) hiding?.let { drawQuestion(canvas, it) } ?: drawSuggestions(canvas)
+            val hiding = hiding
+            val offer = shownOffer
+            when {
+                hasLogins -> Unit // Android draws them
+                hiding != null -> drawQuestion(canvas, hiding)
+                offer != null -> drawOffer(canvas, offer)
+                else -> drawSuggestions(canvas)
+            }
         }
         val layout = layout ?: return
         val pressed = presses.values.filter { it.kind != Stroke.Kind.GLIDE }.mapNotNull { it.key }
@@ -780,6 +812,33 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private fun drawDivider(canvas: Canvas, x: Float) {
         fill.color = ColorUtils.setAlphaComponent(palette.faint, DIVIDER_ALPHA)
         canvas.drawRect(x - density / 2, stripHeight / 2 - 9 * density, x + density / 2, stripHeight / 2 + 9 * density, fill)
+    }
+
+    /** Draws a text to paste like a key, so that nobody takes it for a word that is suggested. */
+    private fun drawOffer(canvas: Canvas, choice: PasteChoice) {
+        val left = undoWidth
+        val right = width - panelButtonWidth - reviewWidth
+        val closeLeft = right - CLOSE_WIDTH * density
+        val press = presses.values.find { it.offer != null }
+        bounds.set(left, 0f, right, stripHeight)
+        bounds.inset(4 * density, 6 * density)
+        val y = stripHeight / 2 + painter.drawKey(canvas, bounds, KeyKind.LETTER, press?.isClosing == false, density)
+        icons.draw(canvas, R.drawable.ic_clipboard, left + 24 * density, y, palette.accentText)
+        label.color = if (choice.isSecret) palette.faint else palette.text
+        label.typeface = Typeface.DEFAULT
+        label.textSize = 15 * density
+        val text = if (choice.isSecret) resources.getString(R.string.clipboard_secret) else choice.preview
+        val start = left + 42 * density
+        val shown = TextUtils.ellipsize(text, label, closeLeft - start, TextUtils.TruncateAt.END).toString()
+        label.textAlign = Paint.Align.LEFT
+        canvas.drawCentered(shown, start, y, label)
+        label.textAlign = Paint.Align.CENTER
+        val x = (closeLeft + right) / 2 - 2 * density
+        if (press?.isClosing == true) {
+            fill.color = palette.pressed
+            canvas.drawCircle(x, y, 16 * density, fill)
+        }
+        icons.draw(canvas, R.drawable.ic_remove, x, y, palette.faint)
     }
 
     /** Asks whether to hide [word], in place of the suggestions. */
@@ -950,6 +1009,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         const val UNDO_WIDTH = 48
         const val REVIEW_WIDTH = 48
         const val PANEL_BUTTON_WIDTH = 48
+        const val CLOSE_WIDTH = 44
         const val BOTTOM_PADDING = 4
         const val POPUP_CORNER = 12f
         const val SLIDE_SLACK = 8
