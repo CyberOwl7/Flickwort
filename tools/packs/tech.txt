@@ -1,0 +1,20 @@
+# Words from people who write software or tinker with computers, in any language. Compiled for Flickwort.
+API APIs SDK SDKs CLI GUI IDE IDEs URL URLs JSON YAML XML HTML CSS SQL HTTP HTTPS SSH SSL TLS DNS DHCP VPN VPNs NAT TCP UDP IP LAN
+WLAN VLAN NAS SSD SSDs HDD NVMe RAM CPU CPUs GPU GPUs USB BIOS UEFI PCIe VRAM RGB LED OLED PCB SBC ISO ROM OTA OS VM VMs AWS GCP
+PR PRs CI CD LLM LLMs AI ML RAG GPT ORM DOM JWT OAuth SSO MFA CORS CRUD REST gRPC GraphQL WebSocket WebSockets regex regexes
+frontend backend fullstack middleware runtime async await sync mutex semaphore boolean enum enums struct structs tuple tuples
+int str bool nullable const var func def init args kwargs stdin stdout stderr localhost sudo chmod chown grep awk sed cron cronjob
+crontab systemd daemon daemons kernel distro distros dotfiles repo repos monorepo submodule submodules codebase config configs
+changelog readme README TODO FIXME WIP LGTM RTFM FOSS MVP PoC SaaS DevOps DevEx homelab selfhosted
+linter linters formatter refactor prettier ESLint webpack Vite Babel npm pnpm yarn npx pip venv conda cargo rustc clippy crate
+crates gradle maven cmake makefile Dockerfile docker Docker Kubernetes kubectl Helm Terraform Ansible Nginx Traefik Caddy Redis
+Postgres PostgreSQL MySQL MariaDB SQLite MongoDB Kafka Elasticsearch Grafana Prometheus Jenkins
+JavaScript TypeScript Python Rust Kotlin Golang Haskell Elixir Erlang Clojure Scala Perl PHP Lua Zig WebAssembly WASM
+React Vue Svelte Angular Next Nuxt Tailwind jQuery Django Flask FastAPI Laravel Symfony Rails Spring NumPy Pandas PyTorch
+TensorFlow Jupyter Node Deno Bun Electron Tauri Flutter Unity Godot Blender Arduino ESP Raspberry
+GitHub GitLab Bitbucket Codeberg Gitea Git git Copilot Claude ChatGPT Ollama Hugging Cursor
+Linux Ubuntu Debian Fedora Arch Manjaro NixOS Gentoo GNOME KDE Wayland Hyprland Proxmox TrueNAS OpenWrt GrapheneOS LineageOS
+Android iOS macOS Windows PowerShell bash zsh Bash fish tmux Vim vim Neovim Emacs nano VSCode IntelliJ JetBrains Xcode
+bootloader firmware malware ransomware phishing pentest pentesting exploit CVE CVEs XSS CSRF infosec opsec honeypot
+overclock overclocking undervolt undervolting benchmark benchmarks throughput latency uptime downtime failover rollback hotfix
+webhook webhooks endpoint endpoints payload payloads timestamp timestamps hash hashes checksum UTF ASCII Unicode

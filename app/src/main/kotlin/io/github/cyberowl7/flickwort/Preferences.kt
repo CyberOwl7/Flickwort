@@ -233,6 +233,15 @@ class Preferences(context: Context) {
         }
         set(value) = stored.edit { putString("languages", value.joinToString(",") { it.code }) }
 
+    /** The word packs that are turned on for [language]. */
+    fun packs(language: Language): Set<WordPack> {
+        val chosen = stored.getString("packs_${language.code}", null)?.split(',').orEmpty()
+        return WordPack.entries.filterTo(mutableSetOf()) { it.name in chosen }
+    }
+
+    fun setPacks(language: Language, packs: Set<WordPack>) =
+        stored.edit { putString("packs_${language.code}", packs.joinToString(",") { it.name }) }
+
     /** Whether the user prefers the first ones of [ladder], so that the others need clearer signs. */
     var ranksLanguages: Boolean
         get() = stored.getBoolean("ranks_languages", false)

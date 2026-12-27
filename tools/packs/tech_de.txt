@@ -1,0 +1,16 @@
+# Wörter von deutschen Entwicklern und Bastlern. Die Wörter für alle Sprachen sind in tech.txt.
+coden code codet gecodet Coder programmieren Programmierer Entwickler Entwicklerin debuggen debuggt gedebuggt Debugger
+deployen deployt deployed Deployment Deployments committen committet Commit Commits pushen pusht gepusht pullen
+pullt gepullt mergen mergt gemergt gemerged Merge Mergekonflikt Mergekonflikte rebasen rebased gerebased Branch Branches
+Repo Repos Fork Forks forken geforkt klonen geklont refactoren refactored refaktorieren refaktoriert Refactoring
+implementieren implementiert kompilieren kompiliert Compiler patchen gepatcht patcht hosten gehostet Hoster Server Servern
+updaten updatet geupdatet Update Updates upgraden geupgradet downgraden booten bootet gebootet rebooten rebootet Neustart
+flashen flasht geflasht rooten gerootet Bootloader Firmware Backup Backups sichern Datensicherung Container Containern Cluster
+Schnittstelle Schnittstellen Datenbank Datenbanken Abfrage Abfragen Skript Skripte skripten geskriptet Konsole Terminal
+Kommandozeile Terminalbefehl Verzeichnis Verzeichnisse Umgebungsvariable Umgebungsvariablen Abhängigkeit Abhängigkeiten
+Paketmanager Paketquelle Paketquellen Bibliothek Bibliotheken Framework Frameworks Frontend Backend Feature Features Bug Bugs
+Bugfix Bugfixes Hotfix Release Releases Ticket Tickets Pipeline Pipelines Endpoint Endpoints Stacktrace Webhook Webhooks
+Fritzbox Heimnetz Heimserver Bastler basteln löten gelötet Lötkolben Platine Platinen Grafikkarte Netzteil Netzteile Mainboard
+Arbeitsspeicher Festplatte Festplatten Glasfaser Homelab übertakten übertaktet Lüfter gescriptet scripten geforked
+crashen crasht gecrasht loggen loggt geloggt einloggen ausloggen eingeloggt ausgeloggt gecached cachen parsen parst geparst
+testen getestet Testfall Testfälle Unittest Unittests Selbsthoster

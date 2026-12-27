@@ -107,6 +107,25 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_se
     })
 }
 
+/// Takes the words of the packs that the user turned on, as in `pack_gaming_en.txt`.
+///
+/// # Safety
+/// `handle` must come from `create`, and no other thread may be using it.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_setPacks<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    words: JString<'a>,
+) {
+    let engine = unsafe { &mut *(handle as *mut Engine) };
+    guard(&mut env, (), |env| {
+        let words: String = env.get_string(&words)?.into();
+        engine.set_packs(&words);
+        Ok(())
+    })
+}
+
 /// Takes the words that the user does not want to see, one per line.
 ///
 /// # Safety
