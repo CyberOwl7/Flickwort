@@ -192,5 +192,6 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
+    implementation(libs.autofill) // describes what logins from a password manager look like
     testImplementation(kotlin("test-junit"))
 }
