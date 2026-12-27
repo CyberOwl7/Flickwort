@@ -5,6 +5,7 @@ A clean Android keyboard that stays out of your way, written from scratch.
 - **Four rows of keys, three suggestions, undo, and one button for emojis and the clipboard.** Nothing else.
 - **Fixes typos, not you.** Flickwort weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins. The next words can also show that an earlier one was a slip, as in "a god job". A space that landed inside a word or a letter too early is put right too, as in "ti me" and "th ecat". Backspace right after brings yours back. It learns the words that only you use, but not the slips you keep making.
 - **Puts the question mark for you.** Type "how are you" and tap the period key, and it becomes "how are you?". Two quick spaces do the same. Flickwort only does it when it is certain, and backspace right after brings the period back. You can turn this off under Typing.
+- **Adds the commas you skip.** Type "ich glaube dass" and a space, and it becomes "ich glaube, dass". The comma comes with the word that needs it or a few words later, and only when Flickwort is certain. It is strongest in German, where the rules are clear. Backspace right after removes it for good. You can turn this off under Typing.
 - **Knows what comes next.** After a word, Flickwort offers three words that may follow, and from the first letter on it offers the ones that fit what you typed. It learns from what you write which ones you use. It only keeps words that it knows, never numbers or codes, and nothing from passwords or private tabs. You can turn this off or start over under Typing.
 - **Tap or glide.** Draw a line through the letters of a word without lifting your finger. Words that are made of two, like "changelog", work even if no list has them. The sentence helps to pick the right word, and spaces come by themselves. To replace a word, tap inside it and glide the new one.
 - **Keep gliding (experimental).** Turn on "Glide without lifting" under Gestures to write several words in one stroke: slide down to the space bar after each word, and on to the next one. Even "a" and "I" work that way.
@@ -91,13 +92,15 @@ tools/app_test.py <apk> <folder>    # tries the same in websites, an address bar
 
 `cargo test --release --test marks -- --nocapture` ends messages with a period and counts how many questions get their question mark, and how many other sentences get one by mistake. To try it with more text, name files with one marked sentence per line in `FLICKWORT_MARKED`.
 
+`cargo test --release --test commas -- --nocapture` types messages without their commas and counts how many come back, and how many are added where none belongs. The test fails if there is one of those. To try it with more text, name files with one sentence per line in `FLICKWORT_COMMAS`.
+
 The data in `app/src/main/assets` and `engine/words` comes from scripts in `tools`, which need Python and the packages named in them:
 
 - `words_en.txt` is made by `build_words.py` from [SCOWL](http://wordlist.aspell.net/) and [wordfreq](https://github.com/rspeer/wordfreq).
 - `context_en.bin` says which words follow each other. It is made by `build_context.py`, which counts words in sentences from [Tatoeba](https://tatoeba.org), in the transcripts of openly licensed videos in the [Common Pile](https://huggingface.co/datasets/common-pile/youtube_filtered), and in chat messages that `chat.py` takes from the public domain [logs of Ubuntu's chat channels](https://huggingface.co/datasets/common-pile/ubuntu_irc_filtered).
 - `net_en.bin` is a small neural network that sees up to eight words before a word and three behind it, and says how well the word fits there. It is made by `build_net.py` from the same texts, on the processor, in about an hour.
 
-`marks.bin` is another small network, for all languages at once, that tells questions from other sentences. It is made by `tools/build_marks.py` from texts of the same sources, on the processor, in about 20 minutes.
+`marks.bin` is another small network, for all languages at once, that tells questions from other sentences. It is made by `tools/build_marks.py` from texts of the same sources, on the processor, in about 20 minutes. `commas.bin` is of the same kind and finds missing commas. It is made by `tools/build_commas.py`, which also learns from speeches and from the minutes of the Bundestag, in about half an hour.
 
 `engine/flickwort-engine/src/glide.bin` is a third one, which says which keys a gliding finger meant. It only sees how the finger moves, so it works for every language and layout. It is made by `tools/build_glide.py` from about a million glides of [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org), on the processor, in about 35 minutes. The people whose glides tune and test the engine are left out.
 
