@@ -14,7 +14,7 @@ mod random;
 use std::time::{Duration, Instant};
 
 use flickwort_engine::{Capitals, Finished, Input, Languages, Point, text};
-use keyboard::{ENGLISH, GERMAN, HEIGHT, Language};
+use keyboard::{ENGLISH, GERMAN, HEIGHT, Language, RECORDED_GERMAN, RECORDED_QWERTY, RECORDED_QWERTZ};
 use random::Random;
 
 /// How someone glides. All lengths are in key widths or heights.
@@ -192,9 +192,9 @@ fn replay_real(language: &Language, other: Option<&Language>, name: &str, swipes
 #[test]
 fn finds_words_that_people_glided() {
     let english = replay_real(&ENGLISH, None, "English", include_str!("data/swipes_en.txt"));
-    let german = replay_real(&GERMAN, None, "German", include_str!("data/swipes_de.txt"));
-    assert!(english >= 0.9, "only {english} right in English");
-    assert!(german >= 0.8, "only {german} right in German");
+    let german = replay_real(&RECORDED_GERMAN, None, "German", include_str!("data/swipes_de.txt"));
+    assert!(english >= 0.95, "only {english} right in English");
+    assert!(german >= 0.9, "only {german} right in German");
 }
 
 /// The same with both languages on, while the other one comes first.
@@ -202,9 +202,9 @@ fn finds_words_that_people_glided() {
 fn finds_them_without_knowing_the_language() {
     let swipes = include_str!("data/swipes_en.txt");
     let english = replay_real(&ENGLISH, Some(&GERMAN), "English, both on", swipes);
-    let german = replay_real(&GERMAN, Some(&ENGLISH), "German, both on", include_str!("data/swipes_de.txt"));
-    assert!(english >= 0.88, "only {english} right in English");
-    assert!(german >= 0.78, "only {german} right in German");
+    let german = replay_real(&RECORDED_GERMAN, Some(&ENGLISH), "German, both on", include_str!("data/swipes_de.txt"));
+    assert!(english >= 0.95, "only {english} right in English");
+    assert!(german >= 0.89, "only {german} right in German");
 }
 
 #[test]
@@ -212,8 +212,8 @@ fn finds_words_that_no_list_has() {
     let swipes = include_str!("data/swipes_joined.txt");
     let (right, offered) = replay_joined(&ENGLISH, None, "English", swipes);
     let (right_with_both, _) = replay_joined(&ENGLISH, Some(&GERMAN), "English, both on", swipes);
-    assert!(right >= 0.55 && offered >= 0.7, "only {right} right and {offered} offered");
-    assert!(right_with_both >= 0.55, "only {right_with_both} right with both on");
+    assert!(right >= 0.65 && offered >= 0.75, "only {right} right and {offered} offered");
+    assert!(right_with_both >= 0.65, "only {right_with_both} right with both on");
 }
 
 /// Some of these are listed because they are common, and the others are only made of listed words.
@@ -231,12 +231,12 @@ fn finds_words_made_of_two() {
         }
     }
     let german = GERMAN.engine();
-    for word in ["Kaffeeroboter", "Synchronisationsfehler", "Pinguinfutter"] {
+    // the German list has far more words that can get in the way: "Kaderroboter" looks almost the same
+    for (word, least) in [("Kaffeeroboter", 10), ("Synchronisationsfehler", 30), ("Pinguinfutter", 30)] {
         assert!(!german.knows(word));
-        let right = times_right(&GERMAN, &Languages::new(&[&german]), "das ist ein ", word);
-        println!("{word}: {right} of 40");
-        // the German list has far more words that can get in the way
-        assert!(right >= 20, "only {right} of 40 for {word}");
+        let (right, offered) = times_found(&GERMAN, &Languages::new(&[&german]), "das ist ein ", word);
+        println!("{word}: {right} of 40, {offered} offered");
+        assert!(right >= least && offered >= 35, "only {right} of 40 for {word}, {offered} offered");
     }
 }
 
@@ -259,15 +259,37 @@ fn offers_two_words_with_and_without_a_space() {
     assert!(!glide(&engine, "streamchat").contains(&"Streamchat".to_owned()));
 }
 
-/// How many of 40 glides that miss the keys a little are this word.
-fn times_right(language: &Language, languages: &Languages, before: &str, word: &str) -> usize {
+/// How many of 40 glides that miss the keys a little are this word, and how often it is one of the three on offer.
+fn times_found(language: &Language, languages: &Languages, before: &str, word: &str) -> (usize, usize) {
     let precise = Glider { name: "precise", scatter: 0.12, aim: 0.0, cut: 0.4, wobble: 0.03 };
     let mut random = Random(5);
-    let mut is_right = |_: &usize| {
+    let (mut right, mut offered) = (0, 0);
+    for _ in 0..40 {
         let path = draw(language, &mut random, &precise, word, (0.0, 0.0)).unwrap();
-        languages.glide(&path, Capitals::None, before, 3).first().is_some_and(|found| found == word)
-    };
-    (0..40).filter(&mut is_right).count()
+        let found = languages.glide(&path, Capitals::None, before, 3);
+        right += usize::from(found.first().is_some_and(|found| found == word));
+        offered += usize::from(found.iter().any(|found| found == word));
+    }
+    (right, offered)
+}
+
+fn times_right(language: &Language, languages: &Languages, before: &str, word: &str) -> usize {
+    times_found(language, languages, before, word).0
+}
+
+/// Many people are used to keyboards without "ß", where they glide over "s".
+#[test]
+fn finds_sharp_s_on_both_keys() {
+    let german = GERMAN.engine();
+    let precise = Glider { name: "precise", scatter: 0.0, aim: 0.0, cut: 0.2, wobble: 0.0 };
+    for (before, word, drawn) in
+        [("ich ", "weiß", "weis"), ("die ", "Straße", "strase"), ("mit freundlichen ", "Grüßen", "grüsen")]
+    {
+        for drawn in [word, drawn] {
+            let path = draw(&GERMAN, &mut Random(5), &precise, drawn, (0.0, 0.0)).unwrap();
+            assert_eq!(german.glide(&path, Capitals::None, before, 3)[0], word, "gliding over {drawn}");
+        }
+    }
 }
 
 /// Far more common words are close to these, such as "lower", "apple" and "duck".
@@ -338,11 +360,16 @@ fn replay_joined(language: &Language, other: Option<&Language>, name: &str, swip
     (first, offered)
 }
 
-/// Tries other recordings: `FLICKWORT_SWIPES=file.txt`, `FLICKWORT_GERMAN_SWIPES=file.txt`, or
-/// `FLICKWORT_JOINED_SWIPES=file.txt` for words that no list has.
+/// Tries other recordings: `FLICKWORT_SWIPES=file.txt`, `FLICKWORT_GERMAN_SWIPES=file.txt`, the same with `QWERTZ` or
+/// `QWERTY` for German on those keys, or `FLICKWORT_JOINED_SWIPES=file.txt` for words that no list has.
 #[test]
 fn finds_words_in_other_recordings() {
-    for (variable, language) in [("FLICKWORT_SWIPES", &ENGLISH), ("FLICKWORT_GERMAN_SWIPES", &GERMAN)] {
+    for (variable, language) in [
+        ("FLICKWORT_SWIPES", &ENGLISH),
+        ("FLICKWORT_GERMAN_SWIPES", &RECORDED_GERMAN),
+        ("FLICKWORT_QWERTZ_SWIPES", &RECORDED_QWERTZ),
+        ("FLICKWORT_QWERTY_SWIPES", &RECORDED_QWERTY),
+    ] {
         for file in std::env::var(variable).iter().flat_map(|files| files.split(':')) {
             replay_real(language, None, file, &std::fs::read_to_string(file).expect("the file is readable"));
         }
