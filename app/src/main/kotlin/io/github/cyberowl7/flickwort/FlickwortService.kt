@@ -2,6 +2,7 @@
 package io.github.cyberowl7.flickwort
 
 import android.content.Intent
+import android.content.res.AssetFileDescriptor
 import android.graphics.Paint
 import android.inputmethodservice.InputMethodService
 import android.os.Build
@@ -40,6 +41,7 @@ import io.github.cyberowl7.flickwort.typing.PathPoint
 import io.github.cyberowl7.flickwort.typing.RecentEmojis
 import io.github.cyberowl7.flickwort.typing.Shift
 import io.github.cyberowl7.flickwort.typing.Spacing
+import io.github.cyberowl7.flickwort.typing.TextChange
 import io.github.cyberowl7.flickwort.typing.Touch
 import io.github.cyberowl7.flickwort.typing.TypingSession
 import io.github.cyberowl7.flickwort.typing.readEmojis
@@ -100,6 +102,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** Null until it is loaded. */
     private var marks: NativeMarks? = null
     private var commas: NativeCommas? = null
+    private var grammar: NativeGrammar? = null
 
     private val clipboard by lazy { Clipboard(this, { preferences.remembersClips }, { preferences.offersClips }, ::onCopied) }
 
@@ -139,11 +142,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Looks for mistakes, with the current language first. */
     private val proofreader by lazy {
-        Proofreader(this) { languages.sortedByDescending { it == (spoken ?: language) }.mapNotNull(engines::get) }
+        val engines = { languages.sortedByDescending { it == (spoken ?: language) }.mapNotNull(engines::get) }
+        // where people don't write sentences, only the words count
+        Proofreader(this, engines, grammar = { grammar.takeIf { rules.isProse } })
     }
 
-    /** Whether the review began at the end of the text, so that the cursor goes back there after it. */
-    private var reviewsFromEnd = false
+    /** The text that [fixes] are for, while they are on the screen. */
+    private var checked: WholeText? = null
+    private var fixes: List<Fix> = emptyList()
     private var keyboard: KeyboardView? = null
     private var logins: LoginStrip? = null
     private var letters: KeyboardLayout? = null
@@ -236,6 +242,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             val all = listOf(engine) + (languages - language).mapNotNull(engines::get)
             engine.speakers = if (spoken == null) all else listOf(engines[spoken] ?: engine)
             engine.resting = all - engine.speakers.toSet()
+            engine.grammar = grammar
         }
     }
 
@@ -302,23 +309,22 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun loadMarks() {
-        val (loadedMarks, loadedCommas) = try {
-            assets.openFd("marks.bin").use(::NativeMarks) to assets.openFd("commas.bin").use(::NativeCommas)
+        val load = { name: String, use: (AssetFileDescriptor) -> AutoCloseable -> assets.openFd(name).use(use) }
+        val loaded = try {
+            listOf(load("marks.bin", ::NativeMarks), load("commas.bin", ::NativeCommas), load("grammar.bin", ::NativeGrammar))
         } catch (error: Exception) {
-            Log.e(TAG, "no question marks and commas", error)
+            Log.e(TAG, "no marks and grammar", error)
             return
         } catch (error: UnsatisfiedLinkError) {
-            Log.e(TAG, "no question marks and commas", error)
+            Log.e(TAG, "no marks and grammar", error)
             return
         }
         mainThread.post {
-            if (isDestroyed) {
-                loadedMarks.close()
-                loadedCommas.close()
-            } else {
-                marks = loadedMarks
-                commas = loadedCommas
-            }
+            if (isDestroyed) return@post loaded.forEach(AutoCloseable::close)
+            marks = loaded[0] as NativeMarks
+            commas = loaded[1] as NativeCommas
+            grammar = loaded[2] as NativeGrammar
+            connectEngines()
         }
     }
 
@@ -334,12 +340,15 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         proofreader.close()
         clipboard.stop()
         mainThread.removeCallbacks(endOffer)
+        engines.values.forEach { it.grammar = null } // the spell checker can still use them
         engines.keys.forEach(store::giveBack)
         engines.clear()
         marks?.close()
         marks = null
         commas?.close()
         commas = null
+        grammar?.close()
+        grammar = null
         super.onDestroy()
     }
 
@@ -424,6 +433,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             offersNext = { rules.isProse && preferences.offersNext },
             isQuestion = ::isQuestion,
             missingCommas = ::missingCommas,
+            mends = { preferences.mendsSentences },
             letters = { letters },
             glides = rules.glides,
             spacing = rules.spacing,
@@ -463,6 +473,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         view.panels = panels()
         view.backLabel = if (rules.page == Page.LETTERS) "ABC" else "123"
         view.hidesPresses = rules.isPassword
+        view.hasCheck = canCheck && rules.isProse && preferences.showsCheck
         view.hasUndo = !rules.isPassword && !rules.wantsKeyPresses
         view.enterIcon = enterAction.icon
         // an app can restart typing at any moment, which should not take the user back to the letters
@@ -481,7 +492,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Whether this page can be on screen in a text field that starts with [first]. */
     private fun Page.isFor(first: Page) =
-        this == first || isPanel && this in panels() || this in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS) || first == Page.LETTERS && this == Page.NUMBER_PAD
+        this == first || isPanel && this in panels() || this == Page.CHECK && canCheck || this in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS) || first == Page.LETTERS && this == Page.NUMBER_PAD
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
@@ -557,44 +568,87 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Shows how many mistakes there are, once the user pauses. */
     private fun countMistakes() {
+        if (keyboard?.page == Page.CHECK) {
+            // for example because something was undone
+            if (target?.wholeText()?.text != checked?.text) checkText()
+            return
+        }
         if (!checksSpelling) {
             proofreader.cancel()
             keyboard?.mistakes = 0
             return
         }
-        // the selected mistake is the next answer
-        if (session?.isReviewing == true) return
-        proofreader.check(waits = true, read = { target?.wholeText() }) { whole, mistakes ->
+        proofreader.check(waits = true, read = { target?.wholeText() }) { whole, found ->
             // the last word may not be finished
-            keyboard?.mistakes = mistakes.count { !(session?.isInWord == true && it.end == whole.offset + whole.cursor) }
+            keyboard?.mistakes = found.count { it.isMistake && !(session?.isInWord == true && it.end == whole.cursor) }
         }
     }
 
-    override fun onReview() {
-        val target = target ?: return
-        val session = session ?: return
-        if (session.isReviewing) {
-            proofreader.keep(target.selectedText())
-        } else {
-            session.finish()
-            reviewsFromEnd = target.wholeText().let { it != null && it.cursor == it.text.length }
-        }
-        reviewNext()
+    /** Whether this counts, because it is certain or a word that does not exist. */
+    private val Fix.isMistake get() = isCertain || kind == FixKind.SPELLING
+
+    /** Whether the text can be checked here. Never in passwords and addresses. */
+    private val canCheck get() = target != null && rules.checksSpelling
+
+    override fun onCheck() {
+        if (!canCheck) return
+        session?.finish()
+        keyboard?.show(Page.CHECK)
+        checkText()
+        refresh()
     }
 
-    /** Selects the next mistake after the cursor, or the first one if there are none left behind it. */
-    private fun reviewNext() = proofreader.check(waits = false, read = { target?.wholeText() }) { whole, mistakes ->
-        val session = session ?: return@check
-        val cursor = whole.offset + whole.cursor
-        val next = mistakes.find { it.start >= cursor } ?: mistakes.firstOrNull()
-        keyboard?.mistakes = mistakes.size
-        if (next != null) {
-            session.review(next.start, next.end, next.suggestions)
-        } else if (reviewsFromEnd) {
-            session.endReview(whole.offset + whole.text.length)
-        } else {
-            session.endReview(cursor)
+    /** Finds what to fix, for the list that is on the screen. */
+    private fun checkText() {
+        val whole = target?.wholeText()
+        checked = whole
+        fixes = emptyList()
+        if (whole == null || whole.text.isBlank()) {
+            proofreader.cancel()
+            return showFixes(if (whole == null) R.string.check_unreadable else R.string.check_empty)
         }
+        showFixes(R.string.check_running)
+        proofreader.check(waits = false, read = { target?.wholeText() }) { checked, found ->
+            this.checked = checked
+            fixes = found
+            showFixes(R.string.check_done)
+        }
+    }
+
+    /** @param message what to say if there is nothing to fix */
+    private fun showFixes(message: Int) {
+        val keyboard = keyboard ?: return
+        keyboard.check.show(checked?.text.orEmpty(), fixes, message)
+        if (checksSpelling) keyboard.mistakes = fixes.count { it.isMistake }
+    }
+
+    override fun onFix(fix: Fix, choice: Int) = fix(mapOf(fix to fix.choices[choice]))
+
+    override fun onFixAll() = fix(fixes.filter { it.isCertain }.associateWith { it.choices[0] })
+
+    override fun onKeep(fix: Fix) {
+        proofreader.keep(fix, checked?.text ?: return)
+        fixes -= fix
+        showFixes(R.string.check_done)
+    }
+
+    /** Puts [chosen] into the text. The rest of the list stays, but it moves with the text. */
+    private fun fix(chosen: Map<Fix, String>) {
+        val checked = checked ?: return
+        val whole = target?.wholeText()
+        // the app can have changed the text
+        if (whole?.text != checked.text || whole.offset != checked.offset) return checkText()
+        val changes = fixes.mapNotNull { fix -> chosen[fix]?.let { TextChange(fix.start, fix.end, it) } }
+        session?.fix(changes.map { it.copy(start = it.start + checked.offset, end = it.end + checked.offset) })
+        val text = StringBuilder(checked.text)
+        changes.reversed().forEach { text.replace(it.start, it.end, it.text) }
+        this.checked = checked.copy(text = text.toString())
+        fixes = fixes.filter { it !in chosen }.map { fix ->
+            val moved = changes.filter { it.end <= fix.start }.sumOf { it.text.length - (it.end - it.start) }
+            fix.copy(start = fix.start + moved, end = fix.end + moved)
+        }
+        showFixes(R.string.check_running)
+        if (fixes.isEmpty()) checkText() // the right words can show what else is wrong
         refresh()
     }
 
@@ -759,11 +813,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onPick(suggestion: String) {
-        val isReviewing = session?.isReviewing == true
         session?.pick(suggestion)
         shift.onTyped()
         refresh()
-        if (isReviewing) reviewNext()
     }
 
     override fun canHide(suggestion: String) = memory.isLoaded && !isLocked && session?.canHide(suggestion) == true
@@ -922,9 +974,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         if (offer != null) mainThread.postDelayed(endOffer, clipboard.offerTimeLeft())
     }
 
-    /** Whether to show [offer] at the cursor. In a word, what it could be is more useful, and the same for a mistake. */
+    /** Whether to show [offer] at the cursor. In a word, what it could be is more useful. */
     private fun isWelcome(offer: PasteChoice): Boolean {
-        if (session?.isInWord == true || session?.isReviewing == true) return false
+        if (session?.isInWord == true) return false
         val target = target
         if (target?.hasSelection() == true && target.selectedText() == offer.text) return false // it was copied right here
         val before = target?.textBefore(ClipOffer.COMPARED).orEmpty()

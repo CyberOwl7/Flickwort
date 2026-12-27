@@ -27,6 +27,7 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
      * @param removedAfter what was deleted behind the cursor
      * @param end where the cursor was then, if the app says
      * @param corrected what this step corrected, if it did that
+     * @param follows whether it is only taken back together with the step before it
      */
     private class Step(
         val kind: Kind,
@@ -36,10 +37,11 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
         val removedAfter: String,
         val end: Int?,
         val corrected: List<Correction>,
+        val follows: Boolean,
     )
 
     /** One key press or gesture that is changing the text right now. */
-    private inner class Edit(var kind: Kind, var joins: Boolean, val textBefore: String, selected: String) {
+    private inner class Edit(var kind: Kind, var joins: Boolean, val follows: Boolean, val textBefore: String, selected: String) {
         /** The text before the cursor when the current step began. */
         var old = textBefore + selected
 
@@ -68,8 +70,12 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
 
     val canUndo get() = steps.isNotEmpty()
 
-    /** Runs [edits] as one change for the app. With [joins], they belong to the last step if that is of the same [kind]. */
-    fun edit(kind: Kind, joins: Boolean, edits: () -> Unit) {
+    /**
+     * Runs [edits] as one change for the app. With [joins], they belong to the last step if that is of the same [kind].
+     *
+     * @param follows whether [undo] takes them back together with the step before, which can be somewhere else in the text
+     */
+    fun edit(kind: Kind, joins: Boolean, follows: Boolean = false, edits: () -> Unit) {
         if (isOn) {
             val before = app.textBefore(WINDOW)
             val selected = if (app.hasSelection()) app.selectedText() else ""
@@ -79,7 +85,7 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
             if (last != null && isBehindLast && !(before + selected).endsWith((last.context + last.inserted).takeLast(WINDOW))) {
                 steps.clear()
             }
-            edit = Edit(kind, joins && isBehindLast && !app.hasSelection(), before, selected)
+            edit = Edit(kind, joins && isBehindLast && !app.hasSelection(), follows, before, selected)
             if (app.hasSelection() && selected.isEmpty()) forget()
         }
         try {
@@ -130,6 +136,7 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
             removedAfter,
             edit.start?.plus(new.length),
             last?.corrected.orEmpty() + edit.corrected,
+            edit.follows,
         )
         if (steps.size > MOST) steps.removeFirst()
     }
@@ -151,6 +158,15 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
      * @return the corrections that are gone, or null if nothing was taken back
      */
     fun undo(): List<Correction>? {
+        var corrected = emptyList<Correction>()
+        do {
+            val follows = steps.lastOrNull()?.follows == true
+            corrected = corrected + (undoLast() ?: return null)
+        } while (follows)
+        return corrected
+    }
+
+    private fun undoLast(): List<Correction>? {
         val step = steps.removeLastOrNull() ?: return null
         val position = app.expectedPosition()
         if (step.end != null && (position != step.end || app.hasSelection())) app.select(step.end, step.end)

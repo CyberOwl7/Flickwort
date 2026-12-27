@@ -186,10 +186,9 @@ class ReportingTest {
         expect(Kind.FIXED, "adn > and")
     }
 
-    @Test fun `also if the spell checker has found it`() {
+    @Test fun `also if the check of the text has found it`() {
         type("so adn then ")
-        session.review(3, 6, listOf("and"))
-        session.pick("and")
+        session.fix(listOf(TextChange(3, 6, "and")))
         expect(Kind.FIXED, "adn > and")
     }
 

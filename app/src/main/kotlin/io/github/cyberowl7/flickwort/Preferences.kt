@@ -170,6 +170,16 @@ class Preferences(context: Context) {
         get() = stored.getBoolean("adds_commas", true)
         set(value) = stored.edit { putBoolean("adds_commas", value) }
 
+    /** Whether to change words that turn out to be certainly wrong once more of the sentence is there. */
+    var mendsSentences: Boolean
+        get() = stored.getBoolean("mends_sentences", true)
+        set(value) = stored.edit { putBoolean("mends_sentences", value) }
+
+    /** Whether there is a button above the keys that checks the whole text. */
+    var showsCheck: Boolean
+        get() = stored.getBoolean("shows_check", true)
+        set(value) = stored.edit { putBoolean("shows_check", value) }
+
     /** Whether a finished word is replaced when Flickwort is certain that another one was meant. */
     var corrects: Boolean
         get() = stored.getBoolean("corrects", true)
@@ -190,7 +200,7 @@ class Preferences(context: Context) {
         get() = stored.getBoolean("keeps_report", false)
         set(value) = stored.edit { putBoolean("keeps_report", value) }
 
-    /** Whether the keyboard looks for mistakes itself, for apps that no spell checker works in. */
+    /** Whether the keyboard counts the mistakes while the user writes, also in apps that no spell checker works in. */
     var checksEverywhere: Boolean
         get() = stored.getBoolean("checks_everywhere", false)
         set(value) = stored.edit { putBoolean("checks_everywhere", value) }

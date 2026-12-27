@@ -50,6 +50,12 @@ private class RuleEngine : SuggestionEngine {
         }
     }
 
+    override fun mend(text: String, ends: Boolean): List<TextChange> {
+        count()
+        val words = Regex("\\w+(?= )").findAll(text).filter { (it.value.length + it.range.first) % 7 == 3 }
+        return words.map { TextChange(it.range.first, it.range.last + 1, "${it.value}z") }.toList()
+    }
+
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> {
         count()
         return if (path.size == 1) emptyList() else listOf("glided${path.size}", "other${before.length}")
@@ -111,11 +117,12 @@ class BackgroundTest {
         shortcuts: Map<String, String> = emptyMap(),
         reporter: Reporter? = null,
         commas: (String) -> List<Int> = { emptyList() },
+        mends: Boolean = false,
     ) = TypingSession(
         field, engine, suggests = true, corrects = { true }, offersNext = { true },
         wantsCapital = { it.isEmpty() || it.endsWith(". ") }, background = background,
         shortcuts = shortcuts::get, expands = { true }, reporter = reporter,
-        missingCommas = commas,
+        missingCommas = commas, mends = { mends },
     )
 
     @AfterTest fun stop() {
@@ -212,8 +219,8 @@ class BackgroundTest {
             val (waitingField, field) = CursorField("") to CursorField("")
             val (waitingReport, report) = TypingReport() to TypingReport()
             val commas = { text: String -> text.indices.filter { text[it] == ' ' && (it + text.drop(it).length) % 5 == 0 } }
-            val waiting = session(waitingField, null, shortcuts, waitingReport, commas)
-            val session = session(field, background, shortcuts, report, commas)
+            val waiting = session(waitingField, null, shortcuts, waitingReport, commas, mends = true)
+            val session = session(field, background, shortcuts, report, commas, mends = true)
             val keys = StringBuilder()
             var now = 0L
             repeat(60) {

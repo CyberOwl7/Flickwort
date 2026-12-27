@@ -12,9 +12,12 @@ enum class Page {
     NUMBER, PIN, PHONE, DATE_TIME,
 
     // these have only the last row of keys, below what there is to choose from
-    EMOJIS, CLIPBOARD;
+    EMOJIS, CLIPBOARD,
 
-    val isPanel get() = this == EMOJIS || this == CLIPBOARD
+    /** What to fix in the text. */
+    CHECK;
+
+    val isPanel get() = this == EMOJIS || this == CLIPBOARD || this == CHECK
 
     /** Whether this has large digits instead of letters or symbols. */
     val isPad get() = this == NUMBER_PAD || this == NUMBER || this == PIN || this == PHONE || this == DATE_TIME
@@ -159,7 +162,7 @@ class KeyboardLayout(
                 types("789") + Spec(KeyAction.Backspace),
                 listOf(Spec(TO_LETTERS)) + types("0,") + Spec(KeyAction.Enter),
             )
-            Page.EMOJIS, Page.CLIPBOARD -> List(ROWS - 1) { emptyList<Spec>() } + listOf(panelRow())
+            Page.EMOJIS, Page.CLIPBOARD, Page.CHECK -> List(ROWS - 1) { emptyList<Spec>() } + listOf(panelRow())
         }
     }
 

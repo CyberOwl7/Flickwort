@@ -109,6 +109,8 @@
     <string name="capitalize_detail">In Textfeldern, die das vorsehen.</string>
     <string name="choose_marks">Fragezeichen mit der Punkttaste</string>
     <string name="choose_marks_detail">Ein Punkt nach einer Frage wird zum Fragezeichen. Mit der Löschtaste direkt danach kommt der Punkt zurück.</string>
+    <string name="mend">Grammatik beim Tippen verbessern</string>
+    <string name="mend_detail">Ändert auch frühere Wörter, wenn der Rest des Satzes zeigt, dass sie falsch sind, zum Beispiel „das“ in „ich weiß, das er kommt“.</string>
     <string name="add_commas">Fehlende Kommas</string>
     <string name="add_commas_detail">Setzt ein Komma, wo sicher eins fehlt, zum Beispiel vor „dass“. Mit der Löschtaste direkt danach verschwindet es wieder.</string>
     <string name="double_space">Punkt durch zwei Leerzeichen</string>
@@ -183,8 +185,28 @@
     <string name="spell_checker_detail">Unterstreicht Fehler in anderen Apps. Wähle dafür Flickwort in den Android-Einstellungen aus.</string>
     <string name="spell_checker_on">Flickwort unterstreicht Fehler in anderen Apps</string>
 
-    <string name="checks_everywhere">Rechtschreibung in jeder App prüfen</string>
-    <string name="checks_everywhere_detail">Für Apps, die nie etwas unterstreichen. Tippe auf die Zahl über den Tasten, um deine Fehler durchzugehen, und noch einmal, um ein Wort zu behalten. Nie bei Passwörtern.</string>
+    <string name="checks_everywhere">Fehler beim Schreiben zählen</string>
+    <string name="checks_everywhere_detail">Zeigt eine Zahl über den Tasten, sobald du kurz wartest. Tippe darauf, um zu sehen, was zu verbessern ist. Nie bei Passwörtern.</string>
+
+    <!-- the check of the whole text -->
+    <string name="show_check">Taste für die Textprüfung</string>
+    <string name="show_check_detail">Prüft Rechtschreibung, Grammatik, Satzbau und Zeichensetzung im ganzen Text. Tippe dafür auf die Zeilen mit dem Haken über den Tasten.</string>
+    <string name="check">Textprüfung</string>
+    <plurals name="check_count">
+        <item quantity="one">%d Korrektur</item>
+        <item quantity="other">%d Korrekturen</item>
+    </plurals>
+    <string name="check_fix_all">Alle</string>
+    <string name="check_running">Wird geprüft …</string>
+    <string name="check_done">Nichts mehr zu verbessern.</string>
+    <string name="check_empty">Schreib erst etwas, dann kannst du es hier prüfen.</string>
+    <string name="check_unreadable">Diese App lässt die Tastatur ihren Text nicht lesen.</string>
+    <!-- what kind of mistake it is -->
+    <string name="check_spelling">Rechtschreibung</string>
+    <string name="check_grammar">Grammatik</string>
+    <string name="check_order">Wortstellung</string>
+    <string name="check_marks">Zeichen und Großschreibung</string>
+    <string name="check_unsure">%s, unsicher</string>
 
     <!-- emojis and clipboard -->
     <string-array name="emoji_groups">
@@ -265,6 +287,8 @@
         <item>Schreibt einen längeren Text, zum Beispiel „Mit freundlichen Grüßen“ für „mfg“. Eigene legst du unter „Schreiben“ an.</item>
     </string-array>
     <string-array name="tips_fix">
+        <item>Auf die Zeilen mit dem Haken über den Tasten tippen</item>
+        <item>Prüft den ganzen Text und zeigt, was zu verbessern ist. Tippe auf eine Zeile, um sie zu übernehmen.</item>
         <item>Direkt nach einer Korrektur die Löschtaste drücken</item>
         <item>Bringt dein Wort zurück.</item>
         <item>Auf den Pfeil über den Tasten tippen</item>
