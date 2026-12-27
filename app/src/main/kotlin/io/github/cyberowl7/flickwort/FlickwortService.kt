@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Paint
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
@@ -15,10 +16,14 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
 import android.view.inputmethod.InputMethodManager
 import android.os.Process
+import androidx.annotation.RequiresApi
 import io.github.cyberowl7.flickwort.typing.Background
 import io.github.cyberowl7.flickwort.typing.Capitals
+import io.github.cyberowl7.flickwort.typing.ClipOffer
 import io.github.cyberowl7.flickwort.typing.Emoji
 import io.github.cyberowl7.flickwort.typing.EmojiFinder
 import io.github.cyberowl7.flickwort.typing.EmojiGroup
@@ -46,6 +51,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private val store by lazy { EngineStore.of(this) }
     private val memory by lazy { WordMemory.of(this) }
     private val shortcuts by lazy { ShortcutMemory.of(this) }
+    private val report by lazy { ReportMemory.of(this) }
     private val mainThread = Handler(Looper.getMainLooper())
     private val shift = Shift()
 
@@ -79,7 +85,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** Null until it is loaded. */
     private var marks: NativeMarks? = null
 
-    private val clipboard by lazy { Clipboard(this, { preferences.remembersClips }, ::showClips) }
+    private val clipboard by lazy { Clipboard(this, { preferences.remembersClips }, { preferences.offersClips }, ::onCopied) }
+
+    /** A text that was just copied, until the user pastes it or types something else. */
+    private var offer: PasteChoice? = null
+
+    /** The type of the text field that it was looked for in. */
+    private var offeredType = InputType.TYPE_NULL
+    private val endOffer = Runnable { dropOffer() }
 
     /** The emojis that this phone can show. Empty until they are loaded. */
     private var emojis: List<EmojiGroup> = emptyList()
@@ -116,6 +129,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** Whether the review began at the end of the text, so that the cursor goes back there after it. */
     private var reviewsFromEnd = false
     private var keyboard: KeyboardView? = null
+    private var logins: LoginStrip? = null
     private var letters: KeyboardLayout? = null
 
     private var rules = FieldRules.of(InputType.TYPE_NULL)
@@ -133,6 +147,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         super.onCreate()
         memory.load()
         shortcuts.load()
+        report.load()
         memory.listen(useLearnedWords)
         preferences.listen(showPreferences)
         applyLanguages()
@@ -147,6 +162,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         connectEngines()
         useHabits()
         clipboard.update()
+        if (!preferences.offersClips) dropOffer()
     }
 
     private val useLearnedWords = {
@@ -243,6 +259,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     override fun onDestroy() {
         isDestroyed = true
         session?.leave()
+        report.store()
         session = null
         memory.stopListening(useLearnedWords)
         preferences.stopListening(showPreferences)
@@ -250,6 +267,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         thinker.shutdown()
         proofreader.close()
         clipboard.stop()
+        mainThread.removeCallbacks(endOffer)
         engines.keys.forEach(store::giveBack)
         engines.clear()
         marks?.close()
@@ -275,7 +293,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         keyboard = view
         applyPreferences(view)
         view.setLanguage(language, switches = languages.size > 1)
-        return view
+        val frame = KeyboardFrame(view)
+        logins = frame.logins
+        return frame
     }
 
     private fun applyPreferences(view: KeyboardView) {
@@ -323,13 +343,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         session?.leave()
         // some apps ask not to learn from what is typed, for example in private tabs
         isPrivate = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        val maySeeWords = rules.isProse && !isPrivate && !isLocked
         session = TypingSession(
             target ?: keyTarget ?: return,
             engine,
             rules.suggests,
             corrects = { rules.corrects && preferences.corrects },
             makesPeriods = { rules.isProse && preferences.doubleSpacePeriod },
-            learner = learner.takeIf { rules.isProse && !isPrivate && !isLocked },
+            learner = learner.takeIf { maySeeWords },
             wantsCapital = ::wantsCapitalAfter,
             remembersSteps = !rules.isPassword && !rules.wantsKeyPresses,
             offersNext = { rules.isProse && preferences.offersNext },
@@ -341,6 +362,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             // like the clipboard, they are nobody's business while the phone is locked
             shortcuts = { if (isLocked) null else shortcuts.expand(it) },
             expands = { rules.isProse },
+            reporter = report.takeIf { maySeeWords && preferences.keepsReport },
         )
     }
 
@@ -358,6 +380,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         super.onStartInputView(info, restarting)
         memory.load() // the phone may have been unlocked since
         shortcuts.load()
+        report.load()
         val view = keyboard ?: return
         applyPreferences(view)
         applyLanguages()
@@ -375,6 +398,10 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             view.show(rules.page, rules.leftOfSpace)
         }
         session?.start()
+        // Not when the app only restarts typing, because the user may have gone on without it. Browsers also say that when
+        // the user goes from one field of a website to another.
+        if (!restarting || info.inputType != offeredType) findOffer()
+        offeredType = info.inputType
         refresh()
     }
 
@@ -387,15 +414,32 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         keyboard?.cancelPresses()
         endSearch()
         session?.finish()
+        report.store()
         proofreader.cancel()
     }
 
     override fun onFinishInput() {
         super.onFinishInput()
+        logins?.clear()
         session?.leave()
+        report.store()
         session = null
         target = null
         keyTarget = null
+    }
+
+    // the user's password manager, since Android 11
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest {
+        val look = preferences.look
+        return LoginStrip.request(this, look.palette(this, look.brightness.isDark(resources.configuration)))
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
+        logins?.show(response.inlineSuggestions) ?: return false
+        return true
     }
 
     override fun onUpdateSelection(oldStart: Int, oldEnd: Int, start: Int, end: Int, composingStart: Int, composingEnd: Int) {
@@ -422,6 +466,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         val view = keyboard ?: return
         view.suggestions = session?.suggestions.orEmpty()
         view.showsCorrection = session?.correction != null
+        // someone could look at the screen, and what goes into a password field is most likely a password
+        view.offer = offer?.takeIf(::isWelcome)?.let { if (rules.isPassword) it.copy(isSecret = true) else it }
     }
 
     private val checksSpelling get() = preferences.checksEverywhere && rules.checksSpelling
@@ -489,12 +535,22 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     override fun onLayout(layout: KeyboardLayout) {
         if (layout.page != Page.LETTERS) return
+        val hasMoved = letters.let { it != null && it.width != layout.width }
         letters = layout
         engines.values.forEach { it.setKeyboard(layout.keys, layout.columnWidth, layout.rowHeight) }
+        if (hasMoved) {
+            session?.moveKeys(layout)
+            search?.session?.moveKeys(layout)
+        }
+    }
+
+    override fun onSide(side: Side) {
+        preferences.look = preferences.look.copy(side = side)
     }
 
     override fun onTap(key: Key, x: Float, y: Float, timeMs: Long) {
         val session = typing ?: return
+        if (key.action is KeyAction.Type || key.action == KeyAction.Space || key.action == KeyAction.Enter) skipOffer()
         session.settle() // what the last key did can change whether this one types a capital
         when (val action = key.action) {
             is KeyAction.Type -> type(session, action.char, x, y, timeMs)
@@ -564,6 +620,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             held != null -> onPickHeld(key, held)
             // a text field for numbers has its own pad to go back to
             heldPage != null -> keyboard?.show(if (rules.page.isPad) rules.page else heldPage)
+            action == KeyAction.Enter -> return switchSide()
             action == KeyAction.Space -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             action == KeyAction.Type(rules.leftOfSpace) && rules.page == Page.LETTERS -> return openSettings()
             else -> return false
@@ -571,7 +628,15 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         return true
     }
 
+    /** Makes the keys narrow for one hand, or wide again. */
+    private fun switchSide(): Boolean {
+        if (keyboard?.canBeNarrow != true) return false
+        onSide(if (preferences.look.side == Side.BOTH) preferences.lastSide else Side.BOTH)
+        return true
+    }
+
     override fun onPickHeld(key: Key, char: Char) {
+        skipOffer()
         typing?.type(Touch(key.centerX, key.centerY, 0, char))
         shift.onTyped()
         refresh()
@@ -579,6 +644,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     override fun onGlide(path: List<PathPoint>) {
         val session = typing ?: return
+        skipOffer()
         session.settle()
         val capitals = when (shift.state) {
             Shift.State.OFF -> Capitals.NONE
@@ -735,6 +801,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onEmoji(emoji: String) {
+        offer = null
         session?.insert(emoji)
         shift.onTyped()
         refresh()
@@ -755,7 +822,52 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onPaste(choice: PasteChoice) {
+        if (choice.text == clipboard.offered()?.text) clipboard.closeOffer()
+        offer = null
         session?.insert(choice.text)
+        refresh()
+    }
+
+    /** Copying can happen while the keyboard is open, also in the text field itself. */
+    private fun onCopied() {
+        showClips()
+        if (!isInputViewShown) return // it is looked for when the keyboard opens
+        findOffer()
+        showSuggestions()
+    }
+
+    /** Looks for a text that was just copied. */
+    private fun findOffer() {
+        mainThread.removeCallbacks(endOffer)
+        offer = if (isPhoneLocked(this)) null else clipboard.offered()
+        if (offer != null) mainThread.postDelayed(endOffer, clipboard.offerTimeLeft())
+    }
+
+    /** Whether to show [offer] at the cursor. In a word, what it could be is more useful, and the same for a mistake. */
+    private fun isWelcome(offer: PasteChoice): Boolean {
+        if (session?.isInWord == true || session?.isReviewing == true) return false
+        val target = target
+        if (target?.hasSelection() == true && target.selectedText() == offer.text) return false // it was copied right here
+        val before = target?.textBefore(ClipOffer.COMPARED).orEmpty()
+        return ClipOffer.fits(offer.text, rules.page, before, rules.wantsKeyPresses)
+    }
+
+    private fun dropOffer() {
+        if (offer == null) return
+        offer = null
+        showSuggestions()
+    }
+
+    /** The user goes on without the text. It comes back with the next text field. */
+    private fun skipOffer() {
+        if (search == null) offer = null
+    }
+
+    override fun onOffer(choice: PasteChoice, closes: Boolean) {
+        clipboard.closeOffer()
+        offer = null
+        // the phone may have been locked since
+        if (!closes && !isPhoneLocked(this)) session?.insert(choice.text)
         refresh()
     }
 

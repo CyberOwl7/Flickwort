@@ -30,7 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,7 +60,7 @@ import kotlin.math.roundToInt
 /** How the keyboard looks, with the keyboard itself above to see every change right away. */
 @Composable
 fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChange: (Look) -> Unit, onBack: () -> Unit) {
-    SettingsPage(stringResource(R.string.appearance), onBack, pinned = { Preview(preferences, look, isDark) }) {
+    SettingsPage(stringResource(R.string.appearance), onBack, pinned = { Preview(preferences, look, isDark) { onChange(look.copy(side = it)) } }) {
         Segments(
             Brightness.entries,
             look.brightness,
@@ -114,6 +116,30 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
                 }
             }
         }
+        Group(stringResource(R.string.side)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Segments(
+                    listOf(Side.LEFT, Side.BOTH, Side.RIGHT),
+                    look.side,
+                    name = {
+                        stringResource(
+                            when (it) {
+                                Side.LEFT -> R.string.side_left
+                                Side.BOTH -> R.string.side_both
+                                Side.RIGHT -> R.string.side_right
+                            },
+                        )
+                    },
+                    onSelect = { onChange(look.copy(side = it)) },
+                )
+                Text(
+                    stringResource(R.string.side_detail),
+                    Modifier.padding(top = 8.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
         if (look != Look()) {
             TextButton(onClick = { onChange(Look()) }, Modifier.align(Alignment.CenterHorizontally)) {
                 Text(stringResource(R.string.reset_look))
@@ -122,13 +148,14 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
     }
 }
 
-/** The real keyboard. Its keys react, but type nothing. */
+/** The real keyboard. Its keys react, but type nothing. [onSide] is called by the buttons next to narrow keys. */
 @Composable
-private fun Preview(preferences: Preferences, look: Look, isDark: Boolean) {
+private fun Preview(preferences: Preferences, look: Look, isDark: Boolean, onSide: (Side) -> Unit) {
+    val currentOnSide by rememberUpdatedState(onSide)
     val description = stringResource(R.string.keyboard_preview)
     AndroidView(
         factory = { context ->
-            val listener = PreviewListener()
+            val listener = PreviewListener { currentOnSide(it) }
             KeyboardView(context, listener).apply {
                 listener.view = this
                 contentDescription = description
@@ -147,7 +174,7 @@ private fun Preview(preferences: Preferences, look: Look, isDark: Boolean) {
     )
 }
 
-private class PreviewListener : KeyboardView.Listener {
+private class PreviewListener(private val moveTo: (Side) -> Unit) : KeyboardView.Listener {
     lateinit var view: KeyboardView
 
     override fun onTap(key: Key, x: Float, y: Float, timeMs: Long) {
@@ -165,6 +192,7 @@ private class PreviewListener : KeyboardView.Listener {
     override fun onPick(suggestion: String) = Unit
     override fun onUndo() = Unit
     override fun onReview() = Unit
+    override fun onSide(side: Side) = moveTo(side)
     override fun onLayout(layout: KeyboardLayout) = Unit
 }
 
