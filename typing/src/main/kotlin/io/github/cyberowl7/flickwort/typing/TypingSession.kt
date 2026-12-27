@@ -43,6 +43,8 @@ enum class Spacing {
  * @param offersNext whether to offer words before anything is typed for them, and to let the [learner] study the text
  * @param isQuestion whether the last sentence of a text, which has no mark yet, is certainly a question. Then a period
  *   after it becomes a question mark.
+ * @param missingCommas where commas are certainly missing in a text that ends with a finished word: the places of the
+ *   spaces that they belong before, in order
  * @param letters the letter keys, or null as long as they are not on the screen
  * @param glides whether to guess words from glides. Must be false for passwords.
  * @param background where the engine works, or null to wait for it
@@ -60,6 +62,7 @@ class TypingSession(
     remembersSteps: Boolean = true,
     private val offersNext: () -> Boolean = { false },
     private val isQuestion: (String) -> Boolean = { false },
+    private val missingCommas: (String) -> List<Int> = { emptyList() },
     private val letters: () -> KeyboardLayout? = { null },
     private val glides: Boolean = suggests,
     private val spacing: Spacing = Spacing.SENTENCES,
@@ -82,6 +85,9 @@ class TypingSession(
 
     /** The finished words right before the cursor or the word being typed, which the next ones can still change. */
     private val recent = ArrayDeque<RecentWord>()
+
+    /** What was before each comma that Flickwort has added to this sentence. If one is gone, the user doesn't want it. */
+    private val addedCommas = HashSet<String>()
 
     /** How to take back the changes that were made with the last key, the last one first. */
     private val undos = ArrayDeque<Undo>()
@@ -233,9 +239,17 @@ class TypingSession(
     /**
      * Right before the cursor, [written] was put in place of [original].
      *
-     * @param change the word that was changed there, or null if it was only the mark behind the sentence
+     * @param change the word that was changed there, or null if no word was
+     * @param isMark whether it is the mark behind the sentence
+     * @param commas the words that got a comma behind them
      */
-    private class Undo(val written: String, val original: String, val change: Change?)
+    private class Undo(
+        val written: String,
+        val original: String,
+        val change: Change?,
+        val isMark: Boolean = false,
+        val commas: List<RecentWord> = emptyList(),
+    )
 
     /**
      * What [words] were before Flickwort changed them: [recent], and [past] if that is brought back.
@@ -291,6 +305,7 @@ class TypingSession(
             if (needsSpace) {
                 target.commit(" ")
                 separate(" ")
+                before = addCommas(before)
             }
             // a selection is replaced by the composing text
             word += touch
@@ -300,6 +315,7 @@ class TypingSession(
         } else {
             if (word.isNotEmpty()) endWord()
             if (touch.typed in ENDS_JUDGED) endSentence()
+            target.textNow(CONTEXT_LENGTH)?.let(::addCommas) // the last word may have been glided
             if (hadAddedSpace && touch.typed in CLOSES_WORD && target.textBefore(1) == " ") {
                 target.deleteBefore(1)
                 target.commit("${touch.typed} ")
@@ -325,7 +341,7 @@ class TypingSession(
         target.mark()
         target.deleteBefore(1 + space.length)
         target.commit("?$space")
-        undos += Undo("?$space", ".$space", change = null)
+        undos += Undo("?$space", ".$space", change = null, isMark = true)
     }
 
     /**
@@ -333,7 +349,7 @@ class TypingSession(
      * "what is example.com" or "why...".
      */
     private fun takeBackMark(next: Char) {
-        val mark = undos.lastOrNull()?.takeIf { it.change == null } ?: return
+        val mark = undos.lastOrNull()?.takeIf { it.isMark } ?: return
         if (next == '.' || next.isLetterOrDigit() && !mark.written.endsWith(' ')) target.undo()
     }
 
@@ -444,6 +460,7 @@ class TypingSession(
             } else if (needsSpace) {
                 target.commit(" ")
                 separate(" ")
+                textBefore = addCommas(textBefore)
             }
             val shown = words.first()
             val revisions = add(RecentWord(shown, shown, separator = "", path = path), textBefore)
@@ -485,6 +502,7 @@ class TypingSession(
                 recent.clear()
                 chooseMark()
             } else {
+                target.textNow(CONTEXT_LENGTH)?.let(::addCommas)
                 target.commit(" ")
                 separate(recent.lastOrNull()?.separator.orEmpty() + " ")
                 lastSpaceMs = timeMs
@@ -504,6 +522,7 @@ class TypingSession(
             finishWord("\n")
         } else {
             endSentence()
+            target.textNow(CONTEXT_LENGTH)?.let(::addCommas)
             target.commit("\n")
         }
         recent.clear()
@@ -540,6 +559,7 @@ class TypingSession(
                 change.recent?.isDecided = true
                 change.words.forEach(::learn)
             }
+            undo.commas.forEach { it.separator = it.separator.removePrefix(",") }
             undos += others
             keepsRecent = change == null || change.recent != null
         } else if (word.isNotEmpty()) {
@@ -607,6 +627,7 @@ class TypingSession(
             owesSpace = true
         }
         rewrite(revisions)
+        addCommas(revisions.before + suggestion + separator)
         refresh()
     }
 
@@ -891,8 +912,9 @@ class TypingSession(
             }
         }
         rewrite(revisions)
+        val text = addCommas(revisions.before + shown + separator)
         separate(separator)
-        return revisions.before + shown + separator
+        return text
     }
 
     /** What the user has set for the word being typed, if that is a shortcut. */
@@ -966,8 +988,9 @@ class TypingSession(
         remember(PastWord(last.shown, if (words.size == 1) old else second))
         val revisions = add(last, start + text.dropLast(last.shown.length))
         rewrite(revisions)
+        val result = addCommas(revisions.before + last.shown + separator)
         separate(separator)
-        return revisions.before + last.shown + separator
+        return result
     }
 
     /**
@@ -1043,6 +1066,45 @@ class TypingSession(
             undos += Undo(word.shown + rest, word.typed + rest, Change(listOf(plainForm(word.typed, revision.before)), past, word))
         }
         while (recent.size > MOST_RECENT) recent.removeFirst()
+    }
+
+    /**
+     * Adds the commas that are certainly missing before the [recent] words, which end the [text] before the cursor. All
+     * of them must be finished.
+     *
+     * @return the text after that
+     */
+    private fun addCommas(text: String): String {
+        val latest = textOf(recent)
+        if (recent.isEmpty() || !text.endsWith(latest)) return text
+        val finished = text.dropLast(recent.last().separator.length)
+        val sentence = finished.indexOfLast { it in ENDS_SENTENCE } + 1
+        if (finished.substring(sentence).trimStart().none { it == ' ' }) addedCommas.clear() // it is a new one
+        // the word before each place, or null if it is not one of the recent ones
+        val places = HashMap<Int, RecentWord?>()
+        var start = text.length - latest.length
+        recent.forEachIndexed { index, word ->
+            places[start - 1] = recent.getOrNull(index - 1)
+            start += word.shown.length + word.separator.length
+        }
+        val missing = missingCommas(finished).filter {
+            it in places && addedCommas.add(finished.substring(sentence, it).replace(",", "").takeLast(COMMA_CONTEXT))
+        }
+        if (missing.isEmpty()) return text
+        val original = text.substring(missing.first())
+        val written = StringBuilder(original)
+        for (place in missing.reversed()) written.insert(place - missing.first(), ',')
+        target.mark()
+        target.deleteBefore(original.length)
+        target.commit(written.toString())
+        target.mark(kind = Kind.TYPED) // the user may have typed something else with this key
+        val words = missing.mapNotNull { places[it] }
+        for (word in words) {
+            word.separator = "," + word.separator
+            word.space = null // so it is no slip
+        }
+        undos += Undo(written.toString(), original, change = null, commas = words)
+        return text.dropLast(original.length) + written
     }
 
     /** Remembers that [separator] is behind the last word. Anything but a space or a comma ends what belongs together. */
@@ -1140,6 +1202,9 @@ class TypingSession(
         private const val LONGEST_CHARACTER = 64
         private const val LONGEST_WORD = 40
         private const val MOST_HISTORY = 100
+
+        /** How much of the text before a comma tells which one it is. */
+        private const val COMMA_CONTEXT = 40
 
         /** How much text to study, and after how many words at the latest. They have to fit into that text. */
         private const val STUDIED_LENGTH = 400

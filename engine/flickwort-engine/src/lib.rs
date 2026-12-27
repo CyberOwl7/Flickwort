@@ -6,6 +6,7 @@
 //! literally typed takes part as well. It is only changed when another word is far more likely than everything else.
 
 mod check;
+mod commas;
 mod context;
 mod correct;
 mod data;
@@ -20,6 +21,7 @@ mod next;
 mod offer;
 mod outlook;
 mod recent;
+mod recurrent;
 mod rejoin;
 mod revise;
 mod slip;
@@ -28,6 +30,7 @@ pub mod text;
 mod words;
 
 pub use check::{Checked, Verdict, check};
+pub use commas::Commas;
 pub use context::Context;
 pub use data::Data;
 pub use habits::Habits;

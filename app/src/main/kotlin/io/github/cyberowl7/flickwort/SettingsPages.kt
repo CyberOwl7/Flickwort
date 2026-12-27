@@ -57,6 +57,7 @@ fun TypingPage(
         var capitalizes by remember { mutableStateOf(preferences.capitalizes) }
         var makesPeriods by remember { mutableStateOf(preferences.doubleSpacePeriod) }
         var choosesMarks by remember { mutableStateOf(preferences.choosesMarks) }
+        var addsCommas by remember { mutableStateOf(preferences.addsCommas) }
         var remembersClips by remember { mutableStateOf(preferences.remembersClips) }
         var checksEverywhere by remember { mutableStateOf(preferences.checksEverywhere) }
         var offersNext by remember { mutableStateOf(preferences.offersNext) }
@@ -111,6 +112,10 @@ fun TypingPage(
             SwitchRow(stringResource(R.string.choose_marks), choosesMarks, stringResource(R.string.choose_marks_detail)) {
                 choosesMarks = it
                 preferences.choosesMarks = it
+            }
+            SwitchRow(stringResource(R.string.add_commas), addsCommas, stringResource(R.string.add_commas_detail)) {
+                addsCommas = it
+                preferences.addsCommas = it
             }
             SwitchRow(stringResource(R.string.double_space), makesPeriods, stringResource(R.string.double_space_detail)) {
                 makesPeriods = it

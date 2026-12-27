@@ -731,7 +731,7 @@ def main(apk, folder):
         expect("Wir essen das Essen ")  # the sentence decides which one is a noun
         keyboard.type("ich hoffe das er kommt ")
         screenshot("11-german-sentence")
-        expect("Wir essen das Essen ich hoffe dass er kommt ")
+        expect("Wir essen das Essen ich hoffe, dass er kommt ")  # with the comma that belongs before "dass"
         print(shell(f"dumpsys meminfo {PACKAGE} | grep -E 'TOTAL (PSS|RSS)|Native Heap|Java Heap'"))
 
         keyboard.switch_to("English")

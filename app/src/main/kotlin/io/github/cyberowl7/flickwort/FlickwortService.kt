@@ -78,6 +78,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Null until it is loaded. */
     private var marks: NativeMarks? = null
+    private var commas: NativeCommas? = null
 
     private val clipboard by lazy { Clipboard(this, { preferences.remembersClips }, ::showClips) }
 
@@ -221,16 +222,24 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun loadMarks() {
-        val loaded = try {
-            assets.openFd("marks.bin").use(::NativeMarks)
+        val (loadedMarks, loadedCommas) = try {
+            assets.openFd("marks.bin").use(::NativeMarks) to assets.openFd("commas.bin").use(::NativeCommas)
         } catch (error: Exception) {
-            Log.e(TAG, "no question marks", error)
+            Log.e(TAG, "no question marks and commas", error)
             return
         } catch (error: UnsatisfiedLinkError) {
-            Log.e(TAG, "no question marks", error)
+            Log.e(TAG, "no question marks and commas", error)
             return
         }
-        mainThread.post { if (isDestroyed) loaded.close() else marks = loaded }
+        mainThread.post {
+            if (isDestroyed) {
+                loadedMarks.close()
+                loadedCommas.close()
+            } else {
+                marks = loadedMarks
+                commas = loadedCommas
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -247,6 +256,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         engines.clear()
         marks?.close()
         marks = null
+        commas?.close()
+        commas = null
         super.onDestroy()
     }
 
@@ -327,6 +338,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             remembersSteps = !rules.isPassword && !rules.wantsKeyPresses,
             offersNext = { rules.isProse && preferences.offersNext },
             isQuestion = ::isQuestion,
+            missingCommas = ::missingCommas,
             letters = { letters },
             glides = rules.glides,
             spacing = rules.spacing,
@@ -340,6 +352,10 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** Whether a period behind [text] becomes a question mark. On the number pad it belongs to a number. */
     private fun isQuestion(text: String) = rules.corrects && preferences.choosesMarks &&
         keyboard?.page != Page.NUMBER_PAD && marks?.isQuestion(text) == true
+
+    /** Where commas belong in [text], if the user wants them and words may be changed here. */
+    private fun missingCommas(text: String) =
+        if (rules.corrects && preferences.addsCommas) commas?.missing(text).orEmpty() else emptyList()
 
     private fun keyTarget() = KeyTarget(
         write = { currentInputConnection?.commitText(it, 1) },

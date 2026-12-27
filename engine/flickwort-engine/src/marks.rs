@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Tells questions from other sentences, so that nobody has to look for the question mark.
 //!
-//! A small recurrent network reads the sentence word by word. It knows all languages at once, also mixed, and needs no
-//! word list: every word and its last letters stand for a row of numbers each, by their hash.
+//! A small network reads the sentence word by word, see [`Recurrent`].
 //!
 //! The file is made by `tools/build_marks.py`. It starts with [`MAGIC`] and three numbers: rows, how many numbers a row
 //! has, and how many the network remembers. After that come three tables, each with a scale for every row and then the
@@ -10,7 +9,8 @@
 //! that, how much each part of the memory speaks for a question, and what to add there.
 
 use crate::data::Data;
-use crate::net::{Reader, Table, add};
+use crate::net::Reader;
+use crate::recurrent::{Recurrent, sigmoid};
 use crate::text::{self, Token};
 
 const MAGIC: &[u8; 8] = b"FlkMrk01";
@@ -20,8 +20,6 @@ const NUMBER: usize = 2;
 const FIRST_WORD: usize = 3;
 /// How many words before the end are read, as many as in training.
 const LONGEST: usize = 32;
-/// How many letters the end of a word has.
-const ENDING: usize = 3;
 
 /// How certain it must be that a sentence is a question. A wrong question mark is worse than a missing one. Tuned on
 /// chat messages.
@@ -42,13 +40,7 @@ const LAST_DAY: u32 = 31;
 
 pub struct Marks {
     data: Data,
-    rows: Table,
-    memory: usize,
-    /// The weights of the words and of the memory, one row for each input. Each row has the numbers for what to forget,
-    /// for what to look at, and for what to remember instead.
-    inputs: Vec<f32>,
-    memories: Vec<f32>,
-    bias: Vec<f32>,
+    network: Recurrent,
     out: Vec<f32>,
     out_bias: f32,
 }
@@ -61,16 +53,11 @@ impl Marks {
         if reader.bytes(MAGIC.len())? != MAGIC {
             return None;
         }
-        let (count, width, memory) = (reader.number()?, reader.number()?, reader.number()?);
-        let rows = reader.table(count, width)?;
-        let layer = memory.checked_mul(3)?;
-        let inputs = reader.weights(width.checked_mul(2)?, layer)?;
-        let memories = reader.weights(memory, layer)?;
-        let bias = reader.floats(layer)?;
-        let out = reader.floats(memory)?;
+        let (count, width, size) = (reader.number()?, reader.number()?, reader.number()?);
+        let network = Recurrent::read(&mut reader, count, width, size, FIRST_WORD)?;
+        let out = reader.floats(size)?;
         let out_bias = reader.floats(1)?[0];
-        let is_whole = reader.is_at_end() && count > FIRST_WORD && memory > 0;
-        is_whole.then_some(Marks { rows, memory, inputs, memories, bias, out, out_bias, data })
+        reader.is_at_end().then_some(Marks { network, out, out_bias, data })
     }
 
     /// Whether the last sentence of `text` is certainly a question. `text` ends before the mark.
@@ -87,7 +74,7 @@ impl Marks {
             }
             for token in text::tokens(part) {
                 match token {
-                    Token::Word(word) => words.push(self.rows_of(&text::key(word))),
+                    Token::Word(word) => words.push(self.network.rows_of(word)),
                     Token::Other => words.push([NUMBER; 2]),
                     Token::Break => words.clear(),
                 }
@@ -96,35 +83,11 @@ impl Marks {
         if words.iter().all(|&word| word == [COMMA; 2]) {
             return 0.0;
         }
-        let mut memory = vec![0.0; self.memory];
-        for word in &words[words.len().saturating_sub(LONGEST)..] {
-            self.remember(&mut memory, word);
+        let mut memory = self.network.start();
+        for &word in &words[words.len().saturating_sub(LONGEST)..] {
+            self.network.remember(&self.data, &mut memory, word);
         }
         sigmoid(self.out_bias + memory.iter().zip(&self.out).map(|(a, b)| a * b).sum::<f32>())
-    }
-
-    /// Reads one more word.
-    fn remember(&self, memory: &mut [f32], word: &[usize; 2]) {
-        let mut values = self.bias.clone();
-        add(&mut values, &self.inputs, word.iter().flat_map(|&row| self.rows.row(&self.data, row)));
-        let mut old = vec![0.0; values.len()];
-        add(&mut old, &self.memories, memory.iter().copied());
-        for (index, memory) in memory.iter_mut().enumerate() {
-            let [update, reset, new] = [0, 1, 2].map(|part| index + part * self.memory);
-            let look = sigmoid(values[reset] + old[reset]);
-            let new = (values[new] + look * old[new]).tanh();
-            *memory += sigmoid(values[update] + old[update]) * (new - *memory);
-        }
-    }
-
-    /// The rows of a word: one for itself, and one for its end.
-    fn rows_of(&self, key: &str) -> [usize; 2] {
-        let end = key.char_indices().rev().take(ENDING).last().map_or(0, |(index, _)| index);
-        [key.to_owned(), format!("-{}", &key[end..])].map(|text| {
-            let hash =
-                text.bytes().fold(0x811C_9DC5_u32, |hash, byte| (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193));
-            FIRST_WORD + (hash ^ (hash >> 15)) as usize % (self.rows.len() - FIRST_WORD)
-        })
     }
 }
 
@@ -139,10 +102,6 @@ fn may_go_on(text: &str) -> bool {
     }
     let is_letter = last.chars().count() == 1 && last.chars().all(char::is_alphabetic);
     is_letter && !LETTER_WORDS.contains(&last.as_str()) || ABBREVIATIONS.contains(&last.as_str())
-}
-
-fn sigmoid(value: f32) -> f32 {
-    1.0 / (1.0 + (-value).exp())
 }
 
 #[cfg(test)]

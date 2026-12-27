@@ -9,13 +9,13 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::{fs::File, mem::ManuallyDrop, os::fd::FromRawFd};
 
 use flickwort_engine::{
-    Capitals, Context, Data, Engine, Finished, Habits, Input, Keyboard, Languages, Marks, Net, Point, Touch, Verdict,
-    Words, check,
+    Capitals, Commas, Context, Data, Engine, Finished, Habits, Input, Keyboard, Languages, Marks, Net, Point, Touch,
+    Verdict, Words, check,
 };
 use jni::JNIEnv;
 use jni::errors::Result;
 use jni::objects::{JClass, JFloatArray, JIntArray, JLongArray, JObject, JObjectArray, JString};
-use jni::sys::{jboolean, jfloat, jint, jlong, jobjectArray, jstring};
+use jni::sys::{jboolean, jfloat, jint, jintArray, jlong, jobjectArray, jstring};
 
 /// Runs `body` without ever letting a panic reach Java. A failed call throws an exception instead.
 fn guard<T>(env: &mut JNIEnv, fallback: T, body: impl FnOnce(&mut JNIEnv) -> Result<T>) -> T {
@@ -616,4 +616,56 @@ fn longs(env: &JNIEnv, array: &JLongArray) -> Result<Vec<i64>> {
     let mut values = vec![0; env.get_array_length(array)? as usize];
     env.get_long_array_region(array, 0, &mut values)?;
     Ok(values)
+}
+
+/// Returns zero if that part of `file` is not for this version.
+///
+/// # Safety
+/// The file must be open, and nobody may change it as long as the result exists.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeCommas_create<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    file: jint,
+    start: jlong,
+    length: jlong,
+) -> jlong {
+    guard(&mut env, 0, |_| {
+        let commas = unsafe { map(file, start, length) }.and_then(Commas::read);
+        Ok(commas.map_or(0, |commas| Box::into_raw(Box::new(commas)) as jlong))
+    })
+}
+
+/// # Safety
+/// `handle` must come from `NativeCommas.create` and must not be used after this.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeCommas_destroy<'a>(
+    _env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+) {
+    drop(unsafe { Box::from_raw(handle as *mut Commas) });
+}
+
+/// Where commas are certainly missing in `text`, which ends with a finished word: the places of the spaces that they
+/// belong before, as Java counts them.
+///
+/// # Safety
+/// `handle` must come from `NativeCommas.create`.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeCommas_missing<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    text: JString<'a>,
+) -> jintArray {
+    let commas = unsafe { &*(handle as *const Commas) };
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let text: String = env.get_string(&text)?.into();
+        let places: Vec<jint> =
+            commas.missing(&text).into_iter().map(|at| text[..at].encode_utf16().count() as jint).collect();
+        let result = env.new_int_array(places.len() as jint)?;
+        env.set_int_array_region(&result, 0, &places)?;
+        Ok(result.into_raw())
+    })
 }

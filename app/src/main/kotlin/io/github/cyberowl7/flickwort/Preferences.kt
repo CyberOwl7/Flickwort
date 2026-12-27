@@ -133,6 +133,11 @@ class Preferences(context: Context) {
         get() = stored.getBoolean("chooses_marks", true)
         set(value) = stored.edit { putBoolean("chooses_marks", value) }
 
+    /** Whether to add commas where they are certainly missing. */
+    var addsCommas: Boolean
+        get() = stored.getBoolean("adds_commas", true)
+        set(value) = stored.edit { putBoolean("adds_commas", value) }
+
     /** Whether a finished word is replaced when Flickwort is certain that another one was meant. */
     var corrects: Boolean
         get() = stored.getBoolean("corrects", true)
