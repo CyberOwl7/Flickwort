@@ -194,7 +194,7 @@ fn finds_words_that_people_glided() {
     let english = replay_real(&ENGLISH, None, "English", include_str!("data/swipes_en.txt"));
     let german = replay_real(&RECORDED_GERMAN, None, "German", include_str!("data/swipes_de.txt"));
     assert!(english >= 0.95, "only {english} right in English");
-    assert!(german >= 0.9, "only {german} right in German");
+    assert!(german >= 0.93, "only {german} right in German");
 }
 
 /// The same with both languages on, while the other one comes first.
@@ -204,7 +204,7 @@ fn finds_them_without_knowing_the_language() {
     let english = replay_real(&ENGLISH, Some(&GERMAN), "English, both on", swipes);
     let german = replay_real(&RECORDED_GERMAN, Some(&ENGLISH), "German, both on", include_str!("data/swipes_de.txt"));
     assert!(english >= 0.95, "only {english} right in English");
-    assert!(german >= 0.89, "only {german} right in German");
+    assert!(german >= 0.93, "only {german} right in German");
 }
 
 #[test]
@@ -212,8 +212,8 @@ fn finds_words_that_no_list_has() {
     let swipes = include_str!("data/swipes_joined.txt");
     let (right, offered) = replay_joined(&ENGLISH, None, "English", swipes);
     let (right_with_both, _) = replay_joined(&ENGLISH, Some(&GERMAN), "English, both on", swipes);
-    assert!(right >= 0.65 && offered >= 0.75, "only {right} right and {offered} offered");
-    assert!(right_with_both >= 0.65, "only {right_with_both} right with both on");
+    assert!(right >= 0.75 && offered >= 0.85, "only {right} right and {offered} offered");
+    assert!(right_with_both >= 0.72, "only {right_with_both} right with both on");
 }
 
 /// Some of these are listed because they are common, and the others are only made of listed words.
