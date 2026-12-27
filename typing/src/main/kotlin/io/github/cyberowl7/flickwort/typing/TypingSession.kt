@@ -48,6 +48,7 @@ enum class Spacing {
  * @param background where the engine works, or null to wait for it
  * @param shortcuts returns the text that the user has set for what was typed, or null if there is none
  * @param expands whether a finished word is replaced with that text. Otherwise the text is only offered.
+ * @param reporter null if nobody wants to know how well this works, or if nothing may be remembered about what is typed
  */
 class TypingSession(
     field: TextTarget,
@@ -66,6 +67,7 @@ class TypingSession(
     background: Background? = null,
     private val shortcuts: (String) -> String? = { null },
     private val expands: () -> Boolean = { false },
+    private val reporter: Reporter? = null,
 ) {
     private val questions = Questions(background)
     private var ownEngine = engine
@@ -74,6 +76,12 @@ class TypingSession(
 
     /** The words that the last [undo] brought back. If the user goes on after that, they insist on them. */
     private var broughtBack = emptyList<String>()
+
+    /** The corrections that were taken back with the last key. If the user goes on after that, they were wrong. */
+    private var undone = emptyList<Correction>()
+
+    /** The word that the user may be fixing by hand. Only if there is a [reporter]. */
+    private var mending: Mending? = null
 
     private val word = ArrayList<Touch>()
 
@@ -209,6 +217,7 @@ class TypingSession(
         val original: String?,
         val touches: List<Touch> = emptyList(),
         val alternatives: List<String> = emptyList(),
+        val isGlided: Boolean = false,
     )
 
     /**
@@ -238,11 +247,12 @@ class TypingSession(
     private class Undo(val written: String, val original: String, val change: Change?)
 
     /**
-     * What [words] were before Flickwort changed them: [recent], and [past] if that is brought back.
+     * A [correction], and what follows from bringing back what was typed: [recent] and [past].
      *
+     * @param correction null if the user's own shortcut was expanded
      * @param recent null if two words were joined, which are not judged again after that
      */
-    private class Change(val words: List<String>, val past: PastWord, val recent: RecentWord?)
+    private class Change(val correction: Correction?, val past: PastWord, val recent: RecentWord?)
 
     /** Types the character of [touch], which already has the right case. */
     fun type(touch: Touch) {
@@ -287,7 +297,10 @@ class TypingSession(
         val needsSpace = (glided != null || owesSpace) && touch.typed.isLetterOrDigit() && spacing != Spacing.NONE
         startKey()
         if (suggests && belongsToWord) {
-            if (word.isEmpty()) before = target.textBefore(CONTEXT_LENGTH) + if (needsSpace) " " else ""
+            if (word.isEmpty()) {
+                before = target.textBefore(CONTEXT_LENGTH) + if (needsSpace) " " else ""
+                if (!needsSpace) startMending(isTyping = true)
+            }
             if (needsSpace) {
                 target.commit(" ")
                 separate(" ")
@@ -298,7 +311,8 @@ class TypingSession(
         } else if (word.isNotEmpty() && touch.typed in FINISHES_WORD) {
             finishWord(touch.typed.toString())
         } else {
-            if (word.isNotEmpty()) endWord()
+            if (word.isNotEmpty()) endWord(isSplit = true)
+            mending = null
             if (touch.typed in ENDS_JUDGED) endSentence()
             if (hadAddedSpace && touch.typed in CLOSES_WORD && target.textBefore(1) == " ") {
                 target.deleteBefore(1)
@@ -345,7 +359,8 @@ class TypingSession(
             val startsWord = !text.first().isWhitespace() && text.first() !in CLOSES_WORD
             val needsSpace = (glided != null || owesSpace) && startsWord && spacing != Spacing.NONE
             startKey()
-            endWord()
+            endWord(isSplit = true)
+            mending = null
             recent.clear()
             target.commit(if (needsSpace) " $text" else text)
             refresh()
@@ -432,6 +447,7 @@ class TypingSession(
     ) {
         target.edit(Kind.TYPED, joins = word.isNotEmpty()) {
             startKey()
+            if (target.hasSelection()) startMending()
             var textBefore = context
             if (replaced != null) {
                 target.deleteBefore(replaced.left.length)
@@ -451,7 +467,14 @@ class TypingSession(
             undos.clear() // backspace is for the new word now
             target.compose(shown)
             glided = Glided(words, revisions.before)
-            remember(PastWord(words.first(), original = replaced?.text, alternatives = words))
+            if (replaced != null) {
+                mending = null
+                reportFixed(replaced.text, shown)
+            } else {
+                endMending(textBefore + shown, isSplit = false)
+            }
+            remember(PastWord(shown, original = replaced?.text, alternatives = words, isGlided = true))
+            reporter?.onWord(isGlided = true)
             refresh()
         }
     }
@@ -475,6 +498,7 @@ class TypingSession(
             recent.lastOrNull()?.space = touch
             lastSpaceMs = timeMs
         } else {
+            mending = null
             val before = target.textBefore(2)
             val isDouble = lastMs != NEVER && timeMs - lastMs <= DOUBLE_SPACE_MS
             if (suggests && isDouble && makesPeriods() && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()) {
@@ -503,6 +527,7 @@ class TypingSession(
         if (word.isNotEmpty()) {
             finishWord("\n")
         } else {
+            mending = null
             endSentence()
             target.commit("\n")
         }
@@ -519,11 +544,15 @@ class TypingSession(
     private fun deleteLast() {
         broughtBack = emptyList() // they may be about to be deleted
         val undo = undos.removeLastOrNull()
+        val undoneBefore = undone.takeIf { undo != null }.orEmpty()
+        undone = emptyList()
+        if (word.isEmpty()) startMending()
         val others = undos.toList()
         val hadGlided = glided != null
         startKey(keepsGlided = hadGlided)
         var keepsRecent = word.isNotEmpty()
         if (hadGlided) {
+            mending?.glided = glided?.words?.first()
             glided = null
             history.removeFirstOrNull()
             recent.removeLastOrNull()
@@ -538,8 +567,10 @@ class TypingSession(
                 remember(change.past)
                 change.recent?.let { it.shown = it.typed }
                 change.recent?.isDecided = true
-                change.words.forEach(::learn)
+                change.correction?.words?.forEach(::learn)
+                undone = undoneBefore + listOfNotNull(change.correction)
             }
+            mending = null // it is not about what Flickwort had written
             undos += others
             keepsRecent = change == null || change.recent != null
         } else if (word.isNotEmpty()) {
@@ -568,6 +599,7 @@ class TypingSession(
         val isReviewing = isReviewing
         startKey(keepsGlided = true)
         if (isReviewing) {
+            reporter?.onFixed(target.selectedText(), suggestion, isGlided = false)
             target.commit(suggestion) // the mistake is selected
             return refresh()
         }
@@ -576,6 +608,8 @@ class TypingSession(
         val expansion = expansion()
         if (word.isEmpty() && glided == null) before = target.textBefore(CONTEXT_LENGTH) // it is one of the next words
         if (revisited != null) {
+            reportReplaced(revisited.word, suggestion)
+            mending = null
             target.deleteBefore(revisited.left)
             target.deleteAfter(revisited.word.length - revisited.left)
             target.commit(suggestion)
@@ -586,11 +620,20 @@ class TypingSession(
         val others = glided?.words.orEmpty()
         remember(PastWord(suggestion, glided?.words?.first() ?: typed.ifEmpty { null }, word.toList(), others))
         // who does not want a shortcut now says nothing about the word
-        if (correction != null && suggestion == typed && expansion == null) learn(plainForm(typed, before))
+        val refused = correction?.takeIf { suggestion == typed && expansion == null }
+        if (refused != null) {
+            learn(plainForm(typed, before))
+            reporter?.onCorrection()
+            reporter?.onUndone(typed, refused)
+        }
         if (glided != null) {
+            if (suggestion != glided.words.first()) reporter?.onFixed(glided.words.first(), suggestion, isGlided = true)
             recent.removeLastOrNull() // it is added again
             if (isOneWord(suggestion)) learn(plainForm(suggestion, glided.before))
         }
+        if (glided == null) reporter?.onWord(isGlided = false)
+        if (glided == null && suggestion != expansion) endMending(before + suggestion, isSplit = false)
+        mending = null
         val separator = if (spacing == Spacing.SENTENCES) " " else ""
         val revisions = if (suggestion == expansion) {
             recent.clear() // see finishShortcut()
@@ -630,6 +673,7 @@ class TypingSession(
         settle()
         startKey()
         endWord()
+        mending = null
         target.select(start, end)
         reviewed = alternatives.take(SUGGESTIONS)
         refresh()
@@ -650,9 +694,13 @@ class TypingSession(
     fun undo() {
         settle()
         broughtBack = emptyList() // the user only passed them on the way back
+        undone = emptyList()
         startKey(noticesGlided = false)
+        if (word.isNotEmpty()) mending = null // it is about to go again
         endWord()
-        broughtBack = target.undo().orEmpty()
+        startMending()
+        undone = target.undo().orEmpty()
+        broughtBack = undone.flatMap { it.words }
         revisit()
         refresh()
     }
@@ -661,7 +709,9 @@ class TypingSession(
     fun finish() {
         settle()
         startKey()
-        endWord()
+        // the cursor is somewhere else by now, but the last key has left this
+        if (word.isEmpty()) endMending(latestText, isSplit = false, needsRest = true) else endWord()
+        mending = null
         study()
         target.check()
         refresh(showsNext = false) // the cursor may be anywhere by now, see [revisit]
@@ -670,6 +720,7 @@ class TypingSession(
     /** The text field is gone, or it is another one by now. */
     fun leave() {
         questions.cancel()
+        reportUndone()
         study()
     }
 
@@ -746,6 +797,7 @@ class TypingSession(
         settle()
         startKey()
         endWord()
+        if (!deletes) mending = null
         target.check()
         refresh(showsNext = false) // what is slid over is not studied yet, because it may be deleted
         val position = target.cursorPosition()
@@ -816,6 +868,7 @@ class TypingSession(
         // selected again, because a late report from the app can say that nothing is
         if (ended.position != null) target.select(ended.position - length, ended.position)
         target.edit(Kind.DELETED, joins = false) {
+            startMending()
             if (ended.position != null) target.commit("") else target.deleteBefore(length)
             refresh()
         }
@@ -843,6 +896,7 @@ class TypingSession(
         }
         broughtBack.forEach(::learn)
         broughtBack = emptyList()
+        reportUndone()
         revisited = null
         reviewed = null
         addedSpace = false
@@ -851,11 +905,17 @@ class TypingSession(
         undos.clear()
     }
 
-    /** Ends the word being typed, if there is one, without changing it. */
-    private fun endWord() {
+    /**
+     * Ends the word being typed, if there is one, without changing it.
+     *
+     * @param isSplit whether something comes between it and what is behind the cursor
+     */
+    private fun endWord(isSplit: Boolean = false) {
         recent.clear()
         if (word.isEmpty()) return
         unstudied += typedWord()
+        reporter?.onWord(isGlided = false)
+        endMending(before + typedWord(), isSplit)
         word.clear()
         target.finishComposing()
     }
@@ -875,13 +935,17 @@ class TypingSession(
         val shown = correction ?: typed
         val plain = plainForm(typed, before)
         val finished = finished(typed, shown, separator, touches, before)
+        reporter?.onWord(isGlided = false)
+        endMending(before + shown, isSplit = true)
         val revisions = add(finished, before)
         word.clear()
         remember(PastWord(shown, typed.takeIf { it != shown }, touches))
         if (shown != typed) {
-            target.mark(separator, corrected = listOf(plain))
+            val correction = Correction(typed, shown, listOf(plain))
+            reporter?.onCorrection()
+            target.mark(separator, corrected = listOf(correction))
             target.commit(shown + separator)
-            undos += Undo(shown + separator, typed + separator, Change(listOf(plain), PastWord(typed, shown, touches), finished))
+            undos += Undo(shown + separator, typed + separator, Change(correction, PastWord(typed, shown, touches), finished))
         } else {
             target.finishComposing()
             target.commit(separator)
@@ -909,12 +973,14 @@ class TypingSession(
     private fun finishShortcut(text: String, separator: String): String {
         val typed = typedWord()
         questions.drop()
+        reporter?.onWord(isGlided = false)
+        mending = null
         word.clear()
         recent.clear() // the engine can't judge words together with a whole text
         remember(PastWord(text, typed))
         target.mark(separator)
         target.commit(text + separator)
-        undos += Undo(text + separator, typed + separator, Change(emptyList(), PastWord(typed, text), recent = null))
+        undos += Undo(text + separator, typed + separator, Change(correction = null, PastWord(typed, text), recent = null))
         return before + text + separator
     }
 
@@ -949,13 +1015,17 @@ class TypingSession(
         val start = before.dropLast(first.shown.length + first.separator.length)
         // the first one may have been corrected before, and that was not what the user wanted either
         val typed = listOfNotNull(plainForm(first.typed, start).takeIf { first.shown == first.typed }, plainForm(second, before))
+        val correction = Correction(old, text, typed)
+        reporter?.onWord(isGlided = false)
+        reporter?.onCorrection()
+        mending = null
         first.noticed?.let { learner?.unnotice(it) }
         word.clear()
         target.finishComposing()
-        target.mark(separator, corrected = typed)
+        target.mark(separator, corrected = listOf(correction))
         target.deleteBefore(old.length)
         target.commit(text + separator)
-        undos += Undo(text + separator, old + separator, Change(typed, PastWord(second, null), recent = null))
+        undos += Undo(text + separator, old + separator, Change(correction, PastWord(second, null), recent = null))
 
         val words = rejoinedWords(text, separator)
         words.dropLast(1).forEach { word ->
@@ -1021,8 +1091,8 @@ class TypingSession(
         val changed = recent.dropWhile { it !== first }
         val text = textOf(changed)
         if (first != null) {
-            val typed = revisions.all.filter { it.word.shown != it.word.typed }.map { plainForm(it.word.typed, it.before) }
-            target.mark(changed.last().shown.takeLast(missing), corrected = typed)
+            val corrected = revisions.all.filter { it.word.shown != it.word.typed }.map(::correctionOf)
+            target.mark(changed.last().shown.takeLast(missing), corrected = corrected)
             val longer = revisions.all.sumOf { it.word.shown.length - it.old.length }
             target.deleteBefore(text.length - longer - missing)
             target.commit(text.dropLast(missing))
@@ -1040,9 +1110,66 @@ class TypingSession(
             // when this one is undone, the ones before it have been, and the ones behind it have not
             val rest = textOf(recent.dropWhile { it !== word }).removePrefix(word.shown)
             val past = PastWord(word.typed, word.shown, word.touches)
-            undos += Undo(word.shown + rest, word.typed + rest, Change(listOf(plainForm(word.typed, revision.before)), past, word))
+            undos += Undo(word.shown + rest, word.typed + rest, Change(correctionOf(revision), past, word))
+            if (revision.old == word.typed) reporter?.onCorrection() // otherwise it was one before
         }
         while (recent.size > MOST_RECENT) recent.removeFirst()
+    }
+
+    private fun correctionOf(revision: Revision) = revision.word.let {
+        Correction(it.typed, it.shown, listOf(plainForm(it.typed, revision.before)))
+    }
+
+    /**
+     * Remembers the text before the user changes it by hand, unless they have begun already.
+     *
+     * @param isTyping whether they type a letter, which only changes a word if the cursor is at one or if it is selected
+     */
+    private fun startMending(isTyping: Boolean = false) {
+        if (reporter == null || mending != null) return
+        val selected = if (target.hasSelection()) target.selectedText() else ""
+        val text = target.textBefore(Mending.WINDOW)
+        val rest = target.textAfter(LONGEST_WORD + 1).takeWhile(Mending::isInWord)
+        val isAtWord = rest.isNotEmpty() || text.lastOrNull()?.let(Mending::isInWord) == true
+        if (!isTyping || isAtWord || selected.isNotEmpty()) mending = Mending((text + selected).takeLast(Mending.WINDOW), rest)
+    }
+
+    /**
+     * Reports what the user has changed since [startMending].
+     *
+     * @param text what is before the cursor now
+     * @param isSplit whether something was typed between that and what is behind the cursor
+     * @param needsRest whether it only counts if the cursor was inside the word. Behind it, the user may only have
+     *   deleted something.
+     */
+    private fun endMending(text: String, isSplit: Boolean, needsRest: Boolean = false) {
+        val ended = mending ?: return
+        mending = null
+        if (needsRest && !ended.isInside) return
+        val fix = ended.compare(text, isSplit) ?: return
+        if (isAttached(text.dropLastWhile(Mending::isInWord))) return
+        val isGlided = fix.old == ended.glided || isGlided(fix.old)
+        if (fix.isLikely || fix.isLast && isGlided) reporter?.onFixed(fix.old, fix.new, isGlided)
+    }
+
+    /** Reports that the user has replaced [old] with [new], which may be what they had typed at first. */
+    private fun reportReplaced(old: String, new: String) {
+        if (shortcuts(old) == new || shortcuts(new) == old) return // these can be private, and are never wrong
+        val past = history.find { it.shown == old }
+        if (past?.original == new && !past.isGlided && past.touches.isNotEmpty()) reporter?.onUndone(new, old) else reportFixed(old, new)
+    }
+
+    private fun reportFixed(old: String, new: String) {
+        if (old != new) reporter?.onFixed(old, new, isGlided(old))
+    }
+
+    /** Whether [word] is one that Flickwort has made of a glide. */
+    private fun isGlided(word: String) = history.find { it.shown == word }?.isGlided == true
+
+    /** The user went on after they took back a correction, so it was wrong. */
+    private fun reportUndone() {
+        undone.forEach { reporter?.onUndone(it.typed, it.shown) }
+        undone = emptyList()
     }
 
     /** Remembers that [separator] is behind the last word. Anything but a space or a comma ends what belongs together. */
