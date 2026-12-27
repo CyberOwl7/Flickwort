@@ -1,0 +1,96 @@
+# German words that people mix up, one group in each line, as the tools in this folder read them.
+# "/or" and "/oder" stand for the end of "and/or" and "und/oder".
+das dass
+der die das den dem des
+ein eine einen einem einer eines
+kein keine keinen keinem keiner keines
+seid seit
+wieder wider
+denn den dann
+wen wenn wem wer
+man mann
+fiel viel
+hast hasst hat habe haben habt
+isst ist
+war wahr waren warst wart
+tot tod
+statt stadt
+fast fasst
+bis biss bist
+mehr meer
+bin bist ist sind seid sein
+ihm ihn ihr ihnen sie es er
+mir mich mein
+dir dich dein
+uns und unser
+euch euer
+mit mir
+auf auch
+als wie wenn denn
+in im ins
+an am ans
+zu zum zur
+von vom
+bei beim
+in im an am auf zu zum nach bei von aus für mit über um vor
+ob wenn
+aber sondern
+welche welcher welches welchen welchem
+wo wohin woher
+hin her
+hier her
+nicht nichts
+viel viele vielen vieler
+wird werde werden wirst wurde wurden würde würden worden geworden
+kann können kannst könnt konnte konnten könnte könnten
+muss müssen musst müsst musste mussten müsste müssten
+will wollen willst wollt wollte wollten
+soll sollen sollst sollt sollte sollten
+darf dürfen darfst dürft durfte durften dürfte
+mag mögen magst möchte möchten möchtest mochte
+hatte hatten hattest hätte hätten hättest
+wäre wären wärst war waren
+sei seien ist sind
+dass damit weil
+weil da denn
+scheinbar anscheinend
+dasselbe selbe
+seit vor
+kennen wissen
+kenne weiß
+kennt weiß
+gegen gegenüber
+jede jeder jedes jeden jedem
+alle allen aller alles allem
+diese dieser dieses diesen diesem
+deren dessen
+lehren leeren
+ihre ihren ihrem ihrer ihres ihr
+seine seinen seinem seiner seines sein
+meine meinen meinem meiner meines mein
+deine deinen deinem deiner deines dein
+unsere unseren unserem unserer unseres unser
+eure euren eurem eurer euer
+er der
+es das
+und oder /oder
+wart ward
+noch nach
+schon schön
+nur nun
+sind sie seid
+euch auch
+sich dich mich mir
+um zum
+wegen von
+während wegen
+etwas etwa
+wen wenn
+ihn in
+im ihm
+den denen
+dem denen
+wessen dessen
+zwar war
+jetzt erst
+gern gerne

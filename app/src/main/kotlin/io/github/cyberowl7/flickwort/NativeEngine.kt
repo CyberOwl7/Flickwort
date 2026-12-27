@@ -80,6 +80,10 @@ class NativeEngine(
     @Volatile
     var habits: NativeHabits? = null
 
+    /** Reads whole sentences for [mend], or null as long as nothing can. */
+    @Volatile
+    var grammar: NativeGrammar? = null
+
     override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = lock.write {
         check(handle != 0L)
         // a digit can be hit instead of the letter below it
@@ -141,6 +145,8 @@ class NativeEngine(
             ends,
         ).toList()
     }
+
+    override fun mend(text: String, ends: Boolean) = grammar?.mend(speakers, text, ends).orEmpty()
 
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> = withSpeakers { handles ->
         val xs = FloatArray(path.size) { path[it].x }

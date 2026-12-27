@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Builds app/src/main/assets/grammar.bin, a small neural network that finds mistakes in the grammar of a sentence.
+
+usage: build_grammar.py <output> <hours> <forms of German words> <mistakes_en> <mistakes_de> <code>:<share>:<millions>:<text>...
+
+Needs numpy, torch and lemminflect, and pyarrow for .parquet files. The texts are read like in build_context.py: the share
+says how much of what the network learns in a language is from that text, and the millions how many words of it are read.
+
+The network learns from right sentences that this script puts mistakes into, see grammar/corrupt.py. How often people make
+which mistake was counted in pairs of wrong and right sentences, see grammar/mistakes.py. Only these counts are used, none
+of the sentences.
+
+The file in the app was made in a bit more than three hours on four cores, in three runs that went on from each other, from:
+- forms of German words: german-pos-dict 1.2.1 by LanguageTool, from Maven Central, turned into text by
+  grammar/DumpForms.java
+- mistakes_en: the first 400 MB of data.zip from liweili/c4_200m on Hugging Face, which has the pairs of C4_200M
+- mistakes_de: train_combined.jsonl from culverscruple/falko_merlin_wiki on Hugging Face, with the pairs of Falko-MERLIN:
+  sentences of people who learn German, and their corrections, put together by Boyd (2018)
+- en:32:14:eng_sentences.tsv.bz2, and from Common Pile the first 300 MB of stackexchange-dolma-0000.json.gz (en:27:16) and
+  the first 200 MB of stackexchange-dolma-0002.json.gz (en:12:8), both from common-pile/stackexchange_filtered, the first
+  200 MB of youtube-commons-0000.json.gz from common-pile/youtube_filtered (en:12:8), and news-dolma-0000.json.gz from
+  common-pile/news_filtered (en:17:8)
+- de:42:14:deu_sentences.tsv.bz2, and from coral-nlp/german-commons German Political Speeches (de:17:10), Plenarprotokolle
+  des Bundestages (de:10:8), part-0001.parquet of MOSEL (de:13:5), Wikivoyage (de:9:6) and Wikinews (de:9:6)
+
+Sentences of Tatoeba whose number ends with 00 are left out, for tests.
+
+Every word gets a row of the table, and one each for its first and its last three letters, so that the network can tell
+something about words it does not know. Layers of attention let each place of the sentence look at all the others. Then it
+says for each place which of the word's choices belongs there (grammar/choices.py), what is missing before it, and how far
+it has to move.
+"""
+import multiprocessing
+import random
+import struct
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+sys.path.insert(0, str(Path(__file__).parent / "grammar"))
+import choices
+import corrupt
+import mistakes
+import texts
+from pieces import FIRST_WORD, KINDS
+
+MAGIC = b"FlkGra01"
+LANGUAGES = ("en", "de")
+# numbers for each word and each place in the sentence, heads, inner width, layers
+WORD, WIDTH, HEADS, INNER, LAYERS = 96, 256, 4, 640, 4
+# how far apart two words can be for their distance to matter
+REACH = 12
+MOVES = 2 * corrupt.FARTHEST + 1
+MOST_PAIRS = 2_500_000
+# how many places are read at once, in sentences of about the same length
+BATCH, LENGTHS = 8192, (12, 20, 32, 52)
+LEARNING_RATE, WARM_UP = 2e-3, 400
+ENGLISH_SHARE = 0.48
+# how many sentences are picked because they have quotation marks, which are rare otherwise
+QUOTED = 0.04
+# how many of the words that are right are asked about, because most of them are easy
+ASKED = 0.35
+
+
+def make_batches(queue, vocabulary, corruptors, files, shares, seed):
+    """Puts batches into the queue for ever."""
+    torch.set_num_threads(1)
+    rng, numbers = random.Random(seed), np.random.default_rng(seed)
+    sentences, weights, quoted = {}, {}, {}
+    for code, corruptor in corruptors.items():
+        lengths = np.diff(corruptor.starts)
+        sentences[code] = [np.flatnonzero(files[code] == file) for file in range(len(shares[code]))]
+        # so that a file with long sentences does not count more
+        weights[code] = [share / lengths[own].mean() for share, own in zip(shares[code], sentences[code])]
+        places = np.flatnonzero(corruptor.numbers == corruptor.open)
+        quoted[code] = np.unique(np.searchsorted(corruptor.starts, places, "right") - 1)
+    waiting = {length: [] for length in LENGTHS}
+    while True:
+        code = "en" if rng.random() < ENGLISH_SHARE else "de"
+        picks_quoted = rng.random() < QUOTED and len(quoted[code])
+        own = quoted[code] if picks_quoted else rng.choices(sentences[code], weights[code])[0]
+        items = corruptors[code].corrupt(int(own[rng.randrange(len(own))]), rng)
+        length = next((length for length in LENGTHS if len(items) <= length), None)
+        if length is None:
+            continue
+        waiting[length].append((items, code))
+        if len(waiting[length]) * length >= BATCH:
+            queue.put(batch_of(waiting[length], length, vocabulary, corruptors, numbers))
+            waiting[length] = []
+
+
+def batch_of(sentences, length, vocabulary, corruptors, rng):
+    shape = len(sentences), length
+    words, cases, right, missing, moves = np.zeros((5, *shape), np.int64)
+    is_there = np.zeros(shape, bool)
+    for row, (items, _) in enumerate(sentences):
+        count = len(items)
+        words[row, :count], cases[row, :count], right[row, :count], missing[row, :count], moves[row, :count] = np.array(items).T
+        is_there[row, :count] = True
+    languages = np.array([LANGUAGES.index(code) for _, code in sentences])
+    all_choices = np.stack([corruptors[code].choices for code in LANGUAGES])
+    removable = np.stack([corruptors[code].removable for code in LANGUAGES])
+    has_choice = np.stack([corruptors[code].has_choice for code in LANGUAGES])
+    known = vocabulary.row[words]
+    can_change = has_choice[languages[:, None], known] & (known > 0) & is_there
+    rows, places = np.nonzero(can_change & ((right != corrupt.KEEP) | (rng.random(shape) < ASKED)))
+    own, language, meant = known[rows, places], languages[rows], right[rows, places]
+    offered = all_choices[language, own]
+    target = np.where(meant == corrupt.KEEP, 0,
+                      np.where(meant == corrupt.REMOVE, corrupt.CHOICES - 1, (offered == meant[:, None]).argmax(1)))
+    weight = np.where(meant == corrupt.KEEP, 1 / ASKED, 1).astype(np.float32)
+    ignored = lambda values: np.where(is_there, values, -1)
+    arrays = (vocabulary.rows[words].astype(np.int64), cases, is_there, rows * length + places,
+              vocabulary.rows[offered].astype(np.int64), offered > 0, removable[language, own], target, weight,
+              ignored(missing), ignored(moves + corrupt.FARTHEST))
+    return tuple(map(torch.from_numpy, arrays))
+
+
+class Scale(nn.Module):
+    """Brings all places to the same size."""
+
+    def __init__(self):
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(WIDTH))
+
+    def forward(self, x):
+        return x * self.weight * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + 1e-6)
+
+
+class Layer(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.scale, self.inner_scale = Scale(), Scale()
+        self.look = nn.Linear(WIDTH, 3 * WIDTH, bias=False)
+        self.out = nn.Linear(WIDTH, WIDTH, bias=False)
+        self.distances = nn.Parameter(torch.zeros(HEADS, 2 * REACH + 1))
+        self.inner = nn.Linear(WIDTH, INNER)
+        self.result = nn.Linear(INNER, WIDTH, bias=False)
+        small = (2 * LAYERS) ** -0.5
+        for table, size in ((self.look, 1), (self.inner, 1.4), (self.out, small), (self.result, small)):
+            nn.init.normal_(table.weight, std=size / table.in_features**0.5)
+        nn.init.zeros_(self.inner.bias)
+
+    def forward(self, x, distances, mask):
+        rows, places, _ = x.shape
+        parts = self.look(self.scale(x)).view(rows, places, 3, HEADS, WIDTH // HEADS)
+        query, key, value = parts.permute(2, 0, 3, 1, 4)
+        fits = (query.float() @ key.float().transpose(-1, -2)) * (WIDTH // HEADS) ** -0.5
+        shares = (fits + self.distances[:, distances] + mask).softmax(-1).to(value.dtype)
+        x = x + self.out((shares @ value).transpose(1, 2).reshape(rows, places, WIDTH))
+        return x + self.result(F.relu(self.inner(self.inner_scale(x))))
+
+
+class Network(nn.Module):
+    def __init__(self, known, missing):
+        super().__init__()
+        self.words, self.parts, self.cases = nn.Embedding(known, WORD), nn.Embedding(2 * corrupt.PARTS, WORD), nn.Embedding(3, WORD)
+        for table in (self.words, self.parts, self.cases):
+            nn.init.normal_(table.weight, std=0.05)
+        self.word_bias = nn.Embedding(known, 1)
+        nn.init.zeros_(self.word_bias.weight)
+        self.input, self.input_scale = nn.Linear(WORD, WIDTH, bias=False), Scale()
+        self.layers = nn.ModuleList(Layer() for _ in range(LAYERS))
+        self.output_scale, self.choose = Scale(), nn.Linear(WIDTH, WORD, bias=False)
+        self.keep, self.insert, self.shift = nn.Linear(WIDTH, 2), nn.Linear(WIDTH, missing), nn.Linear(WIDTH, MOVES)
+        for table in (self.keep, self.insert, self.shift):
+            nn.init.zeros_(table.weight)
+            nn.init.zeros_(table.bias)
+        with torch.no_grad():  # at first, everything is right
+            self.insert.bias[0] = self.shift.bias[corrupt.FARTHEST] = 5
+            self.keep.bias[:] = torch.tensor([3.0, -3.0])
+
+    def look_up(self, rows):
+        return self.words(rows[..., 0]) + self.parts(rows[..., 1:]).sum(-2)
+
+    def forward(self, rows, cases, is_there, asked, offered, is_offered, removable):
+        places = torch.arange(rows.shape[1])
+        distances = (places[None] - places[:, None]).clamp(-REACH, REACH) + REACH
+        mask = torch.where(is_there[:, None, None], 0.0, -1e9)
+        x = self.input_scale(self.input(self.look_up(rows) + self.cases(cases)))
+        for layer in self.layers:
+            x = layer(x, distances, mask)
+        x = self.output_scale(x)
+        own = x.reshape(-1, WIDTH)[asked]
+        keep = self.keep(own).float()
+        scores = (self.look_up(offered) @ self.choose(own).float()[..., None])[..., 0] + self.word_bias(offered[..., 0])[..., 0]
+        scores = torch.cat([scores[:, :1] + keep[:, :1], scores[:, 1:]], 1).masked_fill(~is_offered, -1e9)
+        scores = torch.cat([scores, keep[:, 1:].masked_fill(~removable[:, None], -1e9)], 1)
+        return scores, self.insert(x).float(), self.shift(x).float()
+
+
+def train(network, queue, hours):
+    tables = [network.words.weight, network.parts.weight]
+    rest = [weight for weight in network.parameters() if all(weight is not table for table in tables)]
+    groups = [{"params": tables, "weight_decay": 0}, {"params": rest, "weight_decay": 0.01}]
+    optimizer = torch.optim.AdamW(groups, lr=LEARNING_RATE, betas=(0.9, 0.98), foreach=True)
+    start, last, step, losses = None, 0, 0, []
+    while True:
+        *inputs, target, weight, missing, moves = queue.get()
+        start = start or time.time()
+        done, step = (time.time() - start) / hours / 3600, step + 1
+        rate = LEARNING_RATE * min(1, step / WARM_UP) * max(0.02, (1 + np.cos(np.pi * min(done, 1))) / 2)
+        for group in optimizer.param_groups:
+            group["lr"] = rate
+        with torch.autocast("cpu", torch.bfloat16):
+            scores, insert, shift = network(*inputs)
+        choice_loss = (F.cross_entropy(scores, target, reduction="none") * weight).sum() / inputs[2].sum()
+        insert_loss = F.cross_entropy(insert.flatten(0, 1), missing.flatten(), ignore_index=-1)
+        shift_loss = F.cross_entropy(shift.flatten(0, 1), moves.flatten(), ignore_index=-1)
+        optimizer.zero_grad()
+        (choice_loss + insert_loss + shift_loss).backward()
+        nn.utils.clip_grad_norm_(network.parameters(), 1.0)
+        optimizer.step()
+        with torch.no_grad():
+            wrong = target > 0
+            found = (scores.argmax(1) == target)[wrong].float().mean()
+            losses.append([choice_loss.item(), insert_loss.item(), shift_loss.item(), found.item()])
+        if time.time() - last > 60 or done >= 1:
+            last = time.time()
+            print(f"{done:.1%}: losses {np.nanmean(losses, 0).round(4)}", flush=True)
+            losses = []
+        if done >= 1:
+            return
+
+
+def write(path, network, vocabulary, corruptors):
+    """Writes the file that grammar.rs reads. The rows of a table are stored as single bytes, each row with its scale."""
+    weights = {name: value.detach().float().numpy() for name, value in network.named_parameters()}
+    known = vocabulary.known
+    words = vocabulary.words[FIRST_WORD:known]
+    assert words == sorted(words, key=str.encode)
+    text = "\n".join([*vocabulary.missing, *words]).encode()
+    lists = {code: [[other for other in row[1:].tolist() if other] for row in corruptors[code].choices] for code in LANGUAGES}
+    with open(path, "wb") as file:
+        numbers = lambda values: file.write(np.asarray(values, "<u4").tobytes())
+        floats = lambda values: file.write(values.astype("<f4").tobytes())
+
+        def table(values):
+            scale = np.abs(values).max(1) / 127
+            scale[scale == 0] = 1
+            floats(scale)
+            file.write(np.rint(values / scale[:, None]).astype(np.int8).tobytes())
+
+        file.write(MAGIC)
+        numbers([known, WORD, WIDTH, HEADS, INNER, LAYERS, corrupt.PARTS, len(vocabulary.missing)])
+        numbers([sum(map(len, lists[code])) for code in LANGUAGES] + [len(text)])
+        for name in ("words", "parts", "cases"):
+            table(weights[f"{name}.weight"])
+        floats(weights["word_bias.weight"][:, 0])
+        table(weights["input.weight"].T)
+        floats(weights["input_scale.weight"])
+        for layer in range(LAYERS):
+            own = lambda name: weights[f"layers.{layer}.{name}"]
+            table(own("look.weight").T)
+            table(own("out.weight").T)
+            for name in ("distances", "scale.weight", "inner_scale.weight"):
+                floats(own(name))
+            table(own("inner.weight").T)
+            floats(own("inner.bias"))
+            table(own("result.weight").T)
+        floats(weights["output_scale.weight"])
+        table(weights["choose.weight"].T)
+        for name in ("keep", "insert", "shift"):
+            table(weights[f"{name}.weight"].T)
+            floats(weights[f"{name}.bias"])
+        for code in LANGUAGES:
+            numbers(np.append(0, np.cumsum([len(row) for row in lists[code]])))
+            numbers([other for row in lists[code] for other in row])
+            file.write(corruptors[code].removable.astype(np.uint8).tobytes())
+        # how much more likely each word is in the second language
+        shares = []
+        for code in LANGUAGES:
+            counts = np.bincount(corruptors[code].numbers, minlength=known)[:known]
+            shares.append(counts / counts.sum() + 2e-7)
+        leaning = np.log(shares[1] / shares[0])
+        leaning[:FIRST_WORD] = 0
+        file.write(np.clip(np.rint(leaning * 10), -60, 60).astype(np.int8).tobytes())
+        file.write(text)
+
+
+def main():
+    output, hours, german_forms, *pairs = sys.argv[1:6]
+    sources = {code: [] for code in LANGUAGES}
+    for argument in sys.argv[6:]:
+        code, share, millions, path = argument.split(":", 3)
+        sources[code].append((path, float(share), float(millions) * 1e6))
+    read, found, common, groups, counted = {}, {}, {}, {}, {}
+    for code, path in zip(LANGUAGES, pairs):
+        read[code] = texts.Texts([source[0] for source in sources[code]], [source[2] for source in sources[code]])
+        counted[code] = mistakes.count(path, MOST_PAIRS)
+        common[code], groups[code] = choices.read_words(code), choices.read_groups(code)
+        found[code] = choices.choices(code, common[code], groups[code], counted[code][0], german_forms)
+    vocabulary = corrupt.Vocabulary(read, found, common)
+    corruptors = {code: corrupt.Corruptor(code, read[code], vocabulary, found[code], groups[code], *counted[code])
+                  for code in LANGUAGES}
+    files = {code: read[code].files for code in LANGUAGES}
+    shares = {code: [source[1] for source in sources[code]] for code in LANGUAGES}
+    del read
+
+    torch.manual_seed(0)
+    network = Network(vocabulary.known, len(vocabulary.missing))
+    queue = multiprocessing.Queue(24)
+    arguments = queue, vocabulary, corruptors, files, shares, 1
+    worker = multiprocessing.Process(target=make_batches, args=arguments, daemon=True)
+    worker.start()
+    train(network, queue, float(hours))
+    worker.terminate()
+    write(output, network, vocabulary, corruptors)
+
+
+if __name__ == "__main__":
+    main()
