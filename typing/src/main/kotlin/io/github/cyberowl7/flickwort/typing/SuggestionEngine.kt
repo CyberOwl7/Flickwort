@@ -63,8 +63,8 @@ interface SuggestionEngine {
     fun knows(word: String): Boolean
 
     /**
-     * Whether [word], which the engine does not know, is probably a mistake for a common word. Then it is not worth
-     * learning, however often it is typed.
+     * Whether [word], which the engine does not know, is probably a mistake for a common word, or belongs to a language
+     * that is not in use right now. Then it is not worth learning, however often it is typed.
      *
      * @param before the text before the word
      */
