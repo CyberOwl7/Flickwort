@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Builds app/src/main/assets/glide.bin, a small neural network that says which keys a gliding finger meant, and when.
+"""Builds glide.bin and strokes.bin in engine/flickwort-engine/src, small neural networks that say which keys a gliding
+finger meant, and when.
 
 usage: build_glide.py prepare <output.npz> <layouts> <input.jsonl> [--language en] [--not-language de]
-                              [--part 0/2] [--without <input.jsonl>]...
-       build_glide.py train <output.bin> <input.npz>... [--check <input.npz>] [--minutes 100]
+                              [--part 0/2] [--without <input.jsonl>]... [--strokes]
+       build_glide.py train <output.bin> <input.npz>... [--check <input.npz>] [--minutes 100] [--from <glide.bin>]
 
 Needs numpy and torch. The recordings are https://huggingface.co/datasets/futo-org/swipe.futo.org (MIT license), and
 <layouts> is a folder with the files of swipe-5/layouts there. The file in the app learned from train.jsonl, swipe-4,
@@ -12,6 +13,11 @@ one half of the people of swipe-3 (--part 0/2) and all of swipe-5 that is not Ge
 German part of swipe-5 and in the other half of swipe-3 are left out everywhere (--without), because gliding is tuned
 and tested with them. It is what the network was after 35 of 100 minutes with four cores, in the first pass over the
 recordings: after that it only got better with the glides that it learned from.
+
+strokes.bin is the same network after 45 more minutes (--from glide.bin --rate 1e-3 --batch 128) with strokes of several
+words, which --strokes joins from the glides of a sentence, together with single words. They are from the first 1.6 GB
+of train.jsonl and from the same other files, without the same people. It finds the words of a stroke much better, but
+is a little worse for single words, so each has its own.
 
 The network goes along the path and only sees how the finger moves, not where on the keyboard it is. For each point it
 says how likely every place around the finger is the key that was meant there, or that none was. So it does not care
@@ -40,6 +46,11 @@ WIDTH, HIDDEN, KERNEL = 96, 192, 7
 DILATIONS = [1, 2, 4, 8, 1, 2]
 MAGIC = b"TapGld01"
 
+# The same for strokes of several words, see stroke.rs.
+STROKE_POINTS_PER_KEY, LONGEST_PAUSE_MS = 3.0, 150
+STEP_MS = 8
+MOST_WORDS = 6  # in one stroke, to learn from
+
 FAILED = 100_000  # the collection's mark for swipes that did not work
 PLAIN = str.maketrans("äöüßéèêëàâáíîïóôúùûçñąćęłńśźż", "aouseeeeaaaiiioouuucnacelnszz")
 LONGEST_WORD = 40
@@ -56,12 +67,16 @@ def read_layouts(folder):
     return layouts
 
 
-def points_along(x, y, t, by_time=True):
+def points_along(x, y, t, by_time=True, is_stroke=False):
     """Points along a path, evenly spaced in the average of time and distance, so that there are some where the finger
     is slow and some where it is fast. Returns x, y and the share of the time that has passed."""
     distance = np.append(0, np.cumsum(np.hypot(np.diff(x), np.diff(y))))
     length = distance[-1]
-    count = int(np.clip(math.ceil(length * POINTS_PER_KEY) + MORE_POINTS, FEWEST, MOST))
+    if is_stroke:
+        t = np.append(0, np.cumsum(np.minimum(np.diff(t), LONGEST_PAUSE_MS)))
+        count = max(FEWEST, math.ceil(length * STROKE_POINTS_PER_KEY) + MORE_POINTS)
+    else:
+        count = int(np.clip(math.ceil(length * POINTS_PER_KEY) + MORE_POINTS, FEWEST, MOST))
     share = distance / length
     passed = t / t[-1] if by_time and t[-1] > 0 else share
     place = (share + passed) / 2
@@ -69,7 +84,8 @@ def points_along(x, y, t, by_time=True):
     return np.stack([np.interp(at, place, x), np.interp(at, place, y), np.interp(at, place, passed)], 1)
 
 
-def read_swipe(line):
+def parse(line):
+    """The recording, the layout, its keys by number, the letters as places, and the path in keys."""
     try:
         swipe = json.loads(line)
     except json.JSONDecodeError:
@@ -104,13 +120,105 @@ def read_swipe(line):
     length = np.hypot(np.diff(x), np.diff(y)).sum()
     if not 0.3 < length < 100:
         return None
+    return swipe, places, keys, x, y, t
+
+
+def numbers_of(keys, places):
+    number = {place: index for index, place in enumerate(sorted(set(places.values())))}
+    return np.array([number[key] for key in keys], np.uint8)
+
+
+def read_swipe(line):
+    parsed = parse(line)
+    if not parsed:
+        return None
+    swipe, places, keys, x, y, t = parsed
     # keyboards that send no times must work too
     points = points_along(x, y, t, by_time=zlib.crc32(line[:60].encode()) % 10 != 0)
     if len(points) < len(keys):
         return None
-    all_keys = sorted(set(places.values()))
-    number = {place: index for index, place in enumerate(all_keys)}
-    return points.astype(np.float32), np.array([number[key] for key in keys], np.uint8), swipe.get("layout", "qwerty")
+    return points.astype(np.float32), numbers_of(keys, places), swipe.get("layout", "qwerty")
+
+
+def read_part(line):
+    """A swipe as a part of a stroke: at equal steps of time."""
+    parsed = parse(line)
+    if not parsed:
+        return None
+    swipe, places, keys, x, y, t = parsed
+    steps = np.arange(0, t[-1] + 1, STEP_MS)
+    path = np.stack([np.interp(steps, t, x), np.interp(steps, t, y)], 1).astype(np.float32)
+    return swipe["session"], swipe["sentence"], swipe["word_idx"], swipe.get("layout", "qwerty"), keys, path
+
+
+def without_pause(path, random):
+    """Often the finger hesitates before it is lifted, and after it is put down. In a stroke it may not."""
+    for _ in range(2):
+        away = np.hypot(*(path - path[0]).T) > random.uniform(0, 0.35)
+        first = int(np.argmax(away)) if away.any() else 0
+        if random.random() < 0.6 and len(path) - first > 5:
+            path = np.concatenate([path[:1], path[first:]])
+        path = path[::-1]
+    return path
+
+
+def join(parts, places, random):
+    """One stroke through all parts, each with its keys and its path."""
+    speed = max(0.05, sum(np.hypot(*np.diff(path, axis=0).T).sum() for _, path in parts) /
+                max(1, sum(len(path) - 1 for _, path in parts)))
+    line, keys = None, []
+    for more, path in parts:
+        path = without_pause(path, random)
+        if line is None:
+            line = path
+        else:
+            start, way = line[-1], path[0] - line[-1]
+            count = max(1, math.ceil(math.hypot(*way) / (speed * random.uniform(0.7, 1.6))))
+            share = np.arange(1, count)[:, None] / count
+            bend = random.normal(0, 0.12) * np.sin(math.pi * share) * way[::-1] * [1, -1]
+            line = np.concatenate([line, start + way * share + bend, path])
+        keys += more[1:] if keys and keys[-1] == more[0] else more
+    reach = int(random.integers(2, 6))
+    index = np.arange(len(line))
+    reaches = np.minimum(reach, np.minimum(index, len(line) - 1 - index))
+    sums = np.concatenate([np.zeros((1, 2)), np.cumsum(line, 0, dtype=np.float64)])
+    line = (sums[index + reaches + 1] - sums[index - reaches]) / (2 * reaches + 1)[:, None]
+    points = points_along(line[:, 0], line[:, 1], index * float(STEP_MS), random.random() < 0.95, is_stroke=True)
+    if len(points) < len(keys) or not np.isfinite(points).all():
+        return None
+    return points.astype(np.float32), numbers_of(keys, places)
+
+
+def strokes(parts):
+    """Joins the swipes of each sentence that follow each other into strokes of a few words."""
+    random = np.random.default_rng(5)
+    run, last, wanted = [], None, 1
+
+    def finish():
+        stroke = join(run, layouts[last[3]][2], random) if run else None
+        return [(*stroke, last[3])] if stroke else []
+
+    # the people took turns, and some tried a word again
+    sentences = {}
+    for part in filter(None, parts):
+        sentences.setdefault((part[0], part[1], part[3]), {})[part[2]] = part
+    for part in (part for sentence in sentences.values() for _, part in sorted(sentence.items())):
+        session, sentence, index, layout, keys, path = part
+        places = layouts[layout][2]
+        words = sentence.split()
+        goes_on = last and last[:2] == (session, sentence) and last[3] == layout and len(run) < wanted
+        between = []
+        if goes_on and index == last[2] + 2 and index - 1 < len(words):
+            # words of a single key are not recorded
+            place = places.get(words[index - 1].strip(".,").lower())
+            if place and place != run[-1][0][-1]:
+                between = [([place], (np.array([place]) + random.normal(0, 0.2, 2)).astype(np.float32))]
+        if not goes_on or index != last[2] + 1 and not between:
+            yield from finish()
+            run, wanted = [], int(random.integers(1, MOST_WORDS + 1))
+        run += between + [(keys, path)]
+        last = (session, sentence, index, layout)
+    yield from finish()
 
 
 def prepare(args):
@@ -121,7 +229,10 @@ def prepare(args):
         with open(path, encoding="utf-8") as source:
             without |= {json.loads(line)["session"] for line in source if line.endswith("\n")}
     with open(args.input, encoding="utf-8") as source, multiprocessing.Pool() as pool:
-        swipes = [swipe for swipe in pool.imap(read_swipe, source, chunksize=500) if swipe]
+        if args.strokes:
+            swipes = list(strokes(pool.imap(read_part, source, chunksize=500)))
+        else:
+            swipes = [swipe for swipe in pool.imap(read_swipe, source, chunksize=500) if swipe]
     names = sorted(layouts)
     np.savez(args.output, points=np.concatenate([swipe[0] for swipe in swipes]),
              lengths=np.array([len(swipe[0]) for swipe in swipes]), words=np.concatenate([swipe[1] for swipe in swipes]),
@@ -284,6 +395,38 @@ def save(network, path):
     pathlib.Path(path).write_bytes(data)
 
 
+def load(network, path):
+    """Reads what save() has written."""
+    import torch
+    data, at = pathlib.Path(path).read_bytes(), len(MAGIC) + 4 * (4 + len(DILATIONS))
+
+    def take(kind, shape):
+        nonlocal at
+        count = math.prod(shape)
+        values = np.frombuffer(data, kind, count, at).reshape(shape)
+        at += values.nbytes
+        return values.astype(np.float32)
+
+    def fill(part, values):
+        part.data = torch.from_numpy(values.copy()).reshape(part.shape)
+
+    def layer(part):
+        shape = (part.weight.shape[0], math.prod(part.weight.shape[1:]))
+        scales = take("<f4", (shape[0], 1))
+        fill(part.weight, take(np.int8, shape) * scales)
+        fill(part.bias, take("<f4", part.bias.shape))
+
+    def norm(part):
+        fill(part.weight, take("<f4", part.weight.shape))
+        fill(part.bias, take("<f4", part.bias.shape))
+
+    layer(network.start)
+    for block in network.blocks:
+        layer(block.along), norm(block.norm), layer(block.wide), layer(block.back)
+    norm(network.norm), layer(network.end)
+    assert at == len(data)
+
+
 def train(args):
     import copy
 
@@ -300,6 +443,8 @@ def train(args):
     check = Recordings(args.check) if args.check else None
 
     network = make_network()
+    if args.start:
+        load(network, args.start)
     print(f"{len(recordings.lengths)} swipes, {sum(part.numel() for part in network.parameters())} weights", flush=True)
     average = copy.deepcopy(network)
     decays = [part for part in network.parameters() if part.ndim > 1]
@@ -360,11 +505,13 @@ def main():
     preparing.add_argument("--language")
     preparing.add_argument("--not-language")
     preparing.add_argument("--part", default="0/1")
+    preparing.add_argument("--strokes", action="store_true", help="join the words of each sentence")
     preparing.add_argument("--without", action="append", default=[])
     training = commands.add_parser("train")
     training.add_argument("output")
     training.add_argument("inputs", nargs="+")
     training.add_argument("--check")
+    training.add_argument("--from", dest="start", help="go on with this network")
     training.add_argument("--minutes", type=float, default=100)
     training.add_argument("--batch", type=int, default=192)
     training.add_argument("--rate", type=float, default=2.5e-3)
