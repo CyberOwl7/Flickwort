@@ -36,7 +36,7 @@ pub(crate) const CAPITALS: f32 = 8.0;
 /// The longest text in capitals that is taken for an abbreviation, like "JSON". It never becomes another word.
 const LONGEST_ABBREVIATION: usize = 4;
 /// How much the sentence and how common a word is count for glides, compared to the path. Tuned with real glides.
-pub(crate) const GLIDE_SENTENCE: f32 = 1.45;
+pub(crate) const GLIDE_SENTENCE: f32 = 1.0;
 /// Gliding two words that are known to follow each other in one go, like "high school".
 const APART: f32 = 8.0;
 /// How much it counts for a word like "changelog" how often the second part follows the first with a space.
@@ -261,14 +261,13 @@ impl Judge<'_> {
         before: &Before,
         before_text: &str,
     ) -> Vec<(f32, Glided<'_>)> {
-        let trust = glide::trust(closest);
         let mut found: Vec<(f32, Glided)> = Vec::new();
         let mut keys: Vec<(Cow<str>, f32)> = Vec::new();
         for words in [self.learned, self.words] {
             for word in glide::decode(words, self.keyboard, path) {
                 // learned words come first
                 if !word.entry.hidden && !keys.iter().any(|other| other.0 == word.entry.key) {
-                    found.push((trust * word.taps, Glided::Word(word.entry)));
+                    found.push((word.taps, Glided::Word(word.entry)));
                     keys.push((word.entry.key.into(), self.cost(before, word.entry)));
                 }
             }
@@ -286,11 +285,11 @@ impl Judge<'_> {
             let follows = self.cost(&between, second) - second.cost;
             if !pair.has_joint && self.context.is_some_and(|context| context.knows_pair(&between, second.key)) {
                 let cost = APART + self.cost(before, first) + second.cost + follows;
-                found.push((trust * pair.taps, Glided::Apart(pair)));
+                found.push((pair.taps, Glided::Apart(pair)));
                 keys.push((format!("{} {}", first.key, second.key).into(), cost));
             }
             let listed = self.words.find(&key).map_or(f32::INFINITY, |entry| entry.cost + ONLY_IN_TEXTS);
-            found.push((trust * pair.taps, Glided::Joined(pair)));
+            found.push((pair.taps, Glided::Joined(pair)));
             keys.push((key.into(), (pair.cost + FOLLOWS * follows).min(listed)));
         }
         let mut sentence: Vec<f32> = keys.iter().map(|key| key.1).collect();

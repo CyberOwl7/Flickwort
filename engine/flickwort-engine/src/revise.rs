@@ -133,14 +133,13 @@ impl Judge<'_> {
     /// Everything a glide can mean.
     fn glided(&self, path: &[Point], before: &Before) -> Vec<Meaning> {
         let mut meanings: Vec<Meaning> = Vec::new();
-        let trust = glide::trust(self.closest(path));
         for words in [self.learned, self.words] {
             for found in glide::decode(words, self.keyboard, path) {
                 let entry = found.entry;
                 if entry.hidden || meanings.iter().any(|other| other.key == entry.key) {
                     continue;
                 }
-                let taps = trust * found.taps / GLIDE_SENTENCE;
+                let taps = found.taps / GLIDE_SENTENCE;
                 let (text, known) = self.write(before, entry);
                 let cost = taps + self.cost(before, entry);
                 let key = entry.key.to_owned();

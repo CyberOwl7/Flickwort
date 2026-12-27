@@ -11,6 +11,7 @@ mod correct;
 mod data;
 mod decode;
 mod glide;
+mod glide_net;
 mod habits;
 mod joined;
 mod languages;
