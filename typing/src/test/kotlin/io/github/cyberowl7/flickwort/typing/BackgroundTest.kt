@@ -110,10 +110,12 @@ class BackgroundTest {
         background: Background?,
         shortcuts: Map<String, String> = emptyMap(),
         reporter: Reporter? = null,
+        commas: (String) -> List<Int> = { emptyList() },
     ) = TypingSession(
         field, engine, suggests = true, corrects = { true }, offersNext = { true },
         wantsCapital = { it.isEmpty() || it.endsWith(". ") }, background = background,
         shortcuts = shortcuts::get, expands = { true }, reporter = reporter,
+        missingCommas = commas,
     )
 
     @AfterTest fun stop() {
@@ -209,8 +211,9 @@ class BackgroundTest {
             val random = Random(seed)
             val (waitingField, field) = CursorField("") to CursorField("")
             val (waitingReport, report) = TypingReport() to TypingReport()
-            val waiting = session(waitingField, null, shortcuts, waitingReport)
-            val session = session(field, background, shortcuts, report)
+            val commas = { text: String -> text.indices.filter { text[it] == ' ' && (it + text.drop(it).length) % 5 == 0 } }
+            val waiting = session(waitingField, null, shortcuts, waitingReport, commas)
+            val session = session(field, background, shortcuts, report, commas)
             val keys = StringBuilder()
             var now = 0L
             repeat(60) {

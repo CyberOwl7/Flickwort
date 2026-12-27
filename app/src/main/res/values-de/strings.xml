@@ -106,6 +106,8 @@
     <string name="capitalize_detail">In Textfeldern, die das vorsehen.</string>
     <string name="choose_marks">Fragezeichen mit der Punkttaste</string>
     <string name="choose_marks_detail">Ein Punkt nach einer Frage wird zum Fragezeichen. Mit der Löschtaste direkt danach kommt der Punkt zurück.</string>
+    <string name="add_commas">Fehlende Kommas</string>
+    <string name="add_commas_detail">Setzt ein Komma, wo sicher eins fehlt, zum Beispiel vor „dass“. Mit der Löschtaste direkt danach verschwindet es wieder.</string>
     <string name="double_space">Punkt durch zwei Leerzeichen</string>
     <string name="double_space_detail">Tippe nach einem Wort zweimal auf die Leertaste.</string>
     <string name="learned_words_zero">Noch keine</string>
