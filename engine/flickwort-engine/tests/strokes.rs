@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Glides several words in one stroke and counts how many are found, although nothing says where a word ends.
 //!
-//! The strokes are recorded glides of single words, joined by `tools/strokes.py`. To see the numbers and every mistake,
-//! and to try more of them:
+//! The strokes are recorded glides of single words, joined by `tools/strokes.py` to sentences written for these tests.
+//! Those are easier than the ones that people were shown. To see the numbers and every mistake, and to try more of them:
 //!
 //! ```text
 //! FLICKWORT_SHOW=1 FLICKWORT_STROKES=strokes.txt cargo test --release --test strokes -- --nocapture
@@ -125,12 +125,12 @@ fn check(language: &Language, name: &str, recorded: &str, variable: &str, most: 
 
 #[test]
 fn finds_english_words() {
-    check(&ENGLISH, "English", include_str!("data/strokes_en.txt"), "FLICKWORT_STROKES", 0.16);
+    check(&ENGLISH, "English", include_str!("data/strokes_en.txt"), "FLICKWORT_STROKES", 0.07);
 }
 
 #[test]
 fn finds_german_words() {
-    check(&RECORDED_GERMAN, "German", include_str!("data/strokes_de.txt"), "FLICKWORT_GERMAN_STROKES", 0.31);
+    check(&RECORDED_GERMAN, "German", include_str!("data/strokes_de.txt"), "FLICKWORT_GERMAN_STROKES", 0.1);
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn finds_words_in_both_languages() {
     let (german, english) =
         (RECORDED_GERMAN.engine_in_keys(&RECORDED_GERMAN), ENGLISH.engine_in_keys(&RECORDED_GERMAN));
     let (wrong, _) = replay(&[&english, &german], "German, both on", include_str!("data/strokes_de.txt"));
-    assert!(wrong <= 0.29, "{wrong} wrong");
+    assert!(wrong <= 0.11, "{wrong} wrong");
 }
 
 #[test]
