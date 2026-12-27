@@ -76,11 +76,14 @@ android {
     androidResources {
         // the engine reads these right from the APK, so that they take no memory of their own
         noCompress += "bin"
+        // the libraries come in many more, and Android would pick one of those over a language that Flickwort has
+        localeFilters += listOf("en", "de")
     }
 
     lint {
         warningsAsErrors = false
         abortOnError = true
+        error += "InconsistentArrays" // a list with fewer lines in one language, such as the tips
     }
 }
 
