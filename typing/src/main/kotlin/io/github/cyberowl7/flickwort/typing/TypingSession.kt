@@ -68,7 +68,7 @@ class TypingSession(
     private val letters: () -> KeyboardLayout? = { null },
     private val glides: Boolean = suggests,
     private val spacing: Spacing = Spacing.SENTENCES,
-    background: Background? = null,
+    private val background: Background? = null,
     private val shortcuts: (String) -> String? = { null },
     private val expands: () -> Boolean = { false },
     private val reporter: Reporter? = null,
@@ -111,6 +111,9 @@ class TypingSession(
 
     /** The word that was glided last, if nothing was typed since. The text field still shows it as being typed. */
     private var glided: Glided? = null
+
+    /** What the finger is drawing right now, if it may be several words. */
+    private var draft: Draft? = null
 
     /** The finished word that the cursor was put in, if nothing was typed since. */
     private var revisited: Revisited? = null
@@ -194,6 +197,23 @@ class TypingSession(
 
     /** What a new word has changed, the last word first, and the text [before] the new word with those changes. */
     private class Revisions(val before: String, val all: List<Revision>)
+
+    /**
+     * Where a glided word goes, and what it needs there.
+     *
+     * @param before the text before it, with the space in front of it if it [needsSpace]
+     * @param replaced the word around the cursor that it takes the place of, if there is one
+     * @param stepsBack whether it goes in front of the space before the cursor
+     * @param position where the cursor was, if the app says
+     */
+    private class Gap(
+        val before: String,
+        val capitals: Capitals,
+        val needsSpace: Boolean,
+        val replaced: WordAtCursor?,
+        val stepsBack: Boolean,
+        val position: Int?,
+    )
 
     /** The first of [words] is in the text, and the others may have been meant. */
     private class Glided(val words: List<String>, val before: String)
@@ -402,6 +422,46 @@ class TypingSession(
         settle()
         val engine = engine?.takeIf { glides } ?: return
         questions.answer()
+        val gap = gapFor(capitals)
+        val draft = draft
+        val last = draft?.reading
+        val (context, atLeast) = gap.before to gap.capitals
+        if (gap.replaced != null || gap.stepsBack) recent.clear()
+        // a word that is being typed is finished first, which can change the ones before
+        val text = if (gap.needsSpace) context.dropLast(1) else context
+        val earlier = if (word.isEmpty()) recentIn(text) else emptyList()
+        val (finished, start) = earlier.map { it.finished() } to text.removeSuffix(textOf(earlier))
+        val asksAgain = finished.isNotEmpty() && corrects()
+        var sentence: List<Draft.Word>? = null
+        var alternatives = emptyList<String>()
+        questions.prepare(engine, { prepared ->
+            val drawn = if (last == null) null else draft.read(engine, last, path).words.takeIf { it.size > 1 }
+            if (drawn != null) {
+                val before = context + drawn.dropLast(1).joinToString("") { it.text + it.separator }
+                val others = if (atLeast == Capitals.ALL) atLeast else Capitals.NONE
+                alternatives = engine.glide(drawn.last().path, others, before, SUGGESTIONS)
+                sentence = drawn
+            } else {
+                val shown = prepared.glide(path, atLeast, context, SUGGESTIONS).firstOrNull()
+                if (shown != null && asksAgain) prepared.revise(finished + FinishedWord(shown, path = path), start, ends = false)
+            }
+        }) {
+            this.draft = null
+            background?.onDraft()
+            val drawn = sentence
+            val words = if (drawn != null) emptyList() else this.engine?.glide(path, atLeast, context, SUGGESTIONS).orEmpty()
+            // if the cursor was moved in the meantime, there is another word around it now
+            val isStillThere = gap.replaced == null && !gap.stepsBack || target.expectedPosition() == gap.position
+            if ((drawn != null || words.isNotEmpty()) && isStillThere) {
+                if (gap.stepsBack && gap.position != null) target.select(gap.position - 1, gap.position - 1)
+                if (drawn != null) writeAll(drawn, alternatives, gap) else write(words, path, gap)
+                onWord()
+            }
+        }
+    }
+
+    /** Where the next glided word goes. */
+    private fun gapFor(capitals: Capitals): Gap {
         val position = target.expectedPosition()
         val around = if (word.isEmpty() && glided == null && !target.hasSelection()) wordAtCursor() else null
         val replaced = around?.takeIf(::isReplacedByGlide)
@@ -415,7 +475,6 @@ class TypingSession(
             word.isEmpty() -> target.textBefore(CONTEXT_LENGTH)
             else -> before + (correction ?: typedWord())
         }
-        if (replaced != null || stepsBack) recent.clear()
         val needsSpace = stepsBack || replaced == null && when (spacing) {
             Spacing.SENTENCES -> word.isNotEmpty() || needsSpaceAfter(text)
             Spacing.WORDS -> text.isNotEmpty() && (text.last().isLetterOrDigit() || text.last().isSurrogate())
@@ -425,23 +484,48 @@ class TypingSession(
         // the text field could not know about the space, or that the start of the word is what counts
         val startsElsewhere = needsSpace || replaced != null
         val atLeast = if (startsElsewhere && capitals == Capitals.NONE && wantsCapital(context)) Capitals.FIRST else capitals
-        // a word that is being typed is finished first, which can change the ones before
-        val earlier = if (word.isEmpty()) recentIn(text) else emptyList()
-        val (finished, start) = earlier.map { it.finished() } to text.removeSuffix(textOf(earlier))
-        val asksAgain = finished.isNotEmpty() && corrects()
-        questions.prepare(engine, { prepared ->
-            val shown = prepared.glide(path, atLeast, context, SUGGESTIONS).firstOrNull()
-            if (shown != null && asksAgain) prepared.revise(finished + FinishedWord(shown, path = path), start, ends = false)
-        }) {
-            val words = this.engine?.glide(path, atLeast, context, SUGGESTIONS).orEmpty()
-            // if the cursor was moved in the meantime, there is another word around it now
-            val isStillThere = replaced == null && !stepsBack || target.expectedPosition() == position
-            if (words.isNotEmpty() && isStillThere) {
-                if (stepsBack) target.select(position - 1, position - 1)
-                write(words, path, context, needsSpace, replaced)
-                onWord()
+        return Gap(context, atLeast, needsSpace, replaced, stepsBack, position)
+    }
+
+    /**
+     * Reads a stroke of maybe several words while the finger still draws it, and calls [Background.onDraft] when there is
+     * something new in [draftText]. It is only written with [glide], when the finger lifts.
+     *
+     * @param path everything the finger has passed. More can be added to the list later.
+     */
+    fun draw(path: List<PathPoint>, capitals: Capitals) {
+        if (background == null || !glides || spacing == Spacing.NONE) return
+        settle()
+        val draft = draft ?: gapFor(capitals).let { Draft(it.before, it.capitals, missingCommas) }.also { draft = it }
+        draft.path = path
+        readOn(draft)
+    }
+
+    private fun readOn(draft: Draft) {
+        val engine = engine ?: return
+        if (background == null || draft.isBeingRead || !draft.hasMore) return
+        draft.isBeingRead = true
+        val (path, last) = draft.path.toList() to draft.reading
+        draft.pointsRead = path.size
+        var found = last
+        background.run({ if (this.draft === draft) found = draft.read(engine, last, path) }) {
+            draft.isBeingRead = false
+            if (this.draft === draft && !isWaiting) {
+                draft.reading = found
+                background.onDraft()
+                readOn(draft)
             }
         }
+    }
+
+    /** What the stroke that is being drawn means so far, and how much of the start of that is certain. */
+    val draftText: Pair<String, Int> get() = draft?.reading?.let { it.text to it.settledText.length } ?: ("" to 0)
+
+    /** Forgets the stroke that was being drawn, because it is none after all. */
+    fun dropDraft() {
+        if (draft == null || isWaiting) return
+        draft = null
+        background?.onDraft()
     }
 
     /** Whether a glide replaces [word]. At its end, or in the gap before it, the user wants to add another one. */
@@ -451,51 +535,77 @@ class TypingSession(
         else -> true
     }
 
-    /**
-     * Types the first of [words], which were found for [path] after the text [context].
-     *
-     * @param replaced the word around the cursor that it takes the place of, if there is one
-     */
-    private fun write(
-        words: List<String>,
-        path: List<PathPoint>,
-        context: String,
-        needsSpace: Boolean,
-        replaced: WordAtCursor?,
-    ) {
+    /** Types the first of [words], which were found for [path], into the [gap]. */
+    private fun write(words: List<String>, path: List<PathPoint>, gap: Gap) {
         target.edit(Kind.TYPED, joins = word.isNotEmpty()) {
-            startKey()
-            if (target.hasSelection()) startMending()
-            var textBefore = context
-            if (replaced != null) {
-                target.deleteBefore(replaced.left.length)
-                target.deleteAfter(replaced.right.length)
-            } else if (word.isNotEmpty() && needsSpace) {
-                textBefore = finishWord(" ")
-                target.mark(kind = Kind.TYPED)
-            } else if (word.isNotEmpty()) {
-                endWord()
-            } else if (needsSpace) {
-                target.commit(" ")
-                separate(" ")
-                textBefore = addCommas(textBefore)
-            }
+            val textBefore = makeRoom(gap)
             val shown = words.first()
             val revisions = add(RecentWord(shown, shown, separator = "", path = path), textBefore)
             rewrite(revisions, missing = shown.length)
             undos.clear() // backspace is for the new word now
             target.compose(shown)
             glided = Glided(words, revisions.before)
-            if (replaced != null) {
+            if (gap.replaced != null) {
                 mending = null
-                reportFixed(replaced.text, shown)
+                reportFixed(gap.replaced.text, shown)
             } else {
-                endMending(context + shown, isSplit = false) // without new commas, which the user has not changed
+                endMending(gap.before + shown, isSplit = false) // without new commas, which the user has not changed
             }
-            remember(PastWord(shown, original = replaced?.text, alternatives = words, isGlided = true))
+            remember(PastWord(shown, original = gap.replaced?.text, alternatives = words, isGlided = true))
             reporter?.onWord(isGlided = true)
             refresh()
         }
+    }
+
+    /**
+     * Types all [words] of a stroke into the [gap] at once.
+     *
+     * @param alternatives what else the last one can mean
+     */
+    private fun writeAll(words: List<Draft.Word>, alternatives: List<String>, gap: Gap) {
+        target.edit(Kind.TYPED, joins = word.isNotEmpty()) {
+            val textBefore = makeRoom(gap)
+            if (recentIn(textBefore).isEmpty()) recent.clear()
+            val last = words.last()
+            val finished = words.dropLast(1).joinToString("") { it.text + it.separator }
+            // the engine has weighed them together already, so nothing changes until the next word is there
+            for (word in words) {
+                recent += RecentWord(word.text, word.text, if (word === last) "" else word.separator, path = word.path)
+                val others = if (word === last) alternatives else emptyList()
+                remember(PastWord(word.text, original = null, alternatives = (listOf(word.text) + others).distinct(), isGlided = true))
+                reporter?.onWord(isGlided = true)
+            }
+            while (recent.size > MOST_RECENT) recent.removeFirst()
+            target.commit(finished)
+            undos.clear()
+            target.compose(last.text)
+            glided = Glided((listOf(last.text) + alternatives).distinct().take(SUGGESTIONS), textBefore + finished)
+            mending = null
+            refresh()
+        }
+    }
+
+    /**
+     * Ends or removes what is where a glided word goes.
+     *
+     * @return the text before the new word after that
+     */
+    private fun makeRoom(gap: Gap): String {
+        startKey()
+        if (target.hasSelection()) startMending()
+        if (gap.replaced != null) {
+            target.deleteBefore(gap.replaced.left.length)
+            target.deleteAfter(gap.replaced.right.length)
+        } else if (word.isNotEmpty() && gap.needsSpace) {
+            return finishWord(" ").also { target.mark(kind = Kind.TYPED) }
+        } else if (word.isNotEmpty()) {
+            endWord()
+        } else if (gap.needsSpace) {
+            target.commit(" ")
+            separate(" ")
+            return addCommas(gap.before)
+        }
+        return gap.before
     }
 
     /**
@@ -743,6 +853,7 @@ class TypingSession(
     /** The text field is gone, or it is another one by now. */
     fun leave() {
         questions.cancel()
+        dropDraft()
         reportUndone()
         study()
     }

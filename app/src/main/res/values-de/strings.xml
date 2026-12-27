@@ -218,7 +218,7 @@
     <string name="glide">Wörter wischen</string>
     <string name="glide_detail">Ziehe eine Linie durch die Buchstaben eines Wortes. Um ein Wort zu ersetzen, tippe hinein und wische das neue.</string>
     <string name="glide_on">Wischen ohne Absetzen (experimentell)</string>
-    <string name="glide_on_detail">Wische nach jedem Wort nach unten auf die Leertaste und von dort zum nächsten. Hebe den Finger, wenn du fertig bist.</string>
+    <string name="glide_on_detail">Schreibe einen ganzen Satz in einem Zug. Wische einfach von Wort zu Wort, Flickwort erkennt selbst, wo jedes endet. Die Wörter stehen über den Tasten und werden geschrieben, wenn du den Finger hebst.</string>
     <string name="flick">Nach unten wischen für Zahlen und Zeichen</string>
     <string name="flick_detail">Schreibt, was in der Ecke eines Buchstabens steht.</string>
     <string name="slide_space">Auf der Leertaste wischen bewegt den Cursor</string>

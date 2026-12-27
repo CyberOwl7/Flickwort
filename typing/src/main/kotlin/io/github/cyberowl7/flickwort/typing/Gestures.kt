@@ -9,7 +9,7 @@ import kotlin.math.sign
 data class Gestures(
     /** Gliding from letter to letter types a word. */
     val glides: Boolean = false,
-    /** Passing over the space bar while gliding ends the word, and the next one goes on from there without lifting. */
+    /** Gliding on after a word types the next one, without lifting the finger in between. */
     val glidesOn: Boolean = false,
     /** A short flick down on a key types what holding it does. */
     val flicks: Boolean = false,
@@ -43,41 +43,8 @@ class Stroke(private val layout: KeyboardLayout, private val key: Key, private v
     /** Everywhere the finger has been. */
     val path: List<PathPoint> get() = points
 
-    private val lettersEnd = layout.lastRowTop
-    private val spaceBegins = lettersEnd + SPACE_DEPTH * layout.rowHeight
-    private val passesSpace = gestures.glides && gestures.glidesOn && key.letter != null
-
-    /** Where the word that is drawn now begins in [points]. */
-    private var wordStart = 0
-
-    /** Whether the finger is below the letters, and whether it still moves down there, so that the word is not over yet. */
-    private var isOnSpace = false
-    private var isEnding = false
-
-    /** The words that were ended by going to the space bar, until [takeWords] returns them. */
-    private val words = ArrayList<List<PathPoint>>()
-    private var hasTakenWords = false
-
-    /**
-     * Returns the paths of the words that have ended since the last call, if the stroke is a glide at [timeMs]. Any key in
-     * the row of the space bar ends one, because that is where the finger gets to from the letters at the sides.
-     *
-     * The way to the space bar and back is a part of each path. The engine expects that.
-     *
-     * @param isLifted whether the finger lifts now, so that the word that it is drawing ends as well
-     */
-    fun takeWords(timeMs: Long, isLifted: Boolean = false): List<List<PathPoint>> {
-        if (kindAt(timeMs) != Kind.GLIDE) return emptyList()
-        if (isLifted && (isEnding || !isOnSpace)) endWord()
-        val taken = words.toList()
-        words.clear()
-        hasTakenWords = hasTakenWords || taken.isNotEmpty()
-        return taken
-    }
-
     /** What the stroke is if the finger lifts at [timeMs]. */
     fun kindAt(timeMs: Long) = when {
-        hasTakenWords -> Kind.GLIDE
         isFlick(timeMs) -> Kind.FLICK
         gestures.glides && key.letter != null && reach >= GLIDE_REACH -> Kind.GLIDE
         else -> Kind.TAP
@@ -90,27 +57,6 @@ class Stroke(private val layout: KeyboardLayout, private val key: Key, private v
         length += hypot(point.x - last.x, point.y - last.y)
         val start = points.first()
         reach = maxOf(reach, hypot((point.x - start.x) / layout.columnWidth, (point.y - start.y) / layout.rowHeight))
-        if (passesSpace) findSpace(point)
-    }
-
-    private fun findSpace(point: PathPoint) {
-        val lastY = points[points.lastIndex - 1].y
-        if (!isOnSpace && point.y >= spaceBegins) {
-            isOnSpace = true
-            isEnding = true
-        } else if (isOnSpace) {
-            if (isEnding && point.y <= lastY) endWord(points.lastIndex - 1)
-            // the next word begins where the finger turns to go up again, however long it slides along the space bar
-            if (!isEnding && point.y >= lastY && point.y >= spaceBegins) wordStart = points.lastIndex
-            if (point.y < lettersEnd) isOnSpace = false
-        }
-    }
-
-    /** Ends a word with the point at [end], which is also the first one of the next word. */
-    private fun endWord(end: Int = points.lastIndex) {
-        words += points.subList(wordStart, end + 1).toList()
-        wordStart = end
-        isEnding = false
     }
 
     private fun isFlick(timeMs: Long): Boolean {
@@ -128,12 +74,6 @@ class Stroke(private val layout: KeyboardLayout, private val key: Key, private v
     private companion object {
         /** Less than this can be a tap that slipped. */
         const val GLIDE_REACH = 0.9f
-
-        /**
-         * How far below the letters the space bar begins for a gliding finger, in rows. In recorded glides, almost half of
-         * the words pass the edge of the letters, but fewer than 1 in 200 get this far.
-         */
-        const val SPACE_DEPTH = 0.25f
 
         // in rows of keys
         const val FLICK_LEAST = 0.5f

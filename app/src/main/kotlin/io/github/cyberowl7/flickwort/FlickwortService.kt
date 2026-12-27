@@ -90,6 +90,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         }
 
         override fun onSuggestions() = showSuggestions()
+        override fun onDraft() = showDraft()
         override fun onTyped() = refresh()
     }
     private var isDestroyed = false
@@ -145,6 +146,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** Whether the review began at the end of the text, so that the cursor goes back there after it. */
     private var reviewsFromEnd = false
     private var keyboard: KeyboardView? = null
+    private var draftPopup: DraftPopup? = null
     private var logins: LoginStrip? = null
     private var letters: KeyboardLayout? = null
 
@@ -348,6 +350,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     override fun onCreateInputView(): View {
         endSearch()
         val view = KeyboardView(this, this)
+        draftPopup?.hide()
+        draftPopup = DraftPopup(view)
         // before Android 11, the window leaves room for the navigation bar itself
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.window?.setDecorFitsSystemWindows(false)
@@ -486,6 +490,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         keyboard?.cancelPresses()
+        draftPopup?.hide()
         endSearch()
         session?.finish()
         report.store()
@@ -725,12 +730,27 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         val session = typing ?: return
         skipOffer()
         session.settle()
-        val capitals = when (shift.state) {
-            Shift.State.OFF -> Capitals.NONE
-            Shift.State.ONCE -> Capitals.FIRST
-            Shift.State.LOCKED -> Capitals.ALL
-        }
-        session.glide(path, capitals, onWord = shift::onTyped)
+        session.glide(path, capitals(), onWord = shift::onTyped)
+    }
+
+    override fun onGlideOn(path: List<PathPoint>) {
+        typing?.draw(path, capitals())
+    }
+
+    override fun onGlideCancelled() {
+        typing?.dropDraft()
+    }
+
+    private fun showDraft() {
+        val view = keyboard ?: return
+        val (text, settled) = typing?.draftText ?: ("" to 0)
+        draftPopup?.show(text, settled, view.palette)
+    }
+
+    private fun capitals() = when (shift.state) {
+        Shift.State.OFF -> Capitals.NONE
+        Shift.State.ONCE -> Capitals.FIRST
+        Shift.State.LOCKED -> Capitals.ALL
     }
 
     override fun onSlideStart(key: Key, holdsShift: Boolean): Boolean {

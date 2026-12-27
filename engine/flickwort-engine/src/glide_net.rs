@@ -15,20 +15,32 @@ use crate::net::{Reader, add};
 use crate::recent::Recent;
 use crate::{Keyboard, Point};
 
-/// It is so small, and the same for all languages, that it is a part of the engine.
-static NET: LazyLock<GlideNet> =
+/// They are so small, and the same for all languages, that they are a part of the engine.
+static WORDS: LazyLock<GlideNet> =
     LazyLock::new(|| GlideNet::read(include_bytes!("glide.bin")).expect("the network of this version"));
+/// The same network after it has also seen strokes of several words, where the finger does not begin or end at a letter
+/// each time. It is a little worse for single ones.
+static STROKES: LazyLock<GlideNet> =
+    LazyLock::new(|| GlideNet::read(include_bytes!("strokes.bin")).expect("the network of this version"));
 /// What it said about the latest paths. All languages ask about the same ones.
 static RECENT: LazyLock<Recent<Glide, Option<Meant>, 8>> = LazyLock::new(Recent::default);
 
 const MAGIC: &[u8; 8] = b"TapGld01";
 /// How many points a path is made of: some for each key that it is long, and some more.
-const POINTS_PER_KEY: f32 = 2.5;
+struct Sampling {
+    per_key: f32,
+    most: usize,
+    /// Longer paths than this make no sense, in keys.
+    longest: f32,
+    /// How long the finger can rest between two points before that counts no more.
+    longest_pause_ms: i64,
+}
+
 const MORE_POINTS: f32 = 6.0;
 const FEWEST_POINTS: usize = 12;
-const MOST_POINTS: usize = 160;
-/// Longer paths than this are no words, in keys.
-const LONGEST: f32 = 150.0;
+const WORD: Sampling = Sampling { per_key: 2.5, most: 160, longest: 150.0, longest_pause_ms: i64::MAX };
+/// For several words. The corners between them need a few points more.
+const STROKE: Sampling = Sampling { per_key: 3.0, most: 5000, longest: 1500.0, longest_pause_ms: 150 };
 /// How many numbers it sees of each point.
 const INPUTS: usize = 5;
 /// The places around the finger that it can point at, in keys, both across and down.
@@ -37,13 +49,8 @@ const PLACES: [f32; 5] = [-2.0, -1.0, 0.0, 1.0, 2.0];
 const FEATURES: usize = 5 + PLACES.len() * PLACES.len();
 /// How unlikely keys that are far away are from the beginning.
 const FAR: f32 = -4.0;
-/// How far below the lowest letters a path has to begin or end to come from the space bar or go there, in rows from the
-/// middle of the letters. It is hit by accident in about 1 of 200 glides.
-const SPACE: f32 = 0.65;
 /// The lowest chance that is counted, so that no word is impossible.
 const LEAST: f32 = 1e-6;
-/// Points that are this much less likely than others are not where the finger leaves for the space bar.
-const RARE_STOP: f32 = 0.01;
 
 /// A path with its keyboard.
 type Glide = (Vec<Point>, Keyboard);
@@ -176,20 +183,24 @@ fn sigmoid(value: f32) -> f32 {
 pub(crate) struct Meant {
     /// The letters with the number of their place.
     letters: Vec<(char, usize)>,
-    /// The place on the space bar that the path comes from, and the one it goes to, if it does.
-    pub from_space: Option<usize>,
-    pub to_space: Option<usize>,
     /// How likely nothing is meant at each point, and then how likely each place is.
     chances: Vec<Vec<f32>>,
+    /// Which point of the path each of them is at or right before.
+    origins: Vec<usize>,
 }
 
 impl Meant {
     /// Returns `None` if the path is not a word.
     pub fn new(keyboard: &Keyboard, path: &[Point]) -> Option<Self> {
-        RECENT.answer((path.to_vec(), keyboard.clone()), |(path, keyboard)| Self::read(keyboard, path))
+        RECENT.answer((path.to_vec(), keyboard.clone()), |(path, keyboard)| Self::read(keyboard, path, &WORD, &WORDS))
     }
 
-    fn read(keyboard: &Keyboard, path: &[Point]) -> Option<Self> {
+    /// The same for a stroke of several words.
+    pub fn of_stroke(keyboard: &Keyboard, path: &[Point]) -> Option<Self> {
+        Self::read(keyboard, path, &STROKE, &STROKES)
+    }
+
+    fn read(keyboard: &Keyboard, path: &[Point], sampling: &Sampling, net: &GlideNet) -> Option<Self> {
         let (width, height) = (keyboard.key_width, keyboard.key_height);
         let mut places: Vec<(f32, f32)> = Vec::new();
         let mut letters = Vec::new();
@@ -197,22 +208,11 @@ impl Meant {
             letters.push((letter, places.len()));
             places.push((x / width, y / height));
         }
-        if places.is_empty() {
-            return None;
-        }
-        let points = points_along(path.iter().map(|point| (point.x / width, point.y / height, point.time_ms)))?;
-        // for the network, the space bar is a key like all others, right where the finger was
-        let lowest = places.iter().map(|place| place.1).fold(f32::NEG_INFINITY, f32::max);
-        let mut space = |point: &[f32; 3]| {
-            (point[1] > lowest + SPACE).then(|| {
-                places.push((point[0], point[1]));
-                places.len() - 1
-            })
-        };
-        let (from_space, to_space) = (space(&points[0]), space(&points[points.len() - 1]));
-        let outputs = NET.run(&inputs(&points));
+        let path = path.iter().map(|point| (point.x / width, point.y / height, point.time_ms));
+        let (points, origins) = points_along(path, sampling)?;
+        let outputs = net.run(&inputs(&points));
         let chances = points.iter().zip(outputs).map(|(point, output)| chances(point, &output, &places)).collect();
-        Some(Meant { letters, from_space, to_space, chances })
+        (!places.is_empty()).then_some(Meant { letters, chances, origins })
     }
 
     pub fn place(&self, letter: char) -> Option<usize> {
@@ -223,40 +223,32 @@ impl Meant {
         &self.chances
     }
 
-    /// For each point, how likely nothing but the way to the space bar is left there, and at last the same for the end of
-    /// the path. If it does not go to the space bar, a word can only end there.
-    pub fn stops(&self) -> Vec<f32> {
-        let mut stops = vec![0.0; self.chances.len() + 1];
-        let Some(space) = self.to_space else {
-            stops[self.chances.len()] = 1.0;
-            return stops;
-        };
-        // how likely the rest is if the finger is on the space bar already, and if nothing more is meant
-        let (mut stays, mut nothing) = (1.0, 1.0);
-        for (index, chances) in self.chances.iter().enumerate().rev() {
-            let reaches = chances[space + 1];
-            stops[index] = reaches * stays;
-            nothing *= chances[0];
-            stays = reaches * stays + nothing;
-        }
-        // all others would only take time
-        let least = stops.iter().copied().fold(0.0, f32::max) * RARE_STOP;
-        stops.iter_mut().filter(|stop| **stop < least).for_each(|stop| *stop = 0.0);
-        stops
+    /// The point of the path that the one with this number stands for.
+    pub fn origin(&self, point: usize) -> usize {
+        self.origins[point]
     }
 
-    /// How many letters there seem to be, and spaces before and after them.
+    /// How many letters there seem to be.
     pub fn count(&self) -> f32 {
         self.chances.iter().map(|chances| 1.0 - chances[0]).sum()
     }
 }
 
 /// Points along a path, evenly spaced in the average of time and distance, so that there are some where the finger is
-/// slow and some where it is fast. The third number is the share of the time that has passed.
-fn points_along(path: impl Iterator<Item = (f32, f32, i64)>) -> Option<Vec<[f32; 3]>> {
-    let mut path: Vec<(f32, f32, i64)> = path.filter(|point| point.0.is_finite() && point.1.is_finite()).collect();
+/// slow and some where it is fast. The third number is the share of the time that has passed. Also returns which point of
+/// `path` each one stands for.
+fn points_along(
+    path: impl Iterator<Item = (f32, f32, i64)>,
+    sampling: &Sampling,
+) -> Option<(Vec<[f32; 3]>, Vec<usize>)> {
+    let (numbers, mut path): (Vec<usize>, Vec<(f32, f32, i64)>) =
+        path.enumerate().filter(|(_, point)| point.0.is_finite() && point.1.is_finite()).unzip();
+    let mut lost = 0;
     for index in 1..path.len() {
-        path[index].2 = path[index].2.max(path[index - 1].2);
+        let before = path[index - 1].2;
+        let time = path[index].2.saturating_sub(lost).max(before);
+        lost += (time - before - sampling.longest_pause_ms).max(0);
+        path[index].2 = time.min(before.saturating_add(sampling.longest_pause_ms));
     }
     let mut distances = vec![0.0; path.len()];
     for index in 1..path.len() {
@@ -264,11 +256,11 @@ fn points_along(path: impl Iterator<Item = (f32, f32, i64)>) -> Option<Vec<[f32;
         distances[index] = distances[index - 1] + (a.0 - b.0).hypot(a.1 - b.1);
     }
     let (&length, first, last) = (distances.last()?, path[0], path[path.len() - 1]);
-    if !(length > 0.0 && length < LONGEST) {
+    if !(length > 0.0 && length < sampling.longest) {
         return None;
     }
-    let count = (length * POINTS_PER_KEY).ceil() + MORE_POINTS;
-    let count = (count as usize).clamp(FEWEST_POINTS, MOST_POINTS);
+    let count = (length * sampling.per_key).ceil() + MORE_POINTS;
+    let count = (count as usize).clamp(FEWEST_POINTS, sampling.most);
     let time = (last.2 - first.2) as f32;
     let shares: Vec<(f32, f32)> = path
         .iter()
@@ -289,9 +281,10 @@ fn points_along(path: impl Iterator<Item = (f32, f32, i64)>) -> Option<Vec<[f32;
         let part = shares[b].0 - shares[a].0;
         let share = if part > 0.0 { ((at - shares[a].0) / part).clamp(0.0, 1.0) } else { 0.0 };
         let between = |a: f32, b: f32| a + (b - a) * share;
-        [between(path[a].0, path[b].0), between(path[a].1, path[b].1), between(shares[a].1, shares[b].1)]
+        let place = [between(path[a].0, path[b].0), between(path[a].1, path[b].1), between(shares[a].1, shares[b].1)];
+        (place, numbers[if share < 1.0 { a } else { b }])
     };
-    Some((0..count).map(point).collect())
+    Some((0..count).map(point).unzip())
 }
 
 /// What the network sees of each point: where the finger came from and goes to, and how long it took.
@@ -344,14 +337,14 @@ mod tests {
     fn puts_more_points_where_the_finger_is_slow() {
         // two keys to the right in no time, and then two keys down in a second
         let path = [(0.0, 0.0, 0), (2.0, 0.0, 0), (2.0, 2.0, 1000)];
-        let points = points_along(path.into_iter()).unwrap();
+        let points = points_along(path.into_iter(), &WORD).unwrap().0;
         assert_eq!((points[0], points[points.len() - 1]), ([0.0; 3], [2.0, 2.0, 1.0]));
         assert_eq!(points.iter().filter(|point| point[1] == 0.0).count(), points.len() / 4);
         // without times only the distance counts
-        let points = points_along(path.into_iter().map(|(x, y, _)| (x, y, 7))).unwrap();
+        let points = points_along(path.into_iter().map(|(x, y, _)| (x, y, 7)), &WORD).unwrap().0;
         assert_eq!(points.iter().filter(|point| point[1] == 0.0).count(), points.len() / 2);
         for path in [vec![], vec![(1.0, 1.0, 0)], vec![(1.0, 1.0, 0); 3], vec![(0.0, 0.0, 0), (1e9, 0.0, 9)]] {
-            assert!(points_along(path.into_iter()).is_none());
+            assert!(points_along(path.into_iter(), &WORD).is_none());
         }
     }
 

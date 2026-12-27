@@ -516,7 +516,7 @@ pub(crate) fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], bef
 }
 
 /// `word` in capitals only.
-fn upper(word: &str) -> String {
+pub(crate) fn upper(word: &str) -> String {
     // the capital "ß" is newer than the rules that Rust follows
     word.replace('ß', "ẞ").to_uppercase()
 }

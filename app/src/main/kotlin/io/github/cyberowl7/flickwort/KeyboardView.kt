@@ -79,8 +79,14 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         /** The copied text above the keys was tapped, or the button next to it, which only [closes] it. */
         fun onOffer(choice: PasteChoice, closes: Boolean) = Unit
 
-        /** A finger glided along [path], measured from the top left of the keys. It may still go on with the next word. */
+        /** A finger glided along [path], measured from the top left of the keys. */
         fun onGlide(path: List<PathPoint>) = Unit
+
+        /** The same while the finger is still gliding, if that can become several words. More is added to [path] later. */
+        fun onGlideOn(path: List<PathPoint>) = Unit
+
+        /** The finger does not finish its glide. */
+        fun onGlideCancelled() = Unit
 
         /**
          * A finger starts to slide sideways from [key], the space bar or backspace. Returns false if it can't.
@@ -379,6 +385,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             stopTimer(press)
             val key = press.key
             if (press.slid != null && key != null) listener.onSlideEnd(key, isCancelled = true)
+            if (press.kind == Stroke.Kind.GLIDE && !press.isUsed) listener.onGlideCancelled()
         }
         tellLoginPlace()
         invalidate()
@@ -634,9 +641,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             press.kind = press.stroke.kindAt(timeMs)
             if (press.kind != Stroke.Kind.TAP) {
                 stopTimer(press)
-                val words = press.stroke.takeWords(timeMs)
-                if (words.isNotEmpty() && vibrates) performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
-                words.forEach(listener::onGlide)
+                if (press.kind == Stroke.Kind.GLIDE && gestures.glidesOn) listener.onGlideOn(press.stroke.path)
                 return invalidate()
             }
         }
@@ -704,7 +709,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             listener.onSlideEnd(key, isCancelled = false)
         } else if (key != null && stroke != null && kind == Stroke.Kind.GLIDE) {
             press.isUsed = true
-            stroke.takeWords(timeMs, isLifted = true).forEach(listener::onGlide)
+            listener.onGlide(stroke.path)
         } else if (key != null && kind == Stroke.Kind.FLICK) {
             press.isUsed = true
             listener.onHold(key)
