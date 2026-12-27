@@ -528,8 +528,17 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     override fun onLayout(layout: KeyboardLayout) {
         if (layout.page != Page.LETTERS) return
+        val hasMoved = letters.let { it != null && it.width != layout.width }
         letters = layout
         engines.values.forEach { it.setKeyboard(layout.keys, layout.columnWidth, layout.rowHeight) }
+        if (hasMoved) {
+            session?.moveKeys(layout)
+            search?.session?.moveKeys(layout)
+        }
+    }
+
+    override fun onSide(side: Side) {
+        preferences.look = preferences.look.copy(side = side)
     }
 
     override fun onTap(key: Key, x: Float, y: Float, timeMs: Long) {
@@ -604,10 +613,18 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             held != null -> onPickHeld(key, held)
             // a text field for numbers has its own pad to go back to
             heldPage != null -> keyboard?.show(if (rules.page.isPad) rules.page else heldPage)
+            action == KeyAction.Enter -> return switchSide()
             action == KeyAction.Space -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             action == KeyAction.Type(rules.leftOfSpace) && rules.page == Page.LETTERS -> return openSettings()
             else -> return false
         }
+        return true
+    }
+
+    /** Makes the keys narrow for one hand, or wide again. */
+    private fun switchSide(): Boolean {
+        if (keyboard?.canBeNarrow != true) return false
+        onSide(if (preferences.look.side == Side.BOTH) preferences.lastSide else Side.BOTH)
         return true
     }
 

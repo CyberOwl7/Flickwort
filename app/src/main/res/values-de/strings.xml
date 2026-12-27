@@ -83,6 +83,11 @@
     <string name="shows_popups_detail">Nie bei Passwörtern.</string>
     <string name="hides_bar">Leiste unter den Tasten ausblenden</string>
     <string name="hides_bar_detail">Das sind Androids Pfeil und Tastatursymbol. Mit der Zurück-Geste schließt du die Tastatur, mit langem Druck auf die Leertaste wechselst du sie. Nur bei Gestensteuerung.</string>
+    <string name="side">Einhandmodus</string>
+    <string name="side_left">Links</string>
+    <string name="side_both">Aus</string>
+    <string name="side_right">Rechts</string>
+    <string name="side_detail">Rückt alle Tasten in Reichweite eines Daumens. Halte beim Schreiben die Eingabetaste gedrückt, um das ein- oder auszuschalten. Nur im Hochformat.</string>
     <string name="reset_look">Ursprüngliches Aussehen wiederherstellen</string>
 
     <!-- typing -->
@@ -105,6 +110,45 @@
         <item quantity="other">%d Wörter</item>
     </plurals>
     <string name="learned_words_detail">Diese Wörter korrigiert Flickwort nie. Sie bleiben auf diesem Handy, solange du sie nicht in einer Datei speicherst oder unter „Über Flickwort“ Backups erlaubst.</string>
+
+    <!-- typing report -->
+    <string name="report">Schreibbericht</string>
+    <string name="report_off">Sieh, wo Flickwort bei dir danebenliegt</string>
+    <plurals name="report_on">
+        <item quantity="one">Bisher %,d Wort</item>
+        <item quantity="other">Bisher %,d Wörter</item>
+    </plurals>
+    <string name="report_keep">Bericht führen</string>
+    <string name="report_keep_detail">Hält fest, welche Korrekturen du zurücknimmst und welche Wörter du selbst ausbesserst.</string>
+    <string name="report_privacy">Gespeichert werden nur einzelne Wörter, nie Sätze, Zahlen oder wo du sie geschrieben hast. Nichts aus Passwörtern, privaten Tabs oder vom gesperrten Handy. Der Bericht bleibt auf diesem Handy, kommt nie in Backups und verlässt es nur, wenn du ihn teilst.</string>
+    <string name="report_empty">Noch nichts. Schreib wie gewohnt und schau in ein paar Tagen wieder vorbei.</string>
+    <string name="report_since">Seit %s</string>
+    <plurals name="report_words">
+        <item quantity="one">%,d Wort</item>
+        <item quantity="other">%,d Wörter</item>
+    </plurals>
+    <string name="report_words_glided">Davon %,d gewischt</string>
+    <plurals name="report_corrections">
+        <item quantity="one">%,d Korrektur von Flickwort</item>
+        <item quantity="other">%,d Korrekturen von Flickwort</item>
+    </plurals>
+    <string name="report_corrections_undone">Davon %,d zurückgenommen</string>
+    <string name="report_by_hand">Selbst ausgebessert</string>
+    <string name="report_by_hand_detail">%1$,d nach dem Wischen, %2$,d nach dem Tippen</string>
+    <string name="report_undone">Zurückgenommene Korrekturen</string>
+    <string name="report_glided">Falsch erkannte gewischte Wörter</string>
+    <string name="report_fixed">Ausgebesserte getippte Wörter</string>
+    <string name="report_change">%1$s → %2$s</string>
+    <plurals name="report_times">
+        <item quantity="one">%d Mal</item>
+        <item quantity="other">%d Mal</item>
+    </plurals>
+    <string name="report_remove">%s entfernen</string>
+    <string name="report_share">Teilen</string>
+    <string name="report_share_detail">Beim Teilen geht alles auf dieser Seite an die App, die du auswählst. Entferne vorher, was du für dich behalten willst.</string>
+    <string name="report_shared_title">Schreibbericht von Flickwort, Version %s</string>
+    <string name="report_delete">Bericht löschen</string>
+    <string name="report_delete_question">Alles im Bericht löschen? Wenn er eingeschaltet ist, beginnt er jetzt von vorn. Das lässt sich nicht rückgängig machen.</string>
 
     <!-- shortcuts -->
     <string name="shortcuts">Kürzel</string>
@@ -153,6 +197,8 @@
     <string name="clipboard_secret">Verborgener Text, zum Einfügen tippen</string>
     <string name="clipboard_empty">Was du kopierst, steht hier eine Stunde lang. Hefte an, was du behalten willst.</string>
     <string name="clipboard_empty_off">Hier steht, was du zuletzt kopiert hast. Hefte an, was du behalten willst.</string>
+    <string name="offer_clips">Gerade Kopiertes anbieten</string>
+    <string name="offer_clips_detail">Zeigt es fünf Minuten lang über den Tasten, oder bis du zu tippen beginnst. Tippe darauf, um es einzufügen.</string>
     <string name="remember_clips">Kopiertes merken</string>
     <string name="remember_clips_detail">Eine Stunde lang, Angeheftetes, bis du es entfernst. Nichts davon verlässt dieses Handy. Passwörter, die eine App als geheim markiert, merkt sich Flickwort nie.</string>
 
@@ -222,12 +268,18 @@
         <item>Damit kannst du ihn für immer ausblenden.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Einen Text kopieren und dann ein Textfeld öffnen</item>
+        <item>Zeigt ihn über den Tasten. Tippe darauf, um ihn einzufügen.</item>
         <item>Auf den Smiley über den Tasten tippen</item>
         <item>Öffnet die Emojis. Gedrückt halten zeigt, was du kopiert hast.</item>
         <item>Auf die Lupe über den Emojis tippen</item>
         <item>Findet Emojis nach Namen. Die Eingabetaste schreibt das erste.</item>
+        <item>Über den Tasten auf ein Login tippen</item>
+        <item>Füllt es aus. Logins kommen vom Passwortmanager, den du in den Einstellungen deines Handys ausgewählt hast.</item>
         <item>Eine Hand oder eine Person gedrückt halten</item>
         <item>Lässt dich eine Hautfarbe wählen.</item>
+        <item>Die Eingabetaste gedrückt halten</item>
+        <item>Macht die Tastatur klein für eine Hand. Noch einmal gedrückt halten macht sie wieder groß.</item>
         <item>Die Kommataste gedrückt halten</item>
         <item>Öffnet Flickwort.</item>
         <item>Die Leertaste gedrückt halten</item>
