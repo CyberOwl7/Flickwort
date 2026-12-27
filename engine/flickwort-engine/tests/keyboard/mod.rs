@@ -52,6 +52,17 @@ pub const GERMAN: Language = Language {
     confused: include_str!("../../../../tools/confused_de.txt"),
 };
 
+/// German on the keys that people saw when they recorded their glides: without "ß", so that the lowest row is half a key
+/// further to the right.
+pub const RECORDED_GERMAN: Language =
+    Language { rows: [("qwertzuiopü", 0.0), ("asdfghjklöä", 0.0), ("yxcvbnm", 2.0)], ..GERMAN };
+
+/// The same on narrower keyboards without any letters of its own.
+pub const RECORDED_QWERTZ: Language =
+    Language { rows: [("qwertzuiop", 0.0), ("asdfghjkl", 0.5), ("yxcvbnm", 1.5)], key_width: WIDTH, ..GERMAN };
+pub const RECORDED_QWERTY: Language =
+    Language { rows: [("qwertyuiop", 0.0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5)], key_width: WIDTH, ..GERMAN };
+
 impl Language {
     pub fn keyboard(&self) -> Keyboard {
         let mut keys = Vec::new();

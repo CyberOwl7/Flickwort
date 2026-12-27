@@ -7,14 +7,15 @@
 
 use std::collections::HashSet;
 
-use crate::glide::{Keys, Path, Place};
+use crate::glide::{self, LETTER};
+use crate::glide_net::Meant;
 use crate::text;
 use crate::words::{Entry, ROOT, Words};
 
 /// The cost of writing two words as one that no list has, and how much of what each costs by itself comes on top. Tuned
 /// with real glides of such words.
 const JOINED: f32 = 11.0;
-const PARTS: f32 = 0.6;
+const PARTS: f32 = 0.55;
 /// What it costs in addition if the first word has an ending, because it is "bookshelf" and not "booksshelf".
 const FIRST_WITH_ENDING: f32 = 4.0;
 /// The letter that joins two words in German, as in "Synchronisationsfehler".
@@ -29,12 +30,13 @@ const WORST: f32 = 11.0;
 /// How many pairs to return.
 const MOST_PAIRS: usize = 20;
 
-/// A word that ends before the path does: at which point, on which key, and what the path costs up to there.
+/// A word that could end at a point of the path: its last node, the place of its last letter, and what the path costs up
+/// to there.
 pub(crate) struct End {
     pub index: usize,
     pub node: u32,
-    pub here: Place,
-    pub path: f32,
+    pub here: usize,
+    pub cost: f32,
 }
 
 /// Two words that a path can mean if they are written as one.
@@ -94,61 +96,112 @@ struct First {
     cost: f32,
 }
 
-/// A pair whose second word is not finished. If its node is [`ROOT`], the [`JOINT`] comes next.
+/// A pair whose second word is not finished. If its node is [`ROOT`], the path has reached the [`JOINT`].
 #[derive(Clone, Copy)]
 struct State {
-    /// The lowest cost any pair can have that starts this way.
-    total: f32,
-    /// The cost of the path so far.
-    path: f32,
     first: First,
     node: u32,
-    from: Place,
-    to: Place,
+    /// The place of the last letter.
+    place: usize,
+    /// What the letters of the second word cost by themselves.
+    extra: f32,
+    /// The lowest cost of both words, whatever the path is.
+    words: f32,
+    /// How likely the path up to here is if this letter is meant at this point, and if it was meant before.
+    now: f32,
+    before: f32,
 }
 
 impl State {
     /// Two states where this is the same are the same partial pair.
-    fn id(&self) -> u64 {
-        u64::from(self.first.number) << 33 | u64::from(self.first.has_joint) << 32 | u64::from(self.node)
+    fn id(&self) -> (u64, usize) {
+        let first = u64::from(self.first.number) << 33 | u64::from(self.first.has_joint) << 32;
+        (first | u64::from(self.node), self.place)
+    }
+
+    fn chance(&self) -> f32 {
+        self.now + self.before
+    }
+
+    fn cost(&self) -> f32 {
+        self.extra - self.chance().max(f32::MIN_POSITIVE).ln()
+    }
+
+    /// The lowest cost any pair can have that starts this way.
+    fn total(&self) -> f32 {
+        self.cost() + self.words
+    }
+
+    /// The same partial pair at the next point.
+    fn after(self, chances: &[f32]) -> Self {
+        State { now: self.now * chances[self.place + 1], before: self.chance() * chances[0], ..self }
     }
 }
 
-struct Search<'a, 'k> {
-    words: &'a Words,
-    keys: &'k Keys,
-    path: &'k Path,
-    /// The first letters of all words.
-    starts: Vec<(usize, Place)>,
-    /// All partial pairs at one point of the path. New ones can be there several times until they are pruned.
-    states: Vec<State>,
-    ended: Vec<Pair<'a>>,
-    /// Pairs that cost more than this are given up.
-    limit: f32,
-}
-
-/// Returns pairs for `path`, in no useful order. `ends` has the words that end along the way, from start to end.
-pub(crate) fn search<'a>(words: &'a Words, keys: &Keys, path: &Path, ends: Vec<End>) -> Vec<Pair<'a>> {
-    let starts = words.children(ROOT).filter_map(|(node, letter)| Some((node, keys.find(letter)?))).collect();
-    let mut search = Search { words, keys, path, starts, states: Vec::new(), ended: Vec::new(), limit: f32::INFINITY };
-    let mut ends = ends.into_iter().peekable();
-    for index in 0..path.len() {
-        if index > 0 {
-            for state in &mut search.states {
-                state.path += path.travel(index, state.from, state.to);
-                state.total = total(words, &state.first, state.node, state.path);
-            }
-            search.prune();
-            for slot in 0..search.states.len() {
-                let State { first, node, to, path: cost, .. } = search.states[slot];
-                if let Some(miss) = path.miss(index, to) {
-                    search.reach(index, first, node as usize, to, cost + miss);
+/// Returns pairs for a path, in no useful order. `ends` has the words that could end along the way, from start to end.
+pub(crate) fn search<'a>(words: &'a Words, meant: &Meant, ends: &[End]) -> Vec<Pair<'a>> {
+    let joint = words.joins_words().then(|| meant.place(JOINT)).flatten();
+    // all partial pairs at one point of the path
+    let mut states: Vec<State> = Vec::new();
+    // the words that could end at the point before
+    let mut firsts: Vec<(First, &End)> = Vec::new();
+    // see `follow` in `glide.rs`
+    let mut scale = 0.0;
+    let mut ends = ends.iter().peekable();
+    for (index, chances) in meant.chances().iter().enumerate() {
+        let mut reached: Vec<State> = Vec::new();
+        // most ways lead to something that is too unlikely to look at any closer
+        let limit = states.iter().map(|state| state.after(chances).total()).fold(f32::INFINITY, f32::min) + WORST;
+        let mut go_on = |first: First, node: usize, here: usize, extra: f32, chance: f32| {
+            glide::children(words, meant, node, Some(here), extra, &mut |child, place, extra| {
+                let now = chance * chances[place + 1];
+                let cost = first.cost + PARTS * words.best(child);
+                let state = State { first, node: child as u32, place, extra, words: cost, now, before: 0.0 };
+                if state.total() <= limit {
+                    reached.push(state);
                 }
+            });
+        };
+        for (first, end) in &firsts {
+            go_on(*first, ROOT, end.here, 0.0, (scale - end.cost).exp());
+        }
+        for state in &mut states {
+            go_on(state.first, state.node as usize, state.place, state.extra, state.chance());
+            *state = state.after(chances);
+        }
+        // the words that have the letter anyway are listed with it, like "Verkehrs"
+        for (first, end) in &firsts {
+            if let Some(place) = joint.filter(|&place| place != end.here) {
+                let (first, now) = (First { has_joint: true, ..*first }, (scale - end.cost).exp() * chances[place + 1]);
+                let cost = first.cost + PARTS * words.best(ROOT);
+                reached.push(State { first, node: ROOT as u32, place, extra: -LETTER, words: cost, now, before: 0.0 });
             }
         }
-        search.start(index, std::iter::from_fn(|| ends.next_if(|end| end.index == index)));
+        states.append(&mut reached);
+        prune(&mut states);
+        let most = states.iter().map(State::chance).fold(f32::MIN_POSITIVE, f32::max);
+        if !states.is_empty() {
+            for state in &mut states {
+                state.now /= most;
+                state.before /= most;
+            }
+            scale -= most.ln();
+        }
+        firsts = best_firsts(words, std::iter::from_fn(|| ends.next_if(|end| end.index == index)));
+        if states.is_empty() {
+            // nothing has this scale yet
+            scale = firsts.iter().map(|first| first.1.cost).fold(f32::INFINITY, f32::min).min(f32::MAX);
+        }
     }
-    let mut pairs = search.ended;
+
+    let mut pairs = Vec::new();
+    for state in states.iter().filter(|state| state.node != ROOT as u32) {
+        glide::ends(words, meant, state.node as usize, state.place, state.cost() + scale, &mut |node, taps| {
+            let second = words.word(node).filter(|entry| words.can_be_joined(entry));
+            let first = words.entry(state.first.number as usize);
+            pairs.extend(second.map(|second| Pair::new(words, [first, second], state.first.has_joint, taps)));
+        });
+    }
     let total = |pair: &Pair| pair.taps + pair.cost;
     pairs.sort_by(|a, b| total(a).total_cmp(&total(b)));
     let mut seen = HashSet::new();
@@ -156,86 +209,36 @@ pub(crate) fn search<'a>(words: &'a Words, keys: &Keys, path: &Path, ends: Vec<E
     pairs
 }
 
-/// The lowest cost of a pair that goes on from `node`.
-fn total(words: &Words, first: &First, node: u32, path: f32) -> f32 {
-    path + first.cost + PARTS * words.best(node as usize)
+/// The best of the words that end at a point, to go on with a second one.
+fn best_firsts<'e>(words: &Words, ends: impl Iterator<Item = &'e End>) -> Vec<(First, &'e End)> {
+    let ends =
+        ends.filter_map(|end| Some((words.word(end.node as usize).filter(|entry| words.can_be_joined(entry))?, end)));
+    let first = |entry: Entry| First { number: entry.number, has_joint: false, cost: cost_of_first(words, &entry) };
+    let mut firsts: Vec<(First, &End)> = ends.map(|(entry, end)| (first(entry), end)).collect();
+    let total = |(first, end): &(First, &End)| first.cost + end.cost;
+    firsts.sort_unstable_by(|a, b| total(a).total_cmp(&total(b)).then(a.0.number.cmp(&b.0.number)));
+    firsts.truncate(MOST_FIRST);
+    firsts
 }
 
-impl Search<'_, '_> {
-    /// Starts second words behind the best of the words that end at the point `index`.
-    fn start(&mut self, index: usize, ends: impl Iterator<Item = End>) {
-        let words = self.words;
-        let ends = ends
-            .filter_map(|end| Some((words.word(end.node as usize).filter(|entry| words.can_be_joined(entry))?, end)));
-        let mut firsts: Vec<(f32, Entry, End)> =
-            ends.map(|(entry, end)| (cost_of_first(words, &entry), entry, end)).collect();
-        firsts.sort_unstable_by(|a, b| (a.0 + a.2.path).total_cmp(&(b.0 + b.2.path)).then(a.1.number.cmp(&b.1.number)));
-        for (cost, entry, end) in firsts.into_iter().take(MOST_FIRST) {
-            let first = First { number: entry.number, has_joint: false, cost };
-            self.reach(index, first, ROOT, end.here, end.path);
-            // the words that have the letter anyway are listed with it, like "Verkehrs"
-            if words.joins_words()
-                && !entry.key.ends_with(JOINT)
-                && let Some(to) = self.keys.find(JOINT)
-            {
-                self.head_for(index, First { has_joint: true, ..first }, ROOT, end.here, to, end.path);
-            }
+/// Adds up the ways to get to the same partial pair, and gives up the unlikely ones.
+fn prune(states: &mut Vec<State>) {
+    states.sort_unstable_by_key(State::id);
+    states.dedup_by(|new, old| {
+        let is_same = new.id() == old.id();
+        if is_same {
+            old.now += new.now;
+            old.before += new.before;
         }
+        is_same
+    });
+    let mut totals: Vec<(f32, State)> = states.iter().map(|state| (state.total(), *state)).collect();
+    let best = totals.iter().map(|state| state.0).fold(f32::INFINITY, f32::min);
+    totals.retain(|state| state.0 <= best + WORST);
+    if totals.len() > BEAM {
+        totals.select_nth_unstable_by(BEAM, |a, b| a.0.total_cmp(&b.0).then(a.1.id().cmp(&b.1.id())));
+        totals.truncate(BEAM);
     }
-
-    /// Goes on from `node` in the word behind `first`. Its letter is at `here`, which the path has just reached.
-    fn reach(&mut self, index: usize, first: First, node: usize, here: Place, path: f32) {
-        let words = self.words;
-        let is_end = index + 1 == self.path.len();
-        if is_end && let Some(second) = words.word(node).filter(|entry| words.can_be_joined(entry)) {
-            let pair = [words.entry(first.number as usize), second];
-            self.ended.push(Pair::new(words, pair, first.has_joint, path));
-        }
-        let go_on = |search: &mut Self, child: usize, to: Place| {
-            if to == here {
-                search.reach(index, first, child, here, path); // the same key twice looks like once
-            } else if !is_end {
-                search.head_for(index, first, child, here, to, path);
-            }
-        };
-        if node == ROOT {
-            for start in 0..self.starts.len() {
-                let (child, to) = self.starts[start];
-                go_on(self, child, to);
-            }
-        } else {
-            for (child, letter) in words.children(node) {
-                if let Some(to) = self.keys.find(letter) {
-                    go_on(self, child, to);
-                }
-            }
-        }
-    }
-
-    fn head_for(&mut self, index: usize, first: First, node: usize, from: Place, to: Place, path: f32) {
-        // unlike for single words, there are too many to find out on the way
-        let node = node as u32;
-        let total = total(self.words, &first, node, path);
-        if total <= self.limit && self.path.returns_to(to, index) {
-            self.states.push(State { total, path, first, node, from, to });
-        }
-    }
-
-    fn prune(&mut self) {
-        let best = self.states.iter().map(|state| state.total).fold(f32::INFINITY, f32::min);
-        self.limit = best + WORST;
-        self.states.retain(|state| state.total <= self.limit);
-        // most are too unlikely to look for the ones that are there several times
-        self.keep_best(2 * BEAM);
-        self.states.sort_unstable_by(|a, b| a.id().cmp(&b.id()).then(a.path.total_cmp(&b.path)));
-        self.states.dedup_by_key(|state| state.id());
-        self.keep_best(BEAM);
-    }
-
-    fn keep_best(&mut self, count: usize) {
-        if self.states.len() > count {
-            self.states.select_nth_unstable_by(count, |a, b| a.total.total_cmp(&b.total).then(a.id().cmp(&b.id())));
-            self.states.truncate(count);
-        }
-    }
+    states.clear();
+    states.extend(totals.into_iter().map(|state| state.1));
 }

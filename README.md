@@ -67,7 +67,7 @@ tools/app_test.py <apk> <folder>    # tries the same in websites, an address bar
 
 `cargo test --release --test both -- --nocapture` types English, German and sentences that mix them while both languages are on, and compares that with an engine that was told the language.
 
-`cargo test --release --test gliding -- --nocapture` types with glides, with simulated paths and with 1,000 real ones from [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org). The tests fail if the right word is the first choice in fewer than 9 of 10 real English glides or 8 of 10 German ones. `tools/swipes.py` prepares more of that collection for `FLICKWORT_SWIPES`.
+`cargo test --release --test gliding -- --nocapture` types with glides, with simulated paths and with 1,000 real ones from [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org). The tests fail if the right word is the first choice in fewer than 95 of 100 real English glides or 9 of 10 German ones. `tools/swipes.py` prepares more of that collection for `FLICKWORT_SWIPES`.
 
 `cargo test --release --test next -- --nocapture` counts how often the next word of a message is among the three that are offered. To see how much learning helps, name files with what several people wrote in `FLICKWORT_PEOPLE_EN` and `FLICKWORT_PEOPLE_DE`, as described in the test. `cargo test --release --test offers -- --nocapture` does the same for the word that is being typed: how often it is offered after each letter, and how many taps that saves.
 
@@ -80,6 +80,8 @@ The data in `app/src/main/assets` and `engine/words` comes from scripts in `tool
 - `net_en.bin` is a small neural network that sees up to eight words before a word and three behind it, and says how well the word fits there. It is made by `build_net.py` from the same texts, on the processor, in about an hour.
 
 `marks.bin` is another small network, for all languages at once, that tells questions from other sentences. It is made by `tools/build_marks.py` from texts of the same sources, on the processor, in about 20 minutes.
+
+`engine/flickwort-engine/src/glide.bin` is a third one, which says which keys a gliding finger meant. It only sees how the finger moves, so it works for every language and layout. It is made by `tools/build_glide.py` from about a million glides of [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org), on the processor, in about 35 minutes. The people whose glides tune and test the engine are left out.
 
 The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). `context_de.bin` and `net_de.bin` are made by `tools/build_context.py` and `tools/build_net.py` as well, from the German sentences of Tatoeba and the speech in [German Commons](https://huggingface.co/datasets/coral-nlp/german-commons). They also show which words are written with a capital, and where. `emojis.txt` is made by `tools/build_emojis.py` from the list of the Unicode Consortium, and `emoji_words_en.txt` and `emoji_words_de.txt`, which the emoji search uses, by `tools/build_emoji_words.py` from its [CLDR](https://github.com/unicode-org/cldr) data. To add a language, give it a word list, emoji words and an entry in `Language.kt`. A `context_<code>.bin` and a `net_<code>.bin` are optional.
 
