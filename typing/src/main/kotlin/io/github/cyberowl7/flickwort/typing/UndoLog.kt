@@ -26,7 +26,7 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
      *
      * @param removedAfter what was deleted behind the cursor
      * @param end where the cursor was then, if the app says
-     * @param corrected the words as they were typed, if this step corrected them
+     * @param corrected what this step corrected, if it did that
      */
     private class Step(
         val kind: Kind,
@@ -35,7 +35,7 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
         val inserted: String,
         val removedAfter: String,
         val end: Int?,
-        val corrected: List<String>,
+        val corrected: List<Correction>,
     )
 
     /** One key press or gesture that is changing the text right now. */
@@ -47,7 +47,7 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
         var new = old
         var selectedLength = selected.length
         var removedAfter = ""
-        var corrected = emptyList<String>()
+        var corrected = emptyList<Correction>()
 
         /** Where [old] and [new] begin in the whole text. */
         val start = app.expectedPosition()?.minus(old.length)
@@ -96,9 +96,9 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
      * Ends the current step and goes on with one of another [kind].
      *
      * @param addition what to add to the text to get the result of the step, if that is never really in the text field
-     * @param corrected the words as they were typed that the next step corrects
+     * @param corrected what the next step corrects
      */
-    fun mark(addition: String = "", kind: Kind = Kind.CHANGED, corrected: List<String> = emptyList()) {
+    fun mark(addition: String = "", kind: Kind = Kind.CHANGED, corrected: List<Correction> = emptyList()) {
         val edit = edit ?: return
         add(edit, edit.new + addition)
         edit.old = edit.new + addition
@@ -148,9 +148,9 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
     /**
      * Takes back the last step, also if the cursor is somewhere else by now. There must be no composing text.
      *
-     * @return the words that are no longer corrected, or null if nothing was taken back
+     * @return the corrections that are gone, or null if nothing was taken back
      */
-    fun undo(): List<String>? {
+    fun undo(): List<Correction>? {
         val step = steps.removeLastOrNull() ?: return null
         val position = app.expectedPosition()
         if (step.end != null && (position != step.end || app.hasSelection())) app.select(step.end, step.end)

@@ -295,6 +295,19 @@ class TypingSessionTest {
         assertEquals("ä", field.all)
     }
 
+    @Test fun `moving the keys keeps the word and looks for it on the new places`() {
+        val narrow = KeyboardLayout(Page.LETTERS, 780f, 400f)
+        session.enter("so hel")
+        session.moveKeys(narrow)
+        assertEquals("so hel", field.all)
+        assertEquals("hel" to "so ", engine.calls.last())
+        for (touch in engine.lastTouches) assertEquals(touch.typed, narrow.keyAt(touch.x, touch.y).letter)
+        session.enter("p ")
+        session.backspace()
+        session.moveKeys(KeyboardLayout(Page.LETTERS, 1000f, 400f))
+        assertEquals("so help", field.all)
+    }
+
     @Test fun `switching languages between words changes nothing`() {
         session.enter("hel")
         session.pick("hello")

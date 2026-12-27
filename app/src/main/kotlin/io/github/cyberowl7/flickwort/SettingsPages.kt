@@ -2,6 +2,8 @@
 package io.github.cyberowl7.flickwort
 
 import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +43,17 @@ fun LanguagesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(s
         }
     }
     Note(stringResource(R.string.languages_detail))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val context = LocalContext.current
+        Group {
+            LinkRow(stringResource(R.string.app_language), stringResource(R.string.app_language_name)) {
+                val page = Intent(Settings.ACTION_APP_LOCALE_SETTINGS, "package:${context.packageName}".toUri())
+                // some phones may not have this page
+                runCatching { context.startActivity(page) }
+                    .recoverCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            }
+        }
+    }
 }
 
 /** @param checksSpelling whether Flickwort is the phone's spell checker, or null if that is unknown */
@@ -49,6 +62,7 @@ fun TypingPage(
     preferences: Preferences,
     memory: WordMemory,
     shortcutMemory: ShortcutMemory,
+    reportMemory: ReportMemory,
     checksSpelling: Boolean?,
     onBack: () -> Unit,
     onOpen: (Screen) -> Unit,
@@ -60,11 +74,13 @@ fun TypingPage(
         var capitalizes by remember { mutableStateOf(preferences.capitalizes) }
         var makesPeriods by remember { mutableStateOf(preferences.doubleSpacePeriod) }
         var choosesMarks by remember { mutableStateOf(preferences.choosesMarks) }
+        var offersClips by remember { mutableStateOf(preferences.offersClips) }
         var remembersClips by remember { mutableStateOf(preferences.remembersClips) }
         var checksEverywhere by remember { mutableStateOf(preferences.checksEverywhere) }
         var offersNext by remember { mutableStateOf(preferences.offersNext) }
         val words = learnedWords(memory)
         val shortcuts = shortcutsOf(shortcutMemory)
+        val report = reportOf(reportMemory)
         var hasHabits by remember { mutableStateOf(memory.hasHabits) }
         var asksToForget by rememberSaveable { mutableStateOf(false) }
         Group(stringResource(R.string.typing_words)) {
@@ -92,6 +108,11 @@ fun TypingPage(
                 if (shortcuts.isEmpty()) stringResource(R.string.shortcuts_none)
                 else pluralStringResource(R.plurals.shortcuts_count, shortcuts.size, shortcuts.size),
             ) { onOpen(Screen.SHORTCUTS) }
+            LinkRow(
+                stringResource(R.string.report),
+                if (preferences.keepsReport && report != null) pluralStringResource(R.plurals.report_on, report.words, report.words)
+                else stringResource(R.string.report_off),
+            ) { onOpen(Screen.REPORT) }
             if (hasHabits) {
                 LinkRow(stringResource(R.string.forget_habits), stringResource(R.string.forget_habits_detail)) { asksToForget = true }
             }
@@ -121,6 +142,10 @@ fun TypingPage(
             }
         }
         Group(stringResource(R.string.clipboard)) {
+            SwitchRow(stringResource(R.string.offer_clips), offersClips, stringResource(R.string.offer_clips_detail)) {
+                offersClips = it
+                preferences.offersClips = it
+            }
             SwitchRow(stringResource(R.string.remember_clips), remembersClips, stringResource(R.string.remember_clips_detail)) {
                 remembersClips = it
                 preferences.remembersClips = it
