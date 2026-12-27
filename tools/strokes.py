@@ -4,11 +4,11 @@
 nobody has recorded such strokes yet. Writes the format of swipes.py, with several words instead of one.
 
 usage: strokes.py <input.jsonl> <output.txt> [--language de] [--layout qwertz] [--part 0/2] [--most 5000]
-                  [--words 8]
+                  [--words 8] [--text messages.txt]
 
 The way from the end of a word to the start of the next one is straight, at the usual speed of this finger, and the
 corners are smoothed. Words of a single key are not recorded, so the finger only passes that key. Where another word is
-missing, a new stroke begins.
+missing, a new stroke begins. --text is explained in swipes.py.
 """
 import argparse
 import json
@@ -62,6 +62,7 @@ def main():
     parser.add_argument("--part", default="0/1")
     parser.add_argument("--words", type=int, default=100, help="the most words in a stroke")
     parser.add_argument("--most", type=int, default=1_000_000)
+    parser.add_argument("--text", help="write these sentences instead of the recorded ones")
     args = parser.parse_args()
     layout = args.layout or swipes.USUAL[args.language]
     part, parts = map(int, args.part.split("/"))
@@ -82,10 +83,20 @@ def main():
             if zlib.crc32(swipe["session"].encode()) % parts == part:
                 sentences.setdefault((swipe["session"], swipe["sentence"]), {})[swipe["word_idx"]] = swipe
 
+    if args.text:
+        recorded = {}
+        for (_, sentence), found in sentences.items():
+            words = sentence.split()
+            for index, swipe in found.items():
+                if index < len(words):
+                    recorded.setdefault(words[index].strip(swipes.MARKS).lower(), []).append(swipe)
+        sentences = {(line, " ".join(words)): found
+                     for line, (words, found) in enumerate(swipes.written_with(recorded, args.text))}
+
     strokes = []
     chance = random.Random(3)
     for (_, sentence), recorded in sentences.items():
-        words = [word.strip(".,!?;:\"“”„()…") for word in sentence.split()]
+        words = [word.strip(swipes.MARKS) for word in sentence.split()]
         lines = {index: places(swipe, columns) for index, swipe in recorded.items()}
         steps = sum(len(line) - 1 for line in lines.values())
         speed = max(0.05, sum(map(length, lines.values())) / max(1, steps))
