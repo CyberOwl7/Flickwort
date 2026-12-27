@@ -58,6 +58,7 @@ The scripts in `scripts/` do the usual jobs with one click. Double-click the `.c
 | `Build Flickwort` | Gets the latest commits and builds the APK into `apk/` |
 | `Test Flickwort` | Runs the tests of the word engine and the app |
 | `Rebuild Flickwort (all)` | Deletes all build outputs, builds the APK and runs the tests |
+| `Make signing key` | Makes the private key for signed releases. It never replaces one |
 | `Make signed release` | Gets the latest commits and makes the APK for others in `apk/`, signed with your private key |
 | `Send APK to phone` | Installs the APK over USB or shares it over Wi-Fi, and builds it first if needed |
 
@@ -65,7 +66,7 @@ They need [Rust](https://rustup.rs), JDK 21 or newer and the Android SDK. The sc
 
 ### Releases
 
-Phones only install an update that is signed with the same key as the app they have. The first time, `Make signed release` offers to make that key. It stays on your computer, as `flickwort-release.jks` in the folder `.android` of your user folder, with its password in `flickwort-release.password.txt` next to it. Copy both to a safe place. If they are lost, the app can never be updated again, and whoever else has them can make fake updates. Never put them in this repository.
+Phones only install an update that is signed with the same key as the app they have. `Make signing key` makes that key once, and `Make signed release` also offers to if there is none. It stays on your computer, as `flickwort-release.jks` in the folder `.android` of your user folder, with its password in `flickwort-release.password.txt` next to it. Copy both to a safe place. If they are lost, the app can never be updated again, and whoever else has them can make fake updates. Never put them in this repository.
 
 Before a new release, raise `versionCode` and `versionName` in `app/build.gradle.kts`. Android refuses to install a lower `versionCode` over a higher one.
 
