@@ -79,7 +79,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         /** The copied text above the keys was tapped, or the button next to it, which only [closes] it. */
         fun onOffer(choice: PasteChoice, closes: Boolean) = Unit
 
-        /** A finger glided along [path], measured from the top left of the keys. */
+        /** A finger glided along [path], measured from the top left of the keys. It may still go on with the next word. */
         fun onGlide(path: List<PathPoint>) = Unit
 
         /**
@@ -625,6 +625,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             press.kind = press.stroke.kindAt(timeMs)
             if (press.kind != Stroke.Kind.TAP) {
                 stopTimer(press)
+                val words = press.stroke.takeWords(timeMs)
+                if (words.isNotEmpty() && vibrates) performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+                words.forEach(listener::onGlide)
                 return invalidate()
             }
         }
@@ -692,7 +695,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             listener.onSlideEnd(key, isCancelled = false)
         } else if (key != null && stroke != null && kind == Stroke.Kind.GLIDE) {
             press.isUsed = true
-            listener.onGlide(stroke.path)
+            stroke.takeWords(timeMs, isLifted = true).forEach(listener::onGlide)
         } else if (key != null && kind == Stroke.Kind.FLICK) {
             press.isUsed = true
             listener.onHold(key)

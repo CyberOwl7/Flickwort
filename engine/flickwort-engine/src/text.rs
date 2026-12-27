@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Splits text into words, the same way when counting a corpus and when reading what is before the cursor.
 
+use std::ops::Range;
+
 /// A piece of text that matters for which word comes next.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Token<'a> {
@@ -19,17 +21,23 @@ pub fn is_apostrophe(character: char) -> bool {
 
 /// Reads the tokens of `text` in order. Never returns two breaks in a row.
 pub fn tokens(text: &str) -> impl Iterator<Item = Token<'_>> {
+    spans(text).map(|(_, token)| token)
+}
+
+/// The same with where each token is, in bytes.
+pub fn spans(text: &str) -> impl Iterator<Item = (Range<usize>, Token<'_>)> {
     let mut rest = text;
     let mut after_break = false;
     std::iter::from_fn(move || {
         while let Some(first) = rest.chars().next() {
+            let start = text.len() - rest.len();
             if first.is_alphanumeric() || first == '_' {
                 let end = end_of_word(rest);
                 let (word, after) = rest.split_at(end);
                 rest = after;
                 after_break = false;
                 let is_word = word.chars().all(|c| c.is_alphabetic() || is_apostrophe(c));
-                return Some(if is_word { Token::Word(word) } else { Token::Other });
+                return Some((start..start + end, if is_word { Token::Word(word) } else { Token::Other }));
             }
             let after = &rest[first.len_utf8()..];
             let ends_sentence =
@@ -37,7 +45,7 @@ pub fn tokens(text: &str) -> impl Iterator<Item = Token<'_>> {
             rest = after;
             if ends_sentence && !after_break {
                 after_break = true;
-                return Some(Token::Break);
+                return Some((start..start + first.len_utf8(), Token::Break));
             }
         }
         None

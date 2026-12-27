@@ -72,6 +72,78 @@ class StrokeTest {
     }
 }
 
+/** Glides on a keyboard with keys of 100 by 145, where the row of the space bar begins at 435. */
+class GlidingOnTest {
+    private val layout = KeyboardLayout(Page.LETTERS, 1000f, 580f)
+    private val all = Gestures(glides = true, glidesOn = true, flicks = true)
+    private val space = 500f to 510f
+
+    private fun at(letter: Char) = layout.keys.first { it.letter == letter }.let { it.centerX to it.centerY }
+
+    /** Goes to all [places] one after the other, and returns the words after each and when the finger lifts. */
+    private fun words(vararg places: Pair<Float, Float>, gestures: Gestures = all, msPerWay: Long = 200): List<List<List<PathPoint>>> {
+        val (x, y) = places.first()
+        val stroke = Stroke(layout, layout.keyAt(x, y), gestures, PathPoint(x, y, 0))
+        var now = 0L
+        val found = places.toList().zipWithNext { from, to ->
+            (1..10).flatMap { step ->
+                now += msPerWay / 10
+                val share = step / 10f
+                val point = PathPoint(from.first + (to.first - from.first) * share, from.second + (to.second - from.second) * share, now)
+                stroke.moveTo(point)
+                stroke.takeWords(now)
+            }
+        }
+        return found + listOf(stroke.takeWords(now, isLifted = true))
+    }
+
+    private fun List<PathPoint>.ends() = listOf(first(), last()).map { it.x to it.y }
+
+    @Test fun `each way to the space bar ends a word`() {
+        val words = words(at('i'), space, at('a'), at('m'), space, at('h'), at('e'))
+        // as soon as the finger turns there
+        assertEquals(listOf(0, 0, 1, 0, 0, 1, 0, 1), listOf(0) + words.map { it.size })
+        assertEquals(
+            listOf(listOf(at('i'), space), listOf(space, space), listOf(space, at('e'))),
+            words.flatten().map { it.ends() },
+        )
+    }
+
+    @Test fun `without the setting there is only one word`() {
+        val words = words(at('i'), space, at('a'), at('m'), gestures = all.copy(glidesOn = false))
+        assertEquals(listOf(listOf(at('i'), at('m'))), words.flatten().map { it.ends() })
+        assertEquals(emptyList(), words(at('i'), space, at('a'), gestures = all.copy(glides = false)).flatten())
+    }
+
+    @Test fun `lifting on the space bar only ends the word before`() {
+        assertEquals(listOf(listOf(at('t'), space)), words(at('t'), at('o'), space).flatten().map { it.ends() })
+        val (right, up) = (700f to 510f) to (700f to 445f)
+        assertEquals(listOf(listOf(at('t'), space)), words(at('t'), space, right, up).flatten().map { it.ends() })
+    }
+
+    @Test fun `sliding along the space bar belongs to no word`() {
+        val right = 700f to 510f
+        val words = words(at('t'), space, right, at('o'), at('n')).flatten().map { it.ends() }
+        assertEquals(listOf(listOf(at('t'), space), listOf(right, at('n'))), words)
+    }
+
+    @Test fun `other keys in the row of the space bar end a word too`() {
+        val corner = 50f to 510f
+        assertEquals(2, words(at('t'), at('a'), corner, at('a'), at('t')).flatten().size)
+    }
+
+    @Test fun `the lowest letters can be missed a little`() {
+        val below = at('n').let { it.first to 460f }
+        assertEquals(listOf(listOf(at('o'), at('e'))), words(at('o'), below, at('e')).flatten().map { it.ends() })
+    }
+
+    @Test fun `a quick flick to the space bar stays a flick`() {
+        val n = at('n')
+        assertEquals(emptyList(), words(n, n.first to 500f, msPerWay = 100).flatten())
+        assertEquals(1, words(n, n.first to 500f, msPerWay = 400).flatten().size)
+    }
+}
+
 class SlidesTest {
     @Test fun `a longer slide moves the cursor faster`() {
         assertEquals(0, Slides.characters(20f))

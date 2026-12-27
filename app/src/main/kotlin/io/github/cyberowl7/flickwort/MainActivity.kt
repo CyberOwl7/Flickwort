@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
                                 Screen.LIBRARY_LICENSES -> LicensesPage(R.string.library_licenses, listOf("libraries", "apache"), back)
                                 Screen.WORD_LICENSES -> LicensesPage(
                                     R.string.word_list_licenses,
-                                    listOf("scowl", "frequencies", "context", "german", "emojis"),
+                                    listOf("scowl", "frequencies", "context", "german", "glides", "emojis"),
                                     back,
                                 )
                             }

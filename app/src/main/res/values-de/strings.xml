@@ -13,7 +13,11 @@
 
     <!-- settings -->
     <string name="languages">Sprachen</string>
-    <string name="languages_detail">Schalte alle Sprachen ein, in denen du schreibst, und mische sie, wie du willst. Flickwort erkennt bei jedem Wort die Sprache. Die Weltkugel neben der Leertaste ändert nur die Buchstaben auf den Tasten.</string>
+    <string name="mix_languages">Alle Sprachen gleichzeitig</string>
+    <string name="mix_languages_detail">Schalte das aus, um immer nur eine zu verwenden und mit der Weltkugel zu wechseln</string>
+    <string name="languages_one">Schalte alle Sprachen ein, in denen du schreibst.</string>
+    <string name="languages_mixed">Mische deine Sprachen, wie du willst. Flickwort erkennt bei jedem Wort die Sprache. Die Weltkugel neben der Leertaste ändert nur die Buchstaben auf den Tasten.</string>
+    <string name="languages_apart">Flickwort korrigiert Wörter nur in der Sprache, die auf der Leertaste steht, und schlägt nur Wörter dieser Sprache vor. Die Weltkugel daneben wechselt zur nächsten. Die Rechtschreibprüfung kennt weiter alle deine Sprachen.</string>
     <string name="app_language">Sprache dieser Einstellungen</string>
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">Deutsch</string>
@@ -102,6 +106,8 @@
     <string name="capitalize_detail">In Textfeldern, die das vorsehen.</string>
     <string name="choose_marks">Fragezeichen mit der Punkttaste</string>
     <string name="choose_marks_detail">Ein Punkt nach einer Frage wird zum Fragezeichen. Mit der Löschtaste direkt danach kommt der Punkt zurück.</string>
+    <string name="add_commas">Fehlende Kommas</string>
+    <string name="add_commas_detail">Setzt ein Komma, wo sicher eins fehlt, zum Beispiel vor „dass“. Mit der Löschtaste direkt danach verschwindet es wieder.</string>
     <string name="double_space">Punkt durch zwei Leerzeichen</string>
     <string name="double_space_detail">Tippe nach einem Wort zweimal auf die Leertaste.</string>
     <string name="learned_words_zero">Noch keine</string>
@@ -208,6 +214,8 @@
     <string name="gestures_no_glide">Wörter wischen ist aus</string>
     <string name="glide">Wörter wischen</string>
     <string name="glide_detail">Ziehe eine Linie durch die Buchstaben eines Wortes. Um ein Wort zu ersetzen, tippe hinein und wische das neue.</string>
+    <string name="glide_on">Wischen ohne Absetzen (experimentell)</string>
+    <string name="glide_on_detail">Wische nach jedem Wort nach unten auf die Leertaste und von dort zum nächsten. Hebe den Finger, wenn du fertig bist.</string>
     <string name="flick">Nach unten wischen für Zahlen und Zeichen</string>
     <string name="flick_detail">Schreibt, was in der Ecke eines Buchstabens steht.</string>
     <string name="slide_space">Auf der Leertaste wischen bewegt den Cursor</string>

@@ -1,204 +1,52 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Finds the words that a finger may have drawn by gliding from letter to letter.
 //!
-//! The search follows the path from start to end and walks down the word list at the same time. At every point, each
-//! partial word is on its way from one key to the next: the cost grows with the distance to the straight line between
-//! the two, with moving in another direction, and with how far from the center each key is passed. Partial words are
-//! always compared at the same point of the path, so the unlikely ones can be given up early. What is left is compared
-//! once more with the whole path, as an ideal line through all the letters.
+//! A small network says for each point of the path how likely it is that each key is meant there, see
+//! [`crate::glide_net`]. The search goes along the path and walks down the word list at the same time. For each partial
+//! word it adds up how likely all ways are to pass its letters in their order. Partial words are always compared at the
+//! same point of the path, so the unlikely ones can be given up early. What is left is compared once more with the whole
+//! path, as an ideal line through all the letters.
+//!
+//! A path can also begin or end on the space bar, if the finger glides several words without lifting. Then the way from
+//! there and back belongs to it, and the space bar is one more key that has to be passed.
 //!
 //! If no word is close to the path, it may mean two that are written as one, see [`crate::joined`].
 
 use crate::decode::{Match, plain};
+use crate::glide_net::Meant;
 use crate::joined::{self, End, Pair};
 use crate::recent::Recent;
 use crate::words::{ROOT, Words};
 use crate::{Keyboard, Point};
 
-/// A place on the keyboard. All lengths are in keys: the width of a key across, and [`ROW`] for its height down.
-pub(crate) type Place = (f32, f32);
+/// A place on the keyboard, in keys: the width of a key across, and [`ROW`] for its height down.
+type Place = (f32, f32);
 
-// These numbers were tuned with a few thousand real glides, see `tools/swipes.py`. They are lower than chance alone
-// would explain, because the points of a path are not independent of each other.
+// These numbers were tuned with a few thousand real glides, see `tools/swipes.py`.
 
-/// People are more precise up and down than across.
-const ROW: f32 = 1.15;
-/// The distance between two points that the path is reduced to.
-const STEP: f32 = 0.25;
-/// Longer paths than this are no words, in steps.
-const MOST_STEPS: usize = 600;
-/// How far from the center of a key the path passes it, for a letter it was meant for.
-const SPREAD: f32 = 0.55;
-/// The same where the path starts and ends. People aim well for the first letter.
-const SPREAD_AT_START: f32 = 0.19;
-const SPREAD_AT_END: f32 = 0.35;
-/// The most that missing a key can cost.
-const MISSED: f32 = 16.0;
-/// A path that passes a key further away than this was not meant for it.
-const REACH: f32 = 1.6;
-/// The same where the path ends, because many fingers stop early or slip on.
-const REACH_AT_END: f32 = 2.8;
-/// The cost of a whole key's length at a distance of one key from the line between two letters.
-const OFF_LINE: f32 = 1.4;
-/// The cost of a whole key's length in the opposite direction.
-const WRONG_WAY: f32 = 6.0;
-/// The cost of the average distance between the whole path and the ideal one, squared.
-const OFF_SHAPE: f32 = 3.4;
+/// What it costs for each letter that a word has less than the path seems to have, and saves for each one more. All ways
+/// to pass many letters are less likely together than those to pass a few, even if the many were meant.
+pub(crate) const LETTER: f32 = 4.0;
 /// Leaving out something that has no key, like an apostrophe.
 const NO_KEY: f32 = 0.5;
-
-/// A path that costs less than this for the closest word was drawn with care.
-const CAREFUL: f32 = 5.0;
-/// The most that a careful path can count, compared to others.
-const MOST_TRUST: f32 = 1.5;
+/// Gliding over the plain letter although there is a key for the one with its mark, like "s" for "ß". Many people are
+/// used to keyboards without it.
+const PLAIN_KEY: f32 = 1.5;
+/// The cost of the average distance between the whole path and the ideal one, squared.
+const OFF_SHAPE: f32 = 0.45;
+/// People are more precise up and down than across.
+const ROW: f32 = 1.15;
 
 /// A path that costs less than this for a word is not taken for two of them.
-const CLOSE: f32 = 8.0;
+const CLOSE: f32 = 5.0;
 
 /// How many partial words to keep at each point.
-const BEAM: usize = 1200;
+const BEAM: usize = 300;
 /// Partial words that cost this much more than the best one are given up.
-const WORST: f32 = 16.0;
+const WORST: f32 = 14.0;
 /// How many words to compare with the whole path, and how many points of it.
 const MOST_WORDS: usize = 60;
 const SHAPE_POINTS: usize = 40;
-
-/// The letter keys in the units used here.
-pub(crate) struct Keys(Vec<(char, Place)>);
-
-/// The path as points at equal distances.
-pub(crate) struct Path {
-    points: Vec<Place>,
-    /// The distance between two points.
-    step: f32,
-    /// How many points there are up to the last one that is close enough to each key to mean it.
-    lasts: Vec<(Place, usize)>,
-}
-
-impl Path {
-    fn new(places: &[Place], steps: usize, keys: &Keys) -> Self {
-        let points = resample(places, steps + 1);
-        let last = |place: Place| {
-            let is_close = |index: &usize| distance(points[*index], place) <= reach_at(*index + 1 == points.len());
-            (0..points.len()).rev().find(is_close).map_or(0, |index| index + 1)
-        };
-        let lasts = keys.0.iter().map(|key| (key.1, last(key.1))).collect();
-        Path { points, step: length(places) / steps as f32, lasts }
-    }
-
-    pub fn len(&self) -> usize {
-        self.points.len()
-    }
-
-    /// Whether the key at `place` can still be meant behind the point `index`.
-    pub fn returns_to(&self, place: Place, index: usize) -> bool {
-        self.lasts.iter().any(|&(key, count)| key == place && count > index + 1)
-    }
-
-    /// What it costs to get from the point before `index` to that one, on the way between two keys.
-    pub fn travel(&self, index: usize, from: Place, to: Place) -> f32 {
-        let (before, point) = (self.points[index - 1], self.points[index]);
-        self.step * travel(point, (point.0 - before.0, point.1 - before.1), from, to)
-    }
-
-    /// What it costs to mean the key at `place` with the point `index`, or `None` if that is too far away.
-    pub fn miss(&self, index: usize, place: Place) -> Option<f32> {
-        let is_end = index + 1 == self.points.len();
-        let distance = distance(self.points[index], place);
-        (distance <= reach_at(is_end)).then(|| miss(distance, if is_end { SPREAD_AT_END } else { SPREAD }))
-    }
-}
-
-fn reach_at(is_end: bool) -> f32 {
-    if is_end { REACH_AT_END } else { REACH }
-}
-
-impl Keys {
-    fn new(keyboard: &Keyboard) -> Self {
-        let place =
-            |&(letter, x, y): &(char, f32, f32)| (letter, (x / keyboard.key_width, y / keyboard.key_height * ROW));
-        Keys(keyboard.keys.iter().map(place).collect())
-    }
-
-    /// The place of `letter`, or of the plain one if the keyboard has none with its mark.
-    pub fn find(&self, letter: char) -> Option<Place> {
-        let find = |letter| self.0.iter().find(|key| key.0 == letter).map(|key| key.1);
-        find(letter).or_else(|| find(plain(letter)))
-    }
-}
-
-/// A partial word whose last letter the path has not reached yet.
-#[derive(Clone, Copy)]
-struct State {
-    /// The lowest cost any word can have that starts this way.
-    total: f32,
-    /// The cost of the path so far.
-    path: f32,
-    node: u32,
-    from: Place,
-    to: Place,
-}
-
-/// All partial words at one point of the path.
-struct Search<'a, 'k> {
-    words: &'a Words,
-    keys: &'k Keys,
-    path: &'k Path,
-    states: Vec<State>,
-    /// Where to find each node in `states`, plus one. Only right if the state there has that node.
-    slots: Vec<u32>,
-    /// The words that end here.
-    ended: Vec<Match<'a>>,
-    /// The words that end before the path does.
-    ended_early: Vec<End>,
-}
-
-impl Search<'_, '_> {
-    /// Goes on from `node`, whose letter is at `here`, which the path has just reached.
-    fn reach(&mut self, index: usize, node: usize, here: Place, path: f32) {
-        let is_end = index + 1 == self.path.len();
-        let words = self.words;
-        if is_end && let Some(entry) = words.word(node) {
-            self.ended.push(Match { entry, taps: path });
-        } else if !is_end && words.is_word(node) {
-            self.ended_early.push(End { index, node: node as u32, here, path });
-        }
-        for (child, letter) in words.children(node) {
-            match self.keys.find(letter) {
-                // the same key twice looks like once
-                Some(to) if to == here => self.reach(index, child, here, path),
-                Some(to) if !is_end => self.head_for(child, here, to, path),
-                None if letter == '\'' => self.reach(index, child, here, path + NO_KEY),
-                _ => {}
-            }
-        }
-    }
-
-    fn head_for(&mut self, node: usize, from: Place, to: Place, path: f32) {
-        let state = State { total: path + self.words.best(node), path, node: node as u32, from, to };
-        let slot = self.slots[node] as usize;
-        match slot.checked_sub(1).and_then(|slot| self.states.get_mut(slot)).filter(|old| old.node == state.node) {
-            Some(old) if old.path <= path => {}
-            Some(old) => *old = state,
-            None => {
-                self.states.push(state);
-                self.slots[node] = self.states.len() as u32;
-            }
-        }
-    }
-
-    fn prune(&mut self) {
-        let best = self.states.iter().map(|state| state.total).fold(f32::INFINITY, f32::min);
-        self.states.retain(|state| state.total <= best + WORST);
-        if self.states.len() > BEAM {
-            self.states.select_nth_unstable_by(BEAM, |a, b| a.total.total_cmp(&b.total).then(a.node.cmp(&b.node)));
-            self.states.truncate(BEAM);
-        }
-        for (index, state) in self.states.iter().enumerate() {
-            self.slots[state.node as usize] = index as u32 + 1;
-        }
-    }
-}
 
 /// The latest glides with their keyboards.
 type Glide = (Vec<Point>, Keyboard);
@@ -230,127 +78,261 @@ pub(crate) fn may_be_pair(closest: f32) -> bool {
     closest > CLOSE
 }
 
-/// How much a path counts, by what it costs for the closest word. Who draws "loser" exactly does not mean "lower",
-/// although that is far more common, but in a hasty path the difference says little.
-pub(crate) fn trust(closest: f32) -> f32 {
-    (CAREFUL / closest.max(f32::MIN_POSITIVE)).sqrt().clamp(1.0, MOST_TRUST)
-}
-
-/// A path and the keys that it was drawn on.
-struct Drawing {
-    keys: Keys,
-    path: Path,
-    shape: Vec<Place>,
-}
-
-impl Drawing {
-    /// Returns `None` if no word looks like this.
-    fn new(keyboard: &Keyboard, path: &[Point]) -> Option<Self> {
-        let keys = Keys::new(keyboard);
-        let places = path.iter().map(|point| (point.x / keyboard.key_width, point.y / keyboard.key_height * ROW));
-        let places: Vec<Place> = places.filter(|place| place.0.is_finite() && place.1.is_finite()).collect();
-        let steps = (length(&places) / STEP).ceil() as usize;
-        if steps == 0 || steps > MOST_STEPS {
-            return None;
-        }
-        let path = Path::new(&places, steps, &keys);
-        Some(Drawing { keys, path, shape: resample(&places, SHAPE_POINTS) })
-    }
-
-    /// What the whole path costs for the word `key`.
-    fn off_shape(&self, key: &str) -> f32 {
-        OFF_SHAPE * off_shape(&self.shape, &self.keys, key)
-    }
-}
-
 fn search<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Vec<Match<'a>> {
-    let Some(drawing) = Drawing::new(keyboard, path) else { return Vec::new() };
-    let (mut found, _) = follow(words, &drawing);
-    found.sort_by(|a, b| a.entry.key.cmp(b.entry.key).then(a.taps.total_cmp(&b.taps)));
-    found.dedup_by(|a, b| a.entry.key == b.entry.key);
+    let Some(meant) = Meant::new(keyboard, path) else { return Vec::new() };
+    let mut found = follow(words, &meant, None);
+    found.sort_by(|a, b| a.entry.number.cmp(&b.entry.number).then(a.taps.total_cmp(&b.taps)));
+    found.dedup_by_key(|found| found.entry.number);
     found.sort_by(|a, b| (a.taps + a.entry.cost).total_cmp(&(b.taps + b.entry.cost)));
     found.truncate(MOST_WORDS);
+    let shape = Shape::new(keyboard, path, &meant);
     for word in &mut found {
-        word.taps += drawing.off_shape(word.entry.key);
+        word.taps += LETTER * meant.count() + shape.cost_of(word.entry.key);
     }
     found
 }
 
 fn search_pairs<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Vec<Pair<'a>> {
-    let Some(drawing) = Drawing::new(keyboard, path) else { return Vec::new() };
-    let (_, ends) = follow(words, &drawing);
-    let mut pairs = joined::search(words, &drawing.keys, &drawing.path, ends);
+    let Some(meant) = Meant::new(keyboard, path) else { return Vec::new() };
+    let mut ends = Vec::new();
+    follow(words, &meant, Some(&mut ends));
+    let mut pairs = joined::search(words, &meant, &ends);
+    let shape = Shape::new(keyboard, path, &meant);
     for pair in &mut pairs {
-        pair.taps += drawing.off_shape(&pair.key());
+        pair.taps += LETTER * meant.count() + shape.cost_of(&pair.key());
     }
     pairs
 }
 
-/// Goes along the path. Returns the words that end with it, and the ones that end before.
-fn follow<'a>(words: &'a Words, Drawing { keys, path, .. }: &Drawing) -> (Vec<Match<'a>>, Vec<End>) {
-    let mut search = Search {
-        words,
-        keys,
-        path,
-        states: Vec::new(),
-        slots: vec![0; words.node_count()],
-        ended: Vec::new(),
-        ended_early: Vec::new(),
-    };
-    for (node, letter) in words.children(ROOT) {
-        let Some(place) = keys.find(letter) else { continue };
-        let distance = distance(path.points[0], place);
-        if distance <= REACH {
-            search.reach(0, node, place, miss(distance, SPREAD_AT_START));
+/// A partial word whose last letter the path has reached.
+#[derive(Clone, Copy)]
+struct State {
+    node: u32,
+    /// The place of the last letter, as [`Meant`] counts them.
+    place: usize,
+    /// What the letters cost by themselves.
+    extra: f32,
+    /// The lowest cost of a word that starts this way, whatever the path is.
+    word: f32,
+    /// How likely the path up to here is if this letter is meant at this point, and if it was meant before.
+    now: f32,
+    before: f32,
+}
+
+impl State {
+    fn chance(&self) -> f32 {
+        self.now + self.before
+    }
+
+    fn cost(&self) -> f32 {
+        self.extra - self.chance().max(f32::MIN_POSITIVE).ln()
+    }
+
+    fn total(&self) -> f32 {
+        self.cost() + self.word
+    }
+
+    /// The same partial word at the next point.
+    fn after(self, chances: &[f32]) -> Self {
+        State { now: self.now * chances[self.place + 1], before: self.chance() * chances[0], ..self }
+    }
+}
+
+/// Calls `visit` with the nodes behind `node` that take the finger to another place than `here`, with that place and
+/// what it costs in addition. The same key twice looks like once.
+pub(crate) fn children(
+    words: &Words,
+    meant: &Meant,
+    node: usize,
+    here: Option<usize>,
+    extra: f32,
+    visit: &mut impl FnMut(usize, usize, f32),
+) {
+    for (child, letter) in words.children(node) {
+        for (place, cost) in ways(meant, letter) {
+            match place {
+                Some(place) if Some(place) != here => visit(child, place, extra + cost - LETTER),
+                _ => children(words, meant, child, here, extra + cost, visit),
+            }
         }
     }
-    search.prune();
-    for index in 1..path.len() {
-        for state in &mut search.states {
-            state.path += path.travel(index, state.from, state.to);
-            state.total = state.path + words.best(state.node as usize);
+}
+
+/// Calls `visit` with the words that end at `node` or behind it without leaving the place `here`, and what that costs in
+/// addition.
+pub(crate) fn ends(
+    words: &Words,
+    meant: &Meant,
+    node: usize,
+    here: usize,
+    extra: f32,
+    visit: &mut impl FnMut(usize, f32),
+) {
+    if words.is_word(node) {
+        visit(node, extra);
+    }
+    for (child, letter) in words.children(node) {
+        for (_, cost) in ways(meant, letter).filter(|way| way.0.is_none_or(|place| place == here)) {
+            ends(words, meant, child, here, extra + cost, visit);
         }
-        search.prune();
-        // new states come behind the ones of this point, and must not be advanced twice
-        for slot in 0..search.states.len() {
-            let state = search.states[slot];
-            if let Some(cost) = path.miss(index, state.to) {
-                search.reach(index, state.node as usize, state.to, state.path + cost);
+    }
+}
+
+/// The places that `letter` can be glided over, and what each costs. An apostrophe needs none.
+fn ways(meant: &Meant, letter: char) -> impl Iterator<Item = (Option<usize>, f32)> {
+    let own = meant.place(letter);
+    let other = Some(plain(letter)).filter(|plain| *plain != letter).and_then(|plain| meant.place(plain));
+    let own_way = own.map(|place| (Some(place), 0.0));
+    let other_way = other.map(|place| (Some(place), if own.is_some() { PLAIN_KEY } else { 0.0 }));
+    let no_way = (letter == '\'').then_some((None, NO_KEY));
+    own_way.into_iter().chain(other_way).chain(no_way)
+}
+
+/// All partial words at one point of the path.
+struct Search {
+    states: Vec<State>,
+    /// Where to find each node in `states`, plus one. Only right if the state there has that node.
+    slots: Vec<u32>,
+}
+
+impl Search {
+    /// Adds a new way to get to a partial word.
+    fn reach(&mut self, new: State) {
+        let slot = self.slots[new.node as usize] as usize;
+        match slot.checked_sub(1).and_then(|slot| self.states.get_mut(slot)).filter(|old| old.node == new.node) {
+            Some(old) if old.place == new.place => old.now += new.now,
+            // the same letter on another key: only the likelier one goes on
+            Some(old) if old.cost() <= new.cost() => {}
+            Some(old) => *old = new,
+            None => {
+                self.states.push(new);
+                self.slots[new.node as usize] = self.states.len() as u32;
             }
         }
     }
 
-    (search.ended, search.ended_early)
+    fn prune(&mut self) {
+        let mut states: Vec<(f32, State)> = self.states.iter().map(|state| (state.total(), *state)).collect();
+        let best = states.iter().map(|state| state.0).fold(f32::INFINITY, f32::min);
+        states.retain(|state| state.0 <= best + WORST);
+        if states.len() > BEAM {
+            states.select_nth_unstable_by(BEAM, |a, b| a.0.total_cmp(&b.0).then(a.1.node.cmp(&b.1.node)));
+            states.truncate(BEAM);
+        }
+        self.states.clear();
+        self.states.extend(states.into_iter().map(|state| state.1));
+        for (index, state) in self.states.iter().enumerate() {
+            self.slots[state.node as usize] = index as u32 + 1;
+        }
+    }
 }
 
-/// The cost of passing a key at this distance from its center.
-fn miss(distance: f32, spread: f32) -> f32 {
-    let cost = square(distance / spread) / 2.0;
-    cost / (1.0 + cost / MISSED)
+/// Goes along the path and returns the words that end with it. The ones that could end before go to `early`.
+fn follow<'a>(words: &'a Words, meant: &Meant, mut early: Option<&mut Vec<End>>) -> Vec<Match<'a>> {
+    let mut search = Search { states: Vec::new(), slots: vec![0; words.node_count()] };
+    // how likely it is that no letter was meant so far
+    let mut nothing = 1.0;
+    // the chances are divided by the greatest one again and again, or they would become too small. This makes up for it.
+    let mut scale = 0.0;
+    let mut reached: Vec<State> = Vec::new();
+    let mut found = Vec::new();
+    let stops = meant.stops();
+    // the space bar costs nothing by itself, like any letter
+    let space = if meant.to_space.is_some() { -LETTER } else { 0.0 };
+    let mut finish = |states: &[State], stop: f32, scale: f32| {
+        for state in states.iter().filter(|_| stop > 0.0) {
+            let cost = state.cost() + scale + space - stop.ln();
+            ends(words, meant, state.node as usize, state.place, cost, &mut |node, taps| {
+                found.extend(words.word(node).map(|entry| Match { entry, taps }));
+            });
+        }
+    };
+    for (index, chances) in meant.chances().iter().enumerate() {
+        finish(&search.states, stops[index], scale);
+        reached.clear();
+        // most ways lead to something that is too unlikely to look at any closer
+        let limit =
+            search.states.iter().map(|state| state.after(chances).total()).fold(f32::INFINITY, f32::min) + WORST;
+        let mut go_on = |node: usize, here: Option<usize>, extra: f32, chance: f32| {
+            children(words, meant, node, here, extra, &mut |child, place, extra| {
+                let now = chance * chances[place + 1];
+                let state = State { node: child as u32, place, extra, word: words.best(child), now, before: 0.0 };
+                if state.total() <= limit {
+                    reached.push(state);
+                }
+            });
+        };
+        if nothing > 0.0 && meant.from_space.is_none() {
+            go_on(ROOT, None, 0.0, nothing);
+        }
+        for state in &mut search.states {
+            go_on(state.node as usize, Some(state.place), state.extra, state.chance());
+            *state = state.after(chances);
+        }
+        if let Some(place) = meant.from_space {
+            let (word, now) = (words.best(ROOT), nothing * chances[place + 1]);
+            reached.push(State { node: ROOT as u32, place, extra: -LETTER, word, now, before: 0.0 });
+        }
+        reached.iter().for_each(|&state| search.reach(state));
+        nothing *= chances[0];
+        let most = search.states.iter().map(State::chance).fold(nothing, f32::max).max(f32::MIN_POSITIVE);
+        for state in &mut search.states {
+            state.now /= most;
+            state.before /= most;
+        }
+        nothing /= most;
+        scale -= most.ln();
+        search.prune();
+        if let Some(early) = &mut early {
+            for state in &search.states {
+                ends(words, meant, state.node as usize, state.place, state.cost() + scale, &mut |node, cost| {
+                    early.push(End { index, node: node as u32, here: state.place, cost });
+                });
+            }
+        }
+    }
+    finish(&search.states, stops[stops.len() - 1], scale);
+    found
 }
 
-/// The cost per key's length of being at `point` and moving in `direction` on the way between two keys.
-fn travel(point: Place, direction: Place, from: Place, to: Place) -> f32 {
-    let line = (to.0 - from.0, to.1 - from.1);
-    let offset = (point.0 - from.0, point.1 - from.1);
-    let line_length = line.0.hypot(line.1);
-    let along = ((offset.0 * line.0 + offset.1 * line.1) / square(line_length)).clamp(0.0, 1.0);
-    let off = square(offset.0 - along * line.0) + square(offset.1 - along * line.1);
-    let moved = direction.0.hypot(direction.1).max(1e-6);
-    let cosine = (direction.0 * line.0 + direction.1 * line.1) / (line_length * moved);
-    OFF_LINE * off + WRONG_WAY * (1.0 - cosine) / 2.0
+/// The whole path, to compare it with ideal ones.
+struct Shape {
+    points: Vec<Place>,
+    keys: Vec<(char, Place)>,
+    /// Where it leaves the space bar, and where it gets back there.
+    from_space: Option<Place>,
+    to_space: Option<Place>,
 }
 
-/// The average squared distance between the path and the straight lines between the letters of a word, comparing
-/// points that are equally far along both.
-fn off_shape(shape: &[Place], keys: &Keys, key: &str) -> f32 {
-    let ideal: Vec<Place> = key.chars().filter_map(|letter| keys.find(letter)).collect();
-    let ideal = resample(&ideal, shape.len());
-    shape.iter().zip(&ideal).map(|(&a, &b)| square(distance(a, b))).sum::<f32>() / shape.len() as f32
-}
+impl Shape {
+    fn new(keyboard: &Keyboard, path: &[Point], meant: &Meant) -> Self {
+        let place = |x: f32, y: f32| (x / keyboard.key_width, y / keyboard.key_height * ROW);
+        let places = path.iter().map(|point| place(point.x, point.y));
+        let places: Vec<Place> = places.filter(|place| place.0.is_finite() && place.1.is_finite()).collect();
+        let keys = keyboard.keys.iter().map(|&(letter, x, y)| (letter, place(x, y))).collect();
+        let from_space = meant.from_space.and_then(|_| places.first().copied());
+        let to_space = meant.to_space.and_then(|_| places.last().copied());
+        Shape { points: resample(&places, SHAPE_POINTS), keys, from_space, to_space }
+    }
 
-fn square(value: f32) -> f32 {
-    value * value
+    fn find(&self, letter: char) -> Option<Place> {
+        self.keys.iter().find(|key| key.0 == letter).map(|key| key.1)
+    }
+
+    /// The cost of the average squared distance between the path and the straight lines between the letters of a word,
+    /// comparing points that are equally far along both.
+    fn cost_of(&self, key: &str) -> f32 {
+        let off = |letters: Vec<Place>| {
+            let ideal: Vec<Place> = self.from_space.into_iter().chain(letters).chain(self.to_space).collect();
+            let ideal = resample(&ideal, self.points.len());
+            self.points.iter().zip(&ideal).map(|(&a, &b)| distance(a, b).powi(2)).sum::<f32>() / ideal.len() as f32
+        };
+        let own =
+            off(key.chars().filter_map(|letter| self.find(letter).or_else(|| self.find(plain(letter)))).collect());
+        let has_marks = key.chars().any(|letter| plain(letter) != letter && self.find(letter).is_some());
+        let plain = || off(key.chars().filter_map(|letter| self.find(plain(letter))).collect());
+        OFF_SHAPE * if has_marks { own.min(plain()) } else { own }
+    }
 }
 
 fn distance(a: Place, b: Place) -> f32 {
@@ -399,6 +381,7 @@ mod tests {
         let point = |x: f32| Point { x, y: 5.0, time_ms: 0 };
         for path in [vec![], vec![point(1.0)], vec![point(f32::NAN), point(1.0)], vec![point(0.0), point(1e9)]] {
             assert!(decode(&words, &keyboard, &path).is_empty());
+            assert!(decode_pairs(&words, &keyboard, &path).is_empty());
         }
         assert!(decode(&words, &Keyboard::default(), &[point(0.0), point(9.0)]).is_empty());
     }
