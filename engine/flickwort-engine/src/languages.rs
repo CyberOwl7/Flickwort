@@ -17,6 +17,12 @@ pub(crate) const SWITCH: f32 = 0.02;
 const SWITCH_BETWEEN_SENTENCES: f32 = 0.15;
 /// How likely the first language is where there is no text yet.
 const FIRST: f32 = 0.6;
+/// How much less likely a language is for each one that the user prefers to it, as a cost: where there is no text yet, and
+/// for each next word.
+const RANK_AT_START: f32 = 2.0;
+const RANK_OF_A_WORD: f32 = 1.0;
+/// How much more a text has to say for a language for each one that the user prefers to it, and the other way around.
+const RANK_OF_A_TEXT: f32 = 3.0;
 /// How much a single word can say about the language of a whole text, as a cost.
 const MOST_OF_A_WORD: f32 = 4.0;
 /// How much more a text has to cost in every other language to be certainly in one.
@@ -52,7 +58,7 @@ impl<'a> Languages<'a> {
 
     /// Works like [`Engine::glide`], with words of all languages.
     pub fn glide(&self, path: &[Point], capitals: Capitals, before_text: &str, limit: usize) -> Vec<String> {
-        let leans = self.read(before_text).leans;
+        let leans = self.leans(before_text);
         let befores: Vec<Before> = self.judges.iter().map(|judge| judge.before(before_text)).collect();
         // the same for all languages, or their words could not be compared
         let closest = self.judges.iter().map(|judge| judge.closest(path)).fold(f32::INFINITY, f32::min);
@@ -117,7 +123,7 @@ impl<'a> Languages<'a> {
     /// language change nothing, because each word only counts up to a limit.
     pub fn settled(&self, text: &str) -> Option<usize> {
         let mut befores: Vec<Before> = self.judges.iter().map(|judge| judge.before("")).collect();
-        let mut costs = vec![0.0; self.judges.len()];
+        let mut costs = self.handicaps(RANK_OF_A_TEXT);
         for token in text::tokens(text) {
             let key = match token {
                 Token::Word(word) => Some(text::key(word)),
@@ -147,14 +153,35 @@ impl<'a> Languages<'a> {
 
     /// How likely each language is for the word after `text`, as a cost.
     pub(crate) fn leans(&self, text: &str) -> Vec<f32> {
-        if self.judges.len() == 1 { vec![0.0] } else { self.read(text).leans }
+        if self.judges.len() == 1 {
+            return vec![0.0];
+        }
+        let leans = self.read(text).leans;
+        leans.iter().zip(self.handicaps(RANK_OF_A_WORD)).map(|(lean, handicap)| lean + handicap).collect()
+    }
+
+    /// What each language costs because the user prefers others, if each of those costs `each`.
+    fn handicaps(&self, each: f32) -> Vec<f32> {
+        let best = self.judges.iter().map(|judge| judge.rank).min().unwrap_or(0);
+        self.judges.iter().map(|judge| each * f32::from(judge.rank - best)).collect()
+    }
+
+    /// How likely each language is where there is no text yet.
+    fn first_shares(&self) -> Vec<f32> {
+        let count = self.judges.len();
+        let handicaps = self.handicaps(RANK_AT_START);
+        if handicaps.iter().all(|handicap| *handicap == 0.0) {
+            let rest = (1.0 - FIRST) / (count - 1).max(1) as f32;
+            return (0..count).map(|index| if index == 0 { FIRST } else { rest }).collect();
+        }
+        let sum: f32 = handicaps.iter().map(|handicap| (-handicap).exp()).sum();
+        handicaps.iter().map(|handicap| (-handicap).exp() / sum).collect()
     }
 
     /// Goes through `text` and weighs after each word which language it is in.
     fn read(&self, text: &str) -> Reading {
         let count = self.judges.len();
-        let rest = (1.0 - FIRST) / (count - 1).max(1) as f32;
-        let mut shares: Vec<f32> = (0..count).map(|index| if index == 0 { FIRST } else { rest }).collect();
+        let mut shares = self.first_shares();
         // The sentence starts anew with each `before`, as the engines see it.
         let start = |judge: &Judge| judge.before("");
         let mut befores: Vec<Before> = self.judges.iter().map(start).collect();

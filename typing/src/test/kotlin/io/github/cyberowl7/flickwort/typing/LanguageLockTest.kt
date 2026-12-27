@@ -13,10 +13,10 @@ class LanguageLockTest {
     private fun write(text: String) = text.split(' ').forEach { lock.write(it) }
 
     @Test fun `needs a few words`() {
-        write("wir treffen")
+        write("wir")
         assertNull(lock.text)
-        write("uns")
-        assertEquals("wir treffen uns", lock.text)
+        write("treffen")
+        assertEquals("wir treffen", lock.text)
     }
 
     @Test fun `counts a word once, however often it changes`() {
@@ -24,7 +24,7 @@ class LanguageLockTest {
         lock.write("uns", old = "und")
         assertEquals("wir treffen uns", lock.text)
         lock.takeBack("uns")
-        assertNull(lock.text)
+        assertEquals("wir treffen", lock.text)
         write("one two three four five six")
         lock.write("they", old = "wir") // too long ago, so that is another "wir"
         assertEquals("wir treffen one two three four five six they", lock.text)

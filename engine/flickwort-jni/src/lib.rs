@@ -141,6 +141,21 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_al
     engine.allow_rude(allowed != 0);
 }
 
+/// Says how many other languages the user would rather write in.
+///
+/// # Safety
+/// `handle` must come from `create`, and no other thread may be using it.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_setRank<'a>(
+    _env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    rank: jint,
+) {
+    let engine = unsafe { &mut *(handle as *mut Engine) };
+    engine.set_rank(rank.clamp(0, u8::MAX.into()) as u8);
+}
+
 /// Returns the correction, or null if there is none, and then the words to offer. `habits` can be zero.
 ///
 /// # Safety

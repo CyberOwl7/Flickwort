@@ -23,6 +23,9 @@ class EngineStore private constructor(context: Context) {
     /** Whether the engines treat rude words like all others. */
     private var allowsRude = preferences.allowsRudeWords
 
+    /** The languages that the user prefers to others, the favorite first, or none. */
+    private var ladder = ladder()
+
     init {
         // this lives as long as the app, so it never stops listening. Like closing, it must not wait on the main thread
         preferences.listen { closer.execute(::applyPreferences) }
@@ -30,10 +33,21 @@ class EngineStore private constructor(context: Context) {
 
     @Synchronized
     private fun applyPreferences() {
-        if (allowsRude == preferences.allowsRudeWords) return
-        allowsRude = !allowsRude
-        shared.values.forEach { it.engine.allowRude(allowsRude) }
+        if (allowsRude != preferences.allowsRudeWords) {
+            allowsRude = !allowsRude
+            shared.values.forEach { it.engine.allowRude(allowsRude) }
+        }
+        val newLadder = ladder()
+        if (newLadder != ladder) {
+            ladder = newLadder
+            shared.forEach { (language, shared) -> shared.engine.setRank(rank(language)) }
+        }
     }
+
+    private fun ladder() = if (preferences.ranksLanguages) preferences.ladder else emptyList()
+
+    /** How many languages the user prefers to this one. */
+    private fun rank(language: Language) = ladder.indexOf(language).coerceAtLeast(0)
 
     /**
      * Returns the engine of [language], until [giveBack] is called once for it. This reads files, so it is not
@@ -66,6 +80,7 @@ class EngineStore private constructor(context: Context) {
         val layout = KeyboardLayout(Page.LETTERS, WIDTH, HEIGHT, language = language)
         engine.setKeyboard(layout.keys, layout.columnWidth, layout.rowHeight)
         engine.allowRude(allowsRude)
+        engine.setRank(rank(language))
         engine
     } catch (error: Exception) {
         Log.e(TAG, "no suggestions for ${language.code}", error)
