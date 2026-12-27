@@ -235,7 +235,7 @@ function New-ReleaseKey($key, $passwordFile) {
   [IO.File]::WriteAllText($passwordFile, $env:FLICKWORT_KEYSTORE_PASSWORD)
   $ErrorActionPreference = "Continue" # keytool writes its progress to stderr
   & keytool -genkeypair -keystore $key -storetype PKCS12 "-storepass:env" FLICKWORT_KEYSTORE_PASSWORD -alias flickwort `
-    -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Flickwort" 2>&1 | ForEach-Object { "$_" } | Out-Host
+    -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=Flickwort" 2>&1 | ForEach-Object { "$_" } | Out-Host
   $ErrorActionPreference = "Stop"
   if ($LASTEXITCODE -ne 0 -or -not (Test-Path $key)) {
     Remove-Item -LiteralPath $passwordFile
