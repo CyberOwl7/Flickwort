@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same order and headings as in values/strings.xml. The user is always "du". -->
+<resources>
+    <!-- setup -->
+    <string name="setup_title">Flickwort einrichten</string>
+    <string name="setup_enable">Flickwort aktivieren</string>
+    <string name="setup_enable_detail">Android warnt vor jeder neuen Tastatur. Flickwort hat keinen Internetzugriff. Was du schreibst, bleibt also auf diesem Handy.</string>
+    <string name="setup_choose">Zu Flickwort wechseln</string>
+    <string name="setup_choose_detail">Zurück wechselst du jederzeit, indem du die Leertaste gedrückt hältst.</string>
+    <string name="setup_done">Flickwort ist deine Tastatur</string>
+    <string name="setup_step_done">Erledigt</string>
+    <string name="try_label">Hier ausprobieren</string>
+
+    <!-- settings -->
+    <string name="languages">Sprachen</string>
+    <string name="languages_detail">Schalte alle Sprachen ein, in denen du schreibst, und mische sie, wie du willst. Flickwort erkennt bei jedem Wort die Sprache. Die Weltkugel neben der Leertaste ändert nur die Buchstaben auf den Tasten.</string>
+    <string name="app_language">Sprache dieser Einstellungen</string>
+    <!-- the language that this file is in, by its own name -->
+    <string name="app_language_name">Deutsch</string>
+    <string name="correct">Wörter beim Schreiben korrigieren</string>
+    <string name="correct_detail">Nur wenn Flickwort sicher ist, was du meinst. Mit der Löschtaste direkt danach kommt dein Wort zurück.</string>
+    <string name="rude_words">Schimpfwörter erlauben</string>
+    <string name="rude_words_detail">Ist das aus, werden sie nie vorgeschlagen. Selbst getippte bleiben trotzdem stehen.</string>
+    <string name="learned_words">Gelernte Wörter</string>
+    <string name="learned_words_none">Noch keine. Flickwort lernt Wörter, die du nach einer Korrektur zurückholst, und unbekannte, die du dreimal tippst, außer sie sehen nach einem Vertipper aus. Sie bleiben auf diesem Handy, solange du sie nicht in einer Datei speicherst oder unter „Über Flickwort“ Backups erlaubst.</string>
+    <string name="learned_words_forget">%s vergessen</string>
+    <string name="learned_words_save">In Datei speichern</string>
+    <string name="learned_words_forget_all">Alle vergessen</string>
+    <string name="learned_words_forget_all_question">Alle gelernten Wörter vergessen? Das lässt sich nicht rückgängig machen.</string>
+    <string name="hidden_words">Ausgeblendete Vorschläge</string>
+    <string name="hidden_words_detail">Diese Wörter schlägt Flickwort nie vor. Um noch eins auszublenden, halte es über den Tasten gedrückt.</string>
+    <string name="hidden_words_show">%s wieder vorschlagen</string>
+    <string name="hide_word">„%s“ ausblenden</string>
+    <!-- the other answer, which has little room -->
+    <string name="hide_word_not">Nein</string>
+    <!-- what the user typed, above the keys next to its correction -->
+    <string name="typed_word">„%s“</string>
+    <string name="learned_words_not_saved">Die Datei konnte nicht gespeichert werden</string>
+    <string name="next_words">Nächstes Wort vorschlagen</string>
+    <string name="next_words_detail">Lernt aus dem, was du schreibst. Das bleibt auf diesem Handy und kommt nie in Backups.</string>
+    <string name="forget_habits">Vergessen, was ich schreibe</string>
+    <string name="forget_habits_detail">Die Vorschläge richten sich dann wieder danach, was die meisten schreiben</string>
+    <string name="forget_habits_question">Vergessen, welche Wörter du nacheinander benutzt? Deine gelernten Wörter bleiben. Das lässt sich nicht rückgängig machen.</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="back">Zurück</string>
+    <string name="two_things">%1$s · %2$s</string>
+
+    <!-- appearance -->
+    <string name="appearance">Aussehen</string>
+    <string name="brightness_system">System</string>
+    <string name="brightness_light">Hell</string>
+    <string name="brightness_dark">Dunkel</string>
+    <string name="theme">Farben</string>
+    <string name="theme_sapling">Setzling</string>
+    <string name="theme_phone">Hintergrund</string>
+    <string name="theme_ink">Tinte</string>
+    <string name="theme_slate">Schiefer</string>
+    <string name="theme_sea">Meer</string>
+    <string name="theme_plum">Pflaume</string>
+    <string name="theme_rose">Rose</string>
+    <string name="theme_clay">Ton</string>
+    <string name="theme_honey">Honig</string>
+    <string name="theme_retro">Retro</string>
+    <string name="theme_dawn">Morgenrot</string>
+    <string name="theme_lagoon">Lagune</string>
+    <string name="black">Schwarzer Hintergrund</string>
+    <string name="black_detail">Spart Strom auf OLED-Displays.</string>
+    <string name="shape">Tastenform</string>
+    <string name="shape_soft">Weich</string>
+    <string name="shape_round">Rund</string>
+    <string name="shape_square">Eckig</string>
+    <string name="shape_raised">Erhaben</string>
+    <string name="shape_outlined">Umrandet</string>
+    <string name="shape_flat">Flach</string>
+    <string name="keys">Tasten</string>
+    <string name="row_height">Höhe</string>
+    <string name="percent">%d\u00a0%%</string>
+    <string name="shows_number_row">Zahlenreihe immer anzeigen</string>
+    <string name="shows_number_row_detail">Auf der ersten Buchstabenreihe liegen dann stattdessen weitere Zeichen.</string>
+    <string name="shows_held">Zahlen und Zeichen auf Buchstaben anzeigen</string>
+    <string name="shows_held_detail">Tippen kannst du sie immer: Wische auf einem Buchstaben kurz nach unten oder halte ihn gedrückt.</string>
+    <string name="shows_popups">Gedrückten Buchstaben vergrößern</string>
+    <string name="shows_popups_detail">Nie bei Passwörtern.</string>
+    <string name="hides_bar">Leiste unter den Tasten ausblenden</string>
+    <string name="hides_bar_detail">Das sind Androids Pfeil und Tastatursymbol. Mit der Zurück-Geste schließt du die Tastatur, mit langem Druck auf die Leertaste wechselst du sie. Nur bei Gestensteuerung.</string>
+    <string name="side">Einhandmodus</string>
+    <string name="side_left">Links</string>
+    <string name="side_both">Aus</string>
+    <string name="side_right">Rechts</string>
+    <string name="side_detail">Rückt alle Tasten in Reichweite eines Daumens. Halte beim Schreiben die Eingabetaste gedrückt, um das ein- oder auszuschalten. Nur im Hochformat.</string>
+    <string name="reset_look">Ursprüngliches Aussehen wiederherstellen</string>
+
+    <!-- typing -->
+    <string name="typing">Schreiben</string>
+    <string name="typing_words">Wörter</string>
+    <string name="typing_yours">Deine Wörter</string>
+    <string name="typing_sentences">Sätze</string>
+    <string name="typing_spelling">Rechtschreibung</string>
+    <string name="typing_corrects">Korrigiert Wörter und schlägt welche vor</string>
+    <string name="typing_suggests">Schlägt Wörter vor</string>
+    <string name="capitalize">Am Satzanfang großschreiben</string>
+    <string name="capitalize_detail">In Textfeldern, die das vorsehen.</string>
+    <string name="choose_marks">Fragezeichen mit der Punkttaste</string>
+    <string name="choose_marks_detail">Ein Punkt nach einer Frage wird zum Fragezeichen. Mit der Löschtaste direkt danach kommt der Punkt zurück.</string>
+    <string name="double_space">Punkt durch zwei Leerzeichen</string>
+    <string name="double_space_detail">Tippe nach einem Wort zweimal auf die Leertaste.</string>
+    <string name="learned_words_zero">Noch keine</string>
+    <plurals name="learned_words_count">
+        <item quantity="one">%d Wort</item>
+        <item quantity="other">%d Wörter</item>
+    </plurals>
+    <string name="learned_words_detail">Diese Wörter korrigiert Flickwort nie. Sie bleiben auf diesem Handy, solange du sie nicht in einer Datei speicherst oder unter „Über Flickwort“ Backups erlaubst.</string>
+
+    <!-- typing report -->
+    <string name="report">Schreibbericht</string>
+    <string name="report_off">Sieh, wo Flickwort bei dir danebenliegt</string>
+    <plurals name="report_on">
+        <item quantity="one">Bisher %,d Wort</item>
+        <item quantity="other">Bisher %,d Wörter</item>
+    </plurals>
+    <string name="report_keep">Bericht führen</string>
+    <string name="report_keep_detail">Hält fest, welche Korrekturen du zurücknimmst und welche Wörter du selbst ausbesserst.</string>
+    <string name="report_privacy">Gespeichert werden nur einzelne Wörter, nie Sätze, Zahlen oder wo du sie geschrieben hast. Nichts aus Passwörtern, privaten Tabs oder vom gesperrten Handy. Der Bericht bleibt auf diesem Handy, kommt nie in Backups und verlässt es nur, wenn du ihn teilst.</string>
+    <string name="report_empty">Noch nichts. Schreib wie gewohnt und schau in ein paar Tagen wieder vorbei.</string>
+    <string name="report_since">Seit %s</string>
+    <plurals name="report_words">
+        <item quantity="one">%,d Wort</item>
+        <item quantity="other">%,d Wörter</item>
+    </plurals>
+    <string name="report_words_glided">Davon %,d gewischt</string>
+    <plurals name="report_corrections">
+        <item quantity="one">%,d Korrektur von Flickwort</item>
+        <item quantity="other">%,d Korrekturen von Flickwort</item>
+    </plurals>
+    <string name="report_corrections_undone">Davon %,d zurückgenommen</string>
+    <string name="report_by_hand">Selbst ausgebessert</string>
+    <string name="report_by_hand_detail">%1$,d nach dem Wischen, %2$,d nach dem Tippen</string>
+    <string name="report_undone">Zurückgenommene Korrekturen</string>
+    <string name="report_glided">Falsch erkannte gewischte Wörter</string>
+    <string name="report_fixed">Ausgebesserte getippte Wörter</string>
+    <string name="report_change">%1$s → %2$s</string>
+    <plurals name="report_times">
+        <item quantity="one">%d Mal</item>
+        <item quantity="other">%d Mal</item>
+    </plurals>
+    <string name="report_remove">%s entfernen</string>
+    <string name="report_share">Teilen</string>
+    <string name="report_share_detail">Beim Teilen geht alles auf dieser Seite an die App, die du auswählst. Entferne vorher, was du für dich behalten willst.</string>
+    <string name="report_shared_title">Schreibbericht von Flickwort, Version %s</string>
+    <string name="report_delete">Bericht löschen</string>
+    <string name="report_delete_question">Alles im Bericht löschen? Wenn er eingeschaltet ist, beginnt er jetzt von vorn. Das lässt sich nicht rückgängig machen.</string>
+
+    <!-- shortcuts -->
+    <string name="shortcuts">Kürzel</string>
+    <string name="shortcuts_none">Ein paar Buchstaben für einen längeren Text</string>
+    <plurals name="shortcuts_count">
+        <item quantity="one">%d Kürzel</item>
+        <item quantity="other">%d Kürzel</item>
+    </plurals>
+    <string name="shortcuts_detail">Tippe ein paar Buchstaben und ein Leerzeichen, und Flickwort schreibt den ganzen Text. So kann aus „mfg“ zum Beispiel „Mit freundlichen Grüßen“ werden. Mit der Löschtaste direkt danach kommen die Buchstaben zurück. In Feldern für Web- und E-Mail-Adressen tippst du stattdessen auf den Text über den Tasten.</string>
+    <string name="shortcuts_privacy">Deine Kürzel bleiben auf diesem Handy, solange du unter „Über Flickwort“ keine Backups erlaubst. Bei Passwörtern und bei gesperrtem Handy funktionieren sie nicht.</string>
+    <string name="shortcut_add">Kürzel hinzufügen</string>
+    <string name="shortcut_new">Neues Kürzel</string>
+    <string name="shortcut_change">Kürzel ändern</string>
+    <string name="shortcut_name">Kürzel</string>
+    <string name="shortcut_name_detail">2 bis %d Buchstaben oder Ziffern. Am besten kein Wort, das du benutzt.</string>
+    <string name="shortcut_taken">Dieses Kürzel hast du schon</string>
+    <string name="shortcut_text">Text</string>
+    <string name="shortcut_save">Speichern</string>
+    <string name="shortcut_delete">Löschen</string>
+
+    <!-- spell checker -->
+    <string name="spell_checker">Rechtschreibprüfung</string>
+    <string name="spell_checker_detail">Unterstreicht Fehler in anderen Apps. Wähle dafür Flickwort in den Android-Einstellungen aus.</string>
+    <string name="spell_checker_on">Flickwort unterstreicht Fehler in anderen Apps</string>
+
+    <string name="checks_everywhere">Rechtschreibung in jeder App prüfen</string>
+    <string name="checks_everywhere_detail">Für Apps, die nie etwas unterstreichen. Tippe auf die Zahl über den Tasten, um deine Fehler durchzugehen, und noch einmal, um ein Wort zu behalten. Nie bei Passwörtern.</string>
+
+    <!-- emojis and clipboard -->
+    <string-array name="emoji_groups">
+        <item>Zuletzt benutzt</item>
+        <item>Smileys</item>
+        <item>Menschen</item>
+        <item>Tiere und Natur</item>
+        <item>Essen und Trinken</item>
+        <item>Reisen und Orte</item>
+        <item>Aktivitäten</item>
+        <item>Gegenstände</item>
+        <item>Symbole</item>
+        <item>Flaggen</item>
+    </string-array>
+    <string name="emoji_search">Emojis suchen</string>
+    <string name="emoji_search_nothing">Kein Emoji gefunden</string>
+    <string name="clipboard">Zwischenablage</string>
+    <string name="clipboard_clear">Leeren</string>
+    <string name="clipboard_secret">Verborgener Text, zum Einfügen tippen</string>
+    <string name="clipboard_empty">Was du kopierst, steht hier eine Stunde lang. Hefte an, was du behalten willst.</string>
+    <string name="clipboard_empty_off">Hier steht, was du zuletzt kopiert hast. Hefte an, was du behalten willst.</string>
+    <string name="offer_clips">Gerade Kopiertes anbieten</string>
+    <string name="offer_clips_detail">Zeigt es fünf Minuten lang über den Tasten, oder bis du zu tippen beginnst. Tippe darauf, um es einzufügen.</string>
+    <string name="remember_clips">Kopiertes merken</string>
+    <string name="remember_clips_detail">Eine Stunde lang, Angeheftetes, bis du es entfernst. Nichts davon verlässt dieses Handy. Passwörter, die eine App als geheim markiert, merkt sich Flickwort nie.</string>
+
+    <!-- gestures -->
+    <string name="gestures">Gesten</string>
+    <string name="gestures_glide">Wörter wischen und andere Gesten</string>
+    <string name="gestures_no_glide">Wörter wischen ist aus</string>
+    <string name="glide">Wörter wischen</string>
+    <string name="glide_detail">Ziehe eine Linie durch die Buchstaben eines Wortes. Um ein Wort zu ersetzen, tippe hinein und wische das neue.</string>
+    <string name="flick">Nach unten wischen für Zahlen und Zeichen</string>
+    <string name="flick_detail">Schreibt, was in der Ecke eines Buchstabens steht.</string>
+    <string name="slide_space">Auf der Leertaste wischen bewegt den Cursor</string>
+    <string name="slide_space_detail">Je weiter du wischst, desto schneller geht es. Mit der Umschalttaste davor markierst du Text.</string>
+    <string name="slide_backspace">Von der Löschtaste nach links wischen löscht Wörter</string>
+    <string name="slide_backspace_detail">Die Wörter werden erst markiert und beim Loslassen gelöscht. Wische zurück, um sie zu behalten.</string>
+    <string name="slide_symbols">Auf \?123 nach oben wischen öffnet den Ziffernblock</string>
+    <string name="slide_symbols_detail">Kurz wischen reicht. Gedrückt halten öffnet ihn immer.</string>
+
+    <!-- touch -->
+    <string name="touch">Ton und Vibration</string>
+    <string name="touch_both">Vibriert und klickt</string>
+    <string name="touch_vibrates">Vibriert</string>
+    <string name="touch_clicks">Klickt</string>
+    <string name="touch_silent">Stumm</string>
+    <string name="vibrate">Beim Tippen vibrieren</string>
+    <string name="vibrate_detail">Dafür muss auch in den Android-Einstellungen die Vibration bei Berührung an sein.</string>
+    <string name="clicks">Beim Tippen klicken</string>
+    <string name="clicks_detail">Bleibt still, solange dein Handy stummgeschaltet ist.</string>
+    <string name="hold_time">Haltedauer</string>
+    <string name="hold_time_short">Kurz</string>
+    <string name="hold_time_normal">Normal</string>
+    <string name="hold_time_long">Lang</string>
+    <string name="hold_time_detail">Wie lange du eine Taste gedrückt hältst, bis ihre Zahl, Buchstaben mit Akzent oder andere Extras kommen.</string>
+
+    <!-- tips and about -->
+    <string name="tips">Tipps</string>
+    <string name="tips_write">Schreiben</string>
+    <string name="tips_fix">Korrigieren</string>
+    <string name="tips_more">Emojis und mehr</string>
+    <!-- each gesture, and then what it does -->
+    <string-array name="tips_write">
+        <item>Von Buchstabe zu Buchstabe wischen</item>
+        <item>Schreibt ein Wort. Leerzeichen kommen von selbst.</item>
+        <item>Auf einem Buchstaben nach unten wischen oder ihn gedrückt halten</item>
+        <item>Schreibt die Zahl oder das Zeichen in seiner Ecke.</item>
+        <item>Einen Buchstaben gedrückt halten und zur Seite ziehen</item>
+        <item>Wählt einen mit Akzent aus, zum Beispiel é oder\u00a0ñ.</item>
+        <item>Auf \?123 nach oben wischen oder die Taste gedrückt halten</item>
+        <item>Öffnet den Ziffernblock. Mit ABC geht es zurück.</item>
+        <item>Zweimal auf die Umschalttaste tippen</item>
+        <item>Schreibt nur Großbuchstaben, bis du wieder darauf tippst.</item>
+        <item>Ein Kürzel und ein Leerzeichen tippen</item>
+        <item>Schreibt einen längeren Text, zum Beispiel „Mit freundlichen Grüßen“ für „mfg“. Eigene legst du unter „Schreiben“ an.</item>
+    </string-array>
+    <string-array name="tips_fix">
+        <item>Direkt nach einer Korrektur die Löschtaste drücken</item>
+        <item>Bringt dein Wort zurück.</item>
+        <item>Auf den Pfeil über den Tasten tippen</item>
+        <item>Macht das letzte Wort, die letzte Korrektur oder das letzte Löschen rückgängig. Gedrückt halten geht weiter zurück.</item>
+        <item>Von der Löschtaste nach links wischen</item>
+        <item>Löscht ganze Wörter. Wische zurück, um sie zu behalten.</item>
+        <item>Auf ein früheres Wort tippen</item>
+        <item>Zeigt, was es sonst sein könnte.</item>
+        <item>Über die Leertaste wischen</item>
+        <item>Bewegt den Cursor. Tippe vorher auf die Umschalttaste, um Text zu markieren.</item>
+        <item>Einen Vorschlag gedrückt halten</item>
+        <item>Damit kannst du ihn für immer ausblenden.</item>
+    </string-array>
+    <string-array name="tips_more">
+        <item>Einen Text kopieren und dann ein Textfeld öffnen</item>
+        <item>Zeigt ihn über den Tasten. Tippe darauf, um ihn einzufügen.</item>
+        <item>Auf den Smiley über den Tasten tippen</item>
+        <item>Öffnet die Emojis. Gedrückt halten zeigt, was du kopiert hast.</item>
+        <item>Auf die Lupe über den Emojis tippen</item>
+        <item>Findet Emojis nach Namen. Die Eingabetaste schreibt das erste.</item>
+        <item>Über den Tasten auf ein Login tippen</item>
+        <item>Füllt es aus. Logins kommen vom Passwortmanager, den du in den Einstellungen deines Handys ausgewählt hast.</item>
+        <item>Eine Hand oder eine Person gedrückt halten</item>
+        <item>Lässt dich eine Hautfarbe wählen.</item>
+        <item>Die Eingabetaste gedrückt halten</item>
+        <item>Macht die Tastatur klein für eine Hand. Noch einmal gedrückt halten macht sie wieder groß.</item>
+        <item>Die Kommataste gedrückt halten</item>
+        <item>Öffnet Flickwort.</item>
+        <item>Die Leertaste gedrückt halten</item>
+        <item>Wechselt zu einer anderen Tastatur.</item>
+    </string-array>
+    <string name="about">Über Flickwort</string>
+    <string name="about_version">Version %s, freie Software unter der GNU GPL 3.0</string>
+    <string name="about_privacy">Flickwort hat keinen Internetzugriff. Was du schreibst, bleibt also auf diesem Handy.</string>
+    <string name="allow_backup">In Backups aufnehmen</string>
+    <string name="allow_backup_detail">Android darf dann deine gelernten und ausgeblendeten Wörter, deine Kürzel und deine Einstellungen auf ein neues Handy kopieren und in sein Cloud-Backup, wenn das mit deiner Displaysperre verschlüsselt ist.</string>
+    <string name="source_code">Quellcode</string>
+    <string name="license">Lizenz von Flickwort</string>
+    <string name="library_licenses">Lizenzen der Bibliotheken</string>
+    <string name="word_list_licenses">Lizenzen der Wörter und Emojis</string>
+
+    <!-- read aloud by screen readers -->
+    <string name="keyboard">Flickwort-Tastatur</string>
+    <string name="keyboard_preview">Vorschau der Tastatur</string>
+
+    <string name="subtype_all_languages">Alle Sprachen</string>
+</resources>
