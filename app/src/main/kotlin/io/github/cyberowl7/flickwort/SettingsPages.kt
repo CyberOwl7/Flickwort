@@ -104,6 +104,8 @@ fun TypingPage(
         var makesPeriods by remember { mutableStateOf(preferences.doubleSpacePeriod) }
         var choosesMarks by remember { mutableStateOf(preferences.choosesMarks) }
         var offersClips by remember { mutableStateOf(preferences.offersClips) }
+        var mendsSentences by remember { mutableStateOf(preferences.mendsSentences) }
+        var showsCheck by remember { mutableStateOf(preferences.showsCheck) }
         var addsCommas by remember { mutableStateOf(preferences.addsCommas) }
         var remembersClips by remember { mutableStateOf(preferences.remembersClips) }
         var checksEverywhere by remember { mutableStateOf(preferences.checksEverywhere) }
@@ -148,6 +150,10 @@ fun TypingPage(
             }
         }
         Group(stringResource(R.string.typing_sentences)) {
+            SwitchRow(stringResource(R.string.mend), mendsSentences, stringResource(R.string.mend_detail)) {
+                mendsSentences = it
+                preferences.mendsSentences = it
+            }
             SwitchRow(stringResource(R.string.capitalize), capitalizes, stringResource(R.string.capitalize_detail)) {
                 capitalizes = it
                 preferences.capitalizes = it
@@ -166,6 +172,10 @@ fun TypingPage(
             }
         }
         Group(stringResource(R.string.typing_spelling)) {
+            SwitchRow(stringResource(R.string.show_check), showsCheck, stringResource(R.string.show_check_detail)) {
+                showsCheck = it
+                preferences.showsCheck = it
+            }
             LinkRow(
                 stringResource(R.string.spell_checker),
                 stringResource(if (checksSpelling == true) R.string.spell_checker_on else R.string.spell_checker_detail),

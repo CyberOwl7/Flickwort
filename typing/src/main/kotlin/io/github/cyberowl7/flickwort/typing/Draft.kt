@@ -15,11 +15,13 @@ data class StrokeSentence(val words: List<StrokeWord> = emptyList(), val settled
  *
  * @param before the text before the first word
  * @param commas returns the places of the spaces in a text that commas are missing before
+ * @param mends whether to show the words as they are after [SuggestionEngine.mend]
  */
 internal class Draft(
     private val before: String,
     private val capitals: Capitals,
     private val commas: (String) -> List<Int>,
+    private val mends: Boolean,
 ) {
     /** A word with its part of the path, and what is behind it. */
     class Word(val text: String, val path: List<PathPoint>, val separator: String = " ")
@@ -29,13 +31,28 @@ internal class Draft(
      *
      * @param settled how many of the [words] are certain
      * @param rest where the path begins that belongs to the others
+     * @param changes what is wrong in the grammar of the [words]. They stay as they were glided until they are written.
      */
-    class Reading(val words: List<Word> = emptyList(), val settled: Int = 0, val rest: Int = 0) {
-        fun textOf(words: List<Word>) = words.joinToString("") { it.text + it.separator }.trimEnd()
-        val text get() = textOf(words)
+    class Reading(
+        val words: List<Word> = emptyList(),
+        val settled: Int = 0,
+        val rest: Int = 0,
+        private val changes: List<TextChange> = emptyList(),
+    ) {
+        /** All words with the [changes]. */
+        val text: String
+            get() {
+                val text = StringBuilder(textOf(words))
+                changes.reversed().forEach { text.replace(it.start, it.end, it.text) }
+                return text.toString()
+            }
 
-        /** The part of the [text] that is certain. */
-        val settledText get() = textOf(words.take(settled))
+        /** How much of the [text] is certain. */
+        val settledLength: Int
+            get() {
+                val end = textOf(words.take(settled)).length
+                return end + changes.filter { it.end <= end }.sumOf { it.text.length - (it.end - it.start) }
+            }
     }
 
     /** Everything the finger has passed. It gets longer while the finger moves. */
@@ -60,7 +77,14 @@ internal class Draft(
         val words = sure + found.words.map { Word(it.text, rest.subList(it.first, it.last + 1)) }
         // only behind words that are certain, or the path would lose a bit of its start each time
         val next = if (found.settled == 0) 0 else found.words.getOrNull(found.settled)?.first ?: 0
-        return Reading(withCommas(words), last.settled + found.settled, last.rest + next)
+        return withCommas(words).let { Reading(it, last.settled + found.settled, last.rest + next, changesIn(it, engine)) }
+    }
+
+    private fun changesIn(words: List<Word>, engine: SuggestionEngine): List<TextChange> {
+        if (!mends || words.size < 2) return emptyList()
+        // the words before are only changed when the new ones are written
+        return engine.mend(before + textOf(words), ends = false).filter { it.start >= before.length }
+            .map { TextChange(it.start - before.length, it.end - before.length, it.text) }
     }
 
     private fun withCommas(words: List<Word>): List<Word> {
@@ -77,5 +101,7 @@ internal class Draft(
     private companion object {
         /** Enough for the finger to have gone on a little. */
         const val FEWEST_NEW_POINTS = 6
+
+        fun textOf(words: List<Word>) = words.joinToString("") { it.text + it.separator }.trimEnd()
     }
 }

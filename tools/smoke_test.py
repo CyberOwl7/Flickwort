@@ -112,9 +112,12 @@ class Keyboard:
         self.language = language
         time.sleep(1)
 
+    def middle(self):
+        """Where the best suggestion is. The strip has one button at its left end and two at its right end."""
+        return int(self.left + self.right - self.undo_width) // 2
+
     def pick_best_suggestion(self):
-        # in the middle, because the buttons at both ends of the strip take the same room
-        shell(f"input tap {(self.left + self.right) // 2} {int(self.top + self.strip_height / 2)}")
+        shell(f"input tap {self.middle()} {int(self.top + self.strip_height / 2)}")
         time.sleep(1)
 
     def open_panel(self):
@@ -160,15 +163,20 @@ class Keyboard:
         shell(f"input tap {int(self.left + self.undo_width / 2)} {int(self.top + self.strip_height / 2)}")
         time.sleep(1)
 
-    def review(self):
-        """Taps the number of mistakes, next to the button at the right end."""
+    def check_text(self):
+        """Taps the button that checks the text, or the number of mistakes that is there instead."""
         shell(f"input tap {int(self.right - 1.5 * self.undo_width)} {int(self.top + self.strip_height / 2)}")
-        time.sleep(2)
+        time.sleep(4)
 
-    def pick_replacement(self):
-        """Like [pick_best_suggestion], while the number of mistakes takes as much room as a button."""
-        shell(f"input tap {int(self.left + self.right - self.undo_width) // 2} {int(self.top + self.strip_height / 2)}")
-        time.sleep(2)
+    def fix_first(self):
+        """Taps the first line of the list of corrections."""
+        dp = self.strip_height / self.STRIP
+        shell(f"input tap {int(self.left + 80 * dp)} {int(self.top + self.strip_height + 24 * dp)}")
+        time.sleep(3)
+
+    def fix_all(self):
+        shell(f"input tap {int(self.right - 0.6 * self.undo_width)} {int(self.top + self.strip_height / 2)}")
+        time.sleep(4)
 
     def hold(self, key):
         x, y = self.position(key)
@@ -183,14 +191,14 @@ class Keyboard:
         time.sleep(1)
 
     def hold_best_suggestion(self):
-        x, y = (self.left + self.right) // 2, int(self.top + self.strip_height / 2)
+        x, y = self.middle(), int(self.top + self.strip_height / 2)
         shell(f"input swipe {x} {y} {x} {y} 1500")
         time.sleep(1)
 
     def answer(self, hides):
         """Answers whether to hide the suggestion that was held."""
         share = 0.35 if hides else 0.8
-        x = self.left + self.undo_width + share * (self.right - self.left - 2 * self.undo_width)
+        x = self.left + self.undo_width + share * (self.right - self.left - 3 * self.undo_width)
         shell(f"input tap {int(x)} {int(self.top + self.strip_height / 2)}")
         time.sleep(1)
 
@@ -359,11 +367,11 @@ def check_spelling(screenshot):
 
 
 def check_in_keyboard(screenshot):
-    """Turns on checking in every app, and goes through the mistakes in a text field that no spell checker works in."""
+    """Turns on counting the mistakes, and goes through them in a text field that no spell checker works in."""
     if keyboard_shown():
         go_back()
     tap_text("Typing")
-    tap_text("Check spelling in every app")
+    tap_text("Count mistakes while you write")
     screenshot("19-check-everywhere")
     go_back()
     open_keyboard()
@@ -371,17 +379,21 @@ def check_in_keyboard(screenshot):
     keyboard = Keyboard()
     keyboard.tap("backspace")
     time.sleep(1)
-    shell("input text 'we%srecieve%sit%sand%sthier%scat%s'")
+    shell("input text 'We%srecieve%sit%sand%sthier%scat%sin%san%shouse.%s'")
     time.sleep(3)
     screenshot("20-mistakes")
-    keyboard.review()
-    screenshot("21-first-mistake")
-    keyboard.pick_replacement()
-    expect("we receive it and thier cat ")
-    keyboard.pick_replacement()  # the next mistake is selected by itself
-    expect("we receive it and their cat ")
+    keyboard.check_text()
+    screenshot("21-corrections")
+    keyboard.fix_first()
+    expect("We receive it and thier cat in an house. ")
+    keyboard.fix_all()
+    expect("We receive it and their cat in a house. ")
+    keyboard.undo()  # takes back all of that at once
+    expect("We receive it and thier cat in an house. ")
+    keyboard.fix_all()
+    keyboard.tap_panel_key("ABC")
     keyboard.type("ok")
-    expect("we receive it and their cat ok")  # the cursor went back to the end
+    expect("We receive it and their cat in a house. ok")  # the cursor went back to the end
 
 
 def check_accents(keyboard):

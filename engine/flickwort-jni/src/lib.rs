@@ -9,8 +9,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::{fs::File, mem::ManuallyDrop, os::fd::FromRawFd};
 
 use flickwort_engine::{
-    Capitals, Commas, Context, Data, Engine, Finished, Habits, Input, Keyboard, Languages, Marks, Net, Point, Touch,
-    Verdict, Words, check,
+    Capitals, Commas, Context, Data, Engine, Finished, Fix, FixKind, Grammar, Habits, Input, Keyboard, Languages,
+    Marks, Net, Point, Touch, Verdict, Words, check, mend, proofread,
 };
 use jni::JNIEnv;
 use jni::errors::Result;
@@ -605,13 +605,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_ch
         let engines = unsafe { engines(env, &handles) }?;
         let text: String = env.get_string(&text)?.into();
         let (mut numbers, mut suggestions): (Vec<jint>, Vec<String>) = (Vec::new(), Vec::new());
-        // Java counts in UTF-16, and the words come in order
-        let (mut bytes, mut units) = (0, 0);
-        let mut position = |byte: usize| {
-            units += text[bytes..byte].encode_utf16().count();
-            bytes = byte;
-            units as jint
-        };
+        let mut position = utf16_positions(&text);
         for word in check(&engines, &text, limit.max(0) as usize) {
             let verdict = match word.verdict {
                 Verdict::Right => 0,
@@ -622,19 +616,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_ch
             numbers.extend([start, end, verdict, word.is_certain.into(), word.suggestions.len() as jint]);
             suggestions.extend(word.suggestions);
         }
-        let number_array = env.new_int_array(numbers.len() as i32)?;
-        env.set_int_array_region(&number_array, 0, &numbers)?;
-        let strings: JObjectArray =
-            env.new_object_array(suggestions.len() as i32, "java/lang/String", JObject::null())?;
-        for (index, word) in suggestions.iter().enumerate() {
-            let word = env.new_string(word)?;
-            env.set_object_array_element(&strings, index as i32, &word)?;
-            env.delete_local_ref(word)?; // a long text has more words than there is room for
-        }
-        let result: JObjectArray = env.new_object_array(2, "java/lang/Object", JObject::null())?;
-        env.set_object_array_element(&result, 0, number_array)?;
-        env.set_object_array_element(&result, 1, strings)?;
-        Ok(result.into_raw())
+        numbers_and_strings(env, &numbers, &suggestions)
     })
 }
 
@@ -725,4 +707,121 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeCommas_mi
         env.set_int_array_region(&result, 0, &places)?;
         Ok(result.into_raw())
     })
+}
+
+/// Returns zero if that part of `file` is not for this version.
+///
+/// # Safety
+/// The file must be open, and nobody may change it as long as the result exists.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_create<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    file: jint,
+    start: jlong,
+    length: jlong,
+) -> jlong {
+    guard(&mut env, 0, |_| {
+        let grammar = unsafe { map(file, start, length) }.and_then(Grammar::read);
+        Ok(grammar.map_or(0, |grammar| Box::into_raw(Box::new(grammar)) as jlong))
+    })
+}
+
+/// # Safety
+/// `handle` must come from `NativeGrammar.create` and must not be used after this.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_destroy<'a>(
+    _env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+) {
+    drop(unsafe { Box::from_raw(handle as *mut Grammar) });
+}
+
+/// Finds what to fix in the whole `text`, with several `engines`, the likeliest language first. For the result see
+/// [`fixes`].
+///
+/// # Safety
+/// `handle` must come from `NativeGrammar.create`. `engines` must come from `NativeEngine.create`, and no other thread may
+/// be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_proofread<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    engines: JLongArray<'a>,
+    text: JString<'a>,
+) -> jobjectArray {
+    let grammar = unsafe { &*(handle as *const Grammar) };
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { self::engines(env, &engines) }?;
+        let text: String = env.get_string(&text)?.into();
+        fixes(env, &text, proofread(&engines, grammar, &text))
+    })
+}
+
+/// Finds the words of the last sentence of `text` that are certainly wrong. For the result see [`fixes`].
+///
+/// # Safety
+/// The same as for `proofread`.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_mend<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    engines: JLongArray<'a>,
+    text: JString<'a>,
+    ends: jboolean,
+) -> jobjectArray {
+    let grammar = unsafe { &*(handle as *const Grammar) };
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { self::engines(env, &engines) }?;
+        let text: String = env.get_string(&text)?.into();
+        fixes(env, &text, mend(&engines, grammar, &text, ends != 0))
+    })
+}
+
+/// Returns an int array and an array of strings: for each fix of `text` its start, its end, its kind (in the order of
+/// [`FixKind`]), whether it is certain, and how many of the strings are what to put there, best first.
+fn fixes(env: &mut JNIEnv, text: &str, fixes: Vec<Fix>) -> Result<jobjectArray> {
+    let (mut numbers, mut strings): (Vec<jint>, Vec<String>) = (Vec::new(), Vec::new());
+    let mut position = utf16_positions(text);
+    for fix in fixes {
+        let kind = match fix.kind {
+            FixKind::Spelling => 0,
+            FixKind::Grammar => 1,
+            FixKind::Order => 2,
+            FixKind::Marks => 3,
+        };
+        let (start, end) = (position(fix.range.start), position(fix.range.end));
+        numbers.extend([start, end, kind, fix.is_certain.into(), 1 + fix.others.len() as jint]);
+        strings.push(fix.text);
+        strings.extend(fix.others);
+    }
+    numbers_and_strings(env, &numbers, &strings)
+}
+
+/// Turns places in `text` into the ones that Java counts, which has UTF-16. They must be asked for in order.
+fn utf16_positions(text: &str) -> impl FnMut(usize) -> jint {
+    let (mut bytes, mut units) = (0, 0);
+    move |byte| {
+        units += text[bytes..byte].encode_utf16().count();
+        bytes = byte;
+        units as jint
+    }
+}
+
+fn numbers_and_strings(env: &mut JNIEnv, numbers: &[jint], strings: &[String]) -> Result<jobjectArray> {
+    let number_array = env.new_int_array(numbers.len() as i32)?;
+    env.set_int_array_region(&number_array, 0, numbers)?;
+    let string_array: JObjectArray = env.new_object_array(strings.len() as i32, "java/lang/String", JObject::null())?;
+    for (index, string) in strings.iter().enumerate() {
+        let string = env.new_string(string)?;
+        env.set_object_array_element(&string_array, index as i32, &string)?;
+        env.delete_local_ref(string)?; // a long text has more of them than there is room for
+    }
+    let result: JObjectArray = env.new_object_array(2, "java/lang/Object", JObject::null())?;
+    env.set_object_array_element(&result, 0, number_array)?;
+    env.set_object_array_element(&result, 1, string_array)?;
+    Ok(result.into_raw())
 }

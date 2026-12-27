@@ -28,6 +28,16 @@ private class CountingEngine : SuggestionEngine {
         return StrokeSentence(words, settled = (words.size - 2).coerceAtLeast(0))
     }
 
+    /** Which word is wrong, and what is right. */
+    var wrong: Pair<String, String>? = null
+    val mended = ArrayList<String>()
+
+    override fun mend(text: String, ends: Boolean): List<TextChange> {
+        mended += text
+        val (old, new) = wrong ?: return emptyList()
+        return Regex("\\b$old\\b(?=.* )").findAll(text).map { TextChange(it.range.first, it.range.last + 1, new) }.toList()
+    }
+
     private fun name(start: PathPoint, capitals: Capitals) =
         "word" + ('a' + start.x.toInt() / 10) .let { if (capitals == Capitals.FIRST) "$it".uppercase() else "$it" }
 }
@@ -64,7 +74,7 @@ class DraftTest {
     private var commas: (String) -> List<Int> = { emptyList() }
     private val session = TypingSession(
         field, engine, suggests = true, corrects = { true }, background = background, missingCommas = { commas(it) },
-        wantsCapital = { it.isEmpty() },
+        mends = { true }, wantsCapital = { it.isEmpty() },
     )
     private val path = ArrayList<PathPoint>()
 
@@ -145,6 +155,36 @@ class DraftTest {
         assertEquals("worda, wordb wordc", session.draftText.first)
         lift()
         assertEquals("worda, wordb wordc", field.text)
+    }
+
+    @Test fun `shows and writes the words with the right grammar`() {
+        engine.wrong = "wordb" to "words"
+        moveTo(40)
+        background.work()
+        assertEquals("worda words wordc wordd" to 11, session.draftText)
+        lift()
+        assertEquals("worda words wordc wordd", field.text)
+        assertEquals(listOf("wordd", "other"), session.suggestions)
+        session.undo()
+        assertEquals("worda wordb wordc wordd", field.text)
+        session.undo()
+        assertEquals("", field.text)
+    }
+
+    @Test fun `a longer word moves the end of what is certain`() {
+        engine.wrong = "worda" to "one more"
+        moveTo(40)
+        background.work()
+        assertEquals("one more wordb wordc wordd" to 14, session.draftText)
+    }
+
+    @Test fun `the engine is only asked about the grammar in the background`() {
+        moveTo(30)
+        background.work()
+        engine.mended.clear()
+        session.glide(path, Capitals.NONE)
+        background.work()
+        assertEquals(1, engine.mended.count { it == "worda wordb wordc" })
     }
 
     @Test fun `undo takes back the whole stroke`() {

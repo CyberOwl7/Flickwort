@@ -18,6 +18,9 @@ data class Suggestions(
  */
 data class FinishedWord(val shown: String, val touches: List<Touch> = emptyList(), val path: List<PathPoint> = emptyList())
 
+/** Puts [text] in place of what is from [start] to [end] in a longer text. */
+data class TextChange(val start: Int, val end: Int, val text: String)
+
 /** Turns taps into words. The Rust engine is behind this. */
 interface SuggestionEngine {
     /** Tells the engine where the letter keys are. Must be called again when the keyboard changes size. */
@@ -44,6 +47,15 @@ interface SuggestionEngine {
      *   a correction.
      */
     fun revise(words: List<FinishedWord>, before: String, ends: Boolean): List<String?>
+
+    /**
+     * Reads the whole last sentence of [text], which ends with a finished word or a mark, and finds what is certainly wrong
+     * in it, such as "an" before "house".
+     *
+     * @param ends whether the sentence ends there. Otherwise its last word always stays.
+     * @return what to change, in order. The changes don't overlap.
+     */
+    fun mend(text: String, ends: Boolean): List<TextChange> = emptyList()
 
     /**
      * Finds up to [limit] words that gliding along [path] can mean, best first.
