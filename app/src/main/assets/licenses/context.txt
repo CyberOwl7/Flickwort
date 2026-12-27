@@ -1,7 +1,7 @@
 How likely words follow each other, in context_en.bin and context_de.bin, was counted in these texts. The small networks
 in net_en.bin and net_de.bin learned from them how well a word fits the words around it, and the one in marks.bin learned
-which sentences are questions. The one in commas.bin learned where commas belong. For Flickwort the counts were reduced
-and written in another form.
+which sentences are questions. The one in commas.bin learned where commas belong, and the one in grammar.bin how right
+sentences look. For Flickwort the counts were reduced and written in another form.
 
 - English and German sentences from Tatoeba (https://tatoeba.org), under CC BY 2.0 FR
   (https://creativecommons.org/licenses/by/2.0/fr/).
@@ -14,4 +14,15 @@ and written in another form.
   in German Commons (https://huggingface.co/datasets/coral-nlp/german-commons).
 - German Political Speeches by Adrien Barbaresi (https://zenodo.org/records/3611246) under CC BY-SA 4.0
   (https://creativecommons.org/licenses/by-sa/4.0/), and the minutes of the German Bundestag
-  (https://zenodo.org/records/4542662), which are in the public domain, both from German Commons. Only for commas.bin.
+  (https://zenodo.org/records/4542662), which are in the public domain, both from German Commons. Only for commas.bin and
+  grammar.bin.
+- Questions and answers from Stack Exchange (https://stackexchange.com) under CC BY-SA 2.5, 3.0 and 4.0, and news under
+  Creative Commons licenses, both from the Common Pile (https://huggingface.co/datasets/common-pile), which lists every
+  author and page. Travel guides from Wikivoyage (https://de.wikivoyage.org) under CC BY-SA 4.0, and news from Wikinews
+  (https://de.wikinews.org) under CC BY 2.5, both from German Commons. Only for grammar.bin.
+
+Also in grammar.bin: which words are forms of the same one, from LemmInflect by Brad Jascob
+(https://github.com/bjascob/LemmInflect) under the MIT License, and from german-pos-dict
+(https://github.com/languagetool-org/german-pos-dict) under CC BY-SA 4.0, which is based on the work of Morphy and
+LanguageTool. How often people mistake one word for another was counted in C4_200M by Google under CC BY 4.0, and in
+Falko-MERLIN, put together by Adriane Boyd (2018), under CC BY-SA 4.0.

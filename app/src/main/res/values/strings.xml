@@ -110,6 +110,8 @@
     <string name="capitalize_detail">In text fields that ask for it.</string>
     <string name="choose_marks">Question marks from the period key</string>
     <string name="choose_marks_detail">A period behind a question becomes a question mark. Backspace right after brings the period back.</string>
+    <string name="mend">Fix grammar while typing</string>
+    <string name="mend_detail">Goes back to earlier words when the rest of the sentence shows that they are wrong, such as “an” before “house”.</string>
     <string name="add_commas">Missing commas</string>
     <string name="add_commas_detail">Adds a comma where one is certainly missing, as before “dass” in German. Press backspace right after to remove it.</string>
     <string name="double_space">Double space for a period</string>
@@ -188,8 +190,28 @@
     <string name="spell_checker_detail">Underlines mistakes in other apps. Choose Flickwort in Android\'s settings.</string>
     <string name="spell_checker_on">Flickwort underlines mistakes in other apps</string>
 
-    <string name="checks_everywhere">Check spelling in every app</string>
-    <string name="checks_everywhere_detail">For apps that never underline anything. Tap the number above the keys to go through your mistakes, and tap it again to keep a word. Never in passwords.</string>
+    <string name="checks_everywhere">Count mistakes while you write</string>
+    <string name="checks_everywhere_detail">Shows a number above the keys as soon as you pause. Tap it to see what to fix. Never in passwords.</string>
+
+    <!-- the check of the whole text -->
+    <string name="show_check">Button for the text check</string>
+    <string name="show_check_detail">Checks the spelling, grammar, word order and punctuation of the whole text. Tap the lines with the check mark above the keys.</string>
+    <string name="check">Text check</string>
+    <plurals name="check_count">
+        <item quantity="one">%d correction</item>
+        <item quantity="other">%d corrections</item>
+    </plurals>
+    <string name="check_fix_all">Fix all</string>
+    <string name="check_running">Checking…</string>
+    <string name="check_done">Nothing left to fix.</string>
+    <string name="check_empty">Write something first, then check it here.</string>
+    <string name="check_unreadable">This app does not let the keyboard read its text.</string>
+    <!-- what kind of mistake it is -->
+    <string name="check_spelling">Spelling</string>
+    <string name="check_grammar">Grammar</string>
+    <string name="check_order">Word order</string>
+    <string name="check_marks">Punctuation and capitals</string>
+    <string name="check_unsure">%s, not sure</string>
 
     <!-- emojis and clipboard -->
     <string-array name="emoji_groups">
@@ -270,6 +292,8 @@
         <item>Writes a longer text, such as “Mit freundlichen Grüßen” for “mfg”. Add yours under Typing.</item>
     </string-array>
     <string-array name="tips_fix">
+        <item>Tap the lines with the check mark above the keys</item>
+        <item>Checks the whole text and lists what to fix. Tap a line to fix it.</item>
         <item>Press backspace right after a correction</item>
         <item>Brings your word back.</item>
         <item>Tap the arrow above the keys</item>
