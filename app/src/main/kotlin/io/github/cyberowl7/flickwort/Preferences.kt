@@ -18,6 +18,18 @@ enum class HoldTime(val ms: Long) { SHORT(220), NORMAL(350), LONG(550) }
 /** Which side of the screen the keys are on. With [LEFT] and [RIGHT] they are narrower, so that one thumb reaches them all. */
 enum class Side { BOTH, LEFT, RIGHT }
 
+/** Which language to expect, for people who type in several. */
+enum class LanguageChoice {
+    /** The one that the text turns out to be in, until the keyboard closes or the user picks another one. */
+    FOUND,
+
+    /** All of them, for every word. */
+    MIXED,
+
+    /** The one that the user has picked with the language key. */
+    PICKED,
+}
+
 /** Everything about how the keyboard looks. */
 data class Look(
     val brightness: Brightness = Brightness.SYSTEM,
@@ -211,10 +223,11 @@ class Preferences(context: Context) {
         }
         set(value) = stored.edit { putString("languages", value.joinToString(",") { it.code }) }
 
-    /** Whether every word can be in any of [languages]. If not, only [language] counts until the user switches. */
-    var mixesLanguages: Boolean
-        get() = stored.getBoolean("mixes_languages", true)
-        set(value) = stored.edit { putBoolean("mixes_languages", value) }
+    /** How to tell which of [languages] a word is in. */
+    var languageChoice: LanguageChoice
+        // this used to be a switch, which people turned off to use only the key
+        get() = choice("language_choice", if (stored.getBoolean("mixes_languages", true)) LanguageChoice.FOUND else LanguageChoice.PICKED)
+        set(value) = stored.edit { putString("language_choice", value.name) }
 
     /** The one of [languages] that was used last. */
     var language: Language

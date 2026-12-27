@@ -316,6 +316,24 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_kn
     })
 }
 
+/// The place in `handles` of the language that `text` is certainly in, or -1.
+///
+/// # Safety
+/// All `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_settled<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    text: JString<'a>,
+) -> jint {
+    guard(&mut env, -1, |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let text: String = env.get_string(&text)?.into();
+        Ok(Languages::new(&engines).settled(&text).map_or(-1, |index| index as jint))
+    })
+}
+
 /// Whether an unknown word is probably a mistake for a common one.
 ///
 /// # Safety

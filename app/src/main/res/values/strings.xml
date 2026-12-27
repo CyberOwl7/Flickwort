@@ -14,11 +14,14 @@
 
     <!-- settings -->
     <string name="languages">Languages</string>
-    <string name="mix_languages">Use all languages at once</string>
-    <string name="mix_languages_detail">Turn this off to use one at a time and switch with the globe key</string>
     <string name="languages_one">Turn on all the languages you type in.</string>
-    <string name="languages_mixed">Mix your languages as you like. Flickwort notices which one each word is in. The globe key next to the space bar only changes the letters on the keys.</string>
-    <string name="languages_apart">Flickwort only corrects and suggests words in the language on the space bar. The globe key next to it switches to the next one. The spell checker still knows all your languages.</string>
+    <string name="language_choice">Which language to expect</string>
+    <string name="language_found">Detect</string>
+    <string name="language_mixed">Mix</string>
+    <string name="language_picked">Globe key</string>
+    <string name="language_found_detail">After a few words, Flickwort knows which language you write in. From then on it only corrects and suggests words of that one, until the keyboard closes. The space bar shows which one it is, and the globe key next to it changes it.</string>
+    <string name="language_mixed_detail">Every word can be in any of your languages, also in the middle of a sentence. The globe key next to the space bar only changes the letters on the keys.</string>
+    <string name="language_picked_detail">Flickwort only corrects and suggests words in the language on the space bar. The globe key next to it switches to the next one.</string>
     <string name="app_language">Language of these settings</string>
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">English</string>
