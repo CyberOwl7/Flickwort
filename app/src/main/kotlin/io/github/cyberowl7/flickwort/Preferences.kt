@@ -206,6 +206,11 @@ class Preferences(context: Context) {
         }
         set(value) = stored.edit { putString("languages", value.joinToString(",") { it.code }) }
 
+    /** Whether every word can be in any of [languages]. If not, only [language] counts until the user switches. */
+    var mixesLanguages: Boolean
+        get() = stored.getBoolean("mixes_languages", true)
+        set(value) = stored.edit { putBoolean("mixes_languages", value) }
+
     /** The one of [languages] that was used last. */
     var language: Language
         get() = lastLanguage ?: languages.first()

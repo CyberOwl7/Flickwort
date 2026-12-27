@@ -159,6 +159,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** Settings can change while the keyboard is open below them. */
     private val showPreferences: () -> Unit = {
         keyboard?.let(::applyPreferences)
+        connectEngines()
         useHabits()
         clipboard.update()
         if (!preferences.offersClips) dropOffer()
@@ -212,10 +213,16 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         search?.session?.switchTo(engine, letters)
     }
 
-    /** Lets the user type in all [languages] at once. The current one only says where the letters are. */
+    /**
+     * Lets the user type in all [languages] at once, and then the current one only says where the letters are. Users who
+     * would rather switch have only the current one.
+     */
     private fun connectEngines() {
+        val mixes = preferences.mixesLanguages
         for ((language, engine) in engines) {
-            engine.others = (languages - language).mapNotNull(engines::get)
+            val others = (languages - language).mapNotNull(engines::get)
+            engine.others = if (mixes) others else emptyList()
+            engine.resting = if (mixes) emptyList() else others
         }
     }
 
