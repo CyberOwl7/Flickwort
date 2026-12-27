@@ -737,7 +737,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             label.typeface = if (index == 0) MEDIUM else Typeface.DEFAULT
             label.textSize = 17 * density
             val line = word.replace('\n', ' ') // a shortcut can stand for more than one
-            val shown = if (showsCorrection && index == 1) "“$line”" else line
+            val shown = if (showsCorrection && index == 1) resources.getString(R.string.typed_word, line) else line
             val space = slotWidth - 12 * density
             // A little smaller is easier to read than a gap in the word. Letters are not exactly as wide as computed.
             label.textSize *= (0.97f * space / label.measureText(shown)).coerceIn(SMALLEST_SUGGESTION, 1f)
@@ -757,7 +757,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     /** Asks whether to hide [word], in place of the suggestions. */
     private fun drawQuestion(canvas: Canvas, word: String) {
         val middle = undoWidth + YES_SLOTS * slotWidth
-        val answers = listOf(resources.getString(R.string.hide_word, word) to undoWidth..middle, resources.getString(R.string.cancel) to middle..middle + slotWidth)
+        val answers = listOf(resources.getString(R.string.hide_word, word) to undoWidth..middle, resources.getString(R.string.hide_word_not) to middle..middle + slotWidth)
         for ((index, answer) in answers.withIndex()) {
             val (text, place) = answer
             val isYes = index == 0
