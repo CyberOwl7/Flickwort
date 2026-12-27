@@ -242,6 +242,19 @@ class Preferences(context: Context) {
     fun setPacks(language: Language, packs: Set<WordPack>) =
         stored.edit { putString("packs_${language.code}", packs.joinToString(",") { it.name }) }
 
+    /** Whether the user prefers the first ones of [ladder], so that the others need clearer signs. */
+    var ranksLanguages: Boolean
+        get() = stored.getBoolean("ranks_languages", false)
+        set(value) = stored.edit { putBoolean("ranks_languages", value) }
+
+    /** The same as [languages], in the order that the user prefers them. Until they sort them, the last one they used is first. */
+    var ladder: List<Language>
+        get() {
+            val order = stored.getString("language_ladder", null)?.split(',') ?: listOf(language.code)
+            return languages.sortedBy { language -> order.indexOf(language.code).let { if (it < 0) order.size else it } }
+        }
+        set(value) = stored.edit { putString("language_ladder", value.joinToString(",") { it.code }) }
+
     /** How to tell which of [languages] a word is in. */
     var languageChoice: LanguageChoice
         // this used to be a switch, which people turned off to use only the key

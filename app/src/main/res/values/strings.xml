@@ -31,6 +31,11 @@
     <string name="language_found_detail">After a few words, Flickwort knows which language you write in. From then on it only corrects and suggests words of that one, until the keyboard closes. The space bar shows which one it is, and the globe key next to it changes it.</string>
     <string name="language_mixed_detail">Every word can be in any of your languages, also in the middle of a sentence. The globe key next to the space bar only changes the letters on the keys.</string>
     <string name="language_picked_detail">Flickwort only corrects and suggests words in the language on the space bar. The globe key next to it switches to the next one.</string>
+    <string name="language_ladder">Order</string>
+    <string name="rank_languages">Prefer some languages</string>
+    <string name="rank_languages_found">The higher a language is, the sooner Flickwort settles on it</string>
+    <string name="rank_languages_mixed">The higher a language is, the more likely its words are chosen</string>
+    <string name="language_up">Move %s up</string>
     <string name="app_language">Language of these settings</string>
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">English</string>

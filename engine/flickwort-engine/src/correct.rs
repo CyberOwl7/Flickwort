@@ -64,6 +64,8 @@ pub(crate) struct Judge<'a> {
     pub context: Option<&'a Context>,
     pub net: Option<&'a Net>,
     pub keyboard: &'a Keyboard,
+    /// How many languages the user would rather write in.
+    pub rank: u8,
 }
 
 /// What a glide can mean.
