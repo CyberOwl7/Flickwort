@@ -538,6 +538,13 @@ def check_clipboard(keyboard, screenshot):
     keyboard.tap_panel_key(" ")  # goes back to the letters
     keyboard.type("ok")
     expect("OneOne ok")
+    select_all()
+    shell("input keycombination CTRL_LEFT C")
+    time.sleep(1)
+    keyboard.tap("backspace")
+    screenshot("26-offer")
+    keyboard.pick_best_suggestion()  # the copied text is there instead
+    expect("OneOne ok")
 
 
 def check_numbers(keyboard, screenshot):
