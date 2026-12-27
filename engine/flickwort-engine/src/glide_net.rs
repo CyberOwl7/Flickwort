@@ -37,8 +37,13 @@ const PLACES: [f32; 5] = [-2.0, -1.0, 0.0, 1.0, 2.0];
 const FEATURES: usize = 5 + PLACES.len() * PLACES.len();
 /// How unlikely keys that are far away are from the beginning.
 const FAR: f32 = -4.0;
+/// How far below the lowest letters a path has to begin or end to come from the space bar or go there, in rows from the
+/// middle of the letters. It is hit by accident in about 1 of 200 glides.
+const SPACE: f32 = 0.65;
 /// The lowest chance that is counted, so that no word is impossible.
 const LEAST: f32 = 1e-6;
+/// Points that are this much less likely than others are not where the finger leaves for the space bar.
+const RARE_STOP: f32 = 0.01;
 
 /// A path with its keyboard.
 type Glide = (Vec<Point>, Keyboard);
@@ -171,6 +176,9 @@ fn sigmoid(value: f32) -> f32 {
 pub(crate) struct Meant {
     /// The letters with the number of their place.
     letters: Vec<(char, usize)>,
+    /// The place on the space bar that the path comes from, and the one it goes to, if it does.
+    pub from_space: Option<usize>,
+    pub to_space: Option<usize>,
     /// How likely nothing is meant at each point, and then how likely each place is.
     chances: Vec<Vec<f32>>,
 }
@@ -189,10 +197,22 @@ impl Meant {
             letters.push((letter, places.len()));
             places.push((x / width, y / height));
         }
+        if places.is_empty() {
+            return None;
+        }
         let points = points_along(path.iter().map(|point| (point.x / width, point.y / height, point.time_ms)))?;
+        // for the network, the space bar is a key like all others, right where the finger was
+        let lowest = places.iter().map(|place| place.1).fold(f32::NEG_INFINITY, f32::max);
+        let mut space = |point: &[f32; 3]| {
+            (point[1] > lowest + SPACE).then(|| {
+                places.push((point[0], point[1]));
+                places.len() - 1
+            })
+        };
+        let (from_space, to_space) = (space(&points[0]), space(&points[points.len() - 1]));
         let outputs = NET.run(&inputs(&points));
         let chances = points.iter().zip(outputs).map(|(point, output)| chances(point, &output, &places)).collect();
-        (!places.is_empty()).then_some(Meant { letters, chances })
+        Some(Meant { letters, from_space, to_space, chances })
     }
 
     pub fn place(&self, letter: char) -> Option<usize> {
@@ -203,7 +223,29 @@ impl Meant {
         &self.chances
     }
 
-    /// How many letters there seem to be.
+    /// For each point, how likely nothing but the way to the space bar is left there, and at last the same for the end of
+    /// the path. If it does not go to the space bar, a word can only end there.
+    pub fn stops(&self) -> Vec<f32> {
+        let mut stops = vec![0.0; self.chances.len() + 1];
+        let Some(space) = self.to_space else {
+            stops[self.chances.len()] = 1.0;
+            return stops;
+        };
+        // how likely the rest is if the finger is on the space bar already, and if nothing more is meant
+        let (mut stays, mut nothing) = (1.0, 1.0);
+        for (index, chances) in self.chances.iter().enumerate().rev() {
+            let reaches = chances[space + 1];
+            stops[index] = reaches * stays;
+            nothing *= chances[0];
+            stays = reaches * stays + nothing;
+        }
+        // all others would only take time
+        let least = stops.iter().copied().fold(0.0, f32::max) * RARE_STOP;
+        stops.iter_mut().filter(|stop| **stop < least).for_each(|stop| *stop = 0.0);
+        stops
+    }
+
+    /// How many letters there seem to be, and spaces before and after them.
     pub fn count(&self) -> f32 {
         self.chances.iter().map(|chances| 1.0 - chances[0]).sum()
     }

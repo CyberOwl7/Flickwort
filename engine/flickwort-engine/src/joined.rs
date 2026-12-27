@@ -148,7 +148,21 @@ pub(crate) fn search<'a>(words: &'a Words, meant: &Meant, ends: &[End]) -> Vec<P
     // see `follow` in `glide.rs`
     let mut scale = 0.0;
     let mut ends = ends.iter().peekable();
+    let mut pairs = Vec::new();
+    let stops = meant.stops();
+    let space = if meant.to_space.is_some() { -LETTER } else { 0.0 };
+    let mut finish = |states: &[State], stop: f32, scale: f32| {
+        for state in states.iter().filter(|state| stop > 0.0 && state.node != ROOT as u32) {
+            let cost = state.cost() + scale + space - stop.ln();
+            glide::ends(words, meant, state.node as usize, state.place, cost, &mut |node, taps| {
+                let second = words.word(node).filter(|entry| words.can_be_joined(entry));
+                let first = words.entry(state.first.number as usize);
+                pairs.extend(second.map(|second| Pair::new(words, [first, second], state.first.has_joint, taps)));
+            });
+        }
+    };
     for (index, chances) in meant.chances().iter().enumerate() {
+        finish(&states, stops[index], scale);
         let mut reached: Vec<State> = Vec::new();
         // most ways lead to something that is too unlikely to look at any closer
         let limit = states.iter().map(|state| state.after(chances).total()).fold(f32::INFINITY, f32::min) + WORST;
@@ -194,14 +208,7 @@ pub(crate) fn search<'a>(words: &'a Words, meant: &Meant, ends: &[End]) -> Vec<P
         }
     }
 
-    let mut pairs = Vec::new();
-    for state in states.iter().filter(|state| state.node != ROOT as u32) {
-        glide::ends(words, meant, state.node as usize, state.place, state.cost() + scale, &mut |node, taps| {
-            let second = words.word(node).filter(|entry| words.can_be_joined(entry));
-            let first = words.entry(state.first.number as usize);
-            pairs.extend(second.map(|second| Pair::new(words, [first, second], state.first.has_joint, taps)));
-        });
-    }
+    finish(&states, stops[stops.len() - 1], scale);
     let total = |pair: &Pair| pair.taps + pair.cost;
     pairs.sort_by(|a, b| total(a).total_cmp(&total(b)));
     let mut seen = HashSet::new();
