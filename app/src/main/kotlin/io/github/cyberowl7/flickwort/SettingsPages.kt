@@ -6,8 +6,12 @@ import android.os.Build
 import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,8 +20,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -37,6 +43,8 @@ fun LanguagesPage(
 ) = SettingsPage(stringResource(R.string.languages), onBack) {
     var languages by remember { mutableStateOf(preferences.languages) }
     var choice by remember { mutableStateOf(preferences.languageChoice) }
+    var ranks by remember { mutableStateOf(preferences.ranksLanguages) }
+    var ladder by remember(languages) { mutableStateOf(preferences.ladder) }
     Group {
         for (language in Language.entries) {
             val isOn = language in languages
@@ -83,6 +91,25 @@ fun LanguagesPage(
         else -> R.string.language_picked_detail
     }
     Note(stringResource(detail))
+    // whoever picks the language needs no guess
+    if (languages.size > 1 && choice != LanguageChoice.PICKED) {
+        Group(stringResource(R.string.language_ladder)) {
+            val ladderDetail = if (choice == LanguageChoice.FOUND) R.string.rank_languages_found else R.string.rank_languages_mixed
+            SwitchRow(stringResource(R.string.rank_languages), ranks, stringResource(ladderDetail)) {
+                ranks = it
+                preferences.ladder = ladder // so that it stays when the user types in another language
+                preferences.ranksLanguages = it
+            }
+            if (ranks) {
+                ladder.forEachIndexed { index, language ->
+                    LadderRow(index + 1, language.ownName, canRise = index > 0) {
+                        ladder = ladder.toMutableList().apply { add(index - 1, removeAt(index)) }
+                        preferences.ladder = ladder
+                    }
+                }
+            }
+        }
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val context = LocalContext.current
         Group {
@@ -114,6 +141,14 @@ fun WordPacksPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(s
     }
     TryIt()
 }
+
+/** One of several things in an order that the user can change. */
+@Composable
+private fun LadderRow(place: Int, name: String, canRise: Boolean, onRise: () -> Unit) =
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        RowText("$place. $name", null, Modifier.weight(1f))
+        if (canRise) IconButton(onClick = onRise) { Icon(painterResource(R.drawable.ic_up), stringResource(R.string.language_up, name)) }
+    }
 
 /** @param checksSpelling whether Flickwort is the phone's spell checker, or null if that is unknown */
 @Composable

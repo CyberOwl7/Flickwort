@@ -30,6 +30,11 @@
     <string name="language_found_detail">Nach ein paar Wörtern weiß Flickwort, in welcher Sprache du schreibst. Ab dann korrigiert es nur Wörter dieser Sprache und schlägt nur diese vor, bis sich die Tastatur schließt. Die Leertaste zeigt, welche es ist, und die Weltkugel daneben ändert sie.</string>
     <string name="language_mixed_detail">Jedes Wort kann in jeder deiner Sprachen sein, auch mitten im Satz. Die Weltkugel neben der Leertaste ändert nur die Buchstaben auf den Tasten.</string>
     <string name="language_picked_detail">Flickwort korrigiert Wörter nur in der Sprache, die auf der Leertaste steht, und schlägt nur Wörter dieser Sprache vor. Die Weltkugel daneben wechselt zur nächsten.</string>
+    <string name="language_ladder">Reihenfolge</string>
+    <string name="rank_languages">Sprachen bevorzugen</string>
+    <string name="rank_languages_found">Je weiter oben eine Sprache steht, desto eher legt sich Flickwort auf sie fest</string>
+    <string name="rank_languages_mixed">Je weiter oben eine Sprache steht, desto eher werden ihre Wörter gewählt</string>
+    <string name="language_up">%s nach oben</string>
     <string name="app_language">Sprache dieser Einstellungen</string>
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">Deutsch</string>

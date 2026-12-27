@@ -271,6 +271,39 @@ fn settles_on_a_language_when_it_is_certain() {
 }
 
 #[test]
+fn settles_sooner_on_a_language_that_the_user_prefers() {
+    let mut engines = [ENGLISH.engine(), GERMAN.engine()];
+    let settled = |engines: &[Engine; 2], text: &str| Languages::new(&[&engines[0], &engines[1]]).settled(text);
+    assert_eq!((settled(&engines, "wir treffen"), settled(&engines, "see you")), (None, None));
+    engines[0].set_rank(1);
+    assert_eq!((settled(&engines, "wir treffen"), settled(&engines, "see you")), (Some(1), None));
+    assert_eq!(settled(&engines, "see you tomorrow at the station"), Some(0));
+    assert_eq!(settled(&engines, "wir"), None); // one word is never enough
+    engines[0].set_rank(0);
+    engines[1].set_rank(1);
+    assert_eq!((settled(&engines, "wir treffen"), settled(&engines, "see you")), (None, Some(0)));
+    assert_eq!(settled(&engines, "wir treffen uns morgen um acht am Bahnhof"), Some(1));
+}
+
+#[test]
+fn chooses_words_of_the_language_that_the_user_prefers() {
+    let mut engines = [ENGLISH.engine(), GERMAN.engine_on(&ENGLISH)];
+    let next = |engines: &[Engine; 2]| Languages::new(&[&engines[0], &engines[1]]).next("", Capitals::None, 3);
+    let of = |engine: &Engine, words: &[String]| words.iter().filter(|word| engine.knows(word)).count();
+    engines[0].set_rank(1);
+    let german = next(&engines);
+    assert_eq!(of(&engines[1], &german), 3, "{german:?}");
+    engines[0].set_rank(0);
+    engines[1].set_rank(1);
+    let english = next(&engines);
+    assert_eq!(of(&engines[0], &english), 3, "{english:?}");
+    assert_ne!(german, english);
+    // what the text says is stronger
+    let both = Languages::new(&[&engines[0], &engines[1]]);
+    assert_eq!(both.suggest(&ENGLISH.taps("schul"), "wir fahren morgen zur ", 3).words[0], "Schule");
+}
+
+#[test]
 fn answers_in_time() {
     let engines = [GERMAN.engine(), ENGLISH.engine_on(&GERMAN)];
     let both = Languages::new(&[&engines[0], &engines[1]]);

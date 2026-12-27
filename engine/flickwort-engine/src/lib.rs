@@ -131,6 +131,8 @@ pub struct Engine {
     context: Option<Context>,
     net: Option<Net>,
     keyboard: Keyboard,
+    /// How many languages the user would rather write in.
+    rank: u8,
 }
 
 impl Engine {
@@ -147,11 +149,18 @@ impl Engine {
             context,
             net,
             keyboard: Keyboard::default(),
+            rank: 0,
         }
     }
 
     pub fn set_keyboard(&mut self, keyboard: Keyboard) {
         self.keyboard = keyboard;
+    }
+
+    /// Says how many other languages the user would rather write in. Together with their engines, this one then needs
+    /// clearer signs that a text or a word is in its language. If all have the same rank, none is preferred.
+    pub fn set_rank(&mut self, rank: u8) {
+        self.rank = rank;
     }
 
     /// Replaces the user's own words. They are never changed, and are offered like common words.
@@ -277,6 +286,7 @@ impl Engine {
             context: self.context.as_ref(),
             net: self.net.as_ref(),
             keyboard: &self.keyboard,
+            rank: self.rank,
         }
     }
 }
