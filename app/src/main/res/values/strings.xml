@@ -14,7 +14,11 @@
 
     <!-- settings -->
     <string name="languages">Languages</string>
-    <string name="languages_detail">Turn on all the languages you type in, and mix them as you like. Flickwort notices which one each word is in. The globe key next to the space bar only changes the letters on the keys.</string>
+    <string name="mix_languages">Use all languages at once</string>
+    <string name="mix_languages_detail">Turn this off to use one at a time and switch with the globe key</string>
+    <string name="languages_one">Turn on all the languages you type in.</string>
+    <string name="languages_mixed">Mix your languages as you like. Flickwort notices which one each word is in. The globe key next to the space bar only changes the letters on the keys.</string>
+    <string name="languages_apart">Flickwort only corrects and suggests words in the language on the space bar. The globe key next to it switches to the next one. The spell checker still knows all your languages.</string>
     <string name="app_language">Language of these settings</string>
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">English</string>
@@ -103,6 +107,8 @@
     <string name="capitalize_detail">In text fields that ask for it.</string>
     <string name="choose_marks">Question marks from the period key</string>
     <string name="choose_marks_detail">A period behind a question becomes a question mark. Backspace right after brings the period back.</string>
+    <string name="add_commas">Missing commas</string>
+    <string name="add_commas_detail">Adds a comma where one is certainly missing, as before “dass” in German. Press backspace right after to remove it.</string>
     <string name="double_space">Double space for a period</string>
     <string name="double_space_detail">Tap space twice after a word.</string>
     <string name="learned_words_zero">None yet</string>
@@ -213,6 +219,8 @@
     <string name="gestures_no_glide">Glide typing is off</string>
     <string name="glide">Glide typing</string>
     <string name="glide_detail">Draw a line through the letters of a word. To replace a word, tap inside it and glide the new one.</string>
+    <string name="glide_on">Glide without lifting (experimental)</string>
+    <string name="glide_on_detail">Slide down to the space bar after each word, and on to the next one. Lift your finger when you are done.</string>
     <string name="flick">Flick down for numbers and symbols</string>
     <string name="flick_detail">Types what the corner of a letter shows.</string>
     <string name="slide_space">Slide on space to move the cursor</string>

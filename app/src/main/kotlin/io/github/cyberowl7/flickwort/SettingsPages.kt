@@ -32,6 +32,7 @@ import io.github.cyberowl7.flickwort.typing.Language
 @Composable
 fun LanguagesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.languages), onBack) {
     var languages by remember { mutableStateOf(preferences.languages) }
+    var mixes by remember { mutableStateOf(preferences.mixesLanguages) }
     Group {
         for (language in Language.entries) {
             val isOn = language in languages
@@ -42,7 +43,20 @@ fun LanguagesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(s
             }
         }
     }
-    Note(stringResource(R.string.languages_detail))
+    if (languages.size > 1) {
+        Group {
+            SwitchRow(stringResource(R.string.mix_languages), mixes, stringResource(R.string.mix_languages_detail)) {
+                mixes = it
+                preferences.mixesLanguages = it
+            }
+        }
+    }
+    val detail = when {
+        languages.size == 1 -> R.string.languages_one
+        mixes -> R.string.languages_mixed
+        else -> R.string.languages_apart
+    }
+    Note(stringResource(detail))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val context = LocalContext.current
         Group {
@@ -75,6 +89,7 @@ fun TypingPage(
         var makesPeriods by remember { mutableStateOf(preferences.doubleSpacePeriod) }
         var choosesMarks by remember { mutableStateOf(preferences.choosesMarks) }
         var offersClips by remember { mutableStateOf(preferences.offersClips) }
+        var addsCommas by remember { mutableStateOf(preferences.addsCommas) }
         var remembersClips by remember { mutableStateOf(preferences.remembersClips) }
         var checksEverywhere by remember { mutableStateOf(preferences.checksEverywhere) }
         var offersNext by remember { mutableStateOf(preferences.offersNext) }
@@ -126,6 +141,10 @@ fun TypingPage(
                 choosesMarks = it
                 preferences.choosesMarks = it
             }
+            SwitchRow(stringResource(R.string.add_commas), addsCommas, stringResource(R.string.add_commas_detail)) {
+                addsCommas = it
+                preferences.addsCommas = it
+            }
             SwitchRow(stringResource(R.string.double_space), makesPeriods, stringResource(R.string.double_space_detail)) {
                 makesPeriods = it
                 preferences.doubleSpacePeriod = it
@@ -171,6 +190,9 @@ fun GesturesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(st
     Group {
         SwitchRow(stringResource(R.string.glide), gestures.glides, stringResource(R.string.glide_detail)) {
             change(gestures.copy(glides = it))
+        }
+        SwitchRow(stringResource(R.string.glide_on), gestures.glidesOn, stringResource(R.string.glide_on_detail), enabled = gestures.glides) {
+            change(gestures.copy(glidesOn = it))
         }
         SwitchRow(stringResource(R.string.flick), gestures.flicks, stringResource(R.string.flick_detail)) {
             change(gestures.copy(flicks = it))

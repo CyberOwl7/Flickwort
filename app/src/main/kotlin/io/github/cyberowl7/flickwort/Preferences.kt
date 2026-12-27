@@ -119,10 +119,11 @@ class Preferences(context: Context) {
         get() = choice("hold_time", HoldTime.NORMAL)
         set(value) = stored.edit { putString("hold_time", value.name) }
 
-    /** What sliding fingers do. All gestures are on until the user turns them off. */
+    /** What sliding fingers do. All gestures but the experimental one are on until the user turns them off. */
     var gestures: Gestures
         get() = Gestures(
             glides = stored.getBoolean("glides", true),
+            glidesOn = stored.getBoolean("glides_on", false),
             flicks = stored.getBoolean("flicks", true),
             movesCursor = stored.getBoolean("moves_cursor", true),
             deletesWords = stored.getBoolean("deletes_words", true),
@@ -130,6 +131,7 @@ class Preferences(context: Context) {
         )
         set(value) = stored.edit {
             putBoolean("glides", value.glides)
+            putBoolean("glides_on", value.glidesOn)
             putBoolean("flicks", value.flicks)
             putBoolean("moves_cursor", value.movesCursor)
             putBoolean("deletes_words", value.deletesWords)
@@ -150,6 +152,11 @@ class Preferences(context: Context) {
     var choosesMarks: Boolean
         get() = stored.getBoolean("chooses_marks", true)
         set(value) = stored.edit { putBoolean("chooses_marks", value) }
+
+    /** Whether to add commas where they are certainly missing. */
+    var addsCommas: Boolean
+        get() = stored.getBoolean("adds_commas", true)
+        set(value) = stored.edit { putBoolean("adds_commas", value) }
 
     /** Whether a finished word is replaced when Flickwort is certain that another one was meant. */
     var corrects: Boolean
@@ -203,6 +210,11 @@ class Preferences(context: Context) {
             return chosen.ifEmpty { languagesOf(listOf(Language.ENGLISH.code) + phoneLanguages()) }
         }
         set(value) = stored.edit { putString("languages", value.joinToString(",") { it.code }) }
+
+    /** Whether every word can be in any of [languages]. If not, only [language] counts until the user switches. */
+    var mixesLanguages: Boolean
+        get() = stored.getBoolean("mixes_languages", true)
+        set(value) = stored.edit { putBoolean("mixes_languages", value) }
 
     /** The one of [languages] that was used last. */
     var language: Language

@@ -14,7 +14,7 @@ mod random;
 use std::time::{Duration, Instant};
 
 use flickwort_engine::{Capitals, Finished, Input, Languages, Point, text};
-use keyboard::{ENGLISH, GERMAN, HEIGHT, Language};
+use keyboard::{ENGLISH, GERMAN, HEIGHT, Language, RECORDED_GERMAN, RECORDED_QWERTY, RECORDED_QWERTZ};
 use random::Random;
 
 /// How someone glides. All lengths are in key widths or heights.
@@ -192,9 +192,9 @@ fn replay_real(language: &Language, other: Option<&Language>, name: &str, swipes
 #[test]
 fn finds_words_that_people_glided() {
     let english = replay_real(&ENGLISH, None, "English", include_str!("data/swipes_en.txt"));
-    let german = replay_real(&GERMAN, None, "German", include_str!("data/swipes_de.txt"));
-    assert!(english >= 0.9, "only {english} right in English");
-    assert!(german >= 0.8, "only {german} right in German");
+    let german = replay_real(&RECORDED_GERMAN, None, "German", include_str!("data/swipes_de.txt"));
+    assert!(english >= 0.95, "only {english} right in English");
+    assert!(german >= 0.9, "only {german} right in German");
 }
 
 /// The same with both languages on, while the other one comes first.
@@ -202,9 +202,9 @@ fn finds_words_that_people_glided() {
 fn finds_them_without_knowing_the_language() {
     let swipes = include_str!("data/swipes_en.txt");
     let english = replay_real(&ENGLISH, Some(&GERMAN), "English, both on", swipes);
-    let german = replay_real(&GERMAN, Some(&ENGLISH), "German, both on", include_str!("data/swipes_de.txt"));
-    assert!(english >= 0.88, "only {english} right in English");
-    assert!(german >= 0.78, "only {german} right in German");
+    let german = replay_real(&RECORDED_GERMAN, Some(&ENGLISH), "German, both on", include_str!("data/swipes_de.txt"));
+    assert!(english >= 0.95, "only {english} right in English");
+    assert!(german >= 0.89, "only {german} right in German");
 }
 
 #[test]
@@ -212,8 +212,8 @@ fn finds_words_that_no_list_has() {
     let swipes = include_str!("data/swipes_joined.txt");
     let (right, offered) = replay_joined(&ENGLISH, None, "English", swipes);
     let (right_with_both, _) = replay_joined(&ENGLISH, Some(&GERMAN), "English, both on", swipes);
-    assert!(right >= 0.55 && offered >= 0.7, "only {right} right and {offered} offered");
-    assert!(right_with_both >= 0.55, "only {right_with_both} right with both on");
+    assert!(right >= 0.65 && offered >= 0.75, "only {right} right and {offered} offered");
+    assert!(right_with_both >= 0.65, "only {right_with_both} right with both on");
 }
 
 /// Some of these are listed because they are common, and the others are only made of listed words.
@@ -231,12 +231,12 @@ fn finds_words_made_of_two() {
         }
     }
     let german = GERMAN.engine();
-    for word in ["Kaffeeroboter", "Synchronisationsfehler", "Pinguinfutter"] {
+    // the German list has far more words that can get in the way: "Kaderroboter" looks almost the same
+    for (word, least) in [("Kaffeeroboter", 10), ("Synchronisationsfehler", 30), ("Pinguinfutter", 30)] {
         assert!(!german.knows(word));
-        let right = times_right(&GERMAN, &Languages::new(&[&german]), "das ist ein ", word);
-        println!("{word}: {right} of 40");
-        // the German list has far more words that can get in the way
-        assert!(right >= 20, "only {right} of 40 for {word}");
+        let (right, offered) = times_found(&GERMAN, &Languages::new(&[&german]), "das ist ein ", word);
+        println!("{word}: {right} of 40, {offered} offered");
+        assert!(right >= least && offered >= 35, "only {right} of 40 for {word}, {offered} offered");
     }
 }
 
@@ -259,15 +259,37 @@ fn offers_two_words_with_and_without_a_space() {
     assert!(!glide(&engine, "streamchat").contains(&"Streamchat".to_owned()));
 }
 
-/// How many of 40 glides that miss the keys a little are this word.
-fn times_right(language: &Language, languages: &Languages, before: &str, word: &str) -> usize {
+/// How many of 40 glides that miss the keys a little are this word, and how often it is one of the three on offer.
+fn times_found(language: &Language, languages: &Languages, before: &str, word: &str) -> (usize, usize) {
     let precise = Glider { name: "precise", scatter: 0.12, aim: 0.0, cut: 0.4, wobble: 0.03 };
     let mut random = Random(5);
-    let mut is_right = |_: &usize| {
+    let (mut right, mut offered) = (0, 0);
+    for _ in 0..40 {
         let path = draw(language, &mut random, &precise, word, (0.0, 0.0)).unwrap();
-        languages.glide(&path, Capitals::None, before, 3).first().is_some_and(|found| found == word)
-    };
-    (0..40).filter(&mut is_right).count()
+        let found = languages.glide(&path, Capitals::None, before, 3);
+        right += usize::from(found.first().is_some_and(|found| found == word));
+        offered += usize::from(found.iter().any(|found| found == word));
+    }
+    (right, offered)
+}
+
+fn times_right(language: &Language, languages: &Languages, before: &str, word: &str) -> usize {
+    times_found(language, languages, before, word).0
+}
+
+/// Many people are used to keyboards without "ß", where they glide over "s".
+#[test]
+fn finds_sharp_s_on_both_keys() {
+    let german = GERMAN.engine();
+    let precise = Glider { name: "precise", scatter: 0.0, aim: 0.0, cut: 0.2, wobble: 0.0 };
+    for (before, word, drawn) in
+        [("ich ", "weiß", "weis"), ("die ", "Straße", "strase"), ("mit freundlichen ", "Grüßen", "grüsen")]
+    {
+        for drawn in [word, drawn] {
+            let path = draw(&GERMAN, &mut Random(5), &precise, drawn, (0.0, 0.0)).unwrap();
+            assert_eq!(german.glide(&path, Capitals::None, before, 3)[0], word, "gliding over {drawn}");
+        }
+    }
 }
 
 /// Far more common words are close to these, such as "lower", "apple" and "duck".
@@ -338,16 +360,138 @@ fn replay_joined(language: &Language, other: Option<&Language>, name: &str, swip
     (first, offered)
 }
 
-/// Tries other recordings: `FLICKWORT_SWIPES=file.txt`, `FLICKWORT_GERMAN_SWIPES=file.txt`, or
-/// `FLICKWORT_JOINED_SWIPES=file.txt` for words that no list has.
+/// Tries other recordings: `FLICKWORT_SWIPES=file.txt`, `FLICKWORT_GERMAN_SWIPES=file.txt`, the same with `QWERTZ` or
+/// `QWERTY` for German on those keys, or `FLICKWORT_JOINED_SWIPES=file.txt` for words that no list has.
 #[test]
 fn finds_words_in_other_recordings() {
-    for (variable, language) in [("FLICKWORT_SWIPES", &ENGLISH), ("FLICKWORT_GERMAN_SWIPES", &GERMAN)] {
+    for (variable, language) in [
+        ("FLICKWORT_SWIPES", &ENGLISH),
+        ("FLICKWORT_GERMAN_SWIPES", &RECORDED_GERMAN),
+        ("FLICKWORT_QWERTZ_SWIPES", &RECORDED_QWERTZ),
+        ("FLICKWORT_QWERTY_SWIPES", &RECORDED_QWERTY),
+    ] {
         for file in std::env::var(variable).iter().flat_map(|files| files.split(':')) {
             replay_real(language, None, file, &std::fs::read_to_string(file).expect("the file is readable"));
         }
     }
     for file in std::env::var("FLICKWORT_JOINED_SWIPES").iter().flat_map(|files| files.split(':')) {
         replay_joined(&ENGLISH, None, file, &std::fs::read_to_string(file).expect("the file is readable"));
+    }
+}
+
+/// The same recordings as parts of a longer glide: the finger comes from the space bar, goes there after the word, or
+/// both, without stopping at the first and last letter.
+#[test]
+fn finds_words_between_spaces() {
+    for (language, name, swipes, least) in [
+        (&ENGLISH, "English", include_str!("data/swipes_en.txt"), 0.88),
+        (&RECORDED_GERMAN, "German", include_str!("data/swipes_de.txt"), 0.83),
+    ] {
+        replay_between_spaces(language, name, swipes, least);
+    }
+    for (variable, language) in [("FLICKWORT_SWIPES", &ENGLISH), ("FLICKWORT_GERMAN_SWIPES", &RECORDED_GERMAN)] {
+        for file in std::env::var(variable).iter().flat_map(|files| files.split(':')) {
+            replay_between_spaces(language, file, &std::fs::read_to_string(file).expect("the file is readable"), 0.0);
+        }
+    }
+}
+
+fn replay_between_spaces(language: &Language, name: &str, swipes: &str, least: f32) {
+    let engine = language.engine_in_keys(language);
+    let shows = std::env::var("FLICKWORT_SHOW").is_ok();
+    for (from_space, to_space) in [(false, true), (true, true), (true, false)] {
+        let mut random = Random(3);
+        let (mut known, mut first, mut offered) = (0, 0, 0);
+        let swipes = swipes.lines().filter(|line| !line.starts_with('#')).map(read_swipe);
+        for (word, before, path) in swipes.filter(|swipe| engine.knows(swipe.0)) {
+            known += 1;
+            let path = between_spaces(&mut random, &path, from_space, to_space);
+            let words = engine.glide(&path, Capitals::None, before, 3);
+            let is_right = |found: &String| text::key(found) == text::key(word);
+            first += usize::from(words.first().is_some_and(is_right));
+            offered += usize::from(words.iter().any(is_right));
+            if shows && !words.first().is_some_and(is_right) {
+                println!("  {before}[{word}] {words:?}");
+            }
+        }
+        let share = |count: usize| count as f32 / known as f32;
+        let (right, offered) = (share(first), share(offered));
+        println!(
+            "{name}, from space: {from_space}, to space: {to_space}: {:.1}% right, {:.1}% offered",
+            100.0 * right,
+            100.0 * offered,
+        );
+        assert!(right >= least, "only {right} right in {name}");
+    }
+}
+
+/// Lets a recorded path, in keys, come from the space bar and go there. As in the app, it is cut off where the finger
+/// turns.
+fn between_spaces(random: &mut Random, path: &[Point], from_space: bool, to_space: bool) -> Vec<Point> {
+    const STEP_MS: i64 = 8;
+    let length: f32 = path.windows(2).map(|pair| (pair[1].x - pair[0].x).hypot(pair[1].y - pair[0].y)).sum();
+    let (start, end) = (path[0].time_ms, path[path.len() - 1].time_ms);
+    let per_step = (length / (end - start).max(1) as f32 * STEP_MS as f32).max(0.05);
+    // from a letter to the space bar, at the usual speed of this finger
+    let mut way = |from: &Point| -> Vec<(f32, f32)> {
+        let x = (from.x + 0.5 * random.normal()).clamp(2.5, 7.5);
+        let y = (3.55 + 0.15 * random.normal()).max(3.25);
+        let steps = ((x - from.x).hypot(y - from.y) / per_step).ceil().max(1.0);
+        let at = |step: usize| step as f32 / steps;
+        (1..=steps as usize).map(|step| (from.x + (x - from.x) * at(step), from.y + (y - from.y) * at(step))).collect()
+    };
+    // the recorded part at equal steps of time
+    let mut line: Vec<(f32, f32)> = Vec::new();
+    if from_space {
+        line.extend(way(&path[0]).into_iter().rev());
+    }
+    let mut next = 0;
+    for time in (start..=end).step_by(STEP_MS as usize) {
+        while path[next].time_ms < time {
+            next += 1;
+        }
+        line.push((path[next].x, path[next].y));
+    }
+    if to_space {
+        line.extend(way(&path[path.len() - 1]));
+    }
+    // nobody turns on the spot
+    let smooth = |index: usize| {
+        let reach = 4.min(index).min(line.len() - 1 - index);
+        let near = &line[index - reach..=index + reach];
+        let sum = near.iter().fold((0.0, 0.0), |sum, point| (sum.0 + point.0, sum.1 + point.1));
+        (sum.0 / near.len() as f32, sum.1 / near.len() as f32)
+    };
+    let line: Vec<(f32, f32)> = (0..line.len()).map(smooth).collect();
+    let point = |(index, (x, y)): (usize, (f32, f32))| Point { x, y, time_ms: index as i64 * STEP_MS };
+    line.into_iter().enumerate().map(point).collect()
+}
+
+/// Words of one letter can't be glided alone, but they can on the way from one space to the next.
+#[test]
+fn finds_short_words_between_spaces() {
+    let engines = [ENGLISH.engine_in_keys(&ENGLISH), GERMAN.engine_in_keys(&ENGLISH)];
+    let at = |letter: char| {
+        let center = ENGLISH.center(letter);
+        (center.0 / keyboard::WIDTH, center.1 / HEIGHT)
+    };
+    for (before, word) in [("this is ", "a"), ("and then ", "I"), ("that is ", "it"), ("he is ", "in"), ("two ", "of")]
+    {
+        let letters: Vec<(f32, f32)> = word.to_lowercase().chars().map(at).collect();
+        let corners: Vec<(f32, f32)> = [(4.5, 3.5)].into_iter().chain(letters).chain([(5.5, 3.5)]).collect();
+        let part = |(index, pair): (usize, &[(f32, f32)])| {
+            let ((ax, ay), (bx, by)) = (pair[0], pair[1]);
+            let point = move |step: i64| {
+                let share = step as f32 / 20.0;
+                let (x, y) = (ax + (bx - ax) * share, ay + (by - ay) * share);
+                Point { x, y, time_ms: (index as i64 * 20 + step) * 8 }
+            };
+            (0..20).map(point).collect::<Vec<_>>()
+        };
+        let path: Vec<Point> = corners.windows(2).enumerate().flat_map(part).collect();
+        for languages in [vec![&engines[0]], vec![&engines[0], &engines[1]]] {
+            let found = Languages::new(&languages).glide(&path, Capitals::None, before, 3);
+            assert_eq!(found.first().map(String::as_str), Some(word), "{before}{found:?}");
+        }
     }
 }
