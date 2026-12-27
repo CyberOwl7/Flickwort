@@ -5,6 +5,7 @@
 #   _build.ps1 build [preview|release|debug]   APK into apk/, optimized unless it says debug
 #   _build.ps1 test                            tests of the word engine (cargo) and of the app (Gradle)
 #   _build.ps1 rebuild                         deletes every build output and cache, builds the APK, runs the tests
+#   _build.ps1 key                             makes the key for signed releases, unless there is one
 #   _build.ps1 setup                           only checks the tools, and on Windows gets the missing ones
 #
 # "build" and "rebuild" first get the latest commits of the checked-out branch. CI=1 skips that, and asks nothing.
@@ -23,6 +24,7 @@ $Root = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $Root
 $OnWindows = $env:OS -eq "Windows_NT"
 $OldBranch = $null
+$IsNewKey = $false
 $Gradlew = Join-Path $Root $(if ($OnWindows) { "gradlew.bat" } else { "gradlew" })
 
 function Step($message) { Write-Host "`n==> $message" -ForegroundColor Cyan }
@@ -218,7 +220,7 @@ function New-ReleaseKey($key, $passwordFile) {
   Write-Host "Every release has to be signed with the same key, or phones refuse the update. If you already have one, say no and"
   Write-Host "copy flickwort-release.jks and flickwort-release.password.txt to $(Split-Path $key -Parent)."
   $answer = if ($env:CI) { "" } else { "$(Read-Host "Make a new key now? (y/N)")".Trim() }
-  if ($answer -notmatch "^y") { throw "A release needs a key, so nothing was built." }
+  if ($answer -notmatch "^y") { throw "No key was made. Signed releases need one." }
 
   New-Item -ItemType Directory -Force (Split-Path $key -Parent) | Out-Null
   if (Test-Path $passwordFile) { # its key may still turn up in a backup
@@ -353,8 +355,18 @@ try {
       if ($OldBranch) { Warn $OldBranch }
       Show-KeyWarning
     }
+    "key" {
+      Initialize-Java # keytool comes with it
+      Initialize-ReleaseKey
+      if ($IsNewKey) { Show-KeyWarning }
+      else {
+        Write-Host "`nYou already have a release key, and it works. Nothing was changed. Keep a copy of it and of its password in a safe place:" -ForegroundColor Green
+        Write-Host "  $Key"
+        if (Test-Path $PasswordFile) { Write-Host "  $PasswordFile" }
+      }
+    }
     "setup" { Initialize-Tools }
-    default { throw "Unknown command '$Command'. Use build, test, rebuild or setup." }
+    default { throw "Unknown command '$Command'. Use build, test, rebuild, key or setup." }
   }
 } catch {
   Write-Host "`n$($_.Exception.Message)" -ForegroundColor Red
