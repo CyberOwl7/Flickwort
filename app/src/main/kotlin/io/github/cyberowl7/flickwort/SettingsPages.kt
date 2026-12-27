@@ -147,6 +147,9 @@ fun GesturesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(st
         SwitchRow(stringResource(R.string.glide), gestures.glides, stringResource(R.string.glide_detail)) {
             change(gestures.copy(glides = it))
         }
+        SwitchRow(stringResource(R.string.glide_on), gestures.glidesOn, stringResource(R.string.glide_on_detail), enabled = gestures.glides) {
+            change(gestures.copy(glidesOn = it))
+        }
         SwitchRow(stringResource(R.string.flick), gestures.flicks, stringResource(R.string.flick_detail)) {
             change(gestures.copy(flicks = it))
         }

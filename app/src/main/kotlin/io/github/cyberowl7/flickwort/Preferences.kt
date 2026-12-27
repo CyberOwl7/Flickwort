@@ -107,10 +107,11 @@ class Preferences(context: Context) {
         get() = choice("hold_time", HoldTime.NORMAL)
         set(value) = stored.edit { putString("hold_time", value.name) }
 
-    /** What sliding fingers do. All gestures are on until the user turns them off. */
+    /** What sliding fingers do. All gestures but the experimental one are on until the user turns them off. */
     var gestures: Gestures
         get() = Gestures(
             glides = stored.getBoolean("glides", true),
+            glidesOn = stored.getBoolean("glides_on", false),
             flicks = stored.getBoolean("flicks", true),
             movesCursor = stored.getBoolean("moves_cursor", true),
             deletesWords = stored.getBoolean("deletes_words", true),
@@ -118,6 +119,7 @@ class Preferences(context: Context) {
         )
         set(value) = stored.edit {
             putBoolean("glides", value.glides)
+            putBoolean("glides_on", value.glidesOn)
             putBoolean("flicks", value.flicks)
             putBoolean("moves_cursor", value.movesCursor)
             putBoolean("deletes_words", value.deletesWords)
