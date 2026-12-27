@@ -39,6 +39,7 @@ enum class Screen(val parent: Screen?) {
     HOME(null),
     APPEARANCE(HOME),
     LANGUAGES(HOME),
+    WORD_PACKS(LANGUAGES),
     TYPING(HOME),
     LEARNED_WORDS(TYPING),
     SHORTCUTS(TYPING),
@@ -111,7 +112,8 @@ class MainActivity : ComponentActivity() {
                                     },
                                     back,
                                 )
-                                Screen.LANGUAGES -> LanguagesPage(preferences, back)
+                                Screen.LANGUAGES -> LanguagesPage(preferences, back) { screen = it }
+                                Screen.WORD_PACKS -> WordPacksPage(preferences, back)
                                 Screen.TYPING -> TypingPage(preferences, memory, shortcuts, report, checksSpelling, back) {
                                     screen = it
                                 }
@@ -126,7 +128,7 @@ class MainActivity : ComponentActivity() {
                                 Screen.LIBRARY_LICENSES -> LicensesPage(R.string.library_licenses, listOf("libraries", "apache"), back)
                                 Screen.WORD_LICENSES -> LicensesPage(
                                     R.string.word_list_licenses,
-                                    listOf("scowl", "frequencies", "context", "german", "glides", "emojis"),
+                                    listOf("scowl", "frequencies", "packs", "context", "german", "glides", "emojis"),
                                     back,
                                 )
                             }

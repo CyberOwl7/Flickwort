@@ -1,0 +1,13 @@
+The words of the word packs, in the files that start with pack_, were chosen by hand for Flickwort. How common they are comes
+from wordfreq, which is named above, and from this collection:
+
+
+Twitch Chat Dataset by lparkourer10
+https://huggingface.co/datasets/lparkourer10/twitch_chat
+
+It is available under the Creative Commons Attribution-ShareAlike 4.0 license
+(https://creativecommons.org/licenses/by-sa/4.0/). For Flickwort, only the messages that have a word were counted. None of the
+messages are in Flickwort.
+
+Which emotes people use most was looked up at 7TV, BetterTTV and FrankerFaceZ. Flickwort only has the names of emotes, not
+their pictures. It is not connected to Twitch or to any of the games, programs and series whose names are in the packs.

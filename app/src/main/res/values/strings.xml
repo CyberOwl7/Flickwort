@@ -15,6 +15,15 @@
     <!-- settings -->
     <string name="languages">Languages</string>
     <string name="languages_one">Turn on all the languages you type in.</string>
+    <string name="word_packs">Word packs</string>
+    <string name="word_packs_none">Gaming slang, Twitch emotes and more</string>
+    <string name="word_packs_detail">Turn on the words that you and your people use. Flickwort then suggests them, fixes typos in them and no longer changes them into other words.</string>
+    <string name="word_packs_detail_each">Turn on the words that you and your people use, for each language. Flickwort then suggests them, fixes typos in them and no longer changes them into other words.</string>
+    <string name="pack_gaming">Gaming</string>
+    <string name="pack_twitch">Twitch</string>
+    <string name="pack_internet">Internet slang</string>
+    <string name="pack_anime">Anime and manga</string>
+    <string name="pack_tech">Programming and tech</string>
     <string name="language_choice">Which language to expect</string>
     <string name="language_found">Detect</string>
     <string name="language_mixed">Mix</string>
