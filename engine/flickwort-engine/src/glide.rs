@@ -7,9 +7,6 @@
 //! same point of the path, so the unlikely ones can be given up early. What is left is compared once more with the whole
 //! path, as an ideal line through all the letters.
 //!
-//! A path can also begin or end on the space bar, if the finger glides several words without lifting. Then the way from
-//! there and back belongs to it, and the space bar is one more key that has to be passed.
-//!
 //! If no word is close to the path, it may mean two that are written as one, see [`crate::joined`].
 
 use crate::decode::{Match, plain};
@@ -85,7 +82,7 @@ fn search<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Vec<Matc
     found.dedup_by_key(|found| found.entry.number);
     found.sort_by(|a, b| (a.taps + a.entry.cost).total_cmp(&(b.taps + b.entry.cost)));
     found.truncate(MOST_WORDS);
-    let shape = Shape::new(keyboard, path, &meant);
+    let shape = Shape::new(keyboard, path);
     for word in &mut found {
         word.taps += LETTER * meant.count() + shape.cost_of(word.entry.key);
     }
@@ -97,7 +94,7 @@ fn search_pairs<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Ve
     let mut ends = Vec::new();
     follow(words, &meant, Some(&mut ends));
     let mut pairs = joined::search(words, &meant, &ends);
-    let shape = Shape::new(keyboard, path, &meant);
+    let shape = Shape::new(keyboard, path);
     for pair in &mut pairs {
         pair.taps += LETTER * meant.count() + shape.cost_of(&pair.key());
     }
@@ -179,7 +176,7 @@ pub(crate) fn ends(
 }
 
 /// The places that `letter` can be glided over, and what each costs. An apostrophe needs none.
-fn ways(meant: &Meant, letter: char) -> impl Iterator<Item = (Option<usize>, f32)> {
+pub(crate) fn ways(meant: &Meant, letter: char) -> impl Iterator<Item = (Option<usize>, f32)> {
     let own = meant.place(letter);
     let other = Some(plain(letter)).filter(|plain| *plain != letter).and_then(|plain| meant.place(plain));
     let own_way = own.map(|place| (Some(place), 0.0));
@@ -235,20 +232,7 @@ fn follow<'a>(words: &'a Words, meant: &Meant, mut early: Option<&mut Vec<End>>)
     // the chances are divided by the greatest one again and again, or they would become too small. This makes up for it.
     let mut scale = 0.0;
     let mut reached: Vec<State> = Vec::new();
-    let mut found = Vec::new();
-    let stops = meant.stops();
-    // the space bar costs nothing by itself, like any letter
-    let space = if meant.to_space.is_some() { -LETTER } else { 0.0 };
-    let mut finish = |states: &[State], stop: f32, scale: f32| {
-        for state in states.iter().filter(|_| stop > 0.0) {
-            let cost = state.cost() + scale + space - stop.ln();
-            ends(words, meant, state.node as usize, state.place, cost, &mut |node, taps| {
-                found.extend(words.word(node).map(|entry| Match { entry, taps }));
-            });
-        }
-    };
     for (index, chances) in meant.chances().iter().enumerate() {
-        finish(&search.states, stops[index], scale);
         reached.clear();
         // most ways lead to something that is too unlikely to look at any closer
         let limit =
@@ -262,16 +246,12 @@ fn follow<'a>(words: &'a Words, meant: &Meant, mut early: Option<&mut Vec<End>>)
                 }
             });
         };
-        if nothing > 0.0 && meant.from_space.is_none() {
+        if nothing > 0.0 {
             go_on(ROOT, None, 0.0, nothing);
         }
         for state in &mut search.states {
             go_on(state.node as usize, Some(state.place), state.extra, state.chance());
             *state = state.after(chances);
-        }
-        if let Some(place) = meant.from_space {
-            let (word, now) = (words.best(ROOT), nothing * chances[place + 1]);
-            reached.push(State { node: ROOT as u32, place, extra: -LETTER, word, now, before: 0.0 });
         }
         reached.iter().for_each(|&state| search.reach(state));
         nothing *= chances[0];
@@ -291,7 +271,13 @@ fn follow<'a>(words: &'a Words, meant: &Meant, mut early: Option<&mut Vec<End>>)
             }
         }
     }
-    finish(&search.states, stops[stops.len() - 1], scale);
+
+    let mut found = Vec::new();
+    for state in &search.states {
+        ends(words, meant, state.node as usize, state.place, state.cost() + scale, &mut |node, taps| {
+            found.extend(words.word(node).map(|entry| Match { entry, taps }));
+        });
+    }
     found
 }
 
@@ -299,20 +285,15 @@ fn follow<'a>(words: &'a Words, meant: &Meant, mut early: Option<&mut Vec<End>>)
 struct Shape {
     points: Vec<Place>,
     keys: Vec<(char, Place)>,
-    /// Where it leaves the space bar, and where it gets back there.
-    from_space: Option<Place>,
-    to_space: Option<Place>,
 }
 
 impl Shape {
-    fn new(keyboard: &Keyboard, path: &[Point], meant: &Meant) -> Self {
+    fn new(keyboard: &Keyboard, path: &[Point]) -> Self {
         let place = |x: f32, y: f32| (x / keyboard.key_width, y / keyboard.key_height * ROW);
         let places = path.iter().map(|point| place(point.x, point.y));
         let places: Vec<Place> = places.filter(|place| place.0.is_finite() && place.1.is_finite()).collect();
         let keys = keyboard.keys.iter().map(|&(letter, x, y)| (letter, place(x, y))).collect();
-        let from_space = meant.from_space.and_then(|_| places.first().copied());
-        let to_space = meant.to_space.and_then(|_| places.last().copied());
-        Shape { points: resample(&places, SHAPE_POINTS), keys, from_space, to_space }
+        Shape { points: resample(&places, SHAPE_POINTS), keys }
     }
 
     fn find(&self, letter: char) -> Option<Place> {
@@ -322,8 +303,7 @@ impl Shape {
     /// The cost of the average squared distance between the path and the straight lines between the letters of a word,
     /// comparing points that are equally far along both.
     fn cost_of(&self, key: &str) -> f32 {
-        let off = |letters: Vec<Place>| {
-            let ideal: Vec<Place> = self.from_space.into_iter().chain(letters).chain(self.to_space).collect();
+        let off = |ideal: Vec<Place>| {
             let ideal = resample(&ideal, self.points.len());
             self.points.iter().zip(&ideal).map(|(&a, &b)| distance(a, b).powi(2)).sum::<f32>() / ideal.len() as f32
         };

@@ -12,6 +12,9 @@ interface Background {
     /** There are new suggestions. */
     fun onSuggestions()
 
+    /** The stroke that is being drawn means something else now. */
+    fun onDraft() = Unit
+
     /** A key that had to wait for the engine has changed the text. */
     fun onTyped()
 }

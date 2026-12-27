@@ -27,6 +27,7 @@ mod rejoin;
 mod revise;
 mod slip;
 mod spelling;
+mod stroke;
 pub mod text;
 mod words;
 
@@ -39,6 +40,7 @@ pub use languages::Languages;
 pub use marks::Marks;
 pub use net::Net;
 pub use revise::{Finished, Input};
+pub use stroke::{Sentence, StrokeWord};
 pub use words::Words;
 
 use correct::Judge;

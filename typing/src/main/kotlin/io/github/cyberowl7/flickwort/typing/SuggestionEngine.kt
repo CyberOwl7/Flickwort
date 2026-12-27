@@ -53,6 +53,14 @@ interface SuggestionEngine {
     fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String>
 
     /**
+     * Finds the words of a sentence that was glided along [path] in one stroke. Nothing in the path tells where a word ends.
+     *
+     * @param capitals what the first word gets, or all of them if it is [Capitals.ALL]
+     * @param before the text before the first word
+     */
+    fun glideSentence(path: List<PathPoint>, capitals: Capitals, before: String): StrokeSentence = StrokeSentence()
+
+    /**
      * Finds up to [limit] words that may come next, best first, before anything is typed for them.
      *
      * @param before the text before the cursor

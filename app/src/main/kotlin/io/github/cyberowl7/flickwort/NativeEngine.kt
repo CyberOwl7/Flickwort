@@ -7,6 +7,8 @@ import io.github.cyberowl7.flickwort.typing.FinishedWord
 import io.github.cyberowl7.flickwort.typing.Key
 import io.github.cyberowl7.flickwort.typing.KeyAction
 import io.github.cyberowl7.flickwort.typing.PathPoint
+import io.github.cyberowl7.flickwort.typing.StrokeSentence
+import io.github.cyberowl7.flickwort.typing.StrokeWord
 import io.github.cyberowl7.flickwort.typing.SuggestionEngine
 import io.github.cyberowl7.flickwort.typing.Suggestions
 import io.github.cyberowl7.flickwort.typing.Touch
@@ -147,6 +149,16 @@ class NativeEngine(
         val ys = FloatArray(path.size) { path[it].y }
         val times = LongArray(path.size) { path[it].timeMs }
         glide(handles, xs, ys, times, capitals.ordinal, before, limit).toList()
+    }
+
+    override fun glideSentence(path: List<PathPoint>, capitals: Capitals, before: String): StrokeSentence = withSpeakers { handles ->
+        val xs = FloatArray(path.size) { path[it].x }
+        val ys = FloatArray(path.size) { path[it].y }
+        val times = LongArray(path.size) { path[it].timeMs }
+        val (texts, numbers) = glideSentence(handles, xs, ys, times, capitals.ordinal, before)
+        val places = numbers as IntArray
+        val words = (texts as Array<*>).mapIndexed { index, text -> StrokeWord(text as String, places[1 + 2 * index], places[2 + 2 * index]) }
+        StrokeSentence(words, settled = places[0])
     }
 
     override fun next(before: String, capitals: Capitals, limit: Int): List<String> = withHabits { handles, habits ->
@@ -302,6 +314,20 @@ class NativeEngine(
         /** Returns the place of the engine whose language it is, or -1. */
         @JvmStatic
         private external fun settled(handles: LongArray, text: String): Int
+
+        /**
+         * Returns an array with the words of a stroke, and an [IntArray] with how many of them are certain and then the first
+         * and the last point of each.
+         */
+        @JvmStatic
+        private external fun glideSentence(
+            handles: LongArray,
+            xs: FloatArray,
+            ys: FloatArray,
+            times: LongArray,
+            capitals: Int,
+            before: String,
+        ): Array<Any>
 
         @JvmStatic
         private external fun knows(handles: LongArray, word: String): Boolean
