@@ -69,6 +69,13 @@ class NativeEngine(
     @Volatile
     var others: List<NativeEngine> = emptyList()
 
+    /**
+     * The engines of languages that the user has to switch to first. They change nothing about what is typed, but their
+     * words are not the user's own either, so they are not learned.
+     */
+    @Volatile
+    var resting: List<NativeEngine> = emptyList()
+
     /** What the user tends to write, or null to offer only what anyone may write. It changes no corrections. */
     @Volatile
     var habits: NativeHabits? = null
@@ -148,7 +155,9 @@ class NativeEngine(
 
     override fun knows(word: String): Boolean = withOthers { handles -> knows(handles, word) }
 
-    override fun isSlip(word: String, before: String): Boolean = withOthers { handles -> isSlip(handles, word, before) }
+    override fun isSlip(word: String, before: String): Boolean =
+        withOthers { handles -> isSlip(handles, word, before) } ||
+            reading(resting) { handles -> handles.isNotEmpty() && knows(handles, word) }
 
     private fun <T> withHabits(ask: (LongArray, Long) -> T): T {
         val askAll = { habits: Long -> withOthers { handles -> ask(handles, habits) } }
