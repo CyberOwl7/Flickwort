@@ -49,9 +49,22 @@ The scripts in `scripts/` do the usual jobs with one click. Double-click the `.c
 | `Build Flickwort` | Gets the latest commits and builds the APK into `apk/` |
 | `Test Flickwort` | Runs the tests of the word engine and the app |
 | `Rebuild Flickwort (all)` | Deletes all build outputs, builds the APK and runs the tests |
+| `Make signed release` | Gets the latest commits and makes the APK for others in `apk/`, signed with your private key |
 | `Send APK to phone` | Installs the APK over USB or shares it over Wi-Fi, and builds it first if needed |
 
 They need [Rust](https://rustup.rs), JDK 21 or newer and the Android SDK. The scripts get Rust's Android targets and the NDK, and on Windows also Java and the SDK if they are missing.
+
+### Releases
+
+Phones only install an update that is signed with the same key as the app they have. The first time, `Make signed release` offers to make that key. It stays on your computer, as `flickwort-release.jks` in the folder `.android` of your user folder, with its password in `flickwort-release.password.txt` next to it. Copy both to a safe place. If they are lost, the app can never be updated again, and whoever else has them can make fake updates. Never put them in this repository.
+
+Before a new release, raise `versionCode` and `versionName` in `app/build.gradle.kts`. Android refuses to install a lower `versionCode` over a higher one.
+
+A release is a separate app from a preview, so both can be installed at once. It starts without the preview's learned words, shortcuts and settings, and they stay in the preview.
+
+To sign without the script, set `FLICKWORT_KEYSTORE_FILE` and `FLICKWORT_KEYSTORE_PASSWORD` and run `./gradlew assembleRelease`. The key's alias has to be `flickwort`.
+
+### By hand
 
 To run the steps yourself you need Rust with the targets `aarch64-linux-android`, `armv7-linux-androideabi` and `x86_64-linux-android`, JDK 21 or newer, and the Android SDK with the NDK version from `app/build.gradle.kts`.
 

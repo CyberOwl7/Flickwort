@@ -34,10 +34,11 @@ try {
   $apk = Find-Apk
   if (-not $apk -or (Test-Outdated $apk)) {
     Write-Host $(if ($apk) { "The code changed since $($apk.Name) was built, so it is built again." } else { "There is no APK yet, so it is built first." })
+    $kind = if ($apk -and $apk.Name -notmatch "-(preview|debug)\.apk$") { "release" } else { "preview" }
     $env:FLICKWORT_PULLED = "1" # send the code that is here
     $options = @("-NoProfile")
     if ($OnWindows) { $options += "-ExecutionPolicy", "Bypass" }
-    & (Get-Process -Id $PID).Path @options -File (Join-Path $PSScriptRoot "_build.ps1") build
+    & (Get-Process -Id $PID).Path @options -File (Join-Path $PSScriptRoot "_build.ps1") build $kind
     if ($LASTEXITCODE -ne 0) { throw "There is nothing to send, because the build failed." }
     $apk = Find-Apk
   }
