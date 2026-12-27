@@ -50,6 +50,7 @@ enum class Spacing {
  * @param background where the engine works, or null to wait for it
  * @param shortcuts returns the text that the user has set for what was typed, or null if there is none
  * @param expands whether a finished word is replaced with that text. Otherwise the text is only offered.
+ * @param language learns what is written, or null if this is no text field for prose
  * @param reporter null if nobody wants to know how well this works, or if nothing may be remembered about what is typed
  */
 class TypingSession(
@@ -71,6 +72,7 @@ class TypingSession(
     private val shortcuts: (String) -> String? = { null },
     private val expands: () -> Boolean = { false },
     private val reporter: Reporter? = null,
+    private val language: LanguageLock? = null,
 ) {
     private val questions = Questions(background)
     private var ownEngine = engine
@@ -573,7 +575,7 @@ class TypingSession(
         if (hadGlided) {
             mending?.glided = glided?.words?.first()
             glided = null
-            history.removeFirstOrNull()
+            history.removeFirstOrNull()?.let { language?.takeBack(it.shown) }
             recent.removeLastOrNull()
             keepsRecent = true
             target.commit("")
@@ -770,6 +772,13 @@ class TypingSession(
             val key = letters?.keys?.find { it.letter?.toCapital() == touch.typed.toCapital() }
             if (key == null) touch else touch.copy(x = key.centerX, y = key.centerY)
         }
+        refresh()
+    }
+
+    /** Goes on when the engine listens to other languages than before, on the same keys. */
+    fun changeLanguages() {
+        settle()
+        next = null
         refresh()
     }
 
@@ -1265,7 +1274,10 @@ class TypingSession(
 
     private fun remember(past: PastWord) {
         if (past.shown == past.original) return remember(PastWord(past.shown, null, past.touches, past.alternatives))
-        if (past.shown.none { it.isWhitespace() }) unstudied += past.shown
+        if (past.shown.none { it.isWhitespace() }) {
+            unstudied += past.shown
+            language?.write(past.shown, past.original)
+        }
         history.addFirst(past)
         if (history.size > MOST_HISTORY) history.removeLast()
     }

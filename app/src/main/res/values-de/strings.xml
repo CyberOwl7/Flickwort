@@ -13,11 +13,14 @@
 
     <!-- settings -->
     <string name="languages">Sprachen</string>
-    <string name="mix_languages">Alle Sprachen gleichzeitig</string>
-    <string name="mix_languages_detail">Schalte das aus, um immer nur eine zu verwenden und mit der Weltkugel zu wechseln</string>
     <string name="languages_one">Schalte alle Sprachen ein, in denen du schreibst.</string>
-    <string name="languages_mixed">Mische deine Sprachen, wie du willst. Flickwort erkennt bei jedem Wort die Sprache. Die Weltkugel neben der Leertaste ändert nur die Buchstaben auf den Tasten.</string>
-    <string name="languages_apart">Flickwort korrigiert Wörter nur in der Sprache, die auf der Leertaste steht, und schlägt nur Wörter dieser Sprache vor. Die Weltkugel daneben wechselt zur nächsten. Die Rechtschreibprüfung kennt weiter alle deine Sprachen.</string>
+    <string name="language_choice">Welche Sprache gilt</string>
+    <string name="language_found">Erkennen</string>
+    <string name="language_mixed">Mischen</string>
+    <string name="language_picked">Weltkugel</string>
+    <string name="language_found_detail">Nach ein paar Wörtern weiß Flickwort, in welcher Sprache du schreibst. Ab dann korrigiert es nur Wörter dieser Sprache und schlägt nur diese vor, bis sich die Tastatur schließt. Die Leertaste zeigt, welche es ist, und die Weltkugel daneben ändert sie.</string>
+    <string name="language_mixed_detail">Jedes Wort kann in jeder deiner Sprachen sein, auch mitten im Satz. Die Weltkugel neben der Leertaste ändert nur die Buchstaben auf den Tasten.</string>
+    <string name="language_picked_detail">Flickwort korrigiert Wörter nur in der Sprache, die auf der Leertaste steht, und schlägt nur Wörter dieser Sprache vor. Die Weltkugel daneben wechselt zur nächsten.</string>
     <string name="app_language">Sprache dieser Einstellungen</string>
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">Deutsch</string>

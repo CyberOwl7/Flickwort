@@ -32,7 +32,7 @@ import io.github.cyberowl7.flickwort.typing.Language
 @Composable
 fun LanguagesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.languages), onBack) {
     var languages by remember { mutableStateOf(preferences.languages) }
-    var mixes by remember { mutableStateOf(preferences.mixesLanguages) }
+    var choice by remember { mutableStateOf(preferences.languageChoice) }
     Group {
         for (language in Language.entries) {
             val isOn = language in languages
@@ -44,17 +44,32 @@ fun LanguagesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(s
         }
     }
     if (languages.size > 1) {
-        Group {
-            SwitchRow(stringResource(R.string.mix_languages), mixes, stringResource(R.string.mix_languages_detail)) {
-                mixes = it
-                preferences.mixesLanguages = it
+        Group(stringResource(R.string.language_choice)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Segments(
+                    LanguageChoice.entries,
+                    choice,
+                    name = {
+                        stringResource(
+                            when (it) {
+                                LanguageChoice.FOUND -> R.string.language_found
+                                LanguageChoice.MIXED -> R.string.language_mixed
+                                LanguageChoice.PICKED -> R.string.language_picked
+                            },
+                        )
+                    },
+                ) {
+                    choice = it
+                    preferences.languageChoice = it
+                }
             }
         }
     }
     val detail = when {
         languages.size == 1 -> R.string.languages_one
-        mixes -> R.string.languages_mixed
-        else -> R.string.languages_apart
+        choice == LanguageChoice.FOUND -> R.string.language_found_detail
+        choice == LanguageChoice.MIXED -> R.string.language_mixed_detail
+        else -> R.string.language_picked_detail
     }
     Note(stringResource(detail))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

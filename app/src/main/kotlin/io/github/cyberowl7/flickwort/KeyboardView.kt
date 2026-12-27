@@ -220,6 +220,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private var leftOfSpace = ','
     private var language = Language.ENGLISH
     private var hasLanguageKey = false
+    private var languageLabel = language.ownName
 
     private val panelHost = object : Panel.Host {
         override fun redraw() = postInvalidateOnAnimation()
@@ -342,8 +343,16 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         placeKeys()
     }
 
-    /** Shows the letters of [language], and a key to leave it if the user [switches] between languages. */
-    fun setLanguage(language: Language, switches: Boolean) {
+    /**
+     * Shows the letters of [language], and a key to leave it if the user [switches] between languages.
+     *
+     * @param label what the space bar says then
+     */
+    fun setLanguage(language: Language, switches: Boolean, label: String = language.ownName) {
+        if (label != languageLabel) {
+            languageLabel = label
+            invalidate()
+        }
         if (language == this.language && switches == hasLanguageKey) return
         this.language = language
         hasLanguageKey = switches
@@ -1010,7 +1019,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 label.color = palette.faint
                 label.typeface = Typeface.DEFAULT
                 label.textSize = 14 * density
-                canvas.drawCentered(language.ownName, x, y, label)
+                canvas.drawCentered(languageLabel, x, y, label)
             }
         }
     }
