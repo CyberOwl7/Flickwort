@@ -35,6 +35,13 @@ android {
             keyAlias = "preview"
             keyPassword = "flickwort-preview"
         }
+        // The private release key stays outside the repository. scripts/_build.ps1 says where it is.
+        create("release") {
+            storeFile = System.getenv("FLICKWORT_KEYSTORE_FILE")?.let(::file)
+            storePassword = System.getenv("FLICKWORT_KEYSTORE_PASSWORD")
+            keyAlias = "flickwort"
+            keyPassword = storePassword
+        }
     }
 
     buildTypes {
@@ -42,6 +49,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // without the key, release builds are unsigned and no phone installs them
+            signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
         }
         create("preview") { // for trying Flickwort before there are signed releases, installs next to them
             initWith(getByName("release"))
@@ -67,11 +76,14 @@ android {
     androidResources {
         // the engine reads these right from the APK, so that they take no memory of their own
         noCompress += "bin"
+        // the libraries come in many more, and Android would pick one of those over a language that Flickwort has
+        localeFilters += listOf("en", "de")
     }
 
     lint {
         warningsAsErrors = false
         abortOnError = true
+        error += "InconsistentArrays" // a list with fewer lines in one language, such as the tips
     }
 }
 
@@ -180,5 +192,6 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
+    implementation(libs.autofill) // describes what logins from a password manager look like
     testImplementation(kotlin("test-junit"))
 }

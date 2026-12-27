@@ -2,12 +2,15 @@
 # Shared by the scripts in this folder: sets up the tools, builds the APK and runs the tests, on Windows (Windows
 # PowerShell 5.1 or PowerShell 7) and on Linux and macOS (PowerShell 7).
 #
-#   _build.ps1 build [preview|debug]   APK into apk/, optimized unless it says debug
-#   _build.ps1 test                    tests of the word engine (cargo) and of the app (Gradle)
-#   _build.ps1 rebuild                 deletes every build output and cache, builds the APK, runs the tests
-#   _build.ps1 setup                   only checks the tools, and on Windows gets the missing ones
+#   _build.ps1 build [preview|release|debug]   APK into apk/, optimized unless it says debug
+#   _build.ps1 test                            tests of the word engine (cargo) and of the app (Gradle)
+#   _build.ps1 rebuild                         deletes every build output and cache, builds the APK, runs the tests
+#   _build.ps1 setup                           only checks the tools, and on Windows gets the missing ones
 #
-# "build" and "rebuild" first get the latest commits of the checked-out branch. CI=1 skips that.
+# "build" and "rebuild" first get the latest commits of the checked-out branch. CI=1 skips that, and asks nothing.
+#
+# Releases are signed with a private key that is only on this computer, in ~/.android/flickwort-release.jks. Its password
+# is in flickwort-release.password.txt next to it, or in FLICKWORT_KEYSTORE_PASSWORD.
 
 param(
   [Parameter(Position = 0)][string]$Command = "build",
@@ -207,6 +210,77 @@ function Initialize-Tools {
   Initialize-Sdk
 }
 
+# --- The release key ----------------------------------------------------------------------------------------------
+# Phones only install an update that is signed with the same key as the app they have. So a key is never replaced, and
+# only made after asking.
+function New-ReleaseKey($key, $passwordFile) {
+  Warn "There is no release key at $key."
+  Write-Host "Every release has to be signed with the same key, or phones refuse the update. If you already have one, say no and"
+  Write-Host "copy flickwort-release.jks and flickwort-release.password.txt to $(Split-Path $key -Parent)."
+  $answer = if ($env:CI) { "" } else { "$(Read-Host "Make a new key now? (y/N)")".Trim() }
+  if ($answer -notmatch "^y") { throw "A release needs a key, so nothing was built." }
+
+  New-Item -ItemType Directory -Force (Split-Path $key -Parent) | Out-Null
+  if (Test-Path $passwordFile) { # its key may still turn up in a backup
+    Move-Item -LiteralPath $passwordFile "$passwordFile.old-$(Get-Date -Format "yyyy-MM-dd-HHmmss")"
+  }
+  $bytes = New-Object byte[] 24
+  $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+  $random.GetBytes($bytes)
+  $random.Dispose()
+  $env:FLICKWORT_KEYSTORE_PASSWORD = [BitConverter]::ToString($bytes).Replace("-", "").ToLowerInvariant()
+  # stored first, because a key without its password is worthless
+  [IO.File]::WriteAllText($passwordFile, $env:FLICKWORT_KEYSTORE_PASSWORD)
+  $ErrorActionPreference = "Continue" # keytool writes its progress to stderr
+  & keytool -genkeypair -keystore $key -storetype PKCS12 "-storepass:env" FLICKWORT_KEYSTORE_PASSWORD -alias flickwort `
+    -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Flickwort" 2>&1 | ForEach-Object { "$_" } | Out-Host
+  $ErrorActionPreference = "Stop"
+  if ($LASTEXITCODE -ne 0 -or -not (Test-Path $key)) {
+    Remove-Item -LiteralPath $passwordFile
+    throw "Couldn't make the release key, see above."
+  }
+  if (-not $OnWindows) { & chmod 600 $key $passwordFile }
+  $script:IsNewKey = $true
+}
+
+# Tells Gradle about the key. Makes one first if there is none and the user wants that.
+function Initialize-ReleaseKey {
+  Step "Checking the release key"
+  $folder = Join-Path ([Environment]::GetFolderPath("UserProfile")) ".android"
+  $script:Key = Join-Path $folder "flickwort-release.jks"
+  $script:PasswordFile = Join-Path $folder "flickwort-release.password.txt"
+  if (-not (Test-Path $Key)) { New-ReleaseKey $Key $PasswordFile }
+  elseif (-not $env:FLICKWORT_KEYSTORE_PASSWORD) {
+    if (-not (Test-Path $PasswordFile)) { throw "The password of the release key is missing. Put it into $PasswordFile." }
+    $env:FLICKWORT_KEYSTORE_PASSWORD = [IO.File]::ReadAllText($PasswordFile).Trim()
+  }
+  $ErrorActionPreference = "Continue"
+  & keytool -list -keystore $Key "-storepass:env" FLICKWORT_KEYSTORE_PASSWORD -alias flickwort 2>&1 | Out-Null
+  $ErrorActionPreference = "Stop"
+  if ($LASTEXITCODE -ne 0) { throw "The password doesn't open the release key $Key, or the key in it is not called 'flickwort'." }
+  $env:FLICKWORT_KEYSTORE_FILE = $Key
+  Write-Host $Key
+}
+
+# Makes sure that a phone will accept the APK, and shows whose key signed it.
+function Test-Signature($apk) {
+  $signer = Get-ChildItem (Join-Path $env:ANDROID_HOME "build-tools/*/lib/apksigner.jar") | Sort-Object LastWriteTime | Select-Object -Last 1
+  if (-not $signer) { throw "The signature can't be checked, because the Android SDK has no apksigner." }
+  $ErrorActionPreference = "Continue"
+  $about = & java -jar $signer.FullName verify --print-certs $apk 2>&1 | ForEach-Object { "$_" }
+  $ErrorActionPreference = "Stop"
+  if ($LASTEXITCODE -ne 0) { $about | Out-Host; throw "The APK is not signed properly, see above." }
+  $about | Where-Object { $_ -match "certificate SHA-256 digest: (\w+)" } | ForEach-Object { Write-Host "Signed with the key $($Matches[1])" }
+}
+
+function Show-KeyWarning {
+  if (-not $script:IsNewKey) { return }
+  Warn "`nNew release key. Copy these two files to a safe place now, such as a USB stick and a password manager:"
+  Warn "  $Key"
+  Warn "  $PasswordFile"
+  Warn "Without them, nobody can ever update the app again. Whoever else has them can make fake updates, so share them with nobody."
+}
+
 # --- Commands -----------------------------------------------------------------------------------------------------
 function Build-Apk($variant) {
   Step "Building the $variant APK"
@@ -214,11 +288,12 @@ function Build-Apk($variant) {
   Invoke-Native "The build failed, see above." $Gradlew $task
   $folder = Join-Path $Root "app/build/outputs/apk/$variant"
   $version = (Get-Content -Raw -LiteralPath (Join-Path $folder "output-metadata.json") | ConvertFrom-Json).elements[0].versionName
-  if ($version -notlike "*-$variant") { $version += "-$variant" }
+  if ($variant -ne "release" -and $version -notlike "*-$variant") { $version += "-$variant" }
   $apk = Join-Path $Root "apk/Flickwort-$version.apk"
   New-Item -ItemType Directory -Force (Join-Path $Root "apk") | Out-Null
   Copy-Item -LiteralPath (Join-Path $folder "app-$variant.apk") -Destination $apk -Force
   (Get-Item -LiteralPath $apk).LastWriteTime = Get-Date # when it was built, also if Gradle had nothing to do
+  if ($variant -eq "release") { Test-Signature $apk }
   $script:Apk = $apk # not returned: capturing the output would take the console away from Gradle
 }
 
@@ -248,16 +323,17 @@ function Remove-BuildOutputs {
 
 try {
   $Variant = $Variant.ToLowerInvariant()
-  if ($Variant -eq "release") { $Variant = "preview" } # there are no signed releases yet
-  if ($Variant -notin "preview", "debug") { throw "Unknown kind of build '$Variant'. Use preview or debug." }
+  if ($Variant -notin "preview", "release", "debug") { throw "Unknown kind of build '$Variant'. Use preview, release or debug." }
   switch ($Command) {
     "build" {
       Update-FromGitHub
       Test-OldBranch
       Initialize-Tools
+      if ($Variant -eq "release") { Initialize-ReleaseKey }
       Build-Apk $Variant
       Write-Host "`nBuilt: $Apk" -ForegroundColor Green
       if ($OldBranch) { Warn $OldBranch }
+      Show-KeyWarning
     }
     "test" {
       Initialize-Java
@@ -269,11 +345,13 @@ try {
       Update-FromGitHub
       Test-OldBranch
       Initialize-Tools
+      if ($Variant -eq "release") { Initialize-ReleaseKey }
       Remove-BuildOutputs
       Build-Apk $Variant
       Invoke-Tests
       Write-Host "`nBuilt: $Apk" -ForegroundColor Green
       if ($OldBranch) { Warn $OldBranch }
+      Show-KeyWarning
     }
     "setup" { Initialize-Tools }
     default { throw "Unknown command '$Command'. Use build, test, rebuild or setup." }

@@ -15,7 +15,16 @@ data class PasteChoice(
     val isPinned: Boolean = false,
     /** Whether the app it was copied from wants it hidden, like a password. */
     val isSecret: Boolean = false,
-)
+) {
+    /** The beginning in one line. */
+    val preview get() = text.trim().take(MOST_SHOWN).replace(SPACES, " ")
+
+    private companion object {
+        /** Two lines never hold more. */
+        const val MOST_SHOWN = 300
+        val SPACES = Regex("\\s+")
+    }
+}
 
 /** The texts that were copied lately. */
 class ClipboardPanel(private val context: Context, host: Host, private val listener: Listener) :
@@ -160,7 +169,7 @@ class ClipboardPanel(private val context: Context, host: Host, private val liste
     private fun layOut(choice: PasteChoice): StaticLayout {
         label.textSize = TEXT_SIZE * density
         label.typeface = null
-        val text = if (choice.isSecret) context.getString(R.string.clipboard_secret) else choice.text.trim().take(MOST_SHOWN).replace(SPACES, " ")
+        val text = if (choice.isSecret) context.getString(R.string.clipboard_secret) else choice.preview
         val space = width - 2 * margin - 14 * density - buttonWidth * (if (choice.isSecret) 1 else 2)
         return StaticLayout.Builder.obtain(text, 0, text.length, label, space.toInt().coerceAtLeast(1))
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
@@ -185,9 +194,5 @@ class ClipboardPanel(private val context: Context, host: Host, private val liste
         const val ROW_HEIGHT = 58
         const val BUTTON_WIDTH = 44
         const val TEXT_SIZE = 15
-
-        /** Two lines never hold more. */
-        const val MOST_SHOWN = 300
-        val SPACES = Regex("\\s+")
     }
 }
