@@ -17,6 +17,10 @@ pub(crate) const SWITCH: f32 = 0.02;
 const SWITCH_BETWEEN_SENTENCES: f32 = 0.15;
 /// How likely the first language is where there is no text yet.
 const FIRST: f32 = 0.6;
+/// How much a single word can say about the language of a whole text, as a cost.
+const MOST_OF_A_WORD: f32 = 4.0;
+/// How much more a text has to cost in every other language to be certainly in one.
+const CERTAIN: f32 = 9.0;
 
 /// The engines of the languages that someone types in. All of them need to know the keyboard that is on the screen.
 #[derive(Clone)]
@@ -107,6 +111,38 @@ impl<'a> Languages<'a> {
         };
         let owner = key.strip_suffix("'s");
         self.judges.iter().any(|judge| is_sure(judge, &key) || owner.is_some_and(|owner| is_sure(judge, owner)))
+    }
+
+    /// Which language `text` is certainly in, or `None` if it is too short or too mixed to say. A few words of another
+    /// language change nothing, because each word only counts up to a limit.
+    pub fn settled(&self, text: &str) -> Option<usize> {
+        let mut befores: Vec<Before> = self.judges.iter().map(|judge| judge.before("")).collect();
+        let mut costs = vec![0.0; self.judges.len()];
+        for token in text::tokens(text) {
+            let key = match token {
+                Token::Word(word) => Some(text::key(word)),
+                Token::Other => None,
+                Token::Break => {
+                    befores = self.judges.iter().map(|judge| judge.before("")).collect();
+                    continue;
+                }
+            };
+            if let Some(key) = &key {
+                let word: Vec<f32> =
+                    self.judges.iter().zip(&befores).map(|(judge, before)| cost_of(judge, before, key)).collect();
+                let least = word.iter().copied().fold(f32::INFINITY, f32::min);
+                costs.iter_mut().zip(word).for_each(|(sum, cost)| *sum += (cost - least).min(MOST_OF_A_WORD));
+            }
+            for (judge, before) in self.judges.iter().zip(&mut befores) {
+                *before = match (judge.context, &key) {
+                    (Some(context), Some(key)) => context.after(before, key),
+                    _ => Before::default(),
+                };
+            }
+        }
+        let best = likeliest(&costs);
+        let is_certain = costs.iter().enumerate().all(|(index, cost)| index == best || cost - costs[best] >= CERTAIN);
+        is_certain.then_some(best)
     }
 
     /// How likely each language is for the word after `text`, as a cost.

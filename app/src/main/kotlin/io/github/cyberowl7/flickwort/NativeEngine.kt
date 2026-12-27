@@ -63,11 +63,11 @@ class NativeEngine(
     }
 
     /**
-     * The engines of the other languages that the user types in. Every word can be in any of them, and the text tells which
-     * one is likely. They must have the same keyboard as this one.
+     * The engines that answer whatever this one is asked: itself, the ones of all languages that the next word can be in,
+     * the likeliest first, or only the one of another language on the same keys. They must have the same keyboard.
      */
     @Volatile
-    var others: List<NativeEngine> = emptyList()
+    var speakers: List<NativeEngine> = listOf(this)
 
     /**
      * The engines of languages that the user has to switch to first. They change nothing about what is typed, but their
@@ -120,12 +120,12 @@ class NativeEngine(
         Suggestions(found.drop(1).filterNotNull(), correction = found[0])
     }
 
-    override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? = withOthers { handles ->
+    override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? = withSpeakers { handles ->
         val all = first + space + second
         rejoin(handles, first.size, typed(all), xs(all), ys(all), times(all), before)
     }
 
-    override fun revise(words: List<FinishedWord>, before: String, ends: Boolean): List<String?> = withOthers { handles ->
+    override fun revise(words: List<FinishedWord>, before: String, ends: Boolean): List<String?> = withSpeakers { handles ->
         val touches = words.flatMap { it.touches }
         val points = words.flatMap { word -> word.touches.map { PathPoint(it.x, it.y, it.timeMs) } + word.path }
         revise(
@@ -142,7 +142,7 @@ class NativeEngine(
         ).toList()
     }
 
-    override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> = withOthers { handles ->
+    override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> = withSpeakers { handles ->
         val xs = FloatArray(path.size) { path[it].x }
         val ys = FloatArray(path.size) { path[it].y }
         val times = LongArray(path.size) { path[it].timeMs }
@@ -153,19 +153,19 @@ class NativeEngine(
         next(handles, habits, before, capitals.ordinal, limit).toList()
     }
 
-    override fun knows(word: String): Boolean = withOthers { handles -> knows(handles, word) }
+    override fun knows(word: String): Boolean = withSpeakers { handles -> knows(handles, word) }
 
     override fun isSlip(word: String, before: String): Boolean =
-        withOthers { handles -> isSlip(handles, word, before) } ||
+        withSpeakers { handles -> isSlip(handles, word, before) } ||
             reading(resting) { handles -> handles.isNotEmpty() && knows(handles, word) }
 
     private fun <T> withHabits(ask: (LongArray, Long) -> T): T {
-        val askAll = { habits: Long -> withOthers { handles -> ask(handles, habits) } }
+        val askAll = { habits: Long -> withSpeakers { handles -> ask(handles, habits) } }
         return habits.let { if (it == null) askAll(0) else it.reading(askAll) }
     }
 
-    private inline fun <T> withOthers(ask: (LongArray) -> T): T = reading(listOf(this) + others) { handles ->
-        check(handle != 0L)
+    private inline fun <T> withSpeakers(ask: (LongArray) -> T): T = reading(speakers) { handles ->
+        check(handles.isNotEmpty())
         ask(handles)
     }
 
@@ -203,6 +203,12 @@ class NativeEngine(
                 next += count
                 CheckedWord(start, end, Verdict.entries[verdict], isCertain != 0, own)
             }
+        }
+
+        /** Which of [engines] has the language that [text] is certainly in, or null if that can't be said yet. */
+        fun settled(engines: List<NativeEngine>, text: String): NativeEngine? = reading(engines) { handles ->
+            // without one of them, nobody knows whose place is whose
+            if (handles.size == engines.size) engines.getOrNull(settled(handles, text.wellFormed())) else null
         }
 
         /** Asks several engines at once, while nobody can change them. Those that were closed are left out. */
@@ -292,6 +298,10 @@ class NativeEngine(
         /** @param habits the handle of [NativeHabits], or zero */
         @JvmStatic
         private external fun next(handles: LongArray, habits: Long, before: String, capitals: Int, limit: Int): Array<String>
+
+        /** Returns the place of the engine whose language it is, or -1. */
+        @JvmStatic
+        private external fun settled(handles: LongArray, text: String): Int
 
         @JvmStatic
         private external fun knows(handles: LongArray, word: String): Boolean

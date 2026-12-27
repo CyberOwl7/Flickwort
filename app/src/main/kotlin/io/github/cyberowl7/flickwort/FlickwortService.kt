@@ -32,6 +32,7 @@ import io.github.cyberowl7.flickwort.typing.KeyAction
 import io.github.cyberowl7.flickwort.typing.KeyTarget
 import io.github.cyberowl7.flickwort.typing.KeyboardLayout
 import io.github.cyberowl7.flickwort.typing.Language
+import io.github.cyberowl7.flickwort.typing.LanguageLock
 import io.github.cyberowl7.flickwort.typing.Learner
 import io.github.cyberowl7.flickwort.typing.OwnField
 import io.github.cyberowl7.flickwort.typing.Page
@@ -58,6 +59,17 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private var languages = listOf(Language.ENGLISH)
     private var language = Language.ENGLISH
 
+    /** What the user writes in, if Flickwort finds that out. The keys stay those of [language], which can be another one. */
+    private val lock = LanguageLock()
+
+    /** The only language that counts, or null while a word can be in any of them. */
+    private val spoken: Language?
+        get() = when (preferences.languageChoice) {
+            LanguageChoice.FOUND -> lock.language?.takeIf { it in engines }
+            LanguageChoice.MIXED -> null
+            LanguageChoice.PICKED -> language
+        }
+
     /** The engines of all [languages] that are ready, so that switching takes no time. */
     private val engines = HashMap<Language, NativeEngine>()
     private val requested = HashSet<Language>()
@@ -81,6 +93,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         override fun onTyped() = refresh()
     }
     private var isDestroyed = false
+
+    /** The text that was last searched for its language. */
+    private var judged: String? = null
 
     /** Null until it is loaded. */
     private var marks: NativeMarks? = null
@@ -124,7 +139,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Looks for mistakes, with the current language first. */
     private val proofreader by lazy {
-        Proofreader(this) { languages.sortedByDescending { it == language }.mapNotNull(engines::get) }
+        Proofreader(this) { languages.sortedByDescending { it == (spoken ?: language) }.mapNotNull(engines::get) }
     }
 
     /** Whether the review began at the end of the text, so that the cursor goes back there after it. */
@@ -160,7 +175,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** Settings can change while the keyboard is open below them. */
     private val showPreferences: () -> Unit = {
         keyboard?.let(::applyPreferences)
-        connectEngines()
+        useLock()
         useHabits()
         clipboard.update()
         if (!preferences.offersClips) dropOffer()
@@ -198,11 +213,11 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         language = preferences.language
         // the current one first, because it is needed right away
         (listOf(language) + languages).filter(requested::add).forEach(::load)
-        keyboard?.setLanguage(language, switches = languages.size > 1)
         val unused = requested - languages.toSet()
         requested -= unused
         val closing = unused.filter { engines.remove(it) != null }
         connectEngines()
+        keyboard?.let(::showLanguage)
         if (language != oldLanguage) switchSessions()
         // only now, because the session has used the old engine until here
         closing.forEach(store::giveBack)
@@ -214,17 +229,59 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         search?.session?.switchTo(engine, letters)
     }
 
-    /**
-     * Lets the user type in all [languages] at once, and then the current one only says where the letters are. Users who
-     * would rather switch have only the current one.
-     */
+    /** Lets only the language that is [spoken] answer, or all of them. The current one always says where the letters are. */
     private fun connectEngines() {
-        val mixes = preferences.mixesLanguages
+        val spoken = spoken
         for ((language, engine) in engines) {
-            val others = (languages - language).mapNotNull(engines::get)
-            engine.others = if (mixes) others else emptyList()
-            engine.resting = if (mixes) emptyList() else others
+            val all = listOf(engine) + (languages - language).mapNotNull(engines::get)
+            engine.speakers = if (spoken == null) all else listOf(engines[spoken] ?: engine)
+            engine.resting = all - engine.speakers.toSet()
         }
+    }
+
+    /** The user goes on in the same words, but other languages may count from now on. */
+    private fun useLock() {
+        val before = engine?.speakers
+        connectEngines()
+        keyboard?.let(::showLanguage)
+        if (engine?.speakers == before) return
+        session?.changeLanguages()
+        search?.session?.changeLanguages()
+    }
+
+    private fun showLanguage(view: KeyboardView) {
+        val shown = spoken?.let(::listOf) ?: languages
+        view.setLanguage(language, switches = languages.size > 1, label = shown.joinToString(" · ") { it.ownName })
+    }
+
+    /** Finds out which language the user writes in, unless that is known already. */
+    private fun findLanguage() {
+        if (preferences.languageChoice != LanguageChoice.FOUND || languages.size < 2) return
+        val text = lock.text?.takeIf { it != judged } ?: return
+        judged = text
+        val asked = languages.mapNotNull { language -> engines[language]?.let { language to it } }
+        if (asked.size < languages.size) return
+        thinker.execute {
+            val found = NativeEngine.settled(asked.map { it.second }, text) ?: return@execute
+            val language = asked.first { it.second == found }.first
+            mainThread.post {
+                // the words can have changed since, but it is still the same language unless the keyboard was closed
+                if (!isDestroyed && language in languages && lock.settle(language)) {
+                    useLock()
+                    refresh()
+                }
+            }
+        }
+    }
+
+    /** The user has pressed the language key: the next one after the one that they had until now. */
+    private fun nextLanguage() {
+        val next = languages[(languages.indexOf(spoken ?: language) + 1) % languages.size]
+        lock.pick(next)
+        useLock() // the keys may be the right ones already
+        preferences.language = next
+        keyboard?.show(Page.LETTERS)
+        applyLanguages()
     }
 
     private fun load(language: Language) = loader.execute {
@@ -303,7 +360,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         }
         keyboard = view
         applyPreferences(view)
-        view.setLanguage(language, switches = languages.size > 1)
+        showLanguage(view)
         val frame = KeyboardFrame(view)
         logins = frame.logins
         return frame
@@ -375,6 +432,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             shortcuts = { if (isLocked) null else shortcuts.expand(it) },
             expands = { rules.isProse },
             reporter = report.takeIf { maySeeWords && preferences.keepsReport },
+            language = lock.takeIf { rules.isProse },
         )
     }
 
@@ -434,6 +492,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         proofreader.cancel()
     }
 
+    /** The next text can be in another language. */
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        lock.release()
+        judged = null
+        useLock()
+    }
+
     override fun onFinishInput() {
         super.onFinishInput()
         logins?.clear()
@@ -475,6 +541,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         view.shift = shift.state
         showSuggestions()
         view.canUndo = session?.canUndo == true
+        findLanguage()
         countMistakes()
     }
 
@@ -572,11 +639,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             is KeyAction.Type -> type(session, action.char, x, y, timeMs)
             is KeyAction.GoTo -> if (action.page.isPanel) openPanel(action.page) else keyboard?.show(action.page)
             KeyAction.Back -> keyboard?.show(rules.page)
-            KeyAction.NextLanguage -> {
-                preferences.language = languages[(languages.indexOf(language) + 1) % languages.size]
-                keyboard?.show(Page.LETTERS)
-                applyLanguages()
-            }
+            KeyAction.NextLanguage -> nextLanguage()
             KeyAction.Shift -> {
                 shift.tap(timeMs)
                 keyboard?.shift = shift.state

@@ -700,6 +700,7 @@ def main(apk, folder):
         tap_text("Languages")
         tap_text("Deutsch")
         screenshot("7-languages")
+        tap_text("Mix")  # the texts below are in both languages while the keyboard stays open
         go_back()
         tap_text("Typing")
         tap_text("Learned words")

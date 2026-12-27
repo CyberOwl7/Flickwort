@@ -11,10 +11,11 @@ mod keyboard;
 mod random;
 mod typist;
 
+use std::cell::Cell;
 use std::sync::LazyLock;
 use std::time::Instant;
 
-use flickwort_engine::{Capitals, Engine, Languages, text};
+use flickwort_engine::{Capitals, Engine, Finished, Languages, Suggestions, Touch, text};
 use keyboard::{ENGLISH, Field, GERMAN, Language, Speller, write};
 use random::Random;
 use typist::{NORMAL, Typist, type_word};
@@ -37,6 +38,39 @@ struct Score {
 impl Score {
     fn fixed_share(&self) -> f32 {
         self.fixed as f32 / self.typos.max(1) as f32
+    }
+}
+
+/// Listens to both languages until the text is certainly in one of them, and only to that one from then on, as the
+/// keyboard does unless the user wants to mix them. Every message starts anew.
+struct Locking<'a> {
+    engines: [&'a Engine; 2],
+    now: Cell<Option<usize>>,
+}
+
+impl<'a> Locking<'a> {
+    fn new(engines: &'a [Engine; 2]) -> Self {
+        Locking { engines: [&engines[0], &engines[1]], now: Cell::new(None) }
+    }
+
+    fn current(&self) -> Languages<'a> {
+        self.now.get().map_or_else(|| Languages::new(&self.engines), |index| Languages::new(&[self.engines[index]]))
+    }
+}
+
+impl Speller for Locking<'_> {
+    fn suggest(&self, touches: &[Touch], before: &str) -> Suggestions {
+        let now = self.now.get().filter(|_| !before.is_empty());
+        self.now.set(now.or_else(|| Languages::new(&self.engines).settled(before)));
+        self.current().suggest(touches, before, 3)
+    }
+
+    fn revise(&self, words: &[Finished], before: &str, ends: bool) -> Vec<Option<String>> {
+        self.current().revise(words, before, ends)
+    }
+
+    fn rejoin(&self, first: &[Touch], space: &Touch, second: &[Touch], before: &str) -> Option<String> {
+        self.current().rejoin(first, space, second, before)
     }
 }
 
@@ -115,6 +149,8 @@ fn finds_the_language(keys: &Language, other: &Language) {
         let name = |mode: &str| format!("{} on {} keys, {mode}", language.name, keys.name);
         let told = replay(&name("told"), &messages, keys, &engines[index]);
         let score = replay(&name("both"), &messages, keys, &both);
+        let locking = replay(&name("locking"), &messages, keys, &Locking::new(&engines));
+        assert!(locking.fixed_share() >= score.fixed_share() - 0.01 && locking.broken <= score.broken, "why lock?");
         assert!(score.fixed_share() >= told.fixed_share() - 0.04, "fixes too little");
         assert!(score.broken <= told.broken + score.words / 300, "breaks too much");
     }
@@ -123,6 +159,9 @@ fn finds_the_language(keys: &Language, other: &Language) {
     let one = replay(&name(&format!("told {}", keys.name)), &mixed, keys, &engines[0]);
     let two = replay(&name(&format!("told {}", other.name)), &mixed, keys, &engines[1]);
     let score = replay(&name("both"), &mixed, keys, &both);
+    // who mixes languages all the time should turn that on
+    let locking = replay(&name("locking"), &mixed, keys, &Locking::new(&engines));
+    assert!(locking.broken <= locking.words / 50, "breaks too much of what is in the other language");
     assert!(score.fixed_share() >= one.fixed_share().max(two.fixed_share()) + 0.2, "why listen to both?");
     assert!(score.broken <= score.words / 100, "breaks too much");
 }
@@ -210,6 +249,25 @@ fn knows_the_words_of_both() {
     assert_eq!(both.suggest(&[], "", 3).words.len(), 0);
     assert!(both.revise(&[], "", true).is_empty());
     assert!(both.glide(&[], Capitals::None, "", 3).is_empty());
+}
+
+#[test]
+fn settles_on_a_language_when_it_is_certain() {
+    let engines = [ENGLISH.engine(), GERMAN.engine()];
+    let both = Languages::new(&[&engines[0], &engines[1]]);
+    assert_eq!(both.settled(""), None);
+    assert_eq!(both.settled("wir treffen"), None); // two words could be a quote or a name
+    assert_eq!(both.settled("wir treffen uns morgen"), Some(1));
+    assert_eq!(both.settled("see you tomorrow at the station"), Some(0));
+    assert_eq!(both.settled("larry ewing ist"), None);
+    assert_eq!(both.settled("sorry ich war gerade noch im Gym und komme gleich"), Some(1));
+    for (index, messages) in [ENGLISH.messages, GERMAN.messages].into_iter().enumerate() {
+        for message in messages.lines() {
+            let ends = message.match_indices(' ').map(|(end, _)| end).chain([message.len()]);
+            let first = ends.map(|end| &message[..end]).find_map(|text| Some((text, both.settled(text)?)));
+            assert!(first.is_none_or(|(_, found)| found == index), "{first:?}");
+        }
+    }
 }
 
 #[test]
