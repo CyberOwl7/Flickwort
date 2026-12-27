@@ -8,19 +8,22 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import io.github.cyberowl7.flickwort.typing.ClipHistory
+import io.github.cyberowl7.flickwort.typing.ClipOffer
 
 /**
  * What the user copied lately. Only pinned texts are stored, and never in backups, the others are gone after an hour or when the keyboard
  * ends. What another app marks as secret, like a password manager, is never remembered.
  *
  * @param remembers whether the user wants more than the latest text
+ * @param offers whether the user wants a text above the keys right after copying it
  * @param onChange called when [choices] may be different
  */
-class Clipboard(context: Context, private val remembers: () -> Boolean, private val onChange: () -> Unit) {
+class Clipboard(context: Context, private val remembers: () -> Boolean, private val offers: () -> Boolean, private val onChange: () -> Unit) {
     private val system = context.getSystemService(ClipboardManager::class.java)
     private val stored = StoredText(context, "pinned_clips.txt")
     private var isLoaded = false
     private val history = ClipHistory()
+    private val offer = ClipOffer()
     private val handler = Handler(Looper.getMainLooper())
     private val expire = Runnable { expire() }
     private val listener = ClipboardManager.OnPrimaryClipChangedListener {
@@ -56,6 +59,21 @@ class Clipboard(context: Context, private val remembers: () -> Boolean, private 
         val clips = history.clips.map { PasteChoice(it.text, it.isPinned) }
         val current = current() ?: return clips
         return listOf(clips.find { it.text == current.text && !current.isSecret } ?: current) + clips.filter { it.text != current.text }
+    }
+
+    /** What was copied so lately that the user probably wants to paste it now, or null. */
+    fun offered(): PasteChoice? {
+        if (!offers()) return null
+        val copied = system.primaryClipDescription?.timestamp ?: return null
+        return if (offer.isOpen(copied, System.currentTimeMillis())) current() else null
+    }
+
+    /** How long [offered] can stay. */
+    fun offerTimeLeft() = system.primaryClipDescription?.let { offer.timeLeft(it.timestamp, System.currentTimeMillis()) } ?: 0
+
+    /** Never offers the current text again, because the user has pasted it or doesn't want it. */
+    fun closeOffer() {
+        offer.close(system.primaryClipDescription?.timestamp ?: return)
     }
 
     fun setPinned(choice: PasteChoice, isPinned: Boolean) {

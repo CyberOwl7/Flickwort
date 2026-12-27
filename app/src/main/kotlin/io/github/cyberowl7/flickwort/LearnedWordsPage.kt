@@ -6,13 +6,13 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -70,7 +70,7 @@ fun LearnedWordsPage(memory: WordMemory, onBack: () -> Unit) = SettingsPage(stri
 
     Note(stringResource(if (words.isEmpty()) R.string.learned_words_none else R.string.learned_words_detail))
     if (words.isNotEmpty()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { runCatching { saver.launch("flickwort-words.txt") } }) {
                 Text(stringResource(R.string.learned_words_save))
             }
@@ -90,27 +90,32 @@ fun LearnedWordsPage(memory: WordMemory, onBack: () -> Unit) = SettingsPage(stri
     }
 
     if (asksToForgetAll) {
-        ForgetDialog(stringResource(R.string.learned_words_forget_all_question), { asksToForgetAll = false }, memory::forgetAll)
+        ForgetDialog(stringResource(R.string.learned_words_forget_all_question), { asksToForgetAll = false }, onForget = memory::forgetAll)
     }
 }
 
 /** A [word] with a button that takes it off the list. Screen readers call the button [remove]. */
 @Composable
-private fun WordRow(word: String, remove: String, onRemove: () -> Unit) =
+fun WordRow(word: String, remove: String, detail: String? = null, onRemove: () -> Unit) =
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(word, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        RowText(word, detail, Modifier.weight(1f).padding(vertical = if (detail == null) 0.dp else 6.dp))
         IconButton(onClick = onRemove) { Icon(painterResource(R.drawable.ic_remove), remove) }
     }
 
 /** Asks a [question] before something is forgotten for good. */
 @Composable
-fun ForgetDialog(question: String, onDismiss: () -> Unit, onForget: () -> Unit) = AlertDialog(
+fun ForgetDialog(
+    question: String,
+    onDismiss: () -> Unit,
+    confirm: String = stringResource(R.string.learned_words_forget_all),
+    onForget: () -> Unit,
+) = AlertDialog(
     onDismissRequest = onDismiss,
     confirmButton = {
         TextButton(onClick = {
             onForget()
             onDismiss()
-        }) { Text(stringResource(R.string.learned_words_forget_all)) }
+        }) { Text(confirm) }
     },
     dismissButton = {
         TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }

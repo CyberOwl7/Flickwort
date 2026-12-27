@@ -14,11 +14,15 @@ A clean Android keyboard that stays out of your way, written from scratch.
 - **Never see a word again.** Hold a suggestion to hide it for good. To see it again, open your learned words under Typing.
 - **Swears if you do.** Rude words can be glided, suggested and corrected like any other. You can turn that off under Typing. Slurs against groups of people are never offered, only left alone when you type them.
 - **Your own shortcuts.** Set "mfg" to become "Mit freundlichen Grüßen", or a few letters to become your address. Type them and a space, and the whole text is there. Backspace right after brings the letters back. Add them under Typing.
+- **A report only you can see.** Turn on the typing report under Typing, and Flickwort notes which corrections you undo and which words you fix by hand, so you can see what it gets wrong for you. It is off until you turn it on, only has single words, stays on your phone, and is never in backups. You can remove single words, share the rest, or delete it all.
 - **Undo.** The arrow above the keys takes back the last word, correction or deletion, and then the ones before.
+- **Paste with one tap.** A text you just copied shows up above the keys until you start to type. Passwords stay hidden there, and number fields only offer numbers. You can turn it off.
 - **Emojis and what you copied.** All emojis of your phone, with the ones you use at the front. Tap the magnifier to find one by what it is called, in English, German or both, also with typos. Next to them is what you copied in the last hour, and the texts you pinned. Hold the smiley to get there right away. Only pinned texts are stored, passwords that an app marks as secret are never remembered, and nothing shows while the phone is locked. You can turn the history off.
-- **Everything runs on your phone.** Flickwort has no internet permission, so it cannot send what you type anywhere. Android only copies your learned and hidden words, your shortcuts and your settings into backups or to a new phone if you allow it, and never what the next words are learned from.
-- **All your languages at once.** Turn on English and German, and type either of them, or both in one sentence. Flickwort notices which language each word is in. A globe key next to the space bar changes the letters on the keys.
+- **Your logins above the keys.** In a login field, the logins from your password manager take the place of the suggestions, and one tap fills them in. This needs Android 11 or later and a password manager that is turned on in your phone's settings. Android draws the logins itself, so Flickwort never sees them.
+- **Everything runs on your phone.** Flickwort has no internet permission, so it cannot send what you type anywhere. Android only copies your learned and hidden words, your shortcuts and your settings into backups or to a new phone if you allow it, and never what the next words are learned from or your typing report.
+- **All your languages at once.** Turn on English and German, and type either of them, or both in one sentence. Flickwort notices which language each word is in. A globe key next to the space bar changes the letters on the keys. The settings are in both languages too.
 - **Numbers within reach.** A number pad is one flick away, and comes by itself where an app asks for a number, a phone number or a date. It always has a period and a comma, and ABC takes you to the letters. If you type many, turn on a number row that always stays above the letters.
+- **Within reach of one thumb.** Hold the enter key, and the keyboard shrinks to one side of the screen. The buttons next to it move it to the other side or make it wide again.
 - **Looks the way you like.** 12 themes, one of them made from your wallpaper, and 6 key designs. Each has a light and a dark side, following the system or fixed. The dark side is pure black, which suits OLED screens, or a dark shade of the theme if you prefer. The two themes with a gradient keep it. With gesture navigation on Android 15 or later, you can also hide the bar that Android puts below the keys.
 
 Flickwort is a keyboard for English and German with suggestions, auto-correction and glide typing.
@@ -50,9 +54,22 @@ The scripts in `scripts/` do the usual jobs with one click. Double-click the `.c
 | `Build Flickwort` | Gets the latest commits and builds the APK into `apk/` |
 | `Test Flickwort` | Runs the tests of the word engine and the app |
 | `Rebuild Flickwort (all)` | Deletes all build outputs, builds the APK and runs the tests |
+| `Make signed release` | Gets the latest commits and makes the APK for others in `apk/`, signed with your private key |
 | `Send APK to phone` | Installs the APK over USB or shares it over Wi-Fi, and builds it first if needed |
 
 They need [Rust](https://rustup.rs), JDK 21 or newer and the Android SDK. The scripts get Rust's Android targets and the NDK, and on Windows also Java and the SDK if they are missing.
+
+### Releases
+
+Phones only install an update that is signed with the same key as the app they have. The first time, `Make signed release` offers to make that key. It stays on your computer, as `flickwort-release.jks` in the folder `.android` of your user folder, with its password in `flickwort-release.password.txt` next to it. Copy both to a safe place. If they are lost, the app can never be updated again, and whoever else has them can make fake updates. Never put them in this repository.
+
+Before a new release, raise `versionCode` and `versionName` in `app/build.gradle.kts`. Android refuses to install a lower `versionCode` over a higher one.
+
+A release is a separate app from a preview, so both can be installed at once. It starts without the preview's learned words, shortcuts and settings, and they stay in the preview.
+
+To sign without the script, set `FLICKWORT_KEYSTORE_FILE` and `FLICKWORT_KEYSTORE_PASSWORD` and run `./gradlew assembleRelease`. The key's alias has to be `flickwort`.
+
+### By hand
 
 To run the steps yourself you need Rust with the targets `aarch64-linux-android`, `armv7-linux-androideabi` and `x86_64-linux-android`, JDK 21 or newer, and the Android SDK with the NDK version from `app/build.gradle.kts`.
 
@@ -84,7 +101,7 @@ The data in `app/src/main/assets` and `engine/words` comes from scripts in `tool
 
 `engine/flickwort-engine/src/glide.bin` is a third one, which says which keys a gliding finger meant. It only sees how the finger moves, so it works for every language and layout. It is made by `tools/build_glide.py` from about a million glides of [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org), on the processor, in about 35 minutes. The people whose glides tune and test the engine are left out.
 
-The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). `context_de.bin` and `net_de.bin` are made by `tools/build_context.py` and `tools/build_net.py` as well, from the German sentences of Tatoeba and the speech in [German Commons](https://huggingface.co/datasets/coral-nlp/german-commons). They also show which words are written with a capital, and where. `emojis.txt` is made by `tools/build_emojis.py` from the list of the Unicode Consortium, and `emoji_words_en.txt` and `emoji_words_de.txt`, which the emoji search uses, by `tools/build_emoji_words.py` from its [CLDR](https://github.com/unicode-org/cldr) data. To add a language, give it a word list, emoji words and an entry in `Language.kt`. A `context_<code>.bin` and a `net_<code>.bin` are optional.
+The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). `context_de.bin` and `net_de.bin` are made by `tools/build_context.py` and `tools/build_net.py` as well, from the German sentences of Tatoeba and the speech in [German Commons](https://huggingface.co/datasets/coral-nlp/german-commons). They also show which words are written with a capital, and where. `emojis.txt` is made by `tools/build_emojis.py` from the list of the Unicode Consortium, and `emoji_words_en.txt` and `emoji_words_de.txt`, which the emoji search uses, by `tools/build_emoji_words.py` from its [CLDR](https://github.com/unicode-org/cldr) data. To add a language, give it a word list, emoji words and an entry in `Language.kt`. The texts of the app are separate: `values/strings.xml` and one `values-<code>/strings.xml` per language, which also has to be named in `locales_config.xml` and `app/build.gradle.kts`. A missing translation makes `lintPreview` fail. A `context_<code>.bin` and a `net_<code>.bin` are optional.
 
 The build turns the word lists into `words_en.bin` and `words_de.bin`. The engine uses these and the other `.bin` files right from the APK, which is why they are not compressed there. So the languages are ready at once, and Android can drop their data from memory at any time and read it again.
 

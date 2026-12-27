@@ -15,6 +15,9 @@
     <!-- settings -->
     <string name="languages">Languages</string>
     <string name="languages_detail">Turn on all the languages you type in, and mix them as you like. Flickwort notices which one each word is in. The globe key next to the space bar only changes the letters on the keys.</string>
+    <string name="app_language">Language of these settings</string>
+    <!-- the language that this file is in, by its own name -->
+    <string name="app_language_name">English</string>
     <string name="correct">Correct words as I type</string>
     <string name="correct_detail">Only when Flickwort is certain what you meant. Backspace right after brings your word back.</string>
     <string name="rude_words">Allow swear words</string>
@@ -29,6 +32,10 @@
     <string name="hidden_words_detail">Flickwort never offers these words. To hide one more, hold it above the keys.</string>
     <string name="hidden_words_show">Offer %s again</string>
     <string name="hide_word">Hide “%s”</string>
+    <!-- the other answer, which has little room -->
+    <string name="hide_word_not">Cancel</string>
+    <!-- what the user typed, above the keys next to its correction -->
+    <string name="typed_word">“%s”</string>
     <string name="learned_words_not_saved">The file could not be saved</string>
     <string name="next_words">Suggest the next word</string>
     <string name="next_words_detail">Learns from what you write. That stays on this phone and is never in backups.</string>
@@ -77,6 +84,11 @@
     <string name="shows_popups_detail">Never in passwords.</string>
     <string name="hides_bar">Hide the bar below the keys</string>
     <string name="hides_bar_detail">Android\'s arrow and keyboard button. Go back to close the keyboard, and hold the space bar to switch. Only with gesture navigation.</string>
+    <string name="side">One-handed</string>
+    <string name="side_left">Left</string>
+    <string name="side_both">Off</string>
+    <string name="side_right">Right</string>
+    <string name="side_detail">Moves all keys within reach of one thumb. Hold the enter key to turn this on or off while you type. Only while the phone is upright.</string>
     <string name="reset_look">Back to the original look</string>
 
     <!-- typing -->
@@ -119,6 +131,49 @@
     <string name="shortcut_save">Save</string>
     <string name="shortcut_delete">Delete</string>
 
+    <!-- typing report -->
+    <string name="report">Typing report</string>
+    <string name="report_off">See what Flickwort gets wrong for you</string>
+    <plurals name="report_on">
+        <item quantity="one">%,d word so far</item>
+        <item quantity="other">%,d words so far</item>
+    </plurals>
+    <string name="report_keep">Keep a report</string>
+    <string name="report_keep_detail">Notes which corrections you undo and which words you fix by hand.</string>
+    <string name="report_privacy">Only single words are kept, never sentences, numbers, or where you wrote them. Nothing from passwords, private tabs or the locked phone. The report stays on this phone, is never in backups, and only leaves it if you share it.</string>
+    <string name="report_empty">Nothing yet. Type as usual and come back in a few days.</string>
+    <!-- followed by a date -->
+    <string name="report_since">Since %s</string>
+    <plurals name="report_words">
+        <item quantity="one">%,d word</item>
+        <item quantity="other">%,d words</item>
+    </plurals>
+    <string name="report_words_glided">%,d of them glided</string>
+    <plurals name="report_corrections">
+        <item quantity="one">%,d correction by Flickwort</item>
+        <item quantity="other">%,d corrections by Flickwort</item>
+    </plurals>
+    <string name="report_corrections_undone">%,d of them undone</string>
+    <string name="report_by_hand">Fixed by hand</string>
+    <string name="report_by_hand_detail">%1$,d after gliding, %2$,d after typing</string>
+    <!-- titles of lists of changes -->
+    <string name="report_undone">Corrections you undid</string>
+    <string name="report_glided">Glides that came out wrong</string>
+    <string name="report_fixed">Typed words you fixed</string>
+    <!-- the wrong word and the right one -->
+    <string name="report_change">%1$s → %2$s</string>
+    <plurals name="report_times">
+        <item quantity="one">%d time</item>
+        <item quantity="other">%d times</item>
+    </plurals>
+    <!-- read aloud by screen readers. A change, as above -->
+    <string name="report_remove">Remove %s</string>
+    <string name="report_share">Share</string>
+    <string name="report_share_detail">Sharing sends everything on this page to the app you choose. Remove what you want to keep to yourself first.</string>
+    <string name="report_shared_title">Flickwort typing report, version %s</string>
+    <string name="report_delete">Delete the report</string>
+    <string name="report_delete_question">Delete everything in the report? If it is on, it starts over from now. This cannot be undone.</string>
+
     <!-- spell checker -->
     <string name="spell_checker">Spell checker</string>
     <string name="spell_checker_detail">Underlines mistakes in other apps. Choose Flickwort in Android\'s settings.</string>
@@ -147,6 +202,8 @@
     <string name="clipboard_secret">Hidden text, tap to paste</string>
     <string name="clipboard_empty">What you copy shows up here for an hour. Pin what you want to keep.</string>
     <string name="clipboard_empty_off">What you copied last shows up here. Pin what you want to keep.</string>
+    <string name="offer_clips">Offer what I just copied</string>
+    <string name="offer_clips_detail">Shows it above the keys for five minutes, or until you start to type. Tap it to paste.</string>
     <string name="remember_clips">Remember what I copy</string>
     <string name="remember_clips_detail">For an hour, or until you remove it if you pin it. Nothing leaves this phone, and passwords that an app marks as secret are never kept.</string>
 
@@ -218,12 +275,18 @@
         <item>Lets you hide it for good.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Copy a text, then open a text field</item>
+        <item>Shows it above the keys. Tap it to paste.</item>
         <item>Tap the smiley above the keys</item>
         <item>Opens the emojis. Hold it for what you copied.</item>
         <item>Tap the magnifier above the emojis</item>
         <item>Finds one by its name. Enter types the first one.</item>
+        <item>Tap a login above the keys</item>
+        <item>Fills it in. Logins come from the password manager that you chose in your phone’s settings.</item>
         <item>Hold a hand or a person</item>
         <item>Lets you choose a skin tone.</item>
+        <item>Hold the enter key</item>
+        <item>Makes the keyboard small for one hand. Hold it again to go back.</item>
         <item>Hold the comma key</item>
         <item>Opens Flickwort.</item>
         <item>Hold the space bar</item>

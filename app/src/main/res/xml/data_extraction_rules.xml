@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What Android may copy from version 12 on. Backup.kt makes sure that it only does if the user allows it. -->
+<!-- What Android may copy from version 12 on. Backup.kt makes sure that it only does if the user allows it.
+     What is not listed here is never copied, such as habits.txt and typing_report.txt. -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="file" path="learned_words.txt" />
