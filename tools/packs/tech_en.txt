@@ -1,0 +1,14 @@
+# Words from English-speaking developers. The words for all languages are in tech.txt.
+refactored refactoring refactors debugged debugging debugger breakpoint breakpoints stacktrace stacktraces segfault segfaults
+segfaulting deploy deploys deployed deploying redeploy redeployed deployment deployments commit commits committed uncommitted
+rebase rebased rebasing merge merged merging unmerged squash squashed cherrypick stash stashed checkout upstream downstream
+hardcoded hardcode boilerplate linting linted transpile transpiled transpiler compiler compilers precompiled
+minified minify bundler bundlers bundling tokenizer tokenizers parser parsers parsing serializer serialize serialized
+deserialize deserialized memoize memoized memoization idempotent idempotency polymorphism scoped namespace namespaces
+typecheck typechecker typechecking typings untyped nullability truthy falsy deprecated deprecate deprecation
+devs dev sysadmin sysadmins autocomplete syntax backport backported changelogs containerized dockerized dockerize
+scraper scrapers scraping crawler crawlers sharding sharded caching cached uncached memcached throttled throttling debounce
+debounced unauthenticated authenticated authn authz pentester pentesters sandboxed sandboxing jailbroken jailbreak rooted
+flashed flashing bricked unbricked sideload sideloaded sideloading decompile decompiled decompiler homebrew homelabs
+offboarding onboarding standup standups sprint sprints backlog kanban scrum agile yak bikeshedding vibecoding vibecoded
+unittest unittests testcase testcases teardown mock mocked mocking flaky nitpick nitpicks

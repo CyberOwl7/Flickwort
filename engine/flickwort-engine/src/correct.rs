@@ -2,6 +2,7 @@
 //! Decides which word was meant, and whether that is certain enough to change what was typed.
 
 use std::borrow::Cow;
+use std::collections::HashSet;
 
 use crate::context::{Before, Context};
 use crate::decode::{self, Tap};
@@ -56,7 +57,10 @@ const SHORTEST_NEW: usize = 3;
 #[derive(Clone, Copy)]
 pub(crate) struct Judge<'a> {
     pub words: &'a Words,
+    /// The user's own words and the ones of their packs.
     pub learned: &'a Words,
+    /// The ones in `learned` that are ordinary words, so that they can still be typed by mistake.
+    pub common: &'a HashSet<String>,
     pub context: Option<&'a Context>,
     pub net: Option<&'a Net>,
     pub keyboard: &'a Keyboard,
@@ -207,6 +211,11 @@ impl Judge<'_> {
 
     pub fn find(&self, key: &str) -> Option<Entry<'_>> {
         self.learned.find(key).or_else(|| self.words.find(key))
+    }
+
+    /// Whether the user has shown that they write `key` on purpose: they taught it, or turned on a pack that has it.
+    pub fn is_wanted(&self, key: &str) -> bool {
+        self.learned.find(key).is_some() && !self.common.contains(key)
     }
 
     /// Whether the last word of `text` is in capitals that it does not need, so that the ones next to it are too.
@@ -487,7 +496,7 @@ pub(crate) fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], bef
         // only the capitals change, and those are the same however sure the rest is
         return (known.sure >= SURE_OF_CAPITAL && share(whole, cost(best), cost) >= SURE_OF_TYPED).then_some(text);
     }
-    if judges.iter().any(|judge| judge.learned.find(&typed.key).is_some()) {
+    if judges.iter().any(|judge| judge.is_wanted(&typed.key)) {
         return None; // the user wants it that way
     }
     if typed.may_abbreviate(&best.key) && !judges.iter().any(|judge| judge.ends_shouted(before)) {

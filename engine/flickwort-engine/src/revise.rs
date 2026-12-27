@@ -92,8 +92,7 @@ impl Judge<'_> {
             Input::Taps(touches) => Typed::new(touches, self.keyboard),
             _ => Typed::of(word.shown.to_owned()),
         };
-        let is_open =
-            !(typed.key.is_empty() || typed.is_code || typed.is_mixed || self.learned.find(&typed.key).is_some());
+        let is_open = !(typed.key.is_empty() || typed.is_code || typed.is_mixed || self.is_wanted(&typed.key));
         let mut meanings = match word.input {
             Input::Taps(touches) if is_open => {
                 let taps: Vec<Tap> = touches.iter().map(|touch| Tap::new(self.keyboard, touch)).collect();

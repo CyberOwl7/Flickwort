@@ -343,7 +343,8 @@ fn is_own(judge: &Judge, word: &str) -> bool {
 
 fn is_only_learned(judge: &Judge, word: &str) -> bool {
     let key = text::key(word);
-    judge.learned.find(&key).is_some() && judge.words.find(&key).is_none()
+    // the list may know it only from texts, which says nothing against the user or their packs
+    judge.is_wanted(&key) && judge.words.find(&key).is_none_or(|entry| entry.hidden)
 }
 
 /// How to write `key` in place of `old`, or `None` if this is a word that is not offered.

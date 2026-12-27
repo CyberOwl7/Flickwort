@@ -1,0 +1,24 @@
+# How people talk about games, in any language. Compiled for Flickwort.
+# A word after "*" is rude.
+# chat
+gg ggs ggwp wp glhf gl hf gj ez ezpz ns nt nj mb afk brb gtg rekt pwned noob noobs newb pog kek ff lfg lfm lf diff
+OP imba nvm oom omw
+# roles and players
+DPS NPC NPCs PvP PvE PvEvP MMO MMORPG MMORPGs RPG RPGs JRPG JRPGs ARPG FPS RTS MOBA ADC AoE CC XP EXP HP MP DMG DLC DLCs
+RNG MMR ELO KDA GOTY AFK TTK IGN AFKs QoL HUD FOV GUI POV
+smurf smurfs smurfing carry tank healer jungler jungle midlane toplane botlane offlane gank ganks
+roguelike roguelikes roguelite metroidvania soulslike sandbox idle gacha hardcore speedrun speedruns speedrunner speedrunning
+coop esports LAN battlepass lootbox lootboxes
+# things in games
+loot buff buffs debuff debuffs nerf nerfs crit crits aggro mana cooldown cooldowns proc ult ulti spawn respawn hitbox hitboxes
+headshot headshots killstreak multikill pentakill quadrakill triplekill teamfight teamkill wallhack aimbot aimbots aim ragequit
+killcam minimap spec specs build builds skin skins boss bosses raid raids dungeon dungeons quest quests sidequest sidequests
+checkpoint savegame autosave cutscene patchnotes hotfix matchmaking ladder ranked unranked skilltree skillshot hitscan
+lag lags ping FPS modpack modpacks mods mod modded vanilla shader shaders raytracing emulator ROM Nintendo Xbox PlayStation
+strat strats meta offmeta clutch camper glitch glitches exploit exploits seed crafting inventory joystick gamepad
+# games and companies, one word each
+Minecraft Fortnite Valorant Overwatch Roblox Skyrim Terraria Tetris Palworld Undertale Deltarune Warframe Warcraft WoW lol
+StarCraft Hearthstone Diablo Dota Genshin Zelda Pokémon Bloodborne Sekiro Cyberpunk Witcher Fallout Hades Celeste
+Hollow Silksong Subnautica Satisfactory Factorio RimWorld Stardew PUBG Warzone Tarkov DayZ Phasmophobia Runescape Balatro
+Helldivers Morrowind Oblivion Starfield Splatoon Metroid Kirby Persona Battlefield Halo Destiny Civ
+Steam Ubisoft Bethesda Blizzard Rockstar Valve FromSoftware CS CSGO GTA FNAF

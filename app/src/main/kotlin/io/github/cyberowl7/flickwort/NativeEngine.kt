@@ -115,6 +115,12 @@ class NativeEngine(
         setHidden(handle, words.joinToString("\n"))
     }
 
+    /** Replaces the words of the packs that the user turned on, as in `pack_gaming_en.txt`. They are never corrected. */
+    fun setPacks(words: String) = lock.write {
+        check(handle != 0L)
+        setPacks(handle, words)
+    }
+
     /** Whether to treat rude words like all others. Until this is called they are neither offered nor changed. */
     fun allowRude(allowed: Boolean) = lock.write {
         check(handle != 0L)
@@ -267,6 +273,9 @@ class NativeEngine(
 
         @JvmStatic
         private external fun setLearned(handle: Long, words: String)
+
+        @JvmStatic
+        private external fun setPacks(handle: Long, words: String)
 
         @JvmStatic
         private external fun setHidden(handle: Long, words: String)

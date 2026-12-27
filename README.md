@@ -16,6 +16,7 @@ A clean Android keyboard that stays out of your way, written from scratch.
 - **Accents where you expect them.** Hold a letter and slide to é, ñ, ø and others. Flickwort knows words like "café" and leaves names like "Zoë" as you wrote them.
 - **Never see a word again.** Hold a suggestion to hide it for good. To see it again, open your learned words under Typing.
 - **Swears if you do.** Rude words can be glided, suggested and corrected like any other. You can turn that off under Typing. Slurs against groups of people are never offered, only left alone when you type them.
+- **Speaks your slang.** Turn on word packs under Languages, for each language on its own: Gaming, Twitch, Internet slang, Anime and manga, and Programming and tech. Flickwort then suggests these words, glides them, fixes typos in them, and no longer turns "gespawnt" into "gespannt". Emotes get the capitals they need to work, so "monkas" becomes "monkaS".
 - **Your own shortcuts.** Set "mfg" to become "Mit freundlichen Grüßen", or a few letters to become your address. Type them and a space, and the whole text is there. Backspace right after brings the letters back. Add them under Typing.
 - **A report only you can see.** Turn on the typing report under Typing, and Flickwort notes which corrections you undo and which words you fix by hand, so you can see what it gets wrong for you. It is off until you turn it on, only has single words, stays on your phone, and is never in backups. You can remove single words, share the rest, or delete it all.
 - **Undo.** The arrow above the keys takes back the last word, correction or deletion, and then the ones before.
@@ -94,6 +95,8 @@ tools/app_test.py <apk> <folder>    # tries the same in websites, an address bar
 
 `cargo test --release --test next -- --nocapture` counts how often the next word of a message is among the three that are offered. To see how much learning helps, name files with what several people wrote in `FLICKWORT_PEOPLE_EN` and `FLICKWORT_PEOPLE_DE`, as described in the test. `cargo test --release --test offers -- --nocapture` does the same for the word that is being typed: how often it is offered after each letter, and how many taps that saves.
 
+`cargo test --release --test packs -- --nocapture` types and glides the words of the word packs, with and without the pack. That all packs together do no harm to normal messages is a part of `replay`.
+
 `cargo test --release --test marks -- --nocapture` ends messages with a period and counts how many questions get their question mark, and how many other sentences get one by mistake. To try it with more text, name files with one marked sentence per line in `FLICKWORT_MARKED`.
 
 `cargo test --release --test commas -- --nocapture` types messages without their commas and counts how many come back, and how many are added where none belongs. The test fails if there is one of those. To try it with more text, name files with one sentence per line in `FLICKWORT_COMMAS`.
@@ -105,6 +108,8 @@ The data in `app/src/main/assets` and `engine/words` comes from scripts in `tool
 - `words_en.txt` is made by `build_words.py` from [SCOWL](http://wordlist.aspell.net/) and [wordfreq](https://github.com/rspeer/wordfreq).
 - `context_en.bin` says which words follow each other. It is made by `build_context.py`, which counts words in sentences from [Tatoeba](https://tatoeba.org), in the transcripts of openly licensed videos in the [Common Pile](https://huggingface.co/datasets/common-pile/youtube_filtered), and in chat messages that `chat.py` takes from the public domain [logs of Ubuntu's chat channels](https://huggingface.co/datasets/common-pile/ubuntu_irc_filtered).
 - `net_en.bin` is a small neural network that sees up to eight words before a word and three behind it, and says how well the word fits there. It is made by `build_net.py` from the same texts, on the processor, in about an hour.
+
+The word packs, `pack_<pack>_<code>.txt`, are lists in `tools/packs` that were chosen by hand. To add a word, put it there. `tools/build_packs.py` adds how common each one is, from wordfreq and from [messages in Twitch's chat](https://huggingface.co/datasets/lparkourer10/twitch_chat), and `tools/build_packs.py --emotes` shows which popular emotes are missing. A new pack also needs an entry in `WordPack.kt`.
 
 `marks.bin` is another small network, for all languages at once, that tells questions from other sentences. It is made by `tools/build_marks.py` from texts of the same sources, on the processor, in about 20 minutes. `commas.bin` is of the same kind and finds missing commas. It is made by `tools/build_commas.py`, which also learns from speeches and from the minutes of the Bundestag, in about half an hour.
 

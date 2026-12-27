@@ -233,6 +233,15 @@ class Preferences(context: Context) {
         }
         set(value) = stored.edit { putString("languages", value.joinToString(",") { it.code }) }
 
+    /** The word packs that are turned on for [language]. */
+    fun packs(language: Language): Set<WordPack> {
+        val chosen = stored.getString("packs_${language.code}", null)?.split(',').orEmpty()
+        return WordPack.entries.filterTo(mutableSetOf()) { it.name in chosen }
+    }
+
+    fun setPacks(language: Language, packs: Set<WordPack>) =
+        stored.edit { putString("packs_${language.code}", packs.joinToString(",") { it.name }) }
+
     /** How to tell which of [languages] a word is in. */
     var languageChoice: LanguageChoice
         // this used to be a switch, which people turned off to use only the key

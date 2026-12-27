@@ -11,6 +11,7 @@ pub const HEIGHT: f32 = 145.0;
 /// A language as the app knows it, with texts to test it. The texts are only used here.
 pub struct Language {
     pub name: &'static str,
+    code: &'static str,
     /// Each row of letters, and how many keys fit before it.
     rows: [(&'static str, f32); 3],
     key_width: f32,
@@ -28,6 +29,7 @@ pub struct Language {
 
 pub const ENGLISH: Language = Language {
     name: "English",
+    code: "en",
     rows: [("qwertyuiop", 0.0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5)],
     key_width: WIDTH,
     words: include_str!("../../../words/words_en.txt"),
@@ -41,6 +43,7 @@ pub const ENGLISH: Language = Language {
 
 pub const GERMAN: Language = Language {
     name: "German",
+    code: "de",
     rows: [("qwertzuiopü", 0.0), ("asdfghjklöä", 0.0), ("yxcvbnmß", 1.5)],
     key_width: WIDTH * 10.0 / 11.0,
     words: include_str!("../../../words/words_de.txt"),
@@ -100,6 +103,19 @@ impl Language {
         engine.allow_rude(true); // the default in the app
         engine.set_keyboard(self.keyboard());
         engine
+    }
+
+    /// The same with these packs turned on.
+    pub fn engine_with(&self, packs: &[&str]) -> Engine {
+        let mut engine = self.engine();
+        engine.set_packs(&packs.iter().map(|pack| self.pack(pack)).collect::<String>());
+        engine
+    }
+
+    /// The words of a pack, as they ship in the app.
+    pub fn pack(&self, name: &str) -> String {
+        let path = format!("{}/../../app/src/main/assets/pack_{name}_{}.txt", env!("CARGO_MANIFEST_DIR"), self.code);
+        std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"))
     }
 
     /// The same on the keys of another language.
@@ -184,6 +200,8 @@ impl Speller for Languages<'_> {
         self.rejoin(first, space, second, before)
     }
 }
+
+pub const PACKS: [&str; 5] = ["gaming", "twitch", "internet", "anime", "tech"];
 
 /// A tap in the middle of the space bar.
 pub const SPACE: Touch = Touch { x: 5.0 * WIDTH, y: 3.5 * HEIGHT, time_ms: 0, typed: ' ' };
