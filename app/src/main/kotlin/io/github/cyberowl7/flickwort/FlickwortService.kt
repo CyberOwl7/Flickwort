@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Paint
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
@@ -15,8 +16,11 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
 import android.view.inputmethod.InputMethodManager
 import android.os.Process
+import androidx.annotation.RequiresApi
 import io.github.cyberowl7.flickwort.typing.Background
 import io.github.cyberowl7.flickwort.typing.Capitals
 import io.github.cyberowl7.flickwort.typing.Emoji
@@ -117,6 +121,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** Whether the review began at the end of the text, so that the cursor goes back there after it. */
     private var reviewsFromEnd = false
     private var keyboard: KeyboardView? = null
+    private var logins: LoginStrip? = null
     private var letters: KeyboardLayout? = null
 
     private var rules = FieldRules.of(InputType.TYPE_NULL)
@@ -271,7 +276,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         keyboard = view
         applyPreferences(view)
         view.setLanguage(language, switches = languages.size > 1)
-        return view
+        val frame = KeyboardFrame(view)
+        logins = frame.logins
+        return frame
     }
 
     private fun applyPreferences(view: KeyboardView) {
@@ -392,11 +399,26 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     override fun onFinishInput() {
         super.onFinishInput()
+        logins?.clear()
         session?.leave()
         report.store()
         session = null
         target = null
         keyTarget = null
+    }
+
+    // the user's password manager, since Android 11
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest {
+        val look = preferences.look
+        return LoginStrip.request(this, look.palette(this, look.brightness.isDark(resources.configuration)))
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
+        logins?.show(response.inlineSuggestions) ?: return false
+        return true
     }
 
     override fun onUpdateSelection(oldStart: Int, oldEnd: Int, start: Int, end: Int, composingStart: Int, composingEnd: Int) {
