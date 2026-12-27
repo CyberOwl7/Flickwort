@@ -32,6 +32,7 @@ import io.github.cyberowl7.flickwort.typing.Language
 @Composable
 fun LanguagesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.languages), onBack) {
     var languages by remember { mutableStateOf(preferences.languages) }
+    var mixes by remember { mutableStateOf(preferences.mixesLanguages) }
     Group {
         for (language in Language.entries) {
             val isOn = language in languages
@@ -42,7 +43,20 @@ fun LanguagesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(s
             }
         }
     }
-    Note(stringResource(R.string.languages_detail))
+    if (languages.size > 1) {
+        Group {
+            SwitchRow(stringResource(R.string.mix_languages), mixes, stringResource(R.string.mix_languages_detail)) {
+                mixes = it
+                preferences.mixesLanguages = it
+            }
+        }
+    }
+    val detail = when {
+        languages.size == 1 -> R.string.languages_one
+        mixes -> R.string.languages_mixed
+        else -> R.string.languages_apart
+    }
+    Note(stringResource(detail))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val context = LocalContext.current
         Group {
