@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -70,7 +71,7 @@ fun LearnedWordsPage(memory: WordMemory, onBack: () -> Unit) = SettingsPage(stri
 
     Note(stringResource(if (words.isEmpty()) R.string.learned_words_none else R.string.learned_words_detail))
     if (words.isNotEmpty()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { runCatching { saver.launch("flickwort-words.txt") } }) {
                 Text(stringResource(R.string.learned_words_save))
             }
