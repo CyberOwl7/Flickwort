@@ -51,13 +51,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.ColorUtils
 
 /** Gives Flickwort's own screens the colors of the keyboard. */
 @Composable
 fun FlickwortTheme(palette: Palette, isDark: Boolean, content: @Composable () -> Unit) {
     val background = Color(palette.background)
-    val card = Color(palette.key)
-    val filled = Color(palette.functionKey)
+    // large cards in the color of the keys would be too bright on a dark screen
+    val card = Color(if (isDark) ColorUtils.blendARGB(palette.background, palette.key, DARK_CARD) else palette.key)
+    val filled = Color(if (isDark) palette.key else palette.functionKey)
     val text = Color(palette.text)
     val faint = Color(palette.faint)
     val accent = Color(palette.accentText)
@@ -70,7 +72,7 @@ fun FlickwortTheme(palette: Palette, isDark: Boolean, content: @Composable () ->
             primary = accent,
             onPrimary = onAccent,
             primaryContainer = filled,
-            onPrimaryContainer = Color(palette.functionText),
+            onPrimaryContainer = if (isDark) text else Color(palette.functionText),
             secondary = accent,
             onSecondary = onAccent,
             secondaryContainer = Color(palette.pressed),
@@ -250,3 +252,6 @@ fun TryIt() {
 }
 
 private val CARD = RoundedCornerShape(20.dp)
+
+/** How much a card has of the color of the keys. The rest is the background. */
+private const val DARK_CARD = 0.6f
