@@ -245,7 +245,7 @@
     <string name="glide">Glide typing</string>
     <string name="glide_detail">Draw a line through the letters of a word. To replace a word, tap inside it and glide the new one.</string>
     <string name="glide_on">Glide without lifting (experimental)</string>
-    <string name="glide_on_detail">Slide down to the space bar after each word, and on to the next one. Lift your finger when you are done.</string>
+    <string name="glide_on_detail">Write a whole sentence in one stroke. Glide on from word to word, and Flickwort finds out where each one ends. The words show above the keys, and are written when you lift your finger.</string>
     <string name="flick">Flick down for numbers and symbols</string>
     <string name="flick_detail">Types what the corner of a letter shows.</string>
     <string name="slide_space">Slide on space to move the cursor</string>

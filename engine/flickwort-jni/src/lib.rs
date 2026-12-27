@@ -299,6 +299,45 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_gl
     })
 }
 
+/// Returns the words of a stroke, and an array of numbers: how many of the words are certain, and then the first and the
+/// last point of each.
+///
+/// # Safety
+/// All `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_glideSentence<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    xs: JFloatArray<'a>,
+    ys: JFloatArray<'a>,
+    times: JLongArray<'a>,
+    capitals: jint,
+    before: JString<'a>,
+) -> jobjectArray {
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let languages = Languages::new(&engines);
+        let path = points(env, &xs, &ys, &times)?;
+        let before: String = env.get_string(&before)?.into();
+        let sentence = languages.glide_sentence(&path, capitals_of(capitals), &before);
+        let words: JObjectArray =
+            env.new_object_array(sentence.words.len() as i32, "java/lang/String", JObject::null())?;
+        let mut numbers = vec![sentence.settled as jint];
+        for (index, word) in sentence.words.iter().enumerate() {
+            let text = env.new_string(&word.text)?;
+            env.set_object_array_element(&words, index as i32, text)?;
+            numbers.extend([word.first as jint, word.last as jint]);
+        }
+        let places = env.new_int_array(numbers.len() as i32)?;
+        env.set_int_array_region(&places, 0, &numbers)?;
+        let result: JObjectArray = env.new_object_array(2, "java/lang/Object", JObject::null())?;
+        env.set_object_array_element(&result, 0, words)?;
+        env.set_object_array_element(&result, 1, places)?;
+        Ok(result.into_raw())
+    })
+}
+
 /// # Safety
 /// All `handles` must come from `create`, and no other thread may be changing them.
 #[unsafe(no_mangle)]

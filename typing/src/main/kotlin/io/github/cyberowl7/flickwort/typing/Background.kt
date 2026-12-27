@@ -12,6 +12,9 @@ interface Background {
     /** There are new suggestions. */
     fun onSuggestions()
 
+    /** The stroke that is being drawn means something else now. */
+    fun onDraft() = Unit
+
     /** A key that had to wait for the engine has changed the text. */
     fun onTyped()
 }
@@ -121,6 +124,10 @@ private class RememberingEngine(private val engine: SuggestionEngine) : Suggesti
         revisions.getOrPut(Triple(words, before, ends)) { engine.revise(words, before, ends) }
 
     override fun mend(text: String, ends: Boolean) = mended.getOrPut(text to ends) { engine.mend(text, ends) }
+
+    // the words are kept by who asks
+    override fun glideSentence(path: List<PathPoint>, capitals: Capitals, before: String) =
+        engine.glideSentence(path, capitals, before)
 
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int) =
         glides.getOrPut(listOf(path, capitals, before, limit)) { engine.glide(path, capitals, before, limit) }
