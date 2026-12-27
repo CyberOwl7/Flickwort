@@ -217,7 +217,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** Follows the language settings: loads the words that are needed, shows the right keys and goes on typing. */
     private fun applyLanguages() {
         val oldLanguage = language
-        languages = preferences.languages
+        // the space bar and the language key follow the user's order too
+        languages = if (preferences.ranksLanguages) preferences.ladder else preferences.languages
         language = preferences.language
         // the current one first, because it is needed right away
         (listOf(language) + languages).filter(requested::add).forEach(::load)
