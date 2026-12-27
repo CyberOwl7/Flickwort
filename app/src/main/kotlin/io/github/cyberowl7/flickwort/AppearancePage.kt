@@ -191,7 +191,6 @@ private class PreviewListener(private val moveTo: (Side) -> Unit) : KeyboardView
 
     override fun onPick(suggestion: String) = Unit
     override fun onUndo() = Unit
-    override fun onReview() = Unit
     override fun onSide(side: Side) = moveTo(side)
     override fun onLayout(layout: KeyboardLayout) = Unit
 }

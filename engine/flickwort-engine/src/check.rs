@@ -40,7 +40,7 @@ pub struct Checked {
 }
 
 /// Words in a row, with nothing like a number between them.
-type Run<'a> = Vec<(usize, &'a str)>;
+pub(crate) type Run<'a> = Vec<(usize, &'a str)>;
 
 /// Checks all words of `text`, with up to `limit` suggestions for each. The first one of `engines` has the language
 /// that is most likely. Words with digits and addresses are left out.
@@ -64,7 +64,7 @@ pub fn check(engines: &[&Engine], text: &str, limit: usize) -> Vec<Checked> {
     checked
 }
 
-fn sentences(text: &str) -> Vec<Vec<Run<'_>>> {
+pub(crate) fn sentences(text: &str) -> Vec<Vec<Run<'_>>> {
     let mut sentences = vec![vec![Vec::new()]];
     for token in text::tokens(text) {
         let runs = sentences.last_mut().expect("there is always a sentence");
@@ -172,7 +172,7 @@ impl Judge<'_> {
     }
 
     /// What it costs to write a sentence in this language. High if it is in another one.
-    fn cost_of_sentence(&self, runs: &[Run]) -> f32 {
+    pub fn cost_of_sentence(&self, runs: &[Run]) -> f32 {
         let mut cost = 0.0;
         for run in runs {
             let mut before = self.before("");

@@ -17,54 +17,85 @@ import java.util.concurrent.Executors
 data class WholeText(val text: String, val offset: Int, val cursor: Int)
 
 /**
- * A mistake in a text field.
+ * Finds what to fix in a text field for the keyboard. Only for the main thread, but it checks in the background.
  *
- * @param start where it begins in the field, and [end] where it ends
+ * @param engines the ones of all languages, the likeliest first
+ * @param grammar null to look only for misspelled words
  */
-data class Mistake(val word: String, val start: Int, val end: Int, val suggestions: List<String>)
-
-/**
- * Finds the mistakes in a text field for the keyboard, in apps that have no spell checker of their own.
- * Only for the main thread, but it checks in the background.
- */
-class Proofreader(private val context: Context, private val engines: () -> List<NativeEngine>) {
+class Proofreader(
+    private val context: Context,
+    private val engines: () -> List<NativeEngine>,
+    private val grammar: () -> NativeGrammar?,
+) {
     private val mainThread = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
 
-    /** The words that the user wants to keep in this text field, in lowercase. */
+    /** What the user wants to keep in this text field, see [nameOf]. */
     private val kept = HashSet<String>()
+
+    /** What was found in each part of the text, because most of them stay the same while the user writes. Only for the [worker]. */
+    private val known = object : LinkedHashMap<Any, List<Fix>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<Any, List<Fix>>) = size > MOST_KNOWN
+    }
 
     /** Changes when the answer to an earlier request no longer matters. */
     @Volatile
     private var request = 0
 
-    /** Checks the text that [read] returns after a pause, or right away, and passes the mistakes on in their order. */
-    fun check(waits: Boolean, read: () -> WholeText?, onResult: (WholeText, List<Mistake>) -> Unit) {
+    /**
+     * Checks the text that [read] returns after a pause, or right away, and passes on what to fix in it in order. The places
+     * of that are counted from the start of the [WholeText].
+     */
+    fun check(waits: Boolean, read: () -> WholeText?, onResult: (WholeText, List<Fix>) -> Unit) {
         cancel()
         val own = request
         mainThread.postDelayed({
             val whole = read() ?: return@postDelayed
-            val engines = engines()
-            val kept = kept.toSet()
+            val (engines, grammar) = engines() to grammar()
             worker.execute {
-                val words = checkSpelling(context, engines, whole.near(), SUGGESTIONS) { own != request }
-                val mistakes = words.filter { it.verdict != Verdict.RIGHT }.map { found ->
-                    val (start, end) = found.start + whole.nearStart() to found.end + whole.nearStart()
-                    Mistake(whole.text.substring(start, end), start + whole.offset, end + whole.offset, found.suggestions)
-                }
-                mainThread.post { if (own == request) onResult(whole, mistakes.filter { it.word.lowercase() !in kept }) }
+                val fixes = find(whole, engines, grammar) { own != request }
+                mainThread.post { if (own == request) onResult(whole, fixes.filter { nameOf(it, whole.text) !in kept }) }
             }
         }, if (waits) PAUSE_MS else 0)
     }
 
-    fun keep(word: String) {
-        kept += word.lowercase()
+    private fun find(whole: WholeText, engines: List<NativeEngine>, grammar: NativeGrammar?, isCanceled: () -> Boolean): List<Fix> {
+        val fixes = ArrayList<Fix>()
+        // always the same parts, wherever the cursor is
+        for (part in partsOf(whole.text, PART)) {
+            if (part.last < whole.cursor - REACH || part.first > whole.cursor + REACH) continue
+            if (isCanceled()) return emptyList()
+            val text = whole.text.substring(part)
+            val found = known.getOrPut(Triple(engines, grammar, text)) { grammar?.proofread(engines, text) ?: misspelled(engines, text) }
+            found.mapTo(fixes) { it.copy(start = part.first + it.start, end = part.first + it.end) }
+        }
+        if (fixes.none { it.kind == FixKind.SPELLING }) return fixes
+        val dictionary = userDictionary(context)
+        return fixes.filter { it.kind != FixKind.SPELLING || whole.text.substring(it.start, it.end).lowercase() !in dictionary }
     }
 
-    /** The user is in another text field now. */
+    private fun misspelled(engines: List<NativeEngine>, text: String): List<Fix> {
+        if (engines.isEmpty()) return emptyList()
+        val words = NativeEngine.check(engines, text, SUGGESTIONS).filter { it.verdict != Verdict.RIGHT && it.suggestions.isNotEmpty() }
+        return words.map { Fix(it.start, it.end, it.suggestions, FixKind.SPELLING, it.isCertain) }
+    }
+
+    /** The user wants to keep what [fix] would change in [text]. */
+    fun keep(fix: Fix, text: String) {
+        kept += nameOf(fix, text)
+    }
+
+    /** What tells [fix] from others, also after the rest of the [text] has changed. A misspelled word is the same everywhere. */
+    private fun nameOf(fix: Fix, text: String): String {
+        val old = text.substring(fix.start, fix.end)
+        return if (fix.kind == FixKind.SPELLING) old.lowercase() else "${text.substring(0, fix.start).takeLast(CONTEXT)}|$old|${fix.choices[0]}"
+    }
+
+    /** The user is in another text field now, and can have learned words in the meantime. */
     fun startField() {
         cancel()
         kept.clear()
+        worker.execute(known::clear)
     }
 
     fun cancel() {
@@ -79,15 +110,17 @@ class Proofreader(private val context: Context, private val engines: () -> List<
 
     private companion object {
         const val PAUSE_MS = 500L
-        const val SUGGESTIONS = 3
+        const val SUGGESTIONS = 4
 
         /** How much text before and after the cursor to check. */
         const val REACH = 5000
 
-        fun WholeText.nearStart() = (cursor - REACH).coerceAtLeast(0)
-            .let { start -> if (start == 0) 0 else text.indexOf(' ', start).takeIf { it in start until cursor } ?: start }
+        /** How long the parts are, see [partsOf]. Shorter than for the spelling alone, because this takes longer. */
+        const val PART = 300
+        const val MOST_KNOWN = 100
 
-        fun WholeText.near() = text.substring(nearStart(), (cursor + REACH).coerceAtMost(text.length))
+        /** How much of the text before a mistake tells which one it is. */
+        const val CONTEXT = 12
     }
 }
 
@@ -146,16 +179,16 @@ internal fun String.wellFormed(): String {
 /** How long the parts of a text are that are checked at once. */
 private const val PART = 600
 
-/** Splits [text] into parts of about [PART] characters, at the end of a line, a sentence or a word if there is one. */
-internal fun partsOf(text: String): List<IntRange> {
+/** Splits [text] into parts of up to [length] characters, at the end of a line, a sentence or a word if there is one. */
+internal fun partsOf(text: String, length: Int = PART): List<IntRange> {
     val parts = ArrayList<IntRange>()
     var start = 0
-    while (text.length - start > PART) {
-        val part = text.substring(start, start + PART)
+    while (text.length - start > length) {
+        val part = text.substring(start, start + length)
         val end = listOf(part.lastIndexOf('\n'), part.lastIndexOf(". ") + 1, part.lastIndexOf(' ')).firstOrNull { it > 0 }
-        val length = if (end == null) PART else end + 1
-        parts += start until start + length
-        start += length
+        val taken = if (end == null) length else end + 1
+        parts += start until start + taken
+        start += taken
     }
     if (start < text.length) parts += start until text.length
     return parts
