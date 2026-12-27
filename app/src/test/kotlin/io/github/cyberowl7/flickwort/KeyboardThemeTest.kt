@@ -27,6 +27,7 @@ class KeyboardThemeTest {
         for (theme in KeyboardTheme.entries) {
             assertTrue(luminance(theme.light.background) > 0.5, "$theme light")
             assertTrue(luminance(theme.dark.background) < 0.05, "$theme dark")
+            assertTrue(theme.dark.isGradient || luminance(theme.dark.onBlack().background) == 0.0, "$theme black")
             for (palette in listOf(theme.light, theme.dark)) {
                 assertTrue(palette.pressed != palette.key && palette.pressed != palette.functionKey, "$theme shows presses")
             }
@@ -42,7 +43,7 @@ class KeyboardThemeTest {
 
     private fun check(needed: Double, pairs: Palette.() -> List<Pair<Int, Int>>) {
         val failures = KeyboardTheme.entries.flatMap { theme ->
-            listOf("light" to theme.light, "dark" to theme.dark).flatMap { (side, palette) ->
+            listOf("light" to theme.light, "dark" to theme.dark, "black" to theme.dark.onBlack()).flatMap { (side, palette) ->
                 palette.pairs().mapIndexedNotNull { index, (front, back) ->
                     contrast(front, back).takeIf { it < needed }?.let { "$theme $side, pair $index: %.2f".format(it) }
                 }

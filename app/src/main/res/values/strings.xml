@@ -16,9 +16,9 @@
     <string name="languages">Languages</string>
     <string name="languages_detail">Turn on all the languages you type in, and mix them as you like. Flickwort notices which one each word is in. The globe key next to the space bar only changes the letters on the keys.</string>
     <string name="correct">Correct words as I type</string>
-    <string name="correct_detail">Flickwort changes a finished word only when it is certain what you meant. Press backspace right after to get your word back. Flickwort then leaves it alone from now on.</string>
+    <string name="correct_detail">Only when Flickwort is certain what you meant. Backspace right after brings your word back.</string>
     <string name="rude_words">Allow swear words</string>
-    <string name="rude_words_detail">Suggests, corrects and glides to rude words like any other. When this is off, Flickwort never offers them, but still leaves them alone when you type them.</string>
+    <string name="rude_words_detail">When this is off, they are never offered, but still left alone when you type them.</string>
     <string name="learned_words">Learned words</string>
     <string name="learned_words_none">None yet. Flickwort learns words that you put back after a correction, and unknown ones that you type three times, unless they look like a slip. They stay on this phone unless you save them to a file or allow backups under About.</string>
     <string name="learned_words_forget">Forget %s</string>
@@ -31,7 +31,7 @@
     <string name="hide_word">Hide “%s”</string>
     <string name="learned_words_not_saved">The file could not be saved</string>
     <string name="next_words">Suggest the next word</string>
-    <string name="next_words_detail">Offers words before you type them, and learns from what you write which ones you use. That stays on this phone and is never in backups.</string>
+    <string name="next_words_detail">Learns from what you write. That stays on this phone and is never in backups.</string>
     <string name="forget_habits">Forget what I write</string>
     <string name="forget_habits_detail">Suggestions start over with what most people write</string>
     <string name="forget_habits_question">Forget which words you use after each other? Your learned words stay. This cannot be undone.</string>
@@ -57,6 +57,8 @@
     <string name="theme_retro">Retro</string>
     <string name="theme_dawn">Dawn</string>
     <string name="theme_lagoon">Lagoon</string>
+    <string name="black">Black background</string>
+    <string name="black_detail">Saves power on OLED screens.</string>
     <string name="shape">Key design</string>
     <string name="shape_soft">Soft</string>
     <string name="shape_round">Round</string>
@@ -68,25 +70,29 @@
     <string name="row_height">Height</string>
     <string name="percent">%d%%</string>
     <string name="shows_number_row">Always show the number row</string>
-    <string name="shows_number_row_detail">Puts 1 to 0 above the letters. The first row of letters then holds more symbols instead of the digits.</string>
+    <string name="shows_number_row_detail">The first row of letters then holds more symbols instead.</string>
     <string name="shows_held">Show numbers and symbols on letters</string>
-    <string name="shows_held_detail">Flicking down on a letter types them either way, and so does holding it.</string>
+    <string name="shows_held_detail">You can type them either way: flick down on a letter, or hold it.</string>
     <string name="shows_popups">Enlarge the pressed letter</string>
     <string name="shows_popups_detail">Never in passwords.</string>
     <string name="hides_bar">Hide the bar below the keys</string>
-    <string name="hides_bar_detail">Removes the arrow and the keyboard button that Android shows there. Go back to close the keyboard, and hold the space bar to switch keyboards. Only with gesture navigation.</string>
+    <string name="hides_bar_detail">Android\'s arrow and keyboard button. Go back to close the keyboard, and hold the space bar to switch. Only with gesture navigation.</string>
     <string name="reset_look">Back to the original look</string>
 
     <!-- typing -->
     <string name="typing">Typing</string>
+    <string name="typing_words">Words</string>
+    <string name="typing_yours">Your words</string>
+    <string name="typing_sentences">Sentences</string>
+    <string name="typing_spelling">Spelling</string>
     <string name="typing_corrects">Corrects and suggests words</string>
     <string name="typing_suggests">Suggests words</string>
     <string name="capitalize">Capital at the start of a sentence</string>
     <string name="capitalize_detail">In text fields that ask for it.</string>
     <string name="choose_marks">Question marks from the period key</string>
-    <string name="choose_marks_detail">A period behind a question becomes a question mark. Press backspace right after to get the period back.</string>
+    <string name="choose_marks_detail">A period behind a question becomes a question mark. Backspace right after brings the period back.</string>
     <string name="double_space">Double space for a period</string>
-    <string name="double_space_detail">Tap space twice after a word to end the sentence.</string>
+    <string name="double_space_detail">Tap space twice after a word.</string>
     <string name="learned_words_zero">None yet</string>
     <plurals name="learned_words_count">
         <item quantity="one">%d word</item>
@@ -115,11 +121,11 @@
 
     <!-- spell checker -->
     <string name="spell_checker">Spell checker</string>
-    <string name="spell_checker_detail">Underlines mistakes in the text fields of other apps, in all your languages. Choose Flickwort in Android\'s settings.</string>
-    <string name="spell_checker_on">Flickwort underlines mistakes in your text. Tap a marked word to see what it could be.</string>
+    <string name="spell_checker_detail">Underlines mistakes in other apps. Choose Flickwort in Android\'s settings.</string>
+    <string name="spell_checker_on">Flickwort underlines mistakes in other apps</string>
 
     <string name="checks_everywhere">Check spelling in every app</string>
-    <string name="checks_everywhere_detail">For apps that never underline anything. The keyboard shows the number of mistakes above the keys. Tap it to go through them: pick the right word, or tap the number again to keep yours. Never in passwords.</string>
+    <string name="checks_everywhere_detail">For apps that never underline anything. Tap the number above the keys to go through your mistakes, and tap it again to keep a word. Never in passwords.</string>
 
     <!-- emojis and clipboard -->
     <string-array name="emoji_groups">
@@ -142,14 +148,14 @@
     <string name="clipboard_empty">What you copy shows up here for an hour. Pin what you want to keep.</string>
     <string name="clipboard_empty_off">What you copied last shows up here. Pin what you want to keep.</string>
     <string name="remember_clips">Remember what I copy</string>
-    <string name="remember_clips_detail">Keeps what you copied in the last hour above the keys, next to the emojis. Texts you pin stay until you remove them. Nothing leaves this phone, and passwords that an app marks as secret are never kept.</string>
+    <string name="remember_clips_detail">For an hour, or until you remove it if you pin it. Nothing leaves this phone, and passwords that an app marks as secret are never kept.</string>
 
     <!-- gestures -->
     <string name="gestures">Gestures</string>
     <string name="gestures_glide">Glide typing, flicks and slides</string>
     <string name="gestures_no_glide">Glide typing is off</string>
     <string name="glide">Glide typing</string>
-    <string name="glide_detail">Draw a line through the letters of a word without lifting your finger. Backspace right after deletes the whole word. To replace a word, tap inside it and glide the new one.</string>
+    <string name="glide_detail">Draw a line through the letters of a word. To replace a word, tap inside it and glide the new one.</string>
     <string name="flick">Flick down for numbers and symbols</string>
     <string name="flick_detail">Types what the corner of a letter shows.</string>
     <string name="slide_space">Slide on space to move the cursor</string>
@@ -177,23 +183,50 @@
 
     <!-- tips and about -->
     <string name="tips">Tips</string>
-    <string name="tip_glide">Glide from letter to letter to type a word. Spaces come by themselves.</string>
-    <string name="tip_flick">Flick down on a letter, or hold it, for the number or symbol in its corner.</string>
-    <string name="tip_accents">Hold a letter and slide to an accented one, such as é or ñ.</string>
-    <string name="tip_number_pad">Flick up on the \?123 key, or hold it, for a number pad. ABC takes you back.</string>
-    <string name="tip_slide_space">Slide along the space bar to move the cursor.</string>
-    <string name="tip_select">Tap shift, then slide along the space bar to select text.</string>
-    <string name="tip_slide_backspace">Slide left from backspace to delete whole words. Slide back to keep them.</string>
-    <string name="tip_revisit">Tap a word you wrote earlier to see what else it could be.</string>
-    <string name="tip_hide">Hold a suggestion you never want to see again to hide it.</string>
-    <string name="tip_shortcuts">Add your own shortcuts under Typing, such as “mfg” for “Mit freundlichen Grüßen”.</string>
-    <string name="tip_emoji">Tap the smiley above the keys for emojis and for what you copied. Hold a hand or a person to choose a skin tone.</string>
-    <string name="tip_emoji_search">Tap the magnifier above the emojis to find one by its name. Enter types the first one.</string>
-    <string name="tip_comma">Hold the comma key to open Flickwort.</string>
-    <string name="tip_space">Hold the space bar to switch keyboards.</string>
-    <string name="tip_shift">Tap shift twice for capitals only.</string>
-    <string name="tip_undo_button">Tap the arrow above the keys to take back the last word, correction or deletion. Hold it to go further back.</string>
-    <string name="tip_undo">Press backspace right after a correction to undo it.</string>
+    <string name="tips_write">Write</string>
+    <string name="tips_fix">Fix</string>
+    <string name="tips_more">Emojis and more</string>
+    <!-- each gesture, and then what it does -->
+    <string-array name="tips_write">
+        <item>Glide from letter to letter</item>
+        <item>Types a word. Spaces come by themselves.</item>
+        <item>Flick down on a letter, or hold it</item>
+        <item>Types the number or symbol in its corner.</item>
+        <item>Hold a letter and slide</item>
+        <item>Picks an accented one, such as é or ñ.</item>
+        <item>Flick up on \?123, or hold it</item>
+        <item>Opens the number pad. ABC takes you back.</item>
+        <item>Tap shift twice</item>
+        <item>Types capitals only, until you tap it again.</item>
+        <item>Type a shortcut and a space</item>
+        <item>Writes a longer text, such as “Mit freundlichen Grüßen” for “mfg”. Add yours under Typing.</item>
+    </string-array>
+    <string-array name="tips_fix">
+        <item>Press backspace right after a correction</item>
+        <item>Brings your word back.</item>
+        <item>Tap the arrow above the keys</item>
+        <item>Takes back the last word, correction or deletion. Hold it to go further back.</item>
+        <item>Slide left from backspace</item>
+        <item>Deletes whole words. Slide back to keep them.</item>
+        <item>Tap a word you wrote earlier</item>
+        <item>Shows what else it could be.</item>
+        <item>Slide along the space bar</item>
+        <item>Moves the cursor. Tap shift first to select text.</item>
+        <item>Hold a suggestion</item>
+        <item>Lets you hide it for good.</item>
+    </string-array>
+    <string-array name="tips_more">
+        <item>Tap the smiley above the keys</item>
+        <item>Opens the emojis. Hold it for what you copied.</item>
+        <item>Tap the magnifier above the emojis</item>
+        <item>Finds one by its name. Enter types the first one.</item>
+        <item>Hold a hand or a person</item>
+        <item>Lets you choose a skin tone.</item>
+        <item>Hold the comma key</item>
+        <item>Opens Flickwort.</item>
+        <item>Hold the space bar</item>
+        <item>Switches to another keyboard.</item>
+    </string-array>
     <string name="about">About</string>
     <string name="about_version">Version %s, free software under the GNU GPL 3.0</string>
     <string name="about_privacy">Flickwort has no internet access, so what you type stays on this phone.</string>
