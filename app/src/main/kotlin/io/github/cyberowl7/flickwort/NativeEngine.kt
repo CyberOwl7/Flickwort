@@ -121,6 +121,12 @@ class NativeEngine(
         allowRude(handle, allowed)
     }
 
+    /** Says how many other languages the user would rather write in. This one needs clearer signs than those then. */
+    fun setRank(rank: Int) = lock.write {
+        check(handle != 0L)
+        setRank(handle, rank)
+    }
+
     override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions = withHabits { handles, habits ->
         val found = suggest(handles, habits, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
         Suggestions(found.drop(1).filterNotNull(), correction = found[0])
@@ -273,6 +279,9 @@ class NativeEngine(
 
         @JvmStatic
         private external fun allowRude(handle: Long, allowed: Boolean)
+
+        @JvmStatic
+        private external fun setRank(handle: Long, rank: Int)
 
         /**
          * Returns the correction, or null if there is none, and then the words to offer.

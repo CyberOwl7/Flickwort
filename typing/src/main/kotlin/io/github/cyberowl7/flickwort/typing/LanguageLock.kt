@@ -49,8 +49,8 @@ class LanguageLock {
     }
 
     private companion object {
-        /** With fewer words, it is never certain. */
-        const val FEWEST = 3
+        /** With fewer words, it is never certain, not even for a language that the user prefers. */
+        const val FEWEST = 2
         const val MOST = 30
         const val RECENT = 5
     }
