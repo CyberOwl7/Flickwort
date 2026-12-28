@@ -33,6 +33,14 @@ jobs:
         with:
           java-version: '21'
           distribution: temurin
+      - name: A script that fails says so
+        shell: pwsh
+        run: |
+          foreach ($script in "Build Flickwort", "Test Flickwort", "Make signed release") {
+            cmd /d /s /c "`"scripts\$script.cmd`" no-such-kind"
+            if ($LASTEXITCODE -eq 0) { throw "$script failed, but its exit code says that it worked" }
+          }
+          exit 0
       - run: call "scripts\Build Flickwort.cmd"
       - run: call "scripts\Test Flickwort.cmd"
       - name: Send the APK over Wi-Fi
