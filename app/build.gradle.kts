@@ -1,3 +1,5 @@
+import java.util.Properties
+
 buildscript {
     dependencies {
         // the Android plugin compiles Kotlin with the version it finds here
@@ -13,6 +15,27 @@ plugins {
     kotlin("plugin.compose") version libs.versions.kotlin
 }
 
+// While it makes a release, scripts/_build.ps1 has the new version in FLICKWORT_VERSION.
+val appVersion: String = System.getenv("FLICKWORT_VERSION")?.ifEmpty { null }
+    ?: Properties().apply { rootProject.file("version.properties").inputStream().use(::load) }.getProperty("VERSION_NAME")
+
+/**
+ * 1.2.3 gives 1020399, and its betas and release candidates come before it: 1.2.3-beta.4 gives 1020304, 1.2.3-rc.1 gives
+ * 1020351. So every version installs over the ones before. scripts/_version.ps1 does the same sum.
+ */
+fun versionCodeOf(version: String): Int {
+    val parts = Regex("""(\d{1,3})\.(\d{1,2})\.(\d{1,2})(?:-(beta|rc)\.(\d{1,2}))?""").matchEntire(version)
+        ?: error("'$version' in version.properties is not a version like 1.2.3, 1.2.3-beta.4 or 1.2.3-rc.1")
+    val (major, minor, patch, kind, number) = parts.destructured
+    val build = when (kind) {
+        "beta" -> number.toInt()
+        "rc" -> 50 + number.toInt()
+        else -> 99
+    }
+    require(kind.isEmpty() || number.toInt() in 1..48) { "The number after beta or rc in '$version' has to be 1 to 48" }
+    return major.toInt() * 1_000_000 + minor.toInt() * 10_000 + patch.toInt() * 100 + build
+}
+
 android {
     namespace = "io.github.cyberowl7.flickwort"
     compileSdk = 37
@@ -22,8 +45,8 @@ android {
         applicationId = "io.github.cyberowl7.flickwort"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = versionCodeOf(appVersion)
+        versionName = appVersion
     }
 
     signingConfigs {

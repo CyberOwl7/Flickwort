@@ -3,6 +3,7 @@
 # PowerShell 5.1 or PowerShell 7) and on Linux and macOS (PowerShell 7).
 #
 #   _build.ps1 build [preview|release|debug]   APK into apk/, optimized unless it says debug
+#   _build.ps1 build release [version]         the same for a release, and asks for the version unless it is given
 #   _build.ps1 test                            tests of the word engine (cargo) and of the app (Gradle)
 #   _build.ps1 rebuild                         deletes every build output and cache, builds the APK, runs the tests
 #   _build.ps1 key                             makes the key for signed releases, unless there is one
@@ -10,12 +11,16 @@
 #
 # "build" and "rebuild" first get the latest commits of the checked-out branch. CI=1 skips that, and asks nothing.
 #
+# A release needs a version: a number such as 0.2.0, or patch, minor, major, beta, rc or release for the next one of that
+# kind. "current" keeps the version, and neither asks nor records anything, as with CI=1. _version.ps1 has the details.
+#
 # Releases are signed with a private key that is only on this computer, in ~/.android/flickwort-release.jks. Its password
 # is in flickwort-release.password.txt next to it, or in FLICKWORT_KEYSTORE_PASSWORD.
 
 param(
   [Parameter(Position = 0)][string]$Command = "build",
-  [Parameter(Position = 1)][string]$Variant = "preview"
+  [Parameter(Position = 1)][string]$Variant = "preview",
+  [Parameter(Position = 2)][string]$Version = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -37,6 +42,8 @@ function Invoke-Native($why, $program) {
   if ($LASTEXITCODE -ne 0) { throw $why }
 }
 
+. (Join-Path $PSScriptRoot "_version.ps1")
+
 # --- The latest commits -------------------------------------------------------------------------------------------
 # Only ever a fast-forward: with local commits or changes in the way, git says so and the local copy is built.
 function Update-FromGitHub {
@@ -56,7 +63,7 @@ function Update-FromGitHub {
   $env:FLICKWORT_PULLED = "1"
   $options = @("-NoProfile")
   if ($OnWindows) { $options += "-ExecutionPolicy", "Bypass" }
-  & (Get-Process -Id $PID).Path @options -File $PSCommandPath $Command $Variant
+  & (Get-Process -Id $PID).Path @options -File $PSCommandPath $Command $Variant @(if ($Version) { $Version })
   exit $LASTEXITCODE
 }
 
@@ -219,7 +226,7 @@ function New-ReleaseKey($key, $passwordFile) {
   Warn "There is no release key at $key."
   Write-Host "Every release has to be signed with the same key, or phones refuse the update. If you already have one, say no and"
   Write-Host "copy flickwort-release.jks and flickwort-release.password.txt to $(Split-Path $key -Parent)."
-  $answer = if ($env:CI) { "" } else { "$(Read-Host "Make a new key now? (y/N)")".Trim() }
+  $answer = if ($env:CI) { "" } else { Read-Answer "Make a new key now? [y/N]" "n" }
   if ($answer -notmatch "^y") { throw "No key was made. Signed releases need one." }
 
   New-Item -ItemType Directory -Force (Split-Path $key -Parent) | Out-Null
@@ -326,13 +333,20 @@ function Remove-BuildOutputs {
 try {
   $Variant = $Variant.ToLowerInvariant()
   if ($Variant -notin "preview", "release", "debug") { throw "Unknown kind of build '$Variant'. Use preview, release or debug." }
+  if ($Version -and $Variant -ne "release") { throw "Only a release can have a version of its own." }
+  $env:FLICKWORT_VERSION = $null
+  $IsNewRelease = $Variant -eq "release" -and $Version -ne "current" -and -not $env:CI
+  if ($env:CI -and $Version -and $Version -ne "current") { throw "With CI=1, a release always has the version in version.properties." }
   switch ($Command) {
     "build" {
       Update-FromGitHub
       Test-OldBranch
+      if ($IsNewRelease) { Select-Version $Version }
       Initialize-Tools
       if ($Variant -eq "release") { Initialize-ReleaseKey }
+      if ($IsNewRelease) { Confirm-Release }
       Build-Apk $Variant
+      if ($IsNewRelease) { Save-Version }
       Write-Host "`nBuilt: $Apk" -ForegroundColor Green
       if ($OldBranch) { Warn $OldBranch }
       Show-KeyWarning
@@ -346,11 +360,14 @@ try {
     "rebuild" {
       Update-FromGitHub
       Test-OldBranch
+      if ($IsNewRelease) { Select-Version $Version }
       Initialize-Tools
       if ($Variant -eq "release") { Initialize-ReleaseKey }
+      if ($IsNewRelease) { Confirm-Release }
       Remove-BuildOutputs
       Build-Apk $Variant
       Invoke-Tests
+      if ($IsNewRelease) { Save-Version }
       Write-Host "`nBuilt: $Apk" -ForegroundColor Green
       if ($OldBranch) { Warn $OldBranch }
       Show-KeyWarning
