@@ -200,8 +200,9 @@ function Publish-Release {
     $options = "create", $tag, $apk, "--verify-tag", "--title", "Flickwort $NewVersion", "--generate-notes",
       "--notes", "To install or update Flickwort, download Flickwort-$NewVersion.apk on your phone and open it."
     if ($NewVersion -like "*-*") { $options += "--prerelease" }
-    # GitHub lists what was merged since the release before, and betas only count for the next beta
-    $before = $Tags | Where-Object { ($NewVersion -like "*-*" -or $_ -notlike "*-*") -and (Get-VersionCode $_.Substring(1)) -lt (Get-VersionCode $NewVersion) } |
+    # GitHub lists what was merged since the release before, and betas only count for the next beta. It refuses a tag that
+    # is only on this computer, such as one that was deleted on GitHub.
+    $before = $RemoteTags | Where-Object { ($NewVersion -like "*-*" -or $_ -notlike "*-*") -and (Get-VersionCode $_.Substring(1)) -lt (Get-VersionCode $NewVersion) } |
       Sort-Object { Get-VersionCode $_.Substring(1) } | Select-Object -Last 1
     if ($before) { $options += "--notes-start-tag", $before }
   }
