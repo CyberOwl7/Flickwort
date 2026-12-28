@@ -398,12 +398,13 @@ def check_in_keyboard(screenshot):
     expect("We receive it and thier cat in an house. ")
     keyboard.fix_all()
     expect("We receive it and their cat in a house. ")
-    keyboard.undo()  # takes back all of that at once
-    expect("We receive it and thier cat in an house. ")
-    keyboard.fix_all()
     keyboard.tap_panel_key("ABC")
     keyboard.type("ok")
-    expect("We receive it and their cat in a house. ok")  # the cursor went back to the end
+    expect("We receive it and their cat in a house. Ok")  # the cursor is still at the end
+    keyboard.undo()
+    expect("We receive it and their cat in a house. ")
+    keyboard.undo()  # takes back all of that at once
+    expect("We receive it and thier cat in an house. ")
 
 
 def check_accents(keyboard):
