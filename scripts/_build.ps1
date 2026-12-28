@@ -298,12 +298,21 @@ function Build-Apk($variant) {
   $folder = Join-Path $Root "app/build/outputs/apk/$variant"
   $version = (Get-Content -Raw -LiteralPath (Join-Path $folder "output-metadata.json") | ConvertFrom-Json).elements[0].versionName
   if ($variant -ne "release" -and $version -notlike "*-$variant") { $version += "-$variant" }
+  # never in the place of a release's own APK, which may still have to go to GitHub
+  if ($variant -eq "release" -and -not $IsNewRelease -and -not (Test-ReleaseCode $version)) { $version += "-unreleased" }
   $apk = Join-Path $Root "apk/Flickwort-$version.apk"
   New-Item -ItemType Directory -Force (Join-Path $Root "apk") | Out-Null
   Copy-Item -LiteralPath (Join-Path $folder "app-$variant.apk") -Destination $apk -Force
   (Get-Item -LiteralPath $apk).LastWriteTime = Get-Date # when it was built, also if Gradle had nothing to do
   if ($variant -eq "release") { Test-Signature $apk }
   $script:Apk = $apk # not returned: capturing the output would take the console away from Gradle
+}
+
+# Takes the APK of an earlier run that made it but didn't get it to GitHub.
+function Use-ReleaseApk {
+  $script:Apk = Get-ReleaseApk $NewVersion
+  Step "Checking $Apk"
+  Test-Signature $Apk
 }
 
 function Invoke-Tests {
@@ -345,8 +354,8 @@ try {
       Initialize-Tools
       if ($Variant -eq "release") { Initialize-ReleaseKey }
       if ($IsNewRelease) { Confirm-Release }
-      Build-Apk $Variant
-      if ($IsNewRelease) { Save-Version }
+      if ($IsNewRelease -and $HasApk) { Use-ReleaseApk } else { Build-Apk $Variant }
+      if ($IsNewRelease) { Save-Version; Publish-Release }
       Write-Host "`nBuilt: $Apk" -ForegroundColor Green
       if ($OldBranch) { Warn $OldBranch }
       Show-KeyWarning
@@ -364,10 +373,11 @@ try {
       Initialize-Tools
       if ($Variant -eq "release") { Initialize-ReleaseKey }
       if ($IsNewRelease) { Confirm-Release }
+      if ($IsNewRelease -and $HasApk) { throw "Flickwort $NewVersion has its APK already. Run Make signed release to finish it." }
       Remove-BuildOutputs
       Build-Apk $Variant
       Invoke-Tests
-      if ($IsNewRelease) { Save-Version }
+      if ($IsNewRelease) { Save-Version; Publish-Release }
       Write-Host "`nBuilt: $Apk" -ForegroundColor Green
       if ($OldBranch) { Warn $OldBranch }
       Show-KeyWarning
