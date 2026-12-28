@@ -270,6 +270,15 @@ def tap_text(text):
     time.sleep(1)
 
 
+def scroll_to(text):
+    """Scrolls down in a page of the settings until [text] is on the screen."""
+    for _ in range(6):
+        if any(n.get("text") == text for n in on_screen()):
+            return
+        shell("input swipe 500 1700 500 1000 400")
+        time.sleep(1)
+
+
 def go_back():
     shell("input keyevent KEYCODE_BACK")
     time.sleep(1)
@@ -371,6 +380,7 @@ def check_in_keyboard(screenshot):
     if keyboard_shown():
         go_back()
     tap_text("Typing")
+    scroll_to("Count mistakes while you write")
     tap_text("Count mistakes while you write")
     screenshot("19-check-everywhere")
     go_back()
@@ -562,11 +572,7 @@ def check_clipboard(keyboard, screenshot):
 def switch_number_row():
     go_back()  # closes the keyboard
     tap_text("Appearance")
-    for _ in range(6):
-        if any(n.get("text") == "Always show the number row" for n in on_screen()):
-            break
-        shell("input swipe 500 1700 500 1000 400")
-        time.sleep(1)
+    scroll_to("Always show the number row")
     tap_text("Always show the number row")
 
 
