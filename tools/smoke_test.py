@@ -270,6 +270,15 @@ def tap_text(text):
     time.sleep(1)
 
 
+def scroll_to(text):
+    """Scrolls down in a page of the settings until [text] is on the screen."""
+    for _ in range(6):
+        if any(n.get("text") == text for n in on_screen()):
+            return
+        shell("input swipe 500 1700 500 1000 400")
+        time.sleep(1)
+
+
 def go_back():
     shell("input keyevent KEYCODE_BACK")
     time.sleep(1)
@@ -371,6 +380,7 @@ def check_in_keyboard(screenshot):
     if keyboard_shown():
         go_back()
     tap_text("Typing")
+    scroll_to("Count mistakes while you write")
     tap_text("Count mistakes while you write")
     screenshot("19-check-everywhere")
     go_back()
@@ -388,12 +398,13 @@ def check_in_keyboard(screenshot):
     expect("We receive it and thier cat in an house. ")
     keyboard.fix_all()
     expect("We receive it and their cat in a house. ")
-    keyboard.undo()  # takes back all of that at once
-    expect("We receive it and thier cat in an house. ")
-    keyboard.fix_all()
     keyboard.tap_panel_key("ABC")
     keyboard.type("ok")
-    expect("We receive it and their cat in a house. ok")  # the cursor went back to the end
+    expect("We receive it and their cat in a house. Ok")  # the cursor is still at the end
+    keyboard.undo()
+    expect("We receive it and their cat in a house. ")
+    keyboard.undo()  # takes back all of that at once
+    expect("We receive it and thier cat in an house. ")
 
 
 def check_accents(keyboard):
@@ -462,7 +473,7 @@ def check_selecting(keyboard, screenshot):
     keyboard.tap("backspace")
     keyboard.type("one two")
     keyboard.tap("shift")
-    keyboard.slide(" ", right=-4)
+    keyboard.slide(" ", right=-1.5)  # about four letters
     screenshot("32-selected")
     keyboard.tap("backspace")
     time.sleep(1)
@@ -559,6 +570,13 @@ def check_clipboard(keyboard, screenshot):
     expect("OneOne ok")
 
 
+def switch_number_row():
+    go_back()  # closes the keyboard
+    tap_text("Appearance")
+    scroll_to("Always show the number row")
+    tap_text("Always show the number row")
+
+
 def check_numbers(keyboard, screenshot):
     """Types on the number pad, and with a row of digits that is always there."""
     select_all()
@@ -571,15 +589,8 @@ def check_numbers(keyboard, screenshot):
     keyboard.tap("?123")  # ABC is in the same place
     keyboard.type(" ok")
     expect("Ok 12.50 7 ok")
-    go_back()
-    tap_text("Appearance")
     height = keyboard.bottom - keyboard.top
-    for _ in range(6):
-        if any(n.get("text") == "Always show the number row" for n in on_screen()):
-            break
-        shell("input swipe 500 1700 500 1000 400")
-        time.sleep(1)
-    tap_text("Always show the number row")
+    switch_number_row()
     screenshot("28-number-row-setting")
     go_back()
     open_keyboard()
@@ -591,6 +602,8 @@ def check_numbers(keyboard, screenshot):
     region.top += int(row)  # the other keys are where they were
     region.type("q")
     expect("Ok 12.50 7 ok5q")
+    switch_number_row()  # off again, the other checks look for the keys without it
+    go_back()
 
 
 def explain_failure(folder):

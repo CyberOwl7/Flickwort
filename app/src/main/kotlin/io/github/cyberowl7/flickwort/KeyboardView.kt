@@ -374,6 +374,12 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         placeKeys()
     }
 
+    /** Android only tells a new view about the navigation bar if it asks, as after a change to dark while the keyboard is closed. */
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        requestApplyInsets()
+    }
+
     /** Leaves room for the navigation bar below the keys. */
     fun setBottomInset(inset: Int) {
         if (inset == bottomInset) return
