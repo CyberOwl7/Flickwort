@@ -1,0 +1,41 @@
+The Dutch word list words_nl.txt was made for Flickwort by tools/build_words_nl.py, from these sources:
+
+
+OpenTaal, Nederlandse woordenlijst, version 2.20.23
+Copyright (C) 2020 OpenTaal (Simon Brouwer, Sander van Geloven)
+Copyright (C) 2006 - 2011 OpenTaal (Ruud Baars, Simon Brouwer)
+Copyright (C) 2001 - 2005 Simon Brouwer and others
+Copyright (C) 1996 Nederlandstalige TeX Gebruikersgroep
+https://github.com/OpenTaal/opentaal-wordlist
+
+Decides which words are in the list and how they are spelled. It is available under the Revised BSD License or the
+Creative Commons Attribution 3.0 Unported license. Flickwort uses it under the latter
+(https://creativecommons.org/licenses/by/3.0/). For Flickwort it was changed: entries with spaces, digits or hyphens were
+left out, and words from other sources and how common each word is were added.
+
+
+wordfreq 3.1.1
+Copyright (C) 2022 Robyn Speer
+https://github.com/rspeer/wordfreq
+
+Says how common each word is. Its data is available under the Creative Commons Attribution-ShareAlike 4.0 license
+(https://creativecommons.org/licenses/by-sa/4.0/). For Flickwort it was changed: rare words OpenTaal does not know were left
+out, and capitals were added.
+
+wordfreq is built from Google Books Ngrams (http://books.google.com/ngrams), the Leeds Internet Corpus, Wikipedia,
+ParaCrawl (https://paracrawl.eu), OPUS OpenSubtitles 2018 (http://www.opensubtitles.org/), Twitter and the SUBTLEX word
+lists by Marc Brysbaert et al. SUBTLEX is freely available data:
+http://crr.ugent.be/programs-data/subtitle-frequencies
+
+
+Tatoeba, Dutch sentences
+Copyright (C) the contributors of Tatoeba
+https://tatoeba.org
+
+MOSEL, Dutch transcripts of speech
+https://huggingface.co/datasets/FBK-MT/mosel
+
+Both show which words are written with a capital, and which words follow each other. The sentences of Tatoeba are available
+under the Creative Commons Attribution 2.0 France license (https://creativecommons.org/licenses/by/2.0/fr/), and MOSEL
+under the Creative Commons Attribution 4.0 license (https://creativecommons.org/licenses/by/4.0/). For Flickwort the words in
+them were counted. None of the sentences is in the app.

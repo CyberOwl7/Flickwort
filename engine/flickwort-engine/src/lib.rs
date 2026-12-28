@@ -42,7 +42,7 @@ pub use habits::Habits;
 pub use languages::Languages;
 pub use marks::Marks;
 pub use net::Net;
-pub use proofread::{Fix, FixKind, mend, proofread};
+pub use proofread::{Fix, FixKind, has_grammar, mend, proofread};
 pub use revise::{Finished, Input};
 pub use stroke::{Sentence, StrokeWord};
 pub use words::Words;

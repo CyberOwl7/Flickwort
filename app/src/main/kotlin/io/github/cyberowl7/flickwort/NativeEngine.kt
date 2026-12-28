@@ -160,6 +160,9 @@ class NativeEngine(
         ).toList()
     }
 
+    /** Whether the networks for grammar, marks and commas have learned the language of the last sentence of [text]. */
+    fun hasGrammar(text: String): Boolean = withSpeakers { handles -> hasGrammar(handles, text.wellFormed()) }
+
     override fun mend(text: String, ends: Boolean) = grammar?.mend(speakers, text, ends).orEmpty()
 
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> = withSpeakers { handles ->
@@ -338,6 +341,9 @@ class NativeEngine(
         /** Returns the place of the engine whose language it is, or -1. */
         @JvmStatic
         private external fun settled(handles: LongArray, text: String): Int
+
+        @JvmStatic
+        private external fun hasGrammar(handles: LongArray, text: String): Boolean
 
         /**
          * Returns an array with the words of a stroke, and an [IntArray] with how many of them are certain and then the first

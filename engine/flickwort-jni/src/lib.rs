@@ -10,7 +10,7 @@ use std::{fs::File, mem::ManuallyDrop, os::fd::FromRawFd};
 
 use flickwort_engine::{
     Capitals, Commas, Context, Data, Engine, Finished, Fix, FixKind, Grammar, Habits, Input, Keyboard, Languages,
-    Marks, Net, Point, Touch, Verdict, Words, check, mend, proofread,
+    Marks, Net, Point, Touch, Verdict, Words, check, has_grammar, mend, proofread,
 };
 use jni::JNIEnv;
 use jni::errors::Result;
@@ -404,6 +404,24 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_se
         let engines = unsafe { engines(env, &handles)? };
         let text: String = env.get_string(&text)?.into();
         Ok(Languages::new(&engines).settled(&text).map_or(-1, |index| index as jint))
+    })
+}
+
+/// Whether the networks for grammar, marks and commas have learned the language of the last sentence of `text`.
+///
+/// # Safety
+/// All `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_hasGrammar<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    text: JString<'a>,
+) -> jboolean {
+    guard(&mut env, 0, |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let text: String = env.get_string(&text)?.into();
+        Ok(has_grammar(&engines, &text).into())
     })
 }
 

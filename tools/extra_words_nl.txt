@@ -1,0 +1,15 @@
+# Words that people write in messages and that OpenTaal's list doesn't have. Used by build_words_nl.py.
+okay oké oke okee ok haha hahaha hihi hehe nah joh jo yo hoi hey hé hee hai heej doei doeg doeii ciao yes yep nope jup
+oh ooh ah aha hm hmm mhm oei oef pfff poeh tja ach och ai bah getver getverdemme jeetje jemig wauw wow lol omg yeah yay
+ff effe effies ofzo enzo iig idd mss wss btw nvm gwn sws asap hvj hvje wrm wnr xx xxx xxxx dm dms mn zn
+app apps appje appjes appen appt appte appten geappt mail mails mailtje mailtjes mailen selfie selfies podcast podcasts
+update updates link links team teams meeting meetings deadline deadlines feedback lockdown burger snack snacks workout
+playlist playlists laptop laptops smoothie story stories reel reels hashtag influencer influencers vlog vlogs vloggen
+liken geliked posten gepost streamen gestreamd chillen gechild chill chatten gechat downloaden gedownload uploaden geüpload
+googelen googel gegoogeld swipen geswipet daten gedatet checken gecheckt skippen geskipt boeien gaaf vet vette
+d'r da's m'n z'n zo'n auto's
+WhatsApp YouTube Netflix Spotify Instagram TikTok Facebook Google Amazon Snapchat Tinder Marktplaats Vinted Tikkie Funda
+Buienradar Thuisbezorgd Albert Heijn Jumbo Lidl Aldi Hema Kruidvat Etos Blokker Ikea Bol Coolblue DigiD PostNL Ziggo KPN
+NS GVB RET HTM AH OV PayPal iPhone iPhones iPad iPads eBay PlayStation Xbox
+Covid Corona Sinterklaas Zwarte Piet Koningsdag Elfstedentocht Randstad Schiphol
+Pokémon Beyoncé Zoë Chloé Noël André René Renée José François Citroën Curaçao São

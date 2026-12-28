@@ -1,6 +1,6 @@
 Which emojis there are and in what order, in emojis.txt, comes from the emoji-test.txt of Unicode 17.0
-(https://unicode.org/Public/17.0.0/emoji/). For Flickwort it was written in another form. What the emojis are called, in emoji_words_en.txt and
-emoji_words_de.txt, comes from the annotations in version 48 of Unicode's CLDR (https://github.com/unicode-org/cldr),
+(https://unicode.org/Public/17.0.0/emoji/). For Flickwort it was written in another form. What the emojis are called, in emoji_words_en.txt,
+emoji_words_de.txt and emoji_words_nl.txt, comes from the annotations in version 48 of Unicode's CLDR (https://github.com/unicode-org/cldr),
 with a few words added. Both are under this license:
 
 UNICODE LICENSE V3
