@@ -38,7 +38,7 @@ try {
     $env:FLICKWORT_PULLED = "1" # send the code that is here
     $options = @("-NoProfile")
     if ($OnWindows) { $options += "-ExecutionPolicy", "Bypass" }
-    & (Get-Process -Id $PID).Path @options -File (Join-Path $PSScriptRoot "_build.ps1") build $kind
+    & (Get-Process -Id $PID).Path @options -File (Join-Path $PSScriptRoot "_build.ps1") build $kind @(if ($kind -eq "release") { "current" })
     if ($LASTEXITCODE -ne 0) { throw "There is nothing to send, because the build failed." }
     $apk = Find-Apk
   }
