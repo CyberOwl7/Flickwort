@@ -59,7 +59,7 @@ The scripts in `scripts/` do the usual jobs with one click. Double-click the `.c
 | `Test Flickwort` | Runs the tests of the word engine and the app |
 | `Rebuild Flickwort (all)` | Deletes all build outputs, builds the APK and runs the tests |
 | `Make signing key` | Makes the private key for signed releases. It never replaces one |
-| `Make signed release` | Gets the latest commits and makes the APK for others in `apk/`, signed with your private key |
+| `Make signed release` | Gets the latest commits, suggests the next version and makes the APK for others in `apk/`, signed with your private key |
 | `Send APK to phone` | Installs the APK over USB or shares it over Wi-Fi, and builds it first if needed |
 
 They need [Rust](https://rustup.rs), JDK 21 or newer and the Android SDK. The scripts get Rust's Android targets and the NDK, and on Windows also Java and the SDK if they are missing.
@@ -70,7 +70,9 @@ Phones only install an update that is signed with the same key as the app they h
 
 The key is valid for 100 years. The scripts never replace a key. If you want a new one, and have not given anyone a release signed with the old one yet, rename both files and run `Make signing key` again. A phone that has a release with the old key has to uninstall it first, which deletes its words and settings.
 
-Before a new release, raise `versionCode` and `versionName` in `app/build.gradle.kts`. Android refuses to install a lower `versionCode` over a higher one.
+`Make signed release` suggests the next version. Press Enter to take it, or type another one, such as `0.2.0` or `0.2.0-beta.1`, or the kind of step: `patch`, `minor`, `major`, `beta`, `rc` or `release`. It refuses a version that exists or that phones would not take as an update. Once the APK is made, it commits the version to `main` and pushes it with a tag, such as `v0.2.0`. It does not upload the APK. If the APK can't be made, nothing changes.
+
+The version is in `version.properties`, and Android's `versionCode` follows from it. Releases are made from the newest `main`. To make a signed APK without a new version, from any branch, run `Make signed release` with `current` in a console.
 
 A release is a separate app from a preview, so both can be installed at once. It starts without the preview's learned words, shortcuts and settings, and they stay in the preview.
 
