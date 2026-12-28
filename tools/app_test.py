@@ -34,7 +34,8 @@ PAGE = """<!doctype html><meta name=viewport content="width=device-width">
 FIELD
 <script>
 const field = document.getElementById("f")
-const tell = () => fetch("/value", { method: "POST", body: JSON.stringify([field.value ?? field.innerText, document.activeElement === field]) })
+const state = () => [performance.timeOrigin + performance.now(), field.value ?? field.innerText, document.activeElement === field]
+const tell = () => fetch("/value", { method: "POST", body: JSON.stringify(state()) })
 for (const event of ["input", "focus"]) field.addEventListener(event, tell)
 tell()
 </script>"""
@@ -44,6 +45,7 @@ class Website(BaseHTTPRequestHandler):
     """Serves a page for each of the FIELDS, and hears from it what is in the field."""
 
     value, focused, loaded = None, False, False
+    told, lock = 0, threading.Lock()
 
     def do_GET(self):
         name = self.path.partition("?")[0].strip("/").replace("-", " ")
@@ -53,8 +55,11 @@ class Website(BaseHTTPRequestHandler):
         self.wfile.write(PAGE.replace("FIELD", FIELDS.get(name, "")).encode())
 
     def do_POST(self):
-        Website.value, Website.focused = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        Website.loaded = True
+        told, value, focused = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        with Website.lock:
+            if told >= Website.told:  # two changes right after each other can arrive in the wrong order
+                Website.told, Website.value, Website.focused = told, value, focused
+                Website.loaded = True
         self.send_response(204)
         self.end_headers()
 
@@ -134,7 +139,7 @@ class Tests:
 
 def edit_text():
     """The first text field that is the app's own and not the FIELD of a website, whose id is f."""
-    fields = [n for n in dismiss_slow_launcher() if "EditText" in n.get("class")]
+    fields = [n for n in dismiss_slow_launcher() if n.get("class").endswith(("EditText", "AutoCompleteTextView"))]
     return next((n for n in fields if n.get("resource-id") != "f"), None)
 
 
