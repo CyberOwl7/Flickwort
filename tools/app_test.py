@@ -34,7 +34,8 @@ PAGE = """<!doctype html><meta name=viewport content="width=device-width">
 FIELD
 <script>
 const field = document.getElementById("f")
-const tell = () => fetch("/value", { method: "POST", body: JSON.stringify([field.value ?? field.innerText, document.activeElement === field]) })
+const state = () => [performance.timeOrigin + performance.now(), field.value ?? field.innerText, document.activeElement === field]
+const tell = () => fetch("/value", { method: "POST", body: JSON.stringify(state()) })
 for (const event of ["input", "focus"]) field.addEventListener(event, tell)
 tell()
 </script>"""
@@ -44,6 +45,7 @@ class Website(BaseHTTPRequestHandler):
     """Serves a page for each of the FIELDS, and hears from it what is in the field."""
 
     value, focused, loaded = None, False, False
+    told, lock = 0, threading.Lock()
 
     def do_GET(self):
         name = self.path.partition("?")[0].strip("/").replace("-", " ")
@@ -53,8 +55,11 @@ class Website(BaseHTTPRequestHandler):
         self.wfile.write(PAGE.replace("FIELD", FIELDS.get(name, "")).encode())
 
     def do_POST(self):
-        Website.value, Website.focused = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        Website.loaded = True
+        told, value, focused = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        with Website.lock:
+            if told >= Website.told:  # two changes right after each other can arrive in the wrong order
+                Website.told, Website.value, Website.focused = told, value, focused
+                Website.loaded = True
         self.send_response(204)
         self.end_headers()
 
@@ -134,7 +139,7 @@ class Tests:
 
 def edit_text():
     """The first text field that is the app's own and not the FIELD of a website, whose id is f."""
-    fields = [n for n in dismiss_slow_launcher() if "EditText" in n.get("class")]
+    fields = [n for n in dismiss_slow_launcher() if n.get("class").endswith(("EditText", "AutoCompleteTextView"))]
     return next((n for n in fields if n.get("resource-id") != "f"), None)
 
 
@@ -189,14 +194,24 @@ def try_app_field(field):
     try_gestures(keyboard, lambda: edit_text().get("text"))
 
 
+def choose_keyboard():
+    """Android goes back to its own keyboard a moment after Flickwort was installed or cleared."""
+    for _ in range(6):
+        time.sleep(5)
+        if shell("settings get secure default_input_method").strip() == IME:
+            return
+        shell(f"ime enable {IME}")
+        shell(f"ime set {IME}")
+    raise AssertionError("Android does not keep Flickwort as its keyboard")
+
+
 def main(apk, folder, browser=TEST_BROWSER):
     sys.stdout.reconfigure(line_buffering=True)  # shows in the build log right away
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     adb("install", "-r", apk)
     shell(f"pm clear {PACKAGE}")
-    shell(f"ime enable {IME}")
-    shell(f"ime set {IME}")
+    choose_keyboard()
     shell("settings put global hide_error_dialogs 1")
     shell("settings put secure show_ime_with_hard_keyboard 1")
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Website)

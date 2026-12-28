@@ -68,6 +68,8 @@ They need [Rust](https://rustup.rs), JDK 21 or newer and the Android SDK. The sc
 
 Phones only install an update that is signed with the same key as the app they have. `Make signing key` makes that key once, and `Make signed release` also offers to if there is none. It stays on your computer, as `flickwort-release.jks` in the folder `.android` of your user folder, with its password in `flickwort-release.password.txt` next to it. Copy both to a safe place. If they are lost, the app can never be updated again, and whoever else has them can make fake updates. Never put them in this repository.
 
+The key is valid for 100 years. The scripts never replace a key. If you want a new one, and have not given anyone a release signed with the old one yet, rename both files and run `Make signing key` again. A phone that has a release with the old key has to uninstall it first, which deletes its words and settings.
+
 Before a new release, raise `versionCode` and `versionName` in `app/build.gradle.kts`. Android refuses to install a lower `versionCode` over a higher one.
 
 A release is a separate app from a preview, so both can be installed at once. It starts without the preview's learned words, shortcuts and settings, and they stay in the preview.
