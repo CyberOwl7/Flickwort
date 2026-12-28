@@ -1,0 +1,356 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same order and headings as in values/strings.xml. The user is always "je". -->
+<resources>
+    <!-- setup -->
+    <string name="setup_title">Flickwort instellen</string>
+    <string name="setup_enable">Flickwort inschakelen</string>
+    <string name="setup_enable_detail">Android waarschuwt bij elk toetsenbord dat je toevoegt. Flickwort heeft geen internettoegang, dus wat je typt blijft op deze telefoon.</string>
+    <string name="setup_choose">Overschakelen naar Flickwort</string>
+    <string name="setup_choose_detail">Je kunt altijd terug door de spatiebalk ingedrukt te houden.</string>
+    <string name="setup_done">Flickwort is je toetsenbord</string>
+    <string name="setup_step_done">Klaar</string>
+    <string name="try_label">Probeer het hier</string>
+
+    <!-- settings -->
+    <string name="languages">Talen</string>
+    <string name="languages_one">Zet alle talen aan waarin je typt.</string>
+    <string name="word_packs">Woordpakketten</string>
+    <string name="word_packs_none">Gametaal, Twitch-emotes en meer</string>
+    <string name="word_packs_detail">Zet de woorden aan die jij en je vrienden gebruiken. Flickwort stelt ze dan voor, verbetert typfouten erin en maakt er geen andere woorden meer van.</string>
+    <string name="word_packs_detail_each">Zet per taal de woorden aan die jij en je vrienden gebruiken. Flickwort stelt ze dan voor, verbetert typfouten erin en maakt er geen andere woorden meer van.</string>
+    <string name="pack_gaming">Gamen</string>
+    <string name="pack_twitch">Twitch</string>
+    <string name="pack_internet">Internettaal</string>
+    <string name="pack_anime">Anime en manga</string>
+    <string name="pack_tech">Programmeren en techniek</string>
+    <string name="language_choice">Welke taal geldt</string>
+    <string name="language_found">Herkennen</string>
+    <string name="language_mixed">Mengen</string>
+    <string name="language_picked">Wereldbol</string>
+    <string name="language_found_detail">Na een paar woorden weet Flickwort in welke taal je schrijft. Vanaf dan verbetert het alleen woorden in die taal en stelt het alleen die voor, tot het toetsenbord sluit. De spatiebalk laat zien welke taal het is, en met de wereldbol ernaast verander je die.</string>
+    <string name="language_mixed_detail">Elk woord kan in elk van je talen zijn, ook midden in een zin. De wereldbol naast de spatiebalk verandert alleen de letters op de toetsen.</string>
+    <string name="language_picked_detail">Flickwort verbetert alleen woorden in de taal die op de spatiebalk staat en stelt alleen die voor. De wereldbol ernaast gaat naar de volgende taal.</string>
+    <string name="language_ladder">Volgorde</string>
+    <string name="rank_languages">Voorkeur voor talen</string>
+    <string name="rank_languages_found">Hoe hoger een taal staat, hoe eerder Flickwort ervoor kiest</string>
+    <string name="rank_languages_mixed">Hoe hoger een taal staat, hoe eerder de woorden ervan worden gekozen</string>
+    <string name="language_up">%s omhoog</string>
+    <string name="app_language">Taal van deze instellingen</string>
+    <!-- the language that this file is in, by its own name -->
+    <string name="app_language_name">Nederlands</string>
+    <string name="correct">Woorden verbeteren tijdens het typen</string>
+    <string name="correct_detail">Alleen als Flickwort zeker weet wat je bedoelt. Met backspace direct erna komt je eigen woord terug.</string>
+    <string name="rude_words">Scheldwoorden toestaan</string>
+    <string name="rude_words_detail">Als dit uit staat, worden ze nooit voorgesteld. Wat je zelf typt, blijft gewoon staan.</string>
+    <string name="learned_words">Geleerde woorden</string>
+    <string name="learned_words_none">Nog geen. Flickwort leert woorden die je na een verbetering terugzet, en onbekende woorden die je drie keer typt, tenzij ze op een typfout lijken. Ze blijven op deze telefoon, tenzij je ze in een bestand opslaat of back-ups toestaat onder Over Flickwort.</string>
+    <string name="learned_words_forget">%s vergeten</string>
+    <string name="learned_words_save">Opslaan in een bestand</string>
+    <string name="learned_words_forget_all">Alles vergeten</string>
+    <string name="learned_words_forget_all_question">Alle geleerde woorden vergeten? Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="hidden_words">Verborgen suggesties</string>
+    <string name="hidden_words_detail">Deze woorden stelt Flickwort nooit voor. Houd een woord boven de toetsen ingedrukt om het ook te verbergen.</string>
+    <string name="hidden_words_show">%s weer voorstellen</string>
+    <string name="hide_word">‘%s’ verbergen</string>
+    <!-- the other answer, which has little room -->
+    <string name="hide_word_not">Nee</string>
+    <!-- what the user typed, above the keys next to its correction -->
+    <string name="typed_word">‘%s’</string>
+    <string name="learned_words_not_saved">Het bestand kon niet worden opgeslagen</string>
+    <string name="next_words">Volgende woord voorstellen</string>
+    <string name="next_words_detail">Leert van wat je schrijft. Dat blijft op deze telefoon en komt nooit in back-ups.</string>
+    <string name="forget_habits">Vergeten wat ik schrijf</string>
+    <string name="forget_habits_detail">De suggesties beginnen weer met wat de meeste mensen schrijven</string>
+    <string name="forget_habits_question">Vergeten welke woorden je na elkaar gebruikt? Je geleerde woorden blijven. Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="cancel">Annuleren</string>
+    <string name="back">Terug</string>
+    <string name="two_things">%1$s · %2$s</string>
+
+    <!-- appearance -->
+    <string name="appearance">Uiterlijk</string>
+    <string name="brightness_system">Systeem</string>
+    <string name="brightness_light">Licht</string>
+    <string name="brightness_dark">Donker</string>
+    <string name="theme">Thema</string>
+    <string name="theme_sapling">Jonge boom</string>
+    <string name="theme_phone">Achtergrond</string>
+    <string name="theme_ink">Inkt</string>
+    <string name="theme_slate">Leisteen</string>
+    <string name="theme_sea">Zee</string>
+    <string name="theme_plum">Pruim</string>
+    <string name="theme_rose">Roos</string>
+    <string name="theme_clay">Klei</string>
+    <string name="theme_honey">Honing</string>
+    <string name="theme_retro">Retro</string>
+    <string name="theme_dawn">Dageraad</string>
+    <string name="theme_lagoon">Lagune</string>
+    <string name="black">Zwarte achtergrond</string>
+    <string name="black_detail">Bespaart stroom op oledschermen.</string>
+    <string name="shape">Vorm van de toetsen</string>
+    <string name="shape_soft">Zacht</string>
+    <string name="shape_round">Rond</string>
+    <string name="shape_square">Vierkant</string>
+    <string name="shape_raised">Verhoogd</string>
+    <string name="shape_outlined">Omlijnd</string>
+    <string name="shape_flat">Plat</string>
+    <string name="keys">Toetsen</string>
+    <string name="row_height">Hoogte</string>
+    <string name="percent">%d%%</string>
+    <string name="shows_number_row">Cijferrij altijd tonen</string>
+    <string name="shows_number_row_detail">Op de eerste rij letters staan dan andere tekens.</string>
+    <string name="shows_held">Cijfers en tekens op letters tonen</string>
+    <string name="shows_held_detail">Typen kun je ze altijd: veeg op een letter omlaag of houd hem ingedrukt.</string>
+    <string name="shows_popups">Ingedrukte letter vergroten</string>
+    <string name="shows_popups_detail">Nooit bij wachtwoorden.</string>
+    <string name="hides_bar">Balk onder de toetsen verbergen</string>
+    <string name="hides_bar_detail">Dat zijn de pijl en de toetsenbordknop van Android. Ga terug om het toetsenbord te sluiten en houd de spatiebalk ingedrukt om te wisselen. Alleen bij navigatie met gebaren.</string>
+    <string name="side">Met één hand</string>
+    <string name="side_left">Links</string>
+    <string name="side_both">Uit</string>
+    <string name="side_right">Rechts</string>
+    <string name="side_detail">Zet alle toetsen binnen bereik van één duim. Houd tijdens het typen de entertoets ingedrukt om dit aan of uit te zetten. Alleen als de telefoon rechtop staat.</string>
+    <string name="reset_look">Oorspronkelijk uiterlijk herstellen</string>
+
+    <!-- typing -->
+    <string name="typing">Typen</string>
+    <string name="typing_words">Woorden</string>
+    <string name="typing_yours">Jouw woorden</string>
+    <string name="typing_sentences">Zinnen</string>
+    <string name="typing_spelling">Spelling</string>
+    <string name="typing_corrects">Verbetert woorden en stelt ze voor</string>
+    <string name="typing_suggests">Stelt woorden voor</string>
+    <string name="capitalize">Hoofdletter aan het begin van een zin</string>
+    <string name="capitalize_detail">In tekstvelden die daarom vragen.</string>
+    <string name="choose_marks">Vraagteken met de punttoets</string>
+    <string name="choose_marks_detail">Een punt na een vraag wordt een vraagteken. Met backspace direct erna komt de punt terug.</string>
+    <string name="mend">Grammatica verbeteren tijdens het typen</string>
+    <string name="mend_detail">Verandert ook eerdere woorden als de rest van de zin laat zien dat ze fout zijn, zoals ‘an’ voor ‘house’ in het Engels. Nog niet voor Nederlands.</string>
+    <string name="add_commas">Ontbrekende komma’s</string>
+    <string name="add_commas_detail">Zet een komma waar er zeker een ontbreekt, zoals voor ‘dass’ in het Duits. Met backspace direct erna verdwijnt hij weer.</string>
+    <string name="double_space">Punt door twee spaties</string>
+    <string name="double_space_detail">Tik na een woord twee keer op de spatiebalk.</string>
+    <string name="learned_words_zero">Nog geen</string>
+    <plurals name="learned_words_count">
+        <item quantity="one">%d woord</item>
+        <item quantity="other">%d woorden</item>
+    </plurals>
+    <string name="learned_words_detail">Deze woorden verbetert Flickwort nooit. Ze blijven op deze telefoon, tenzij je ze in een bestand opslaat of back-ups toestaat onder Over Flickwort.</string>
+
+    <!-- shortcuts -->
+    <string name="shortcuts">Afkortingen</string>
+    <string name="shortcuts_none">Typ een paar letters voor een langere tekst</string>
+    <plurals name="shortcuts_count">
+        <item quantity="one">%d afkorting</item>
+        <item quantity="other">%d afkortingen</item>
+    </plurals>
+    <string name="shortcuts_detail">Typ een paar letters en een spatie, en Flickwort schrijft de hele tekst. Zo kan ‘mvg’ bijvoorbeeld ‘Met vriendelijke groet’ worden. Met backspace direct erna komen de letters terug. Tik in velden voor web- en e-mailadressen op de tekst boven de toetsen.</string>
+    <string name="shortcuts_privacy">Je afkortingen blijven op deze telefoon, tenzij je back-ups toestaat onder Over Flickwort. Ze werken niet bij wachtwoorden of als de telefoon vergrendeld is.</string>
+    <string name="shortcut_add">Afkorting toevoegen</string>
+    <string name="shortcut_new">Nieuwe afkorting</string>
+    <string name="shortcut_change">Afkorting wijzigen</string>
+    <string name="shortcut_name">Afkorting</string>
+    <string name="shortcut_name_detail">2 tot %d letters of cijfers. Liefst geen woord dat je gebruikt.</string>
+    <string name="shortcut_taken">Je hebt deze afkorting al</string>
+    <string name="shortcut_text">Tekst</string>
+    <string name="shortcut_save">Opslaan</string>
+    <string name="shortcut_delete">Verwijderen</string>
+
+    <!-- typing report -->
+    <string name="report">Typrapport</string>
+    <string name="report_off">Zie wat Flickwort bij jou fout doet</string>
+    <plurals name="report_on">
+        <item quantity="one">%,d woord tot nu toe</item>
+        <item quantity="other">%,d woorden tot nu toe</item>
+    </plurals>
+    <string name="report_keep">Rapport bijhouden</string>
+    <string name="report_keep_detail">Noteert welke verbeteringen je terugdraait en welke woorden je zelf verbetert.</string>
+    <string name="report_privacy">Alleen losse woorden worden bewaard, nooit zinnen, getallen of waar je ze schreef. Niets uit wachtwoorden, privétabbladen of van de vergrendelde telefoon. Het rapport blijft op deze telefoon, komt nooit in back-ups en verlaat de telefoon alleen als je het deelt.</string>
+    <string name="report_empty">Nog niets. Typ zoals altijd en kom over een paar dagen terug.</string>
+    <!-- followed by a date -->
+    <string name="report_since">Sinds %s</string>
+    <plurals name="report_words">
+        <item quantity="one">%,d woord</item>
+        <item quantity="other">%,d woorden</item>
+    </plurals>
+    <string name="report_words_glided">Waarvan %,d geveegd</string>
+    <plurals name="report_corrections">
+        <item quantity="one">%,d verbetering door Flickwort</item>
+        <item quantity="other">%,d verbeteringen door Flickwort</item>
+    </plurals>
+    <string name="report_corrections_undone">Waarvan %,d teruggedraaid</string>
+    <string name="report_by_hand">Zelf verbeterd</string>
+    <string name="report_by_hand_detail">%1$,d na het vegen, %2$,d na het typen</string>
+    <!-- titles of lists of changes -->
+    <string name="report_undone">Teruggedraaide verbeteringen</string>
+    <string name="report_glided">Verkeerd herkende geveegde woorden</string>
+    <string name="report_fixed">Getypte woorden die je verbeterde</string>
+    <!-- the wrong word and the right one -->
+    <string name="report_change">%1$s → %2$s</string>
+    <plurals name="report_times">
+        <item quantity="one">%d keer</item>
+        <item quantity="other">%d keer</item>
+    </plurals>
+    <!-- read aloud by screen readers. A change, as above -->
+    <string name="report_remove">%s verwijderen</string>
+    <string name="report_share">Delen</string>
+    <string name="report_share_detail">Bij delen gaat alles op deze pagina naar de app die je kiest. Verwijder eerst wat je voor jezelf wilt houden.</string>
+    <string name="report_shared_title">Typrapport van Flickwort, versie %s</string>
+    <string name="report_delete">Rapport verwijderen</string>
+    <string name="report_delete_question">Alles in het rapport verwijderen? Als het aan staat, begint het nu opnieuw. Dit kan niet ongedaan worden gemaakt.</string>
+
+    <!-- spell checker -->
+    <string name="spell_checker">Spellingcontrole</string>
+    <string name="spell_checker_detail">Onderstreept fouten in andere apps. Kies Flickwort in de instellingen van Android.</string>
+    <string name="spell_checker_on">Flickwort onderstreept fouten in andere apps</string>
+
+    <string name="checks_everywhere">Fouten tellen tijdens het schrijven</string>
+    <string name="checks_everywhere_detail">Toont een getal boven de toetsen zodra je even stopt. Tik erop om te zien wat er beter kan. Nooit bij wachtwoorden.</string>
+
+    <!-- the check of the whole text -->
+    <string name="show_check">Knop voor de tekstcontrole</string>
+    <string name="show_check_detail">Controleert spelling, grammatica, woordvolgorde en leestekens in de hele tekst. In het Nederlands alleen de spelling. Tik op de regels met het vinkje boven de toetsen.</string>
+    <string name="check">Tekstcontrole</string>
+    <plurals name="check_count">
+        <item quantity="one">%d verbetering</item>
+        <item quantity="other">%d verbeteringen</item>
+    </plurals>
+    <string name="check_fix_all">Alles</string>
+    <string name="check_running">Controleren…</string>
+    <string name="check_done">Niets meer te verbeteren.</string>
+    <string name="check_empty">Schrijf eerst iets, dan kun je het hier controleren.</string>
+    <string name="check_unreadable">Deze app laat het toetsenbord de tekst niet lezen.</string>
+    <!-- what kind of mistake it is -->
+    <string name="check_spelling">Spelling</string>
+    <string name="check_grammar">Grammatica</string>
+    <string name="check_order">Woordvolgorde</string>
+    <string name="check_marks">Leestekens en hoofdletters</string>
+    <string name="check_unsure">%s, onzeker</string>
+
+    <!-- emojis and clipboard -->
+    <string-array name="emoji_groups">
+        <item>Recent</item>
+        <item>Smileys</item>
+        <item>Mensen</item>
+        <item>Dieren en natuur</item>
+        <item>Eten en drinken</item>
+        <item>Reizen en plaatsen</item>
+        <item>Activiteiten</item>
+        <item>Voorwerpen</item>
+        <item>Symbolen</item>
+        <item>Vlaggen</item>
+    </string-array>
+    <string name="emoji_search">Emoji’s zoeken</string>
+    <string name="emoji_search_nothing">Geen emoji gevonden</string>
+    <string name="clipboard">Klembord</string>
+    <string name="clipboard_clear">Wissen</string>
+    <string name="clipboard_secret">Verborgen tekst, tik om te plakken</string>
+    <string name="clipboard_empty">Wat je kopieert, staat hier een uur lang. Zet vast wat je wilt bewaren.</string>
+    <string name="clipboard_empty_off">Hier staat wat je het laatst hebt gekopieerd. Zet vast wat je wilt bewaren.</string>
+    <string name="offer_clips">Aanbieden wat ik net kopieerde</string>
+    <string name="offer_clips_detail">Toont het vijf minuten boven de toetsen, of tot je begint te typen. Tik erop om te plakken.</string>
+    <string name="remember_clips">Onthouden wat ik kopieer</string>
+    <string name="remember_clips_detail">Een uur lang, of tot je het verwijdert als je het vastzet. Niets verlaat deze telefoon, en wachtwoorden die een app als geheim markeert, worden nooit bewaard.</string>
+
+    <!-- gestures -->
+    <string name="gestures">Gebaren</string>
+    <string name="gestures_glide">Woorden vegen en andere gebaren</string>
+    <string name="gestures_no_glide">Woorden vegen staat uit</string>
+    <string name="glide">Woorden vegen</string>
+    <string name="glide_detail">Trek een lijn door de letters van een woord. Tik in een woord en veeg het nieuwe om het te vervangen.</string>
+    <string name="glide_on">Vegen zonder optillen (experimenteel)</string>
+    <string name="glide_on_detail">Schrijf een hele zin in één beweging. Veeg door van woord naar woord, en Flickwort vindt zelf waar elk woord eindigt. De woorden staan boven de toetsen en worden geschreven als je je vinger optilt.</string>
+    <string name="flick">Omlaag vegen voor cijfers en tekens</string>
+    <string name="flick_detail">Typt wat in de hoek van een letter staat.</string>
+    <string name="slide_space">Over de spatiebalk vegen verplaatst de cursor</string>
+    <string name="slide_space_detail">Hoe verder je veegt, hoe sneller het gaat. Met shift aan selecteer je tekst.</string>
+    <string name="slide_backspace">Vanaf backspace naar links vegen wist woorden</string>
+    <string name="slide_backspace_detail">De woorden worden eerst gemarkeerd en gewist als je loslaat. Veeg terug om ze te houden.</string>
+    <string name="slide_symbols">Omhoog vegen op \?123 voor het cijferblok</string>
+    <string name="slide_symbols_detail">Kort vegen is genoeg. Ingedrukt houden opent het altijd.</string>
+
+    <!-- touch -->
+    <string name="touch">Geluid en trillen</string>
+    <string name="touch_both">Trilt en klikt</string>
+    <string name="touch_vibrates">Trilt</string>
+    <string name="touch_clicks">Klikt</string>
+    <string name="touch_silent">Stil</string>
+    <string name="vibrate">Trillen bij het typen</string>
+    <string name="vibrate_detail">Hiervoor moet trillen bij aanraking ook aan staan in de instellingen van Android.</string>
+    <string name="clicks">Klikken bij het typen</string>
+    <string name="clicks_detail">Blijft stil als het geluid van je telefoon uit staat.</string>
+    <string name="hold_time">Hoelang ingedrukt houden</string>
+    <string name="hold_time_short">Kort</string>
+    <string name="hold_time_normal">Normaal</string>
+    <string name="hold_time_long">Lang</string>
+    <string name="hold_time_detail">Hoelang je een toets ingedrukt houdt voor het cijfer, letters met accenten en andere extra’s.</string>
+
+    <!-- tips and about -->
+    <string name="tips">Tips</string>
+    <string name="tips_write">Schrijven</string>
+    <string name="tips_fix">Verbeteren</string>
+    <string name="tips_more">Emoji’s en meer</string>
+    <!-- each gesture, and then what it does -->
+    <string-array name="tips_write">
+        <item>Veeg van letter naar letter</item>
+        <item>Schrijft een woord. Spaties komen vanzelf.</item>
+        <item>Veeg op een letter omlaag of houd hem ingedrukt</item>
+        <item>Typt het cijfer of teken in de hoek.</item>
+        <item>Houd een letter ingedrukt en schuif opzij</item>
+        <item>Kiest er een met een accent, zoals é of ë.</item>
+        <item>Veeg omhoog op \?123 of houd de toets ingedrukt</item>
+        <item>Opent het cijferblok. Met ABC ga je terug.</item>
+        <item>Tik twee keer op shift</item>
+        <item>Typt alleen hoofdletters, tot je er weer op tikt.</item>
+        <item>Typ een afkorting en een spatie</item>
+        <item>Schrijft een langere tekst, zoals ‘Met vriendelijke groet’ voor ‘mvg’. Voeg je eigen afkortingen toe onder Typen.</item>
+    </string-array>
+    <string-array name="tips_fix">
+        <item>Tik op de regels met het vinkje boven de toetsen</item>
+        <item>Controleert de hele tekst en laat zien wat er beter kan. Tik op een regel om die over te nemen.</item>
+        <item>Druk direct na een verbetering op backspace</item>
+        <item>Zet je eigen woord terug.</item>
+        <item>Tik op de pijl boven de toetsen</item>
+        <item>Draait het laatste woord, de laatste verbetering of het laatste wissen terug. Houd hem ingedrukt om verder terug te gaan.</item>
+        <item>Veeg vanaf backspace naar links</item>
+        <item>Wist hele woorden. Veeg terug om ze te houden.</item>
+        <item>Tik op een woord dat je eerder schreef</item>
+        <item>Laat zien wat het nog meer kan zijn.</item>
+        <item>Veeg over de spatiebalk</item>
+        <item>Verplaatst de cursor. Tik eerst op shift om tekst te selecteren.</item>
+        <item>Houd een suggestie ingedrukt</item>
+        <item>Daarmee kun je die voorgoed verbergen.</item>
+    </string-array>
+    <string-array name="tips_more">
+        <item>Kopieer een tekst en open dan een tekstveld</item>
+        <item>Toont hem boven de toetsen. Tik erop om te plakken.</item>
+        <item>Tik op de smiley boven de toetsen</item>
+        <item>Opent de emoji’s. Houd hem ingedrukt voor wat je hebt gekopieerd.</item>
+        <item>Tik op het vergrootglas boven de emoji’s</item>
+        <item>Vindt emoji’s op naam. Enter typt de eerste.</item>
+        <item>Tik op een login boven de toetsen</item>
+        <item>Vult hem in. Logins komen uit de wachtwoordmanager die je in de instellingen van je telefoon hebt gekozen.</item>
+        <item>Houd een hand of een persoon ingedrukt</item>
+        <item>Laat je een huidskleur kiezen.</item>
+        <item>Houd de entertoets ingedrukt</item>
+        <item>Maakt het toetsenbord klein voor één hand. Houd hem nog eens ingedrukt om terug te gaan.</item>
+        <item>Houd de kommatoets ingedrukt</item>
+        <item>Opent Flickwort.</item>
+        <item>Houd de spatiebalk ingedrukt</item>
+        <item>Schakelt naar een ander toetsenbord.</item>
+    </string-array>
+    <string name="about">Over Flickwort</string>
+    <string name="about_version">Versie %s, vrije software onder de GNU GPL 3.0</string>
+    <string name="about_privacy">Flickwort heeft geen internettoegang, dus wat je typt blijft op deze telefoon.</string>
+    <string name="allow_backup">Opnemen in back-ups</string>
+    <string name="allow_backup_detail">Laat Android je geleerde en verborgen woorden, je afkortingen en je instellingen naar een nieuwe telefoon kopiëren, en naar de cloudback-up als die met je schermvergrendeling is versleuteld.</string>
+    <string name="source_code">Broncode</string>
+    <string name="license">Licentie van Flickwort</string>
+    <string name="library_licenses">Licenties van bibliotheken</string>
+    <string name="word_list_licenses">Licenties van woorden en emoji’s</string>
+
+    <!-- read aloud by screen readers -->
+    <string name="keyboard">Flickwort-toetsenbord</string>
+    <string name="keyboard_preview">Voorbeeld van het toetsenbord</string>
+
+    <string name="subtype_all_languages">Alle talen</string>
+</resources>

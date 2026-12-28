@@ -24,7 +24,7 @@ from collections import Counter
 from pathlib import Path
 
 TOOLS = Path(__file__).parent
-LANGUAGES = ["en", "de"]
+LANGUAGES = ["en", "de", "nl"]
 PACKS = ["gaming", "twitch", "internet", "anime", "tech"]
 # Whoever turns on a pack uses its words more than others do, but still far less than "the". A word that is too common here
 # would replace other words.

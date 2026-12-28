@@ -77,7 +77,7 @@ android {
         // the engine reads these right from the APK, so that they take no memory of their own
         noCompress += "bin"
         // the libraries come in many more, and Android would pick one of those over a language that Flickwort has
-        localeFilters += listOf("en", "de")
+        localeFilters += listOf("en", "de", "nl")
     }
 
     lint {
