@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # The version of a release, used by _build.ps1: suggests the next one, checks what was typed, and records it once the
-# APK is made. The version is in version.properties. Every release has a tag, such as v0.2.0.
+# APK is made. The version is in version.properties. Every release has a tag, such as v0.2.0, and a page on GitHub with
+# the APK, which the GitHub CLI (gh) makes.
 
 $VersionFile = Join-Path $Root "version.properties"
 $VersionHelp = "Use a version like 1.2.0, 1.2.0-beta.1 or 1.2.0-rc.1, or one of patch, minor, major, beta, rc and release."
@@ -59,10 +60,36 @@ function Get-VersionTags($lines) {
   @($lines | ForEach-Object { "$_" -replace '^.*refs/tags/', '' } | Where-Object { $_ -match '^v\d+\.\d+\.\d+(-(beta|rc)\.\d+)?$' })
 }
 
+function Get-ReleaseApk($name) { Join-Path $Root "apk/Flickwort-$name.apk" }
+
+# Whether the code here is exactly that of the release $name.
+function Test-ReleaseCode($name) {
+  if (-not (Has git) -or -not (Test-Path .git)) { return $false }
+  @(& git tag --points-at HEAD) -contains "v$name" -and -not (& git status --porcelain --untracked-files=no)
+}
+
+# Whether the page of the release $name on GitHub has its APK. "none" means that there is no page either.
+function Get-PageState($name) {
+  $ErrorActionPreference = "Continue"
+  $files = @(& gh release view "v$name" --json assets --jq ".assets[].name" 2>&1 | ForEach-Object { "$_" })
+  if ($LASTEXITCODE -eq 0) { if ($files -contains "Flickwort-$name.apk") { return "complete" } else { return "empty" } }
+  if ("$files" -match "release not found") { return "none" }
+  throw "Couldn't read the releases on GitHub: $files"
+}
+
+# Whether $name has a tag on GitHub but no APK there, and the right APK is here or can be made from the code here.
+function Test-Unfinished($name) {
+  $RemoteTags -contains "v$name" -and ((Test-Path (Get-ReleaseApk $name)) -or $TagsHere -contains "v$name") -and
+    (Get-PageState $name) -ne "complete"
+}
+
 # Releases are the newest main and nothing else, so that everybody can get the code of each one.
 function Test-ReadyForRelease {
   if (-not (Has git) -or -not (Test-Path .git)) { throw "A release needs git and a clone of the repository, because its version is recorded there." }
+  if (-not (Has gh)) { throw "The GitHub CLI is needed to put the release on GitHub. Get it from https://cli.github.com (on Windows: winget install GitHub.cli), run gh auth login, then run this again." }
   $ErrorActionPreference = "Continue" # git writes its progress to stderr
+  & gh auth status 2>&1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "The GitHub CLI isn't signed in. Run gh auth login, then run this again." }
   if ("$(& git symbolic-ref --short -q HEAD)" -ne "main") { throw "Releases are made from main. Switch to main, then run this again." }
   if (& git status --porcelain --untracked-files=no) { throw "There are changes that are not committed. Commit or stash them, then run this again." }
   & git fetch --quiet origin main
@@ -88,6 +115,7 @@ function Resolve-Version($typed, $newest) {
   $name = Get-NextVersion $newest $typed
   $code = Get-VersionCode $name
   if ($TagsHere -contains "v$name") { return $name } # the same release from the same code
+  if (Test-Unfinished $name) { return $name }
   if ($Tags -contains "v$name") { throw "There is a release $name already." }
   if ($code -lt (Get-VersionCode $newest)) { throw "$name is lower than $newest, so phones would refuse it as an update." }
   $name
@@ -102,10 +130,11 @@ function Select-Version($typed) {
   foreach ($tag in $Tags) { if ((Get-VersionCode $tag.Substring(1)) -gt (Get-VersionCode $newest)) { $newest = $tag.Substring(1) } }
   # a version without a tag on GitHub was never finished, or is the first one
   $isOpen = $Tags -notcontains "v$newest" -or ($TagsHere -contains "v$newest" -and $RemoteTags -notcontains "v$newest")
-  $suggested = if ($isOpen) { $newest } else { Get-NextVersion $newest "patch" }
+  $isUnfinished = -not $isOpen -and (Test-Unfinished $newest)
+  $suggested = if ($isOpen -or $isUnfinished) { $newest } else { Get-NextVersion $newest "patch" }
   if ($typed) { $script:NewVersion = Resolve-Version $typed $newest }
   else {
-    Write-Host $(if ($isOpen) { "$newest is not released yet." } else { "The newest release is $newest." })
+    Write-Host $(if ($isOpen) { "$newest is not released yet." } elseif ($isUnfinished) { "$newest is on GitHub, but without its APK." } else { "The newest release is $newest." })
     Write-Host "Press Enter for $suggested, or type a version, patch, minor, major, beta, rc or release."
     $script:NewVersion = $null
     while (-not $NewVersion) {
@@ -114,15 +143,21 @@ function Select-Version($typed) {
     }
   }
   Write-Host "Version $NewVersion (versionCode $(Get-VersionCode $NewVersion))"
+  $tag = "v$NewVersion"
+  $script:PageState = if ($RemoteTags -contains $tag) { Get-PageState $NewVersion } else { "none" }
+  # an earlier run made this APK and then didn't get it to GitHub
+  $script:HasApk = $Tags -contains $tag -and $PageState -ne "complete" -and (Test-Path (Get-ReleaseApk $NewVersion))
   $env:FLICKWORT_VERSION = $NewVersion # for Gradle: the file only changes once the APK is made
 }
 
 function Confirm-Release {
   $tag = "v$NewVersion"
-  if ($RemoteTags -contains $tag) { return } # only makes the APK again
-  Write-Host "`nThis makes the signed APK of Flickwort $NewVersion. If that works, it commits the version to main and pushes it to"
-  Write-Host "GitHub with the tag $tag. The APK stays on this computer."
-  if ($Unpushed -and $TagsHere -notcontains $tag) {
+  if ($PageState -eq "complete") { return } # only makes the APK again
+  Write-Host "`nFlickwort $NewVersion, step by step:"
+  Write-Host $(if ($HasApk) { "  - takes the APK that is here already: $(Get-ReleaseApk $NewVersion)" } else { "  - makes the signed APK, and stops if that fails" })
+  if ($RemoteTags -notcontains $tag) { Write-Host "  - commits the version to main and pushes it to GitHub with the tag $tag" }
+  Write-Host "  - publishes the APK on GitHub, where everybody can download it"
+  if ($Unpushed -and $RemoteTags -notcontains $tag -and $TagsHere -notcontains $tag) {
     Warn "These commits on this computer are not on GitHub yet, and go there too:"
     $Unpushed | ForEach-Object { Warn "  $_" }
   }
@@ -151,5 +186,28 @@ function Save-Version {
   & git push --atomic origin main $tag
   if ($LASTEXITCODE -ne 0) {
     throw "The APK is made, but $tag didn't get to GitHub, see above. Run this again and press Enter for $NewVersion to finish it."
+  }
+}
+
+# Puts the APK on the release's page on GitHub, and makes the page first if there is none.
+function Publish-Release {
+  if ($PageState -eq "complete") { return }
+  Step "Publishing Flickwort $NewVersion on GitHub"
+  $tag = "v$NewVersion"
+  $apk = Get-ReleaseApk $NewVersion
+  if ($PageState -eq "empty") { $options = "upload", $tag, $apk, "--clobber" }
+  else {
+    $options = "create", $tag, $apk, "--verify-tag", "--title", "Flickwort $NewVersion", "--generate-notes",
+      "--notes", "To install or update Flickwort, download Flickwort-$NewVersion.apk on your phone and open it."
+    if ($NewVersion -like "*-*") { $options += "--prerelease" }
+    # GitHub lists what was merged since the release before, and betas only count for the next beta
+    $before = $Tags | Where-Object { ($NewVersion -like "*-*" -or $_ -notlike "*-*") -and (Get-VersionCode $_.Substring(1)) -lt (Get-VersionCode $NewVersion) } |
+      Sort-Object { Get-VersionCode $_.Substring(1) } | Select-Object -Last 1
+    if ($before) { $options += "--notes-start-tag", $before }
+  }
+  $ErrorActionPreference = "Continue"
+  & gh release @options
+  if ($LASTEXITCODE -ne 0) {
+    throw "The APK is made and $tag is on GitHub, but the APK didn't get there, see above. Run this again and press Enter for $NewVersion to finish it."
   }
 }
