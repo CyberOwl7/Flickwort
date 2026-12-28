@@ -136,6 +136,7 @@ pub fn proofread(engines: &[&Engine], grammar: &Grammar, text: &str) -> Vec<Fix>
         let words: Vec<&Checked> = words.collect();
         let sentence = &text[range.clone()];
         let judge = judge_of(engines, sentence);
+        let judge = judge.filter(|judge| judge.words.has_grammar());
         let (better, maybe) = improve(judge.as_ref(), grammar, sentence, range.start, &words);
         let gap = &text[end..range.start];
         if end > 0 && gap.len() > 1 && gap.chars().all(|c| c == ' ') {
@@ -169,7 +170,8 @@ pub fn mend(engines: &[&Engine], grammar: &Grammar, text: &str, ends: bool) -> V
     let Some(range) = range_of(&pieces) else { return Vec::new() };
     let is_finished =
         ends || pieces.last().is_some_and(|piece| ends_sentence(piece.kind)) || text[range.end..].contains('\n');
-    let Some(judge) = judge_of(engines, &text[range]) else { return Vec::new() };
+    let judge = judge_of(engines, &text[range]).filter(|judge| judge.words.has_grammar());
+    let Some(judge) = judge else { return Vec::new() };
     let needed = if is_finished { CERTAIN } else { CERTAIN_SO_FAR };
     let edits = grammar.edits(text, &pieces, is_finished, CERTAIN_APOSTROPHE);
     let replaced = edits.into_iter().filter_map(|edit| {
@@ -211,6 +213,12 @@ fn ends_sentence(kind: Kind) -> bool {
     matches!(kind, Kind::Period | Kind::Question | Kind::Exclamation | Kind::Ellipsis)
 }
 
+/// Whether the networks for grammar, marks and commas have learned the language of the last sentence of `text`.
+pub fn has_grammar(engines: &[&Engine], text: &str) -> bool {
+    let range = sentences(text).last().and_then(|pieces| range_of(pieces));
+    range.and_then(|range| judge_of(engines, &text[range])).is_none_or(|judge| judge.words.has_grammar())
+}
+
 /// The judge for the language of `sentence`.
 fn judge_of<'a>(engines: &[&'a Engine], sentence: &str) -> Option<Judge<'a>> {
     let cost =
@@ -221,7 +229,7 @@ fn judge_of<'a>(engines: &[&'a Engine], sentence: &str) -> Option<Judge<'a>> {
 }
 
 /// What a `sentence` should be, and the same with everything that is only likely. It starts at `start` in the text that
-/// the misspelled `words` are from.
+/// the misspelled `words` are from. Without a `judge`, only these change.
 fn improve(
     judge: Option<&Judge>,
     grammar: &Grammar,

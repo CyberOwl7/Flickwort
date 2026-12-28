@@ -1,0 +1,11 @@
+# Words that are never a part of a new one, so that a glide over two words is not taken for a word like "changelog".
+# Used by build_words_nl.py.
+de het een één der des den dit dat deze die en of maar want dus als dan omdat zodat terwijl hoewel toen ik jij je hij
+zij ze wij we jullie u mij me jou hem haar ons hun hen mijn jouw uw zijn onze ben bent is was waren geweest wordt word
+worden werd werden heb hebt heeft hebben had hadden kan kun kunt kunnen kon konden moet moeten moest moesten mag mogen
+mocht mochten wil wilt willen wilde wilden wou zal zult zullen zou zouden ga gaat gaan ging gingen doe doet doen deed
+niet niets geen nog noch wel ook al alleen maar heel erg zeer eens even toch hier daar nu straks later altijd nooit
+soms vandaag morgen gisteren wat wie waar wanneer waarom hoe welk welke voor van tot te ten ter bij uit aan op naar
+tegen zonder tijdens sinds met in om door over onder tussen ja nee bedankt men iets iemand alle alles elk elke ieder
+iedere iedereen zo meer veel weer
+ver lijk langs eens bijna misschien echt gewoon samen eerst eerder zelf zelfs graag ligt staat komt komen kom

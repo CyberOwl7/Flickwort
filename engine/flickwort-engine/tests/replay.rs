@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use flickwort_engine::{Engine, text};
-use keyboard::{ENGLISH, Field, GERMAN, Language, PACKS};
+use keyboard::{DUTCH, ENGLISH, Field, GERMAN, Language, PACKS};
 use random::Random;
 use typist::{CAREFUL, HASTY, NORMAL, Typist, type_word};
 
@@ -59,8 +59,8 @@ impl Score {
     }
 }
 
-/// Lets each test type both languages.
-macro_rules! in_both_languages {
+/// Lets each test type all languages.
+macro_rules! in_all_languages {
     ($($test:ident)*) => {
         mod english {
             $(#[test] fn $test() { super::$test(&super::ENGLISH) })*
@@ -68,10 +68,13 @@ macro_rules! in_both_languages {
         mod german {
             $(#[test] fn $test() { super::$test(&super::GERMAN) })*
         }
+        mod dutch {
+            $(#[test] fn $test() { super::$test(&super::DUTCH) })*
+        }
     };
 }
 
-in_both_languages! {
+in_all_languages! {
     fixes_most_typos_and_breaks_little
     stays_as_good_with_all_packs
     tells_confused_words_apart_by_the_sentence

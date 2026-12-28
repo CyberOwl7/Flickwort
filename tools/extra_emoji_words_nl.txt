@@ -1,0 +1,32 @@
+// Words that people search emojis by and that CLDR does not have: emojis, a tab, and words with "|" between them.
+🇺🇸	VS|USA|Amerika
+🇬🇧	Engeland|Groot-Brittannië|Verenigd Koninkrijk
+🇳🇱	Holland|Nederlandse vlag|Koningsdag
+🇧🇪	Belgische vlag
+🇪🇺	EU|Europa
+🍀 🤞	succes|veel geluk
+🤞 ✊	duimen|ik duim voor je
+💩	poep|stront|kak
+🖕	fuck you|krijg de
+🤬	verdomme|godver|kut
+😂 🤣	lol|haha|lachen
+🎂 🎉 🎁 🎈 🥳	gefeliciteerd|verjaardag|fijne verjaardag|hoera
+🎆 🎇 🥂 🍾	oud en nieuw|gelukkig nieuwjaar|oudejaarsavond
+🥂 🍻	proost|borrel|gezellig
+😴 🌙 🌃 💤	welterusten|slaap lekker|goede nacht
+☀️ 🌅 ☕	goedemorgen
+🎄 🎅	vrolijk kerstfeest|fijne kerst
+🎅	Sinterklaas
+🐰 🥚 🐣	vrolijk Pasen|Pasen
+🍽️	eet smakelijk|eten
+😋	eten|lekker
+🙏	bedankt|dank je|alsjeblieft
+🥺	alsjeblieft
+😘	kusje|kus
+❤️ 😘 🥰	hou van je|ik hou van jou
+👋	hoi|hallo|doei
+🏖️ ✈️ 🧳 🌴	vakantie
+🧹 🧽	schoonmaken|poetsen
+🤷	geen idee
+🤮	kotsen
+🚲	fiets

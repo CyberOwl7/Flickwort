@@ -1,0 +1,14 @@
+# Woorden van Nederlandstalige ontwikkelaars en knutselaars. De woorden voor alle talen staan in tech.txt.
+coden code codeert gecodeerd coder coders programmeren programmeur programmeurs ontwikkelaar ontwikkelaars debuggen debugt gedebugd
+debugger deployen deployt gedeployd deployment deployments committen commit commits gecommit pushen pusht gepusht pullen pullt gepulld
+mergen merget gemerged merge mergeconflict mergeconflicten rebasen gerebased branch branches repo repo's fork forks forken geforkt
+klonen gekloond refactoren gerefactord refactoring implementeren geïmplementeerd compileren gecompileerd compiler patchen gepatcht
+hosten gehost hosting server servers updaten updatet geüpdatet update updates upgraden geüpgraded downgraden booten boot geboot
+rebooten herstarten herstart flashen flasht geflasht rooten geroot bootloader firmware container containers cluster
+interface interfaces database databases query query's script scripts scripten gescript terminal opdrachtregel map mappen
+omgevingsvariabele omgevingsvariabelen afhankelijkheid afhankelijkheden pakketbeheerder bibliotheek bibliotheken framework
+frameworks frontend backend feature features bug bugs bugfix bugfixes hotfix release releases ticket tickets pipeline pipelines
+endpoint endpoints stacktrace webhook webhooks thuisnetwerk thuisserver solderen gesoldeerd soldeerbout printplaat printplaten
+videokaart voeding voedingen moederbord werkgeheugen harde schijf schijven glasvezel homelab overklokken overgeklokt koeler
+crashen crasht gecrasht loggen logt gelogd inloggen uitloggen ingelogd uitgelogd cachen gecachet parsen parset geparset testen
+getest unittest unittests selfhosten

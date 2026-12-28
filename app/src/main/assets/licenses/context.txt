@@ -1,9 +1,9 @@
-How likely words follow each other, in context_en.bin and context_de.bin, was counted in these texts. The small networks
-in net_en.bin and net_de.bin learned from them how well a word fits the words around it, and the one in marks.bin learned
-which sentences are questions. The one in commas.bin learned where commas belong, and the one in grammar.bin how right
-sentences look. For Flickwort the counts were reduced and written in another form.
+How likely words follow each other, in context_en.bin, context_de.bin and context_nl.bin, was counted in these texts.
+The small networks in net_en.bin, net_de.bin and net_nl.bin learned from them how well a word fits the words around it,
+and the one in marks.bin learned which sentences are questions. The one in commas.bin learned where commas belong, and
+the one in grammar.bin how right sentences look. For Flickwort the counts were reduced and written in another form.
 
-- English and German sentences from Tatoeba (https://tatoeba.org), under CC BY 2.0 FR
+- English, German and Dutch sentences from Tatoeba (https://tatoeba.org), under CC BY 2.0 FR
   (https://creativecommons.org/licenses/by/2.0/fr/).
 - English transcripts of videos that their makers published under CC BY 4.0
   (https://creativecommons.org/licenses/by/4.0/), from the YouTube part of the Common Pile
@@ -12,6 +12,8 @@ sentences look. For Flickwort the counts were reduced and written in another for
   domain, from the Common Pile (https://huggingface.co/datasets/common-pile/ubuntu_irc_filtered).
 - German transcripts of speech from MOSEL (https://huggingface.co/datasets/FBK-MT/mosel) under CC BY 4.0, as collected
   in German Commons (https://huggingface.co/datasets/coral-nlp/german-commons).
+- Dutch transcripts of speech from MOSEL (https://huggingface.co/datasets/FBK-MT/mosel) under CC BY 4.0. Only for
+  context_nl.bin and net_nl.bin.
 - German Political Speeches by Adrien Barbaresi (https://zenodo.org/records/3611246) under CC BY-SA 4.0
   (https://creativecommons.org/licenses/by-sa/4.0/), and the minutes of the German Bundestag
   (https://zenodo.org/records/4542662), which are in the public domain, both from German Commons. Only for commas.bin and

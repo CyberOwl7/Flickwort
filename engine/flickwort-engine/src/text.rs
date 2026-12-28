@@ -90,8 +90,9 @@ pub fn is_capitalized(text: &str, word: &str) -> bool {
 }
 
 fn with_capital(word: &str) -> impl Iterator<Item = char> {
-    let mut letters = word.chars();
-    letters.next().into_iter().flat_map(char::to_uppercase).chain(letters)
+    // "ij" is one letter in Dutch, as in "IJsland", and other languages have no words that start with it
+    let count = if word.starts_with("ij") { 2 } else { 1 };
+    word.chars().take(count).flat_map(char::to_uppercase).chain(word.chars().skip(count))
 }
 
 #[cfg(test)]
@@ -131,5 +132,13 @@ mod tests {
     fn keys_are_lowercase_with_plain_apostrophes() {
         assert_eq!(key("Don’t"), "don't");
         assert_eq!(key("Äpfel"), "äpfel");
+    }
+
+    #[test]
+    fn capitals_are_whole_letters() {
+        assert_eq!(capitalized("ijs"), "IJs");
+        assert_eq!(starting_upper("ijsland"), "IJsland");
+        assert_eq!(capitalized("idee"), "Idee");
+        assert!(is_capitalized("IJs", "ijs") && !is_capitalized("Ijs", "ijs"));
     }
 }

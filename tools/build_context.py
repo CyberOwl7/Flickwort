@@ -8,11 +8,13 @@ Needs numpy, and pyarrow for .parquet files. The texts can be:
 - sentences from Tatoeba (.tsv.bz2), see sentences.py. They are short, everyday and written with care, so they count more
 - lines of JSON with a "text" (.json.gz), such as the transcripts of common-pile/youtube_filtered. A file may be cut off
 - tables with a "text" (.parquet), such as the transcripts in coral-nlp/german-commons
+- transcripts of FBK-MT/mosel (.tsv), in a folder with the code of their language. A file may be cut off
 
 The files in the app are made from:
 - English, with --gain 48: eng_sentences.tsv.bz2, the first 250 MB of youtube-commons-0000.json.gz from
   common-pile/youtube_filtered, and the chat messages that chat.py takes from common-pile/ubuntu_irc_filtered
 - German, with --gain 24: deu_sentences.tsv.bz2 and both files of the source MOSEL from coral-nlp/german-commons
+- Dutch, with --gain 6: nld_sentences.tsv.bz2, and from FBK-MT/mosel nl/ytc.tsv and the first 500 MB of nl/voxpopuli.tsv
 
 net_<code>.bin, which sees more of the sentence, does most of the work now, so the files are kept small with --gain.
 
@@ -46,6 +48,8 @@ LEAST_GAIN = 6.0
 # These are in Tatoeba far more than anywhere else, mostly as an example for any name. They would be suggested far too often.
 PLACEHOLDERS = {"tom", "toms", "tom's", "maria", "marias", "maria's", "mary", "marys", "mary's", "sami", "sami's",
                 "layla", "ziri", "yanni", "elke", "johannes", "boston", "tatoeba", "esperanto"}
+# the ones that are ordinary words in a language, as "elke" is "each" in Dutch, where the list has them in lowercase
+ORDINARY = {"elke"}
 START = 0
 UNKNOWN = -1
 BITS = context_file.WORD_BITS
@@ -60,11 +64,12 @@ def read_words(path):
     spellings, hidden = defaultdict(dict), set()
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         word, zipf, *rest = line.split("\t")
-        if word not in "=~!+":
+        if word not in "=~!+/@":
             spellings[sentences.key(word)][word] = 10 ** (float(zipf) - 9)
             if rest == ["hidden"]:
                 hidden.add(sentences.key(word))
-    words = {key: sum(found.values()) for key, found in spellings.items() if key not in PLACEHOLDERS}
+    words = {key: sum(found.values()) for key, found in spellings.items()
+             if key not in PLACEHOLDERS or key in ORDINARY and key in found}
     capitals = {word: share for key, found in spellings.items() if len(found) > 1
                 for word, share in found.items() if word != key}
     # chat often has "dont" and "im", which would teach that they fit as well as "don't" and "i'm"
@@ -87,6 +92,15 @@ def read_text(path):
                     yield json.loads(line)["text"]
             except (EOFError, json.JSONDecodeError):
                 pass  # the file is only a part
+    elif path.endswith(".tsv"):
+        with open(path, encoding="utf-8", errors="replace", newline="\n") as file:
+            place = {name: index for index, name in enumerate(next(file).rstrip("\n").split("\t"))}
+            for line in file:
+                row = line.rstrip("\n").split("\t")
+                # speech recognition took some for another language, and made some up
+                if (len(row) == len(place) and row[place["lid"]] == Path(path).parent.name
+                        and not any(row[index] == "True" for name, index in place.items() if name.startswith("hall_"))):
+                    yield row[place["text"]]
     else:
         import pyarrow.parquet
         for batch in pyarrow.parquet.ParquetFile(path).iter_batches(columns=["text"]):

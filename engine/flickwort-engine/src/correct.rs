@@ -192,7 +192,7 @@ impl Judge<'_> {
     /// How to write `entry` in this sentence.
     pub fn write(&self, before: &Before, entry: Entry) -> (String, Known) {
         let text = entry.text();
-        let (hidden, tells_names) = (entry.hidden, !self.words.joins_words());
+        let (hidden, tells_names) = (entry.hidden, !self.words.has_capital_nouns());
         let Some((other, cost)) = entry.other() else {
             return (text, Known { hidden, sure: 1.0, other: None, tells_names });
         };

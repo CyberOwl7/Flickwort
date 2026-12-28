@@ -9,10 +9,10 @@ import kotlin.test.assertTrue
 class EmojiFinderTest {
     private val assets = File("../app/src/main/assets")
     private val groups = readEmojis(File(assets, "emojis.txt").readLines().asSequence()) { true }
-    private val both = Language.entries
-    private val finder = EmojiFinder(groups, both.associateWith { File(assets, "emoji_words_${it.code}.txt").readLines() })
+    private val all = Language.entries
+    private val finder = EmojiFinder(groups, all.associateWith { File(assets, "emoji_words_${it.code}.txt").readLines() })
 
-    private fun find(query: String, languages: List<Language> = both) = finder.find(query, languages).map { it.inTone(0) }
+    private fun find(query: String, languages: List<Language> = all) = finder.find(query, languages).map { it.inTone(0) }
 
     /** [expected] has lines with a query and emojis. One of these has to be among the first ones that are on the screen. */
     private fun check(languages: List<Language>, expected: String) {
@@ -206,13 +206,67 @@ class EmojiFinderTest {
         hände = 👐 🙌 🙏 👏
     """
 
+    private val dutch = """
+        hart = ❤️
+        liefde = ❤️ 😍 🥰
+        lachen = 😂 🤣
+        huilen = 😭 😢
+        verdrietig = 😢 😔 ☹️
+        boos = 😡 😠
+        kus = 😘 💋
+        knipoog = 😉
+        duim omhoog = 👍
+        duim omlaag = 👎
+        klappen = 👏
+        bedankt = 🙏
+        geen idee = 🤷
+        denken = 🤔
+        feest = 🎉 🥳
+        verjaardag = 🎂
+        gefeliciteerd = 🎂 🎉
+        taart = 🎂 🍰
+        cadeau = 🎁
+        vuur = 🔥
+        ster = ⭐ 🌟
+        zon = ☀️ 🌞
+        maan = 🌙
+        regen = 🌧️ ☔
+        sneeuw = ❄️ ⛄
+        hond = 🐶 🐕
+        kat = 🐱 🐈
+        koffie = ☕
+        bier = 🍺 🍻
+        proost = 🍻 🥂
+        auto = 🚗
+        fiets = 🚲
+        trein = 🚆 🚂
+        vliegtuig = ✈️
+        huis = 🏠
+        geld = 💰 💵
+        muziek = 🎵 🎶
+        voetbal = ⚽
+        kerst = 🎄 🎅
+        welterusten = 😴 🌙 💤
+        ziek = 🤒 🤢 😷
+        poep = 💩
+        succes = 🍀 🤞
+        nederland = 🇳🇱
+        strand = 🏖️
+        eten = 🍽️ 😋
+    """
+
     @Test fun `finds what people look for in English`() = check(listOf(Language.ENGLISH), english)
 
     @Test fun `finds what people look for in German`() = check(listOf(Language.GERMAN), german)
 
-    @Test fun `finds the same with both languages on`() {
+    @Test fun `finds what people look for in Dutch`() = check(listOf(Language.DUTCH), dutch)
+
+    @Test fun `finds the same with several languages on`() {
+        val both = listOf(Language.ENGLISH, Language.GERMAN)
         check(both, english)
         check(both, german)
+        // not with German, where "mond" is the moon and not a mouth
+        check(listOf(Language.ENGLISH, Language.DUTCH), dutch)
     }
 
     @Test fun `an unfinished word is enough`() {
@@ -250,10 +304,10 @@ class EmojiFinderTest {
     }
 
     @Test fun `recent emojis come first among equals, in any skin tone`() {
-        val before = finder.find("heart", both)
+        val before = finder.find("heart", all)
         val last = before.last { it.inTone(0) in listOf("🤎", "💟", "🩶") }.inTone(0)
-        assertEquals(last, finder.find("heart", both, listOf(last)).first().inTone(0))
-        val wave = finder.find("hand", both, listOf("🤚🏽")).first()
+        assertEquals(last, finder.find("heart", all, listOf(last)).first().inTone(0))
+        val wave = finder.find("hand", all, listOf("🤚🏽")).first()
         assertEquals("🤚", wave.inTone(0))
         assertTrue(wave.hasTones)
     }
@@ -264,6 +318,6 @@ class EmojiFinderTest {
 
     @Test fun `what the phone can't show is not found`() {
         val some = EmojiFinder(listOf(EmojiGroup(listOf(Emoji(listOf("🐕"))))), mapOf(Language.ENGLISH to listOf("🐶\tdog face\tpet", "🐕\tdog\tpet")))
-        assertEquals(listOf("🐕"), some.find("pet", both).map { it.inTone(0) })
+        assertEquals(listOf("🐕"), some.find("pet", all).map { it.inTone(0) })
     }
 }

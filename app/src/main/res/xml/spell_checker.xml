@@ -12,4 +12,7 @@
     <subtype
         android:label="@string/subtype_german"
         android:subtypeLocale="de" />
+    <subtype
+        android:label="@string/subtype_dutch"
+        android:subtypeLocale="nl" />
 </spell-checker>
