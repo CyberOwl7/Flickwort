@@ -453,11 +453,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Whether a period behind [text] becomes a question mark. On the number pad it belongs to a number. */
     private fun isQuestion(text: String) = rules.corrects && preferences.choosesMarks &&
-        keyboard?.page != Page.NUMBER_PAD && marks?.isQuestion(text) == true
+        keyboard?.page != Page.NUMBER_PAD && marks?.isQuestion(text) == true && engine?.hasGrammar(text) != false
 
     /** Where commas belong in [text], if the user wants them and words may be changed here. */
-    private fun missingCommas(text: String) =
-        if (rules.corrects && preferences.addsCommas) commas?.missing(text).orEmpty() else emptyList()
+    private fun missingCommas(text: String): List<Int> {
+        if (!rules.corrects || !preferences.addsCommas) return emptyList()
+        // asked last, because there are rarely any
+        return commas?.missing(text).orEmpty().takeIf { it.isEmpty() || engine?.hasGrammar(text) != false }.orEmpty()
+    }
 
     private fun keyTarget() = KeyTarget(
         write = { currentInputConnection?.commitText(it, 1) },

@@ -20,7 +20,8 @@ enum class Language(
         listOf("qwertzuiopü", "asdfghjklöä", "yxcvbnmß"),
         listOf("1234567890€", "@#$%&-+()/=", "*\"':;!?§"),
         "~\\|_[]<>{}€",
-    );
+    ),
+    DUTCH("nl", "Nederlands", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), listOf("1234567890", "@#€%&-+()", "*\"':;!?"), "~\\|=[]<>{}");
 
     companion object {
         fun of(code: String) = entries.find { it.code == code }

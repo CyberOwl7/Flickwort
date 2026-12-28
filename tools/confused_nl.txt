@@ -1,0 +1,68 @@
+# Words that people write for each other although they know both. Each line is a group. The sentence decides which one
+# was meant. The lines with ">" are the slips people make most: the word on the left is often written for each one on the
+# right. Used by build_words_nl.py.
+die dat
+deze dit
+de het
+als dan
+jou jouw
+u uw
+hun hen ze
+je jij jou
+mij me mijn
+zei zij
+wij wei
+ijs eis
+nog noch
+na naar
+te ten ter
+word wordt
+vind vindt
+houd houdt
+ben bent is
+heb hebt heeft
+kan ken
+kun kunt kan
+wil wilt
+zal zult
+was waren
+is zijn
+ligt licht
+leg lig
+legt ligt
+leggen liggen
+kennen kunnen
+gebeurd gebeurt
+betekend betekent
+verteld vertelt
+bedoeld bedoelt
+bepaald bepaalt
+verwacht verwachte
+beloofd belooft
+verdiend verdient
+veranderd verandert
+gebruik gebruikt
+rauw rouw
+mede mee
+met mee
+eens is
+hard hart
+wand want
+nou nauw
+word > wordt
+wordt > word
+vind > vindt
+vindt > vind
+jou > jouw
+jouw > jou
+noch > nog
+gebeurd > gebeurt
+gebeurt > gebeurd
+betekend > betekent
+hart > hard
+wand > want
+na > naar
+verassing > verrassing
+verassingen > verrassingen
+verassend > verrassend
+verassende > verrassende

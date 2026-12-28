@@ -9,6 +9,7 @@ cores. The texts are read like in build_context.py. The files in the app are mad
 - English: eng_sentences.tsv.bz2, the first 250 MB of youtube-commons-0000.json.gz from common-pile/youtube_filtered,
   and every third day of chat that chat.py takes from common-pile/ubuntu_irc_filtered
 - German: deu_sentences.tsv.bz2 and both files of the source MOSEL from coral-nlp/german-commons
+- Dutch: nld_sentences.tsv.bz2, and from FBK-MT/mosel nl/ytc.tsv and the first 500 MB of nl/voxpopuli.tsv
 
 The network sees up to eight words before a place and three behind it, as many as have been typed. Each word stands for
 a row of numbers, and two layers turn those of the words around into one row that is compared with the row of each word
@@ -49,14 +50,19 @@ START, UNKNOWN = 0, 1
 
 # The keys of each language, with how many keys each row is indented.
 ROWS = {"en": [("qwertyuiop", 0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5)],
-        "de": [("qwertzuiopü", 0), ("asdfghjklöä", 0), ("yxcvbnmß", 1.5)]}
+        "de": [("qwertzuiopü", 0), ("asdfghjklöä", 0), ("yxcvbnmß", 1.5)],
+        "nl": [("qwertyuiop", 0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5)]}
 # The same endings as in the word lists, and forms that people mix up, on top of confused_<code>.txt. Only for learning.
-ENDINGS = {"en": ["", "s", "es", "ed", "d", "ing"], "de": ["", "e", "en", "er", "em", "es", "n", "t", "st", "te", "r", "m"]}
+ENDINGS = {"en": ["", "s", "es", "ed", "d", "ing"], "de": ["", "e", "en", "er", "em", "es", "n", "t", "st", "te", "r", "m"],
+           "nl": ["", "e", "en", "er", "s", "t", "te", "ten", "de", "den", "n", "je", "jes"]}
 FORMS = {"en": ["have has had", "is are was were", "a an", "this these", "do does did", "go goes went", "me my",
                 "send sent", "he his him", "she her", "they them their"],
          "de": ["bin bist ist", "den dem der die das", "ein eine einen einem einer", "mich mir", "dich dir",
                 "hat habe haben hast", "ihn ihm", "und uns", "auf auch", "mit mir", "kein keine keinen",
-                "sein seine seinen", "mein meine meinen"]}
+                "sein seine seinen", "mein meine meinen"],
+         "nl": ["ben bent is zijn", "de het een", "heb hebt heeft hebben", "me mij mijn", "je jij jou jouw", "ze zij",
+                "we wij", "hem hen hun", "dit dat die deze", "en een", "kan kun kunt kunnen", "wil wilt willen",
+                "zal zult zullen", "ga gaat gaan", "doe doet doen", "moet moeten", "was waren", "geen niet"]}
 
 
 def read(code, words_path, texts):
@@ -76,7 +82,7 @@ def read(code, words_path, texts):
 
 def neighbors(code):
     """The keys next to each key."""
-    scale = 1 if code == "en" else 10 / 11
+    scale = 10 / max(len(keys) for keys, _ in ROWS[code])
     place = {key: ((column + indent) * scale, row) for row, (keys, indent) in enumerate(ROWS[code])
              for column, key in enumerate(keys)}
     return {key: [other for other in place if other != key and abs(place[key][0] - place[other][0]) <= 1.01

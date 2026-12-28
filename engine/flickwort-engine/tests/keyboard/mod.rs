@@ -55,6 +55,20 @@ pub const GERMAN: Language = Language {
     confused: include_str!("../../../../tools/confused_de.txt"),
 };
 
+pub const DUTCH: Language = Language {
+    name: "Dutch",
+    code: "nl",
+    rows: [("qwertyuiop", 0.0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5)],
+    key_width: WIDTH,
+    words: include_str!("../../../words/words_nl.txt"),
+    context: include_bytes!("../../../../app/src/main/assets/context_nl.bin"),
+    net: include_bytes!("../../../../app/src/main/assets/net_nl.bin"),
+    messages: include_str!("../data/messages_nl.txt"),
+    misspellings: include_str!("../data/misspellings_nl.txt"),
+    unusual: include_str!("../data/unusual_nl.txt"),
+    confused: include_str!("../../../../tools/confused_nl.txt"),
+};
+
 /// German on the keys that people saw when they recorded their glides: without "ß", so that the lowest row is half a key
 /// further to the right.
 pub const RECORDED_GERMAN: Language =

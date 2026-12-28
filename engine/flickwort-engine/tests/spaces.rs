@@ -12,7 +12,7 @@ mod random;
 mod typist;
 
 use flickwort_engine::{Languages, Touch, text};
-use keyboard::{ENGLISH, Field, GERMAN, HEIGHT, Language, SPACE, WIDTH};
+use keyboard::{DUTCH, ENGLISH, Field, GERMAN, HEIGHT, Language, SPACE, WIDTH};
 use random::Random;
 use typist::{Typist, type_word};
 
@@ -88,10 +88,9 @@ fn slipped(
 
 /// Returns how often each of the [`SLIPS`] was tried and how often the right text came out.
 fn repair(language: &Language, scatter: f32) -> Vec<(Slip, usize, usize)> {
-    let english = ENGLISH.engine_on(language);
-    let german = GERMAN.engine_on(language);
-    let order = if language.name == "English" { [&english, &german] } else { [&german, &english] };
-    let engine = Languages::new(&order);
+    let other = if language.name == "English" { &GERMAN } else { &ENGLISH };
+    let (own, other) = (language.engine(), other.engine_on(language));
+    let engine = Languages::new(&[&own, &other]);
     let typist = Typist { scatter, aim: 0.0, slip: 0.0, misspells: 0.0, lazy: 0.0 };
     let shows = std::env::var("FLICKWORT_SHOW").is_ok();
     let mut results: Vec<(Slip, usize, usize)> = SLIPS.iter().map(|&slip| (slip, 0, 0)).collect();
@@ -157,4 +156,14 @@ fn repairs_german_with_exact_taps() {
 #[test]
 fn repairs_german_with_normal_taps() {
     repairs_slips_around_the_space_bar(&GERMAN, "normal", 0.225);
+}
+
+#[test]
+fn repairs_dutch_with_exact_taps() {
+    repairs_slips_around_the_space_bar(&DUTCH, "exact", 0.0);
+}
+
+#[test]
+fn repairs_dutch_with_normal_taps() {
+    repairs_slips_around_the_space_bar(&DUTCH, "normal", 0.225);
 }

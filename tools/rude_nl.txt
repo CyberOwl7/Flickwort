@@ -1,0 +1,13 @@
+# Vulgar words and insults, which are only offered as long as the user allows that. Used by build_words_nl.py. Each is
+# written as it should be typed.
+kut kutten kutwijf kutwijven kutzooi kutding kutdag kutweer kutwerk kutkind kutkop kuthoer kutleven kutspel
+lul lullen lulkoek lulletje klootzak klootzakken klote klotezooi kloteweer kloteding klootviool
+eikel eikels hufter hufters hoer hoeren hoerenzoon hoerenkind hoerenjong hoerig slet sletten sletterig slettenbak teringwijf
+teringlijer teringlijers tyfuslijer tyfushoer tyfuszooi teringzooi pleurislijer pokkenwijf pokkeweer tering tyfus kankeren
+godverdomme godverdommese godver gvd potverdomme verdomme verdomde godsamme
+neuken neuk neukt neukte neukten geneukt neukertje moederneuker moederneukers
+pik pikkie pijpt pijpbeurt beffen rukker rukkers
+kak kakken schijt schijten strontvervelend stront teef trut trutten bitch bitches mongool mongolen
+debiel debielen randdebiel optyfen opgetyft opkankeren
+opflikkeren opzouten reet schijthuis kontneuken tieten tiet tietjes
+fuck fucking fucked fucken gefuckt fucker motherfucker shit shitty shitzooi bullshit
