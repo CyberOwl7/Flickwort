@@ -204,10 +204,11 @@ class TextTranslator(private val context: Context, private val preferences: Pref
             val result = try {
                 translateInto(targets, service, text, from, own)
             } catch (error: TranslationException) {
-                Log.e("Flickwort", "no translation", error)
+                // the whole error could have a part of the text in it
+                Log.e("Flickwort", "no translation: ${error.problem}, ${error.cause?.javaClass?.simpleName}")
                 TranslationState.Failed(error.problem)
             } catch (error: RuntimeException) {
-                Log.e("Flickwort", "no translation", error)
+                Log.e("Flickwort", "no translation: ${error.javaClass.simpleName}")
                 TranslationState.Failed(TranslationProblem.OTHER)
             }
             mainThread.post {
