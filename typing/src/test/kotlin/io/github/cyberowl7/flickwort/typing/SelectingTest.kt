@@ -108,4 +108,16 @@ class SelectingTest {
         typing.type("me")
         assertEquals("hi me|", typing.now)
     }
+
+    @Test fun `selecting everything forgets no steps`() {
+        val typing = Typing("|")
+        typing.type("hi you")
+        typing.selectMore("hi |you|")
+        typing.selectMore("|hi you|")
+        typing.session.deleteSelection()
+        typing.session.undo()
+        assertEquals("hi you|", typing.now)
+        typing.session.undo()
+        assertEquals("hi |", typing.now)
+    }
 }
