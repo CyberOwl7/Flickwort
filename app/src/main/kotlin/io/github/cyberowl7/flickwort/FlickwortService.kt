@@ -776,12 +776,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
             is TranslationState.Failed -> getString(state.problem.message, service.title)
             else -> getString(R.string.translate_running)
         }
-        val from = done?.translation?.from?.ifEmpty { null } ?: translator.from
+        val from = translator.source
+        // most of the time, it is known in a moment, and then one of them has to go
+        val isSearching = state == TranslationState.Running && from == null
         view.translation.show(
             TranslationPanel.Content(
                 from,
-                to = done?.to,
-                targets = translator.chosenTargets.filter { it != from },
+                to = done?.to ?: translator.targets.firstOrNull { it != from && from != null },
+                targets = if (isSearching) emptyList() else translator.chosenTargets.filter { it != from },
                 text = done?.translation?.text,
                 message,
                 isCopied = text?.place == null,
@@ -821,10 +823,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
 
     /** Takes the next language that the user has to do with. */
     override fun onOtherSource() {
-        val done = translator.state as? TranslationState.Done
-        val current = translator.from ?: done?.translation?.from
         val choices = translator.chosenTargets
-        translator.from = choices.getOrNull((choices.indexOf(current) + 1) % choices.size.coerceAtLeast(1))
+        translator.from = choices.getOrNull((choices.indexOf(translator.source) + 1) % choices.size.coerceAtLeast(1))
         translate(translated)
     }
 
