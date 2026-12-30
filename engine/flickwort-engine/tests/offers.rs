@@ -14,7 +14,7 @@ mod typist;
 use std::time::{Duration, Instant};
 
 use flickwort_engine::{Capitals, Engine, Habits, Languages, text};
-use keyboard::{ENGLISH, GERMAN, Language};
+use keyboard::{ENGLISH, GERMAN, Language, RUSSIAN, SPANISH};
 use random::Random;
 use typist::{NORMAL, type_word};
 
@@ -152,14 +152,16 @@ fn offers_what_people_write() {
 #[test]
 fn offers_the_words_of_messages() {
     let nothing = Habits::default();
-    for language in [&ENGLISH, &GERMAN] {
+    for language in [&ENGLISH, &GERMAN, &SPANISH, &RUSSIAN] {
         let engine = language.engine();
         let (mut score, mut random) = (Score::default(), Random(1));
         language.messages.lines().for_each(|line| write(&[&engine], language, &nothing, line, &mut random, &mut score));
         score.show(&format!("{} messages", language.name));
         let after_one = 100.0 * score.offered[1] as f32 / score.longer[1] as f32;
-        assert!(after_one > 60.0, "{after_one:.1}%");
-        assert!(score.saved_share() > 55.0, "{:.1}%", score.saved_share());
+        // Russian words have so many forms that one letter says less about them
+        let (least, least_saved) = if language.name == "Russian" { (50.0, 53.0) } else { (60.0, 55.0) };
+        assert!(after_one > least, "{after_one:.1}%");
+        assert!(score.saved_share() > least_saved, "{:.1}%", score.saved_share());
     }
 }
 

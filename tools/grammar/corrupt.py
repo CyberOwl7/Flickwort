@@ -5,7 +5,8 @@ from bisect import bisect
 
 import numpy as np
 
-from pieces import FIRST_WORD, KINDS
+from choices import ACCENTS
+from pieces import FIRST_WORD, KINDS, OPENING
 
 # what each word can become: itself, up to 14 others, or nothing
 CHOICES = 16
@@ -19,6 +20,10 @@ WORDS = {
     "that and with not if as from by there about so my your his her their this up out but or",
     "de": "ein eine einen einem einer der die das den dem des zu es ist sind war hat habe haben wird werden wurde kann ich du "
     "wir sie er man sich mich mir dich uns dass und in im an auf für mit von um so auch als nicht aber wenn am zum",
+    "es": "el la los las un una de del a al en que y no se lo le les me te nos es son está están hay ha he han por para con su "
+    "mi tu si como más muy pero cuando ya",
+    "ru": "в на с к и а что не я ты он она мы вы они это бы же ли по за у о из от для до как так но то есть был была было "
+    "были если чтобы уже его мне меня тебя тебе все",
 }
 # "phone's" and all other words like it that have no row of their own share this one, which is also what a plural can
 # become, and the second one is the way back
@@ -29,13 +34,20 @@ SHORTENED, BARE, WRONG_SHORT, WRONG_OWNER, WRONG_PLURAL = 0.3, 0.5, 0.6, 0.03, 0
 # labels for words that stay, and for those that are too much
 KEEP, REMOVE = -1, -2
 # how often a word is one of its others, whatever was counted
-LEAST_WRONG = {"en": 0.0012, "de": 0.0025}
-# the German pairs come from learners, who make more mistakes
-COUNTED = {"en": 1.0, "de": 0.5}
+LEAST_WRONG = {"en": 0.0012, "de": 0.0025, "es": 0.002, "ru": 0.002}
+# the pairs of the others come from learners, who make more mistakes
+COUNTED = {"en": 1.0, "de": 0.5, "es": 0.25, "ru": 0.5}
+# how often an accent is missing in Spanish. Many people write none in chats.
+NO_ACCENT = 0.03
+# how often the marks at the start are missing in a Spanish sentence
+NO_OPENING = 0.5
 # how often one mark is written for another, the wrong one first
 WRONG_MARKS = {".?": 0.25, ".!": 0.03, "?.": 0.004, "!.": 0.004, ",.": 0.004, ".,": 0.004}
 # "or" becomes "and/or" in some sentences, because people rarely write that. It is often written as one of the last two.
 SLASHES = {"en": ("or", "and", "/or", "or", "our"), "de": ("oder", "und", "/oder", "oder", "oder")}
+NO_SLASHES = ("",) * 5
+# Words that are right with and without them. Teachers take them out, but that is style.
+OPTIONAL = {"es": {"yo", "tú", "él", "ella", "ellos", "ellas", "nosotros", "nosotras", "usted", "ustedes"}}
 SLASHED, WRONG_SLASHES = 0.02, 0.85
 # how often each of these is in a wrong sentence: another word, a missing word, a word too much, a comma too much. The
 # rest are words in the wrong place.
@@ -72,8 +84,9 @@ class Vocabulary:
             known |= {word for word in choices[code] if counts_of[code].get(word, 0) >= 6 or common[code].get(word, 0) >= 3}
         known |= {word for word, count in counts.items() if count >= 60}
         # the English plurals, and each with an apostrophe
-        self.shorts = {word: word[:-1] + SHORT_IS for word, others in choices["en"].items() if is_plural(word, others, known)}
-        known -= {short for short in self.shorts.values() if not choices["en"].get(short)}
+        english = choices.get("en", {})
+        self.shorts = {word: word[:-1] + SHORT_IS for word, others in english.items() if is_plural(word, others, known)}
+        known -= {short for short in self.shorts.values() if not english.get(short)}
         known |= {SHORT_IS, PLURAL}
         self.words = KINDS + sorted(known - set(KINDS))
         self.known = len(self.words)
@@ -95,7 +108,7 @@ class Vocabulary:
                 self.rows[number] = self.row[number], end, start
         words = sorted({word for code in texts for word in WORDS[code].split()})
         # what can be missing. The first one is nothing.
-        self.missing = ["", *MARKS, *words]
+        self.missing = ["", *MARKS, *(mark for mark in OPENING if "es" in texts), *words]
         self.missing_number = {self.number[word]: at for at, word in enumerate(self.missing) if at}
 
 
@@ -107,9 +120,10 @@ class Corruptor:
         number = vocabulary.number
         self.numbers = np.array([number[word] for word in text.words], np.int32)[text.numbers]
         self.cases, self.starts = text.cases, text.starts
+        self.opening = {number[mark] for mark in OPENING if mark in number}
         self.comma, self.period, self.question, self.exclamation, self.open, self.close, self.end, self.more = (
             number[kind] for kind in (",", ".", "?", "!", "<open>", "<close>", "<end>", "<more>"))
-        self.slashes = [number.get(word, -1) for word in SLASHES[code]]
+        self.slashes = [number.get(word, -1) for word in SLASHES.get(code, NO_SLASHES)]
         counts, total = vocabulary.counts[code], len(text.numbers)
         size, known = len(vocabulary.words), vocabulary.known
         is_known = lambda word: number.get(word, known) < known
@@ -138,7 +152,7 @@ class Corruptor:
 
         own = [number[word] for word in WORDS[code].split()]
         extra = Counter({word: count for (word, right), count in changes.items()
-                         if right == "" and len(word) > 1 and word[0].isalpha() and is_known(word)})
+                         if right == "" and len(word) > 1 and word[0].isalpha() and is_known(word) and word not in OPTIONAL.get(code, ())})
         removable = {*own, *(number[word] for word, _ in extra.most_common(90))}
         self.removable = np.zeros(known, bool)
         self.removable[[*removable, self.comma]] = True
@@ -156,7 +170,9 @@ class Corruptor:
                     rate = WRONG_MARKS.get("".join(pair), 0.001)
                 else:
                     rate = changes[pair] / counted_words / share(pair[1])
-                    rate = min(rate, 0.05) * COUNTED[code] + LEAST_WRONG[code] + (0.002 if pair in grouped else 0)
+                    if code == "es" and pair[0] != pair[1] and pair[0] == pair[1].translate(ACCENTS):
+                        rate += NO_ACCENT / COUNTED[code]
+                    rate = min(rate, 0.15 if code == "es" else 0.05) * COUNTED[code] + LEAST_WRONG[code] + (0.002 if pair in grouped else 0)
                 written[right].append((wrong, rate))
         if code == "en":
             written[number["a"]].append((number["an"], 0.012))
@@ -286,6 +302,11 @@ class Corruptor:
                 del items[at]
             else:
                 at += 1
+        if any(item[0] in self.opening for item in items) and chance() < NO_OPENING:
+            for at in reversed(range(len(items) - 1)):
+                if items[at][0] in self.opening and items[at][3] == items[at + 1][3] == 0:
+                    items[at + 1][3] = missing[items[at][0]]
+                    del items[at]
         quotes = [at for at, item in enumerate(items) if item[0] in (self.open, self.close)]
         if quotes and chance() < 0.6:
             if chance() < 0.25:
@@ -308,7 +329,7 @@ class Corruptor:
         """Makes one mistake, or none if it does not fit here."""
         missing, chance = self.vocabulary.missing_number, rng.random
         kind, count = chance(), len(items) - 1
-        is_word = lambda item: item[0] >= FIRST_WORD
+        is_word = lambda item: item[0] >= FIRST_WORD and item[0] not in self.opening
         if kind < OTHER:
             rates = [self.other_rate[item[0]] if item[2] == KEEP and item[4] == 0 else 0 for item in items]
             if sum(rates) <= 0:

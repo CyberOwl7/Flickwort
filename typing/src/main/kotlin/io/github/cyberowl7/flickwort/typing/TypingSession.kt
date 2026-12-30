@@ -1620,8 +1620,8 @@ class TypingSession(
         /** How far one slide can go. */
         private const val SLIDE_LENGTH = 2000
         private const val CLOSES_WORD = ".,!?;:)"
-        private const val FINISHES_WORD = "$CLOSES_WORD\"”"
-        private const val BEFORE_WORD = "\"“”„'‘([{¿¡*~…!?,;:—–"
+        private const val FINISHES_WORD = "$CLOSES_WORD\"”»"
+        private const val BEFORE_WORD = "\"“”„«'‘([{¿¡*~…!?,;:—–"
 
         /** Follows characters that are also shown as text otherwise, such as a heart. */
         private const val EMOJI_STYLE = '\uFE0F'
@@ -1658,7 +1658,7 @@ class TypingSession(
 
         /** Returns how [typed] is to be remembered: without capitals that say nothing about the word itself. */
         private fun plainForm(typed: String, before: String): String {
-            val sentence = before.trimEnd(' ', '"', '“', '„', '(', '\'')
+            val sentence = before.trimEnd(' ', '"', '“', '„', '«', '(', '\'', '¿', '¡')
             return when {
                 typed.length > 1 && typed.none { it.isLowerCase() } -> typed.lowercase()
                 sentence.isEmpty() || sentence.last() in ENDS_SENTENCE -> typed.replaceFirstChar { it.lowercase() }
@@ -1672,7 +1672,7 @@ class TypingSession(
             return when {
                 last == '"' -> text.count { it == '"' } % 2 == 0 // it closes a quote
                 last.isLetterOrDigit() || endsWithEmoji(text) -> true
-                else -> last in "$CLOSES_WORD”…%’"
+                else -> last in "$CLOSES_WORD”»…%’"
             }
         }
 

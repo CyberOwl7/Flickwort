@@ -224,12 +224,13 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             placeKeys()
         }
 
-    /** What the key to leave a panel says. */
-    var backLabel = "ABC"
-        set(value) {
-            emojiSearch.backLabel = value
-            change(field, value) { field = it }
+    /** Whether the key to leave a panel goes to the letters. It goes to numbers otherwise. */
+    var goesBackToLetters = true
+        set(value) = change(field, value) {
+            field = it
+            emojiSearch.backLabel = backLabel
         }
+    private val backLabel get() = if (goesBackToLetters) nameOf(Page.LETTERS) else "123"
     private var leftOfSpace = ','
     private var language = Language.ENGLISH
     private var hasLanguageKey = false
@@ -370,6 +371,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         }
         if (language == this.language && switches == hasLanguageKey) return
         this.language = language
+        emojiSearch.backLabel = backLabel
         hasLanguageKey = switches
         placeKeys()
     }
@@ -1126,7 +1128,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private fun nameOf(page: Page) = when (page) {
         Page.SYMBOLS -> "?123"
         Page.MORE_SYMBOLS -> "=\\<"
-        else -> "ABC"
+        else -> if (language == Language.RUSSIAN) "АБВ" else "ABC"
     }
 
     private companion object {

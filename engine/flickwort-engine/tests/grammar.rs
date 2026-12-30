@@ -16,7 +16,7 @@ mod keyboard;
 
 use std::sync::LazyLock;
 
-use flickwort_engine::{Engine, Fix, FixKind, Grammar, Languages, mend, prefer, proofread};
+use flickwort_engine::{Engine, Fix, FixKind, Grammar, Languages, Reader, mend, prefer, proofread};
 use keyboard::{DUTCH, ENGLISH, GERMAN};
 
 static ENGLISH_ENGINE: LazyLock<Engine> = LazyLock::new(|| ENGLISH.engine());
@@ -31,8 +31,12 @@ fn engines() -> [&'static Engine; 2] {
     [&ENGLISH_ENGINE, &GERMAN_ENGINE]
 }
 
+fn readers() -> [Reader<'static>; 2] {
+    engines().map(|engine| Reader { engine, grammar: Some(&GRAMMAR) })
+}
+
 fn fixes(text: &str) -> Vec<Fix> {
-    proofread(&engines(), &GRAMMAR, text)
+    proofread(&readers(), text)
 }
 
 fn with<'a>(text: &str, fixes: impl DoubleEndedIterator<Item = &'a Fix>) -> String {
@@ -51,7 +55,7 @@ fn typed(text: &str) -> String {
     let mut typed = String::new();
     for word in text.split_inclusive(' ') {
         typed.push_str(word);
-        typed = with(&typed, mend(&engines(), &GRAMMAR, &typed, false).iter());
+        typed = with(&typed, mend(&readers(), &typed, false).iter());
     }
     typed
 }
@@ -183,7 +187,7 @@ fn finds_slips_in_words_with_a_capital() {
 fn offers_the_form_that_fits_while_typing() {
     for (before, right) in [("I ", "like"), ("Looked interesting as a game. I ", "like"), ("She ", "likes")] {
         let mut words = Languages::new(&engines()).suggest(&ENGLISH.taps("ikes"), before, 3).words;
-        prefer(&engines(), &GRAMMAR, before, &mut words);
+        prefer(&readers(), before, &mut words);
         assert_eq!(words[0], right, "{before}");
     }
 }
@@ -249,10 +253,10 @@ fn measures_pairs() {
 
 /// What is offered for the misspelled word of each pair: whether the first choice is certain, the place of the right one,
 /// and how many there are.
-fn offers(engines: &[&Engine], pairs: &[(&str, &str)], prints: bool) -> Vec<(bool, Option<usize>, usize)> {
+fn offers(readers: &[Reader], pairs: &[(&str, &str)], prints: bool) -> Vec<(bool, Option<usize>, usize)> {
     let offer = |&(wrong, right): &(&str, &str)| {
         let at = wrong.bytes().zip(right.bytes()).take_while(|(a, b)| a == b).count();
-        let all = proofread(engines, &GRAMMAR, wrong);
+        let all = proofread(readers, wrong);
         let word = wrong[..wrong.floor_char_boundary(at)].rfind(' ').map_or(0, |space| space + 1);
         let fix =
             all.iter().find(|fix| word <= fix.range.start && fix.range.start <= at && fix.range.end > at.min(word));
@@ -287,9 +291,10 @@ fn measures_misspelled_words() {
         let pairs: Vec<(&str, &str)> = file.lines().filter_map(|line| line.split_once('\t')).collect();
         let engines: [&Engine; 2] =
             if path.contains("_nl") { [&DUTCH_ENGINE, &ENGLISH_ENGINE] } else { [&ENGLISH_ENGINE, &GERMAN_ENGINE] };
+        let readers = engines.map(|engine| Reader { engine, grammar: Some(&GRAMMAR) });
         let offers: Vec<_> = std::thread::scope(|scope| {
             let parts = pairs.chunks(pairs.len().div_ceil(4).max(1));
-            let parts: Vec<_> = parts.map(|part| scope.spawn(move || offers(&engines, part, prints))).collect();
+            let parts: Vec<_> = parts.map(|part| scope.spawn(move || offers(&readers, part, prints))).collect();
             parts.into_iter().flat_map(|part| part.join().unwrap()).collect()
         });
         let count =

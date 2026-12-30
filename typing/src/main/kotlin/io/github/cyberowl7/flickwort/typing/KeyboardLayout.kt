@@ -109,13 +109,18 @@ class KeyboardLayout(
         val top = bottom - if (isNumberRow) numberRowHeight else rowHeight
         return specs.map { spec ->
             val right = left + spec.columns * columnWidth
-            Key(spec.action, left, top, right, bottom, spec.held, spec.heldPage, accentsOf(spec.action)).also { left = right }
+            Key(spec.action, left, top, right, bottom, spec.held, spec.heldPage, accentsOf(spec)).also { left = right }
         }
     }
 
-    private fun accentsOf(action: KeyAction): String {
-        val letter = (action as? KeyAction.Type)?.char?.takeIf { page == Page.LETTERS } ?: return ""
-        return ACCENTS[letter].orEmpty().filter { accent -> language.rows.none { accent in it } }
+    private fun accentsOf(spec: Spec): String {
+        val char = (spec.action as? KeyAction.Type)?.char ?: return ""
+        val isSpanish = language == Language.SPANISH
+        val opening = if (isSpanish) OPENING_MARKS[if (page == Page.LETTERS) spec.held else char].orEmpty() else ""
+        if (page != Page.LETTERS) return opening
+        val accents = ACCENTS[char].orEmpty().filter { accent -> language.rows.none { accent in it } }
+        val (own, others) = accents.partition { isSpanish && it in SPANISH_ACCENTS }
+        return opening + own + others
     }
 
     private fun specs(leftOfSpace: Char, hasLanguageKey: Boolean): List<List<Spec>> {
@@ -166,6 +171,12 @@ class KeyboardLayout(
         }
     }
 
+    /** A row with a wide key on each side, which fill what the others leave free. */
+    private fun between(first: KeyAction, chars: String, held: String = ""): List<Spec> {
+        val side = (columns - chars.length) / 2f
+        return listOf(Spec(first, side)) + types(chars, held) + Spec(KeyAction.Backspace, side)
+    }
+
     private fun panelRow(): List<Spec> {
         val others = if (panels.size > 1) panels.map { Spec(KeyAction.GoTo(it)) } else emptyList()
         return listOf(Spec(KeyAction.Back, 1.5f)) + others +
@@ -200,8 +211,9 @@ class KeyboardLayout(
         private fun types(chars: String, held: String = "") =
             chars.mapIndexed { index, char -> Spec(KeyAction.Type(char), held = held.getOrNull(index)) }
 
-        private fun between(first: KeyAction, chars: String, held: String = "") =
-            listOf(Spec(first, 1.5f)) + types(chars, held) + Spec(KeyAction.Backspace, 1.5f)
+        /** Where Spanish questions and exclamations start, behind the marks that they end with. */
+        private val OPENING_MARKS = mapOf('?' to "¿", '!' to "¡")
+        const val SPANISH_ACCENTS = "áéíóúü"
 
         /**
          * The digits, with two narrow keys on the left of each row, and what those keys hold.

@@ -136,7 +136,32 @@ class KeyboardLayoutTest {
         assertTrue(accents(Language.ENGLISH, 'e').startsWith("é"))
         assertTrue('ä' in accents(Language.ENGLISH, 'a') && 'ß' in accents(Language.ENGLISH, 's'))
         assertTrue('ä' !in accents(Language.GERMAN, 'a') && 'ß' !in accents(Language.GERMAN, 's'))
+        assertTrue('ñ' in accents(Language.ENGLISH, 'n') && 'ñ' !in accents(Language.SPANISH, 'n'))
+        assertTrue(accents(Language.SPANISH, 'a').startsWith("á"))
+        assertEquals("ё", accents(Language.RUSSIAN, 'е'))
+        assertEquals("ъ", accents(Language.RUSSIAN, 'ь'))
         assertTrue(KeyboardLayout(Page.NUMBER_PAD, 1000f, 580f).keys.all { it.accents.isEmpty() })
+    }
+
+    @Test fun `Spanish questions can start`() {
+        for (page in listOf(Page.LETTERS, Page.SYMBOLS)) for ((mark, opening) in listOf('?' to '¿', '!' to '¡')) {
+            val key = KeyboardLayout(page, 1000f, 580f, language = Language.SPANISH).keys.single {
+                it.held == mark || it.action == KeyAction.Type(mark)
+            }
+            assertTrue(opening in key.accents, "$page $mark")
+        }
+        assertTrue(KeyboardLayout(Page.LETTERS, 1000f, 580f).keys.none { '¿' in it.accents })
+    }
+
+    @Test fun `every Russian letter can be typed`() {
+        val keys = KeyboardLayout(Page.LETTERS, 1000f, 580f, language = Language.RUSSIAN).keys.filter { it.letter != null }
+        assertEquals(('а'..'я').toSet() + 'ё', keys.flatMap { it.accents.toList() + it.letter!! }.toSet())
+        assertEquals("ЁЪЙЯ", "ёъйя".map { it.toCapital() }.joinToString(""))
+    }
+
+    @Test fun `only languages with the same letters are typed together`() {
+        assertEquals(listOf(Language.RUSSIAN), Language.entries.filter { it.sharesLettersWith(Language.RUSSIAN) })
+        assertEquals(Language.entries - Language.RUSSIAN, Language.entries.filter { it.sharesLettersWith(Language.SPANISH) })
     }
 
     @Test fun `the key left of space can change`() {

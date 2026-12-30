@@ -10,7 +10,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 import build_context
-from pieces import KINDS, UPPER, sentences
+from pieces import KINDS, OPENING, UPPER, sentences
 
 SHORTEST, LONGEST = 3, 46
 CODE = re.compile(r"[{}<>=\\$#|]|https?:|_\w")
@@ -23,9 +23,12 @@ def is_good(sentence, text):
     if not SHORTEST <= len(words) <= LONGEST or words[-1] not in ENDS:
         return False
     # what was cut anywhere
-    if sentence[0][1] == 0 and words[0] not in ("<open>", "<number>", "("):
+    first = next((piece for piece in sentence if piece[0] not in OPENING), sentence[0])
+    if first[1] == 0 and first[0] not in ("<open>", "<number>", "("):
         return False
     if words[0] == "<close>" or words.count("<open>") != words.count("<close>") or words.count("(") != words.count(")"):
+        return False
+    if words.count("¿") > words.count("?") or words.count("¡") > words.count("!"):
         return False
     # tables, code and the old German spelling
     strange = words.count("<other>") + words.count("<number>")

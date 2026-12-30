@@ -146,8 +146,9 @@ impl Typed {
             && !key.chars().filter(|&c| !text::is_apostrophe(c)).eq(self.key.chars())
     }
 
-    /// Writes `word` with the capitals that were typed.
+    /// Writes `word` with the capitals that were typed, and the dots of "ё".
     pub fn match_case(&self, word: &str) -> String {
+        let word = &text::with_dots_of(word, &self.text);
         if self.is_upper {
             upper(word)
         } else if self.starts_upper {
@@ -207,6 +208,8 @@ impl Judge<'_> {
         };
         // the context knows the word in lowercase, which stands for both ways, and with its capitals
         let share = match self.context {
+            // whether someone writes "ё" has nothing to do with the sentence
+            _ if text::key(&other) == text::key(&text) && other.contains(['ё', 'Ё']) => (entry.cost - cost).exp(),
             Some(context) if other != entry.key => {
                 (self.cost(before, entry) - context.cost(before, &other, cost)).exp().min(1.0)
             }
@@ -420,8 +423,9 @@ impl Judge<'_> {
                 let is_known = self.context.is_none_or(|context| context.knows_pair(&between, second.key));
                 if !is_known {
                     // two words that never follow each other are more likely one word that isn't listed
-                    let is_short =
-                        |entry: &Entry| entry.key.chars().count() < SHORTEST_NEW && !matches!(entry.key, "a" | "i");
+                    let is_short = |entry: &Entry| {
+                        entry.key.chars().count() < SHORTEST_NEW && !self.words.is_one_letter_word(entry.key)
+                    };
                     let is_one_word = split.is_missing && self.words.joins_words() && !typed.is_mixed;
                     if is_compound || is_one_word || [first, second].iter().any(is_short) {
                         continue;
@@ -548,6 +552,6 @@ fn share(whole: &[Meaning], best: f32, cost: impl Fn(&Meaning) -> f32) -> f32 {
 
 /// Whether the next word after `text` is the first one of a sentence.
 pub(crate) fn starts_sentence(text: &str) -> bool {
-    let trimmed = text.trim_end_matches([' ', '"', '“', '(', '\'']);
+    let trimmed = text.trim_end_matches([' ', '"', '“', '„', '«', '(', '\'', '¿', '¡']);
     trimmed.is_empty() || trimmed.ends_with(['.', '!', '?', '\n', '…', ':'])
 }

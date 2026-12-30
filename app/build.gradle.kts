@@ -119,7 +119,7 @@ android {
         // the engine reads these right from the APK, so that they take no memory of their own
         noCompress += "bin"
         // the libraries come in many more, and Android would pick one of those over a language that Flickwort has
-        localeFilters += listOf("en", "de", "nl")
+        localeFilters += listOf("en", "de", "nl", "es", "ru")
     }
 
     lint {
@@ -248,7 +248,7 @@ abstract class PackLanguages : DefaultTask() {
         MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
 
     companion object {
-        val KINDS = listOf("words", "context", "net")
+        val KINDS = listOf("words", "context", "net", "marks", "commas", "grammar")
     }
 }
 
@@ -280,7 +280,7 @@ abstract class CheckOffline : DefaultTask() {
 }
 
 /** The languages that the online edition downloads. English is always there, so that it works right away. */
-val downloadedLanguages = listOf("de", "nl")
+val downloadedLanguages = listOf("de", "nl", "es", "ru")
 
 val packWords = tasks.register<PackWords>("packWords") {
     workspace = rootProject.layout.projectDirectory.dir("engine")
@@ -298,7 +298,7 @@ val buildEngine = tasks.register<BuildEngine>("buildEngine") {
 val packLanguages = tasks.register<PackLanguages>("packLanguages") {
     languages = downloadedLanguages
     files.from(packWords.map { it.output.asFileTree })
-    files.from(fileTree("src/main/assets") { include(downloadedLanguages.flatMap { listOf("context_$it.bin", "net_$it.bin") }) })
+    files.from(fileTree("src/main/assets") { include(downloadedLanguages.flatMap { language -> PackLanguages.KINDS.map { "${it}_$language.bin" } }) })
     downloads = layout.buildDirectory.dir("outputs/languages")
 }
 

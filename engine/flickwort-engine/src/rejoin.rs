@@ -14,7 +14,7 @@ use crate::languages::{Languages, SWITCH};
 /// How sure it must be that the space was a slip.
 const SURE_OF_SLIP: f32 = 0.95;
 /// Hitting the space bar one letter too early or too late.
-const SHIFTED_SPACE: f32 = 7.0;
+const SHIFTED_SPACE: f32 = 6.5;
 /// How many meanings of each word to look at.
 const MOST_MEANINGS: usize = 12;
 
