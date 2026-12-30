@@ -132,7 +132,7 @@ enum class OnlineService(val title: String, val page: String) {
 
         /** Reads what the user has typed as the address of their server. Returns null if it can't be one. */
         fun addressOf(typed: String): String? {
-            val address = typed.trim().trimEnd('/').removeSuffix("/translate").let { if ("://" in it) it else "https://$it" }
+            val address = typed.trim().let { if ("://" in it) it else "https://$it" }.trimEnd('/').removeSuffix("/translate")
             return address.takeIf { Regex("https://[^\\s/?#@]+(/[^\\s?#]*)?", RegexOption.IGNORE_CASE).matches(it) }
         }
 
