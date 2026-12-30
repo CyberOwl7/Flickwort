@@ -25,6 +25,9 @@ internal val ACCENTS = mapOf(
     'z' to "žżź",
 )
 
+/** The letter without its mark, for each of [ACCENTS]. */
+internal val PLAIN = ACCENTS.flatMap { (plain, accents) -> accents.map { it to plain } }.toMap()
+
 /**
  * What a finger can pick while it holds [key]: first what the key types when it is held, then its accents. They are in a
  * row that begins at the key and goes to the side with more room. The finger picks by sliding along that side.

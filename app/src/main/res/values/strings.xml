@@ -36,6 +36,9 @@
     <string name="rank_languages_found">The higher a language is, the sooner Flickwort settles on it</string>
     <string name="rank_languages_mixed">The higher a language is, the more likely its words are chosen</string>
     <string name="language_up">Move %s up</string>
+    <string name="keep_keys">Same keys in every language</string>
+    <string name="keep_keys_detail">The letters stay where they are when the language changes</string>
+    <string name="keep_keys_marks">Where a letter such as ä or ß has no key, type the plain one: “fur” becomes “für” and “strase” becomes “Straße”. If both are words, such as “schon” and “schön”, the sentence decides. The other one is above the keys. You can also hold the letter and slide to pick one yourself.</string>
     <string name="app_language">Language of these settings</string>
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">English</string>
