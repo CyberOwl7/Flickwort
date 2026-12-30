@@ -1,4 +1,9 @@
+import com.android.build.api.artifact.SingleArtifact
+import java.security.MessageDigest
 import java.util.Properties
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import javax.xml.parsers.DocumentBuilderFactory
 
 buildscript {
     dependencies {
@@ -83,6 +88,20 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
+        }
+    }
+
+    // Two apps from the same code. They have different ids, so that an update can never bring the network permission to
+    // someone who chose the app without it.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("offline") { // has all languages and no network permission, which CheckOffline makes sure of
+            dimension = "edition"
+            isDefault = true
+        }
+        create("online") { // only has English, downloads the other languages, and updates itself
+            dimension = "edition"
+            applicationIdSuffix = ".online"
         }
     }
 
@@ -189,6 +208,80 @@ abstract class PackWords @Inject constructor(private val exec: ExecOperations) :
     }
 }
 
+/**
+ * Makes one download for each language that is not in the online edition, and the list that goes into the app. The app only
+ * takes files that have the SHA-256 in this list, so whoever trusts the app can trust its downloads.
+ */
+abstract class PackLanguages : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val files: ConfigurableFileCollection
+
+    @get:Input
+    abstract val languages: ListProperty<String>
+
+    /** The folder with languages.txt, which says for each download how large it is and what is in it. */
+    @get:OutputDirectory
+    abstract val list: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val downloads: DirectoryProperty
+
+    @TaskAction
+    fun pack() {
+        val lines = languages.get().flatMap { language ->
+            val parts = KINDS.mapNotNull { kind -> files.find { it.name == "${kind}_$language.bin" } } // not every language has all
+            val zip = downloads.file("language-$language.zip").get().asFile
+            ZipOutputStream(zip.outputStream().buffered()).use { out ->
+                for (part in parts) {
+                    out.putNextEntry(ZipEntry(part.name).apply { time = 0 })
+                    part.inputStream().use { it.copyTo(out) }
+                    out.closeEntry()
+                }
+            }
+            listOf("$language ${zip.length()}") + parts.map { "${it.name} ${it.length()} ${sha256(it)}" }
+        }
+        list.file("languages.txt").get().asFile.writeText(lines.joinToString("\n", postfix = "\n"))
+    }
+
+    private fun sha256(file: File) =
+        MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+
+    companion object {
+        val KINDS = listOf("words", "context", "net")
+    }
+}
+
+/** Stops the build if the offline edition asks for any permission, for example because a library brought one. */
+abstract class CheckOffline : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifest: RegularFileProperty
+
+    /** The same file again. Being a step on the way to the APK, this can't be skipped. */
+    @get:OutputFile
+    abstract val checked: RegularFileProperty
+
+    /** Its own permissions start with this. They only say that no other app can send it certain messages. */
+    @get:Input
+    abstract val applicationId: Property<String>
+
+    @TaskAction
+    fun check() {
+        val file = manifest.get().asFile
+        val elements = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).getElementsByTagName("*")
+        val asked = List(elements.length) { elements.item(it) }
+            .filter { it.nodeName.startsWith("uses-permission") }
+            .map { it.attributes.getNamedItem("android:name").nodeValue }
+            .filterNot { it.startsWith(applicationId.get() + ".") }
+        check(asked.isEmpty()) { "The offline edition must not ask for permissions, but it asks for ${asked.joinToString()}" }
+        file.copyTo(checked.get().asFile, overwrite = true)
+    }
+}
+
+/** The languages that the online edition downloads. English is always there, so that it works right away. */
+val downloadedLanguages = listOf("de", "nl")
+
 val packWords = tasks.register<PackWords>("packWords") {
     workspace = rootProject.layout.projectDirectory.dir("engine")
     sources.from(fileTree(workspace) { exclude("target") })
@@ -202,7 +295,26 @@ val buildEngine = tasks.register<BuildEngine>("buildEngine") {
     ndk = androidComponents.sdkComponents.ndkDirectory
 }
 
+val packLanguages = tasks.register<PackLanguages>("packLanguages") {
+    languages = downloadedLanguages
+    files.from(packWords.map { it.output.asFileTree })
+    files.from(fileTree("src/main/assets") { include(downloadedLanguages.flatMap { listOf("context_$it.bin", "net_$it.bin") }) })
+    downloads = layout.buildDirectory.dir("outputs/languages")
+}
+
 androidComponents {
+    onVariants(selector().withFlavor("edition" to "offline")) { variant ->
+        val name = variant.name.replaceFirstChar(Char::uppercase)
+        val check = tasks.register<CheckOffline>("check${name}HasNoPermissions") { applicationId = variant.applicationId }
+        variant.artifacts.use(check).wiredWithFiles(CheckOffline::manifest, CheckOffline::checked)
+            .toTransform(SingleArtifact.MERGED_MANIFEST)
+    }
+    onVariants(selector().withFlavor("edition" to "online")) { variant ->
+        variant.androidResources.ignoreAssetsPatterns.addAll(
+            downloadedLanguages.flatMap { language -> PackLanguages.KINDS.map { "${it}_$language.bin" } },
+        )
+        variant.sources.assets?.addGeneratedSourceDirectory(packLanguages, PackLanguages::list)
+    }
     onVariants { variant ->
         variant.sources.jniLibs?.addGeneratedSourceDirectory(buildEngine, BuildEngine::output)
         variant.sources.assets?.addGeneratedSourceDirectory(packWords, PackWords::output)

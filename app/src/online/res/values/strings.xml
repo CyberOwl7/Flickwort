@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the online edition. The first ones take the place of those in src/main. -->
+<resources>
+    <string name="app_name" translatable="false">Flickwort Online</string>
+    <string name="setup_enable_detail">Android warns about every keyboard you add. This edition only goes online to download languages and updates. What you type stays on this phone.</string>
+    <string name="about_privacy">This is the online edition. It goes online for two things: to download the languages you pick, and to get new versions. Both come from GitHub, which sees your IP address, as any website does. What you type stays on this phone. If you want Android itself to make sure of that, get the offline edition, which has no internet access at all.</string>
+
+    <string name="language_download">Get %s</string>
+    <string name="language_missing">Download, %s</string>
+    <string name="language_downloaded">Downloaded, %s</string>
+    <string name="language_delete">Delete %s from this phone</string>
+    <string name="downloading">Downloading, %d%%</string>
+    <string name="download_failed">That didn’t work. Tap to try again.</string>
+
+    <string name="updates">Updates</string>
+    <string name="updates_itself">Update automatically</string>
+    <string name="updates_itself_detail">Looks on GitHub once a day, over Wi-Fi, and installs a new version while you don’t use the phone.</string>
+    <string name="updates_itself_detail_old">Looks on GitHub once a day, over Wi-Fi, and downloads a new version. The first page of this app then offers to install it.</string>
+    <string name="updates_allow">Allow updates</string>
+    <string name="updates_allow_detail">Android asks once whether Flickwort may install apps. It only installs itself.</string>
+    <string name="update_ready">Flickwort %s is ready</string>
+    <string name="update_ready_detail">Tap to install it</string>
+    <string name="update_look">Look for an update</string>
+    <string name="update_looking">Looking…</string>
+    <string name="update_newest">You have the newest version</string>
+</resources>

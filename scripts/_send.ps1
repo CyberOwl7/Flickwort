@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Sends the newest APK in apk/ to a phone: installs it over USB when a phone with USB debugging is connected, and
 # otherwise shares it over Wi-Fi. Builds the APK first when there is none or the code changed since.
+# Takes the offline edition unless it is called with "online".
+
+param([ValidateSet("offline", "online")][string]$Edition = "offline")
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path $PSScriptRoot -Parent
@@ -8,7 +11,7 @@ Set-Location -LiteralPath $Root
 $OnWindows = $env:OS -eq "Windows_NT"
 
 function Find-Apk {
-  Get-ChildItem apk -Filter "Flickwort-*.apk" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  Get-ChildItem apk -Filter "Flickwort-*-$Edition*.apk" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 }
 
 function Test-Outdated($apk) {

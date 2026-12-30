@@ -45,7 +45,7 @@ jobs:
         run: |
           version=$(sed -n 's/.*ndkVersion = "\(.*\)"/\1/p' app/build.gradle.kts)
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$version" > /dev/null
-      - run: ./gradlew :typing:test :app:testDebugUnitTest :app:lintPreview :app:assemblePreview
+      - run: ./gradlew :typing:test :app:testOfflineDebugUnitTest :app:testOnlineDebugUnitTest :app:lintOfflinePreview :app:lintOnlinePreview :app:assemblePreview
       # The emulator needs 7.4 GB free for its user data, more than the build leaves on the runner.
       - name: Make room for the emulator
         run: |
@@ -64,13 +64,17 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
-            python3 tools/smoke_test.py app/build/outputs/apk/preview/app-preview.apk screenshots
-            python3 tools/app_test.py app/build/outputs/apk/preview/app-preview.apk screenshots
-      - name: Collect the APK and screenshots
+            python3 tools/smoke_test.py app/build/outputs/apk/offline/preview/app-offline-preview.apk screenshots
+            python3 tools/app_test.py app/build/outputs/apk/offline/preview/app-offline-preview.apk screenshots
+      - name: Collect the APKs, the languages and screenshots
         if: success()
         run: |
           mkdir preview
-          cp app/build/outputs/apk/preview/app-preview.apk preview/flickwort-preview.apk
+          for edition in offline online; do
+            cp app/build/outputs/apk/$edition/preview/app-$edition-preview.apk preview/flickwort-preview-$edition.apk
+          done
+          # LanguageStore.kt looks for these names
+          for file in app/build/outputs/languages/language-*.zip; do cp "$file" "preview/flickwort-preview-$(basename "$file")"; done
           (cd screenshots && zip -q ../preview/screenshots.zip *.png)
       - uses: actions/cache/save@v4
         with:
@@ -97,6 +101,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release delete preview --cleanup-tag --yes || true
-          gh release create preview preview/flickwort-preview.apk preview/screenshots.zip \
+          gh release create preview preview/*.apk preview/*.zip \
             --prerelease --target "$GITHUB_SHA" --title "Latest preview" \
-            --notes "An automatic build of ${GITHUB_SHA::8} for trying Flickwort. Signed with a public key."
+            --notes "An automatic build of ${GITHUB_SHA::8} for trying Flickwort, without internet permission (offline) or with languages to download (online). Signed with a public key."

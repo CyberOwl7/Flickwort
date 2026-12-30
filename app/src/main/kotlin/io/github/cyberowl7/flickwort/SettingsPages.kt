@@ -15,6 +15,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,11 +46,16 @@ fun LanguagesPage(
     var choice by remember { mutableStateOf(preferences.languageChoice) }
     var ranks by remember { mutableStateOf(preferences.ranksLanguages) }
     var ladder by remember(languages) { mutableStateOf(preferences.ladder) }
+    DisposableEffect(Unit) { // a language is turned on when its download is done
+        val update = { languages = preferences.languages }
+        preferences.listen(update)
+        onDispose { preferences.stopListening(update) }
+    }
     Group {
         for (language in Language.entries) {
             val isOn = language in languages
             // one has to stay
-            SwitchRow(language.ownName, isOn, enabled = !isOn || languages.size > 1) { turnOn ->
+            Edition.LanguageRow(language, isOn, enabled = !isOn || languages.size > 1) { turnOn ->
                 languages = Language.entries.filter { if (it == language) turnOn else it in languages }
                 preferences.languages = languages
             }
@@ -374,6 +380,7 @@ fun AboutPage(
     var allowsBackup by remember { mutableStateOf(preferences.allowsBackup) }
     Note(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
     Note(stringResource(R.string.about_privacy))
+    Edition.UpdateSettings(preferences)
     Group {
         SwitchRow(stringResource(R.string.allow_backup), allowsBackup, stringResource(R.string.allow_backup_detail)) {
             allowsBackup = it

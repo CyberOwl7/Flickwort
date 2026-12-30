@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the online edition. The first ones take the place of those in src/main. -->
+<resources>
+    <string name="setup_enable_detail">Android waarschuwt bij elk toetsenbord dat je toevoegt. Deze editie gaat alleen online om talen en updates te downloaden. Wat je typt blijft op deze telefoon.</string>
+    <string name="about_privacy">Dit is de online-editie. Die gaat voor twee dingen online: om de talen te downloaden die je kiest, en om nieuwe versies op te halen. Beide komen van GitHub, dat net als elke website je IP-adres ziet. Wat je typt blijft op deze telefoon. Wil je dat Android daar zelf voor zorgt, neem dan de offline-editie, die helemaal geen internettoegang heeft.</string>
+
+    <string name="language_download">%s ophalen</string>
+    <string name="language_missing">Downloaden, %s</string>
+    <string name="language_downloaded">Gedownload, %s</string>
+    <string name="language_delete">%s van deze telefoon verwijderen</string>
+    <string name="downloading">Wordt gedownload, %d%%</string>
+    <string name="download_failed">Dat is niet gelukt. Tik om het opnieuw te proberen.</string>
+
+    <string name="updates">Updates</string>
+    <string name="updates_itself">Automatisch bijwerken</string>
+    <string name="updates_itself_detail">Kijkt één keer per dag via wifi op GitHub en installeert een nieuwe versie terwijl je de telefoon niet gebruikt.</string>
+    <string name="updates_itself_detail_old">Kijkt één keer per dag via wifi op GitHub en downloadt een nieuwe versie. Op de eerste pagina van deze app kun je die dan installeren.</string>
+    <string name="updates_allow">Updates toestaan</string>
+    <string name="updates_allow_detail">Android vraagt één keer of Flickwort apps mag installeren. Het installeert alleen zichzelf.</string>
+    <string name="update_ready">Flickwort %s staat klaar</string>
+    <string name="update_ready_detail">Tik om te installeren</string>
+    <string name="update_look">Zoeken naar een update</string>
+    <string name="update_looking">Zoeken…</string>
+    <string name="update_newest">Je hebt de nieuwste versie</string>
+</resources>

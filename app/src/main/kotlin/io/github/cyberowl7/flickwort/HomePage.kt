@@ -36,6 +36,7 @@ fun HomePage(
 ) {
     SettingsPage(stringResource(if (setup == Setup.DONE) R.string.app_name else R.string.setup_title), onBack = null) {
         if (setup == Setup.DONE) SetupDone() else SetupSteps(setup, onEnable, onChoose)
+        Edition.News(preferences)
         if (setup == Setup.DONE) TryIt()
         Group {
             LinkRow(
