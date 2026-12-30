@@ -215,6 +215,16 @@ class Preferences(private val context: Context) {
         get() = stored.getBoolean("remembers_clips", true)
         set(value) = stored.edit { putBoolean("remembers_clips", value) }
 
+    /** Where the tools for selecting, copying and pasting are. */
+    var toolPlace: ToolPlace
+        get() = choice("tool_place", ToolPlace.STRIP)
+        set(value) = stored.edit { putString("tool_place", value.name) }
+
+    /** The tools that the user wants to see. The others are stored, so that new ones show up. */
+    var tools: List<Tool>
+        get() = stored.getString("hidden_tools", null)?.split(',').orEmpty().let { hidden -> Tool.entries.filter { it.name !in hidden } }
+        set(value) = stored.edit { putString("hidden_tools", (Tool.entries - value.toSet()).joinToString(",") { it.name }) }
+
     /** The skin tone of all emojis that have one, from 1 to 5, or 0 for yellow. */
     var emojiTone: Int
         get() = stored.getInt("emoji_tone", 0)

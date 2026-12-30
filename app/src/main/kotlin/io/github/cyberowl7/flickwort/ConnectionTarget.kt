@@ -86,6 +86,15 @@ class ConnectionTarget(
 
     override fun selectedText() = connection()?.getSelectedText(0)?.toString().orEmpty()
 
+    /** What is selected with its formatting, if the app passes that on. Null if nothing is, or the app doesn't say. */
+    fun styledSelection(): CharSequence? =
+        connection()?.takeIf { hasSelection() }?.getSelectedText(InputConnection.GET_TEXT_WITH_STYLES)?.takeIf { it.isNotEmpty() }
+
+    /** Lets the app do what its own menu does, such as [android.R.id.selectAll]. */
+    fun useMenu(item: Int) {
+        connection()?.performContextMenuAction(item)
+    }
+
     override fun deleteBefore(length: Int) {
         connection()?.deleteSurroundingText(length, 0)
         cursor.moveBy(-length)
