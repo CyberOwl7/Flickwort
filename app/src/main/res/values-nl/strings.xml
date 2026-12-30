@@ -251,6 +251,38 @@
     <string name="remember_clips">Onthouden wat ik kopieer</string>
     <string name="remember_clips_detail">Een uur lang, of tot je het verwijdert als je het vastzet. Niets verlaat deze telefoon, en wachtwoorden die een app als geheim markeert, worden nooit bewaard.</string>
 
+    <!-- tools for selecting, copying and pasting -->
+    <string name="tools">Kopiëren en plakken</string>
+    <string name="tools_strip">Knoppen in plaats van de suggesties</string>
+    <string name="tools_bar">Knoppen in een eigen balk</string>
+    <string name="tools_off">Knoppen staan uit</string>
+    <string name="tool_place">Knoppen om te selecteren, kopiëren en plakken</string>
+    <string name="tool_place_strip">Suggesties</string>
+    <string name="tool_place_strip_detail">Het pijltje naast de suggesties wisselt ze om voor de knoppen. Die komen ook vanzelf zolang er tekst is geselecteerd, en verdwijnen als je verder typt.</string>
+    <string name="tool_place_bar">Eigen balk</string>
+    <string name="tool_place_bar_detail">Altijd zichtbaar, in een balk boven de suggesties. Houd je de telefoon dwars, dan staan ze achter het pijltje naast de suggesties.</string>
+    <string name="tool_place_off">Uit</string>
+    <string name="tool_place_off_detail">Geen knoppen boven de toetsen.</string>
+    <string name="tools_shown">Welke knoppen</string>
+    <string name="tool_select">Selecteren</string>
+    <string name="tool_select_detail">Selecteert het woord bij de cursor. Tik nog eens voor de zin, de alinea en alles.</string>
+    <string name="tool_select_all">Alles selecteren</string>
+    <string name="tool_select_all_detail">Selecteert de hele tekst.</string>
+    <string name="tool_cut">Knippen</string>
+    <string name="tool_cut_detail">Kopieert wat geselecteerd is en wist het.</string>
+    <string name="tool_copy">Kopiëren</string>
+    <string name="tool_copy_detail">Houd ingedrukt om het toe te voegen aan wat je het laatst kopieerde.</string>
+    <string name="tool_paste">Plakken</string>
+    <string name="tool_paste_detail">Houd ingedrukt om alles te zien wat je onlangs hebt gekopieerd.</string>
+    <string name="tool_previous_word">Woord terug</string>
+    <string name="tool_previous_word_detail">Verplaatst de cursor, of maakt de selectie groter of kleiner. Houd ingedrukt om door te gaan.</string>
+    <string name="tool_next_word">Woord vooruit</string>
+    <string name="tool_next_word_detail">Tik eerst op shift om vanaf de cursor te selecteren.</string>
+    <string name="tool_start">Naar het begin</string>
+    <string name="tool_start_detail">Verplaatst de cursor of de selectie naar het begin van de tekst.</string>
+    <string name="tool_end">Naar het einde</string>
+    <string name="tool_end_detail">Verplaatst de cursor of de selectie naar het einde van de tekst.</string>
+
     <!-- gestures -->
     <string name="gestures">Gebaren</string>
     <string name="gestures_glide">Woorden vegen en andere gebaren</string>
@@ -321,6 +353,8 @@
         <item>Daarmee kun je die voorgoed verbergen.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Tik op het pijltje boven de toetsen of selecteer tekst</item>
+        <item>Toont knoppen om te selecteren, knippen, kopiëren en plakken.</item>
         <item>Kopieer een tekst en open dan een tekstveld</item>
         <item>Toont hem boven de toetsen. Tik erop om te plakken.</item>
         <item>Tik op de smiley boven de toetsen</item>

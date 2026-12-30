@@ -3,6 +3,7 @@ package io.github.cyberowl7.flickwort
 
 import android.content.Intent
 import android.content.res.AssetFileDescriptor
+import android.content.res.Configuration
 import android.graphics.Paint
 import android.inputmethodservice.InputMethodService
 import android.os.Build
@@ -35,6 +36,7 @@ import io.github.cyberowl7.flickwort.typing.KeyboardLayout
 import io.github.cyberowl7.flickwort.typing.Language
 import io.github.cyberowl7.flickwort.typing.LanguageLock
 import io.github.cyberowl7.flickwort.typing.Learner
+import io.github.cyberowl7.flickwort.typing.Move
 import io.github.cyberowl7.flickwort.typing.OwnField
 import io.github.cyberowl7.flickwort.typing.Page
 import io.github.cyberowl7.flickwort.typing.PathPoint
@@ -49,7 +51,7 @@ import io.github.cyberowl7.flickwort.typing.toCapital
 import java.util.concurrent.Executors
 
 /** The keyboard, as Android sees it. */
-class FlickwortService : InputMethodService(), KeyboardView.Listener {
+class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.Listener {
     private val preferences by lazy { Preferences(this) }
     private val store by lazy { EngineStore.of(this) }
     private val memory by lazy { WordMemory.of(this) }
@@ -154,6 +156,13 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private var keyboard: KeyboardView? = null
     private var draftPopup: DraftPopup? = null
     private var logins: LoginStrip? = null
+    private var tools: ToolStrip? = null
+
+    /** Whether the user has opened the tools or closed them. Null while they only follow the selection. */
+    private var wantsTools: Boolean? = null
+
+    /** Whether what is selected was already selected when the text field was opened, which some apps do with all of it. */
+    private var isPreselected = false
     private var letters: KeyboardLayout? = null
 
     private var rules = FieldRules.of(InputType.TYPE_NULL)
@@ -188,6 +197,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         useHabits()
         clipboard.update()
         if (!preferences.offersClips) dropOffer()
+        showTools()
     }
 
     private val useLearnedWords = {
@@ -377,10 +387,13 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             }
         }
         keyboard = view
+        tools = null // those of the old view
         applyPreferences(view)
         showLanguage(view)
-        val frame = KeyboardFrame(view)
+        val frame = KeyboardFrame(view, this)
         logins = frame.logins
+        tools = frame.tools
+        applyToolPreferences(view)
         return frame
     }
 
@@ -392,6 +405,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         view.clicks = preferences.clicks
         view.holdTime = preferences.holdTime
         view.gestures = preferences.gestures.let { it.copy(glides = it.glides && rules.glides) }
+        applyToolPreferences(view)
         val window = window.window ?: return
         @Suppress("DEPRECATION") // still needed before Android 15
         window.navigationBarColor = view.palette.backgroundEnd
@@ -404,6 +418,16 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = if (isDark) 0 else View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
+    }
+
+    private fun applyToolPreferences(view: KeyboardView) {
+        val tools = tools ?: return
+        tools.tools = preferences.tools
+        tools.holdMs = preferences.holdTime.ms
+        val isSideways = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val place = preferences.toolPlace.takeIf { tools.tools.isNotEmpty() } ?: ToolPlace.OFF
+        // sideways there is no room for another bar
+        view.toolPlace = if (place == ToolPlace.BAR && isSideways) ToolPlace.STRIP else place
     }
 
     /** Never cover the app with a big text box in landscape. */
@@ -499,6 +523,10 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         // the user goes from one field of a website to another.
         if (!restarting || info.inputType != offeredType) findOffer()
         offeredType = info.inputType
+        if (!restarting) {
+            wantsTools = null
+            isPreselected = target?.hasSelection() == true
+        }
         refresh()
     }
 
@@ -564,6 +592,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         val view = keyboard ?: return
         view.shift = shift.state
         showSuggestions()
+        showTools()
         view.canUndo = session?.canUndo == true
         findLanguage()
         countMistakes()
@@ -859,6 +888,95 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         refresh()
     }
 
+    // the tools
+
+    /** Shows the tools while text is selected or the user wants them, and which ones do something now. */
+    private fun showTools() {
+        val view = keyboard ?: return
+        val isSelected = target?.hasSelection() == true
+        if (!isSelected) isPreselected = false
+        if (!isSelected && wantsTools == false) wantsTools = null // they were only in the way of the last selection
+        // in an address bar, all is selected at first, and what was copied is more useful there
+        val follows = isSelected && !isPreselected && view.toolPlace == ToolPlace.STRIP && !view.hasLogins && (rules.isProse || view.offer == null)
+        view.isShowingTools = wantsTools ?: follows
+        if (view.toolPlace == ToolPlace.BAR || view.isShowingTools) tools?.usable = Tool.entries.filterTo(mutableSetOf(), ::canUse)
+    }
+
+    private fun canUse(tool: Tool) = when (tool) {
+        // nothing may tell where the words of a password are
+        Tool.SELECT, Tool.PREVIOUS_WORD, Tool.NEXT_WORD -> target != null && !rules.isPassword
+        Tool.CUT, Tool.COPY -> target?.hasSelection() == true && !rules.isPassword
+        Tool.SELECT_ALL, Tool.START, Tool.END -> target != null
+        Tool.PASTE -> session != null && !isLocked && clipboard.hasAny
+    } && search == null
+
+    override fun onToggleTools() {
+        wantsTools = keyboard?.isShowingTools != true
+        showTools()
+    }
+
+    override fun onTool(tool: Tool) {
+        val session = session?.takeIf { canUse(tool) } ?: return
+        when (tool) {
+            Tool.SELECT -> if (!session.selectMore()) selectAll()
+            Tool.SELECT_ALL -> selectAll()
+            Tool.CUT -> cut()
+            Tool.COPY -> copy(adds = false)
+            Tool.PASTE -> paste()
+            Tool.PREVIOUS_WORD -> move(Move.PREVIOUS_WORD)
+            Tool.NEXT_WORD -> move(Move.NEXT_WORD)
+            Tool.START -> move(Move.START)
+            Tool.END -> move(Move.END)
+        }
+        refresh()
+    }
+
+    override fun onHoldTool(tool: Tool): Boolean {
+        when (tool) {
+            Tool.COPY -> copy(adds = true)
+            Tool.PASTE -> onOpenPanel(Page.CLIPBOARD)
+            else -> return false
+        }
+        refresh()
+        return true
+    }
+
+    /** The app does this itself, because it may have more text than it tells. */
+    private fun selectAll() {
+        session?.finish()
+        target?.useMenu(android.R.id.selectAll)
+    }
+
+    private fun cut() {
+        session?.finish()
+        val text = target?.styledSelection() ?: return target?.useMenu(android.R.id.cut) ?: Unit
+        clipboard.copy(text, adds = false)
+        session?.deleteSelection()
+    }
+
+    /** Copies what is selected, and lets go of it as the menus of apps do, so that the next key doesn't replace it. */
+    private fun copy(adds: Boolean) {
+        session?.finish()
+        val text = target?.styledSelection() ?: return target?.useMenu(android.R.id.copy) ?: Unit
+        clipboard.copy(text, adds)
+        session?.unselect()
+    }
+
+    private fun paste() {
+        if (isPhoneLocked(this)) return // since the text field was opened
+        val latest = clipboard.latest()
+        if (latest != null) return onPaste(latest)
+        // a picture, which only the app knows what to do with
+        session?.finish()
+        target?.useMenu(android.R.id.paste)
+    }
+
+    private fun move(move: Move) {
+        val selects = shift.isChosen
+        session?.move(move, selects)
+        if (selects) shift.onTyped()
+    }
+
     // emojis and the clipboard
 
     /** Runs in the background, because asking for every emoji takes a while. */
@@ -993,6 +1111,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         if (!isInputViewShown) return // it is looked for when the keyboard opens
         findOffer()
         showSuggestions()
+        showTools()
     }
 
     /** Looks for a text that was just copied. */
@@ -1019,7 +1138,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** The user goes on without the text. It comes back with the next text field. */
     private fun skipOffer() {
-        if (search == null) offer = null
+        if (search != null) return
+        offer = null
+        wantsTools = null // the user goes on writing, and needs the suggestions
     }
 
     override fun onOffer(choice: PasteChoice, closes: Boolean) {
