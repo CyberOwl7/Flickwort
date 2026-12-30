@@ -155,6 +155,36 @@ class TypingSessionTest {
         assertEquals("he" to "oh ", engine.calls.last())
     }
 
+    @Test fun `corrects all of a word that the user goes on with after deleting its end`() {
+        val engine = FakeEngine("hello", corrections = mapOf("helo" to "hello", "teh" to "the"))
+        val session = TypingSession(field, engine, suggests = true, corrects = { true })
+        session.enter("oh hex.")
+        repeat(2) { session.backspace() }
+        session.enter("lo")
+        assertEquals("helo" to "oh ", engine.calls.last())
+        assertEquals("oh helo", field.all)
+        session.enter(" ")
+        assertEquals("oh hello ", field.all)
+        session.backspace()
+        assertEquals("oh helo ", field.all)
+    }
+
+    @Test fun `leaves a word alone that the user changes back by hand`() {
+        val engine = FakeEngine("the", corrections = mapOf("teh" to "the", "thx" to "the"))
+        val session = TypingSession(field, engine, suggests = true, corrects = { true })
+        session.enter("teh ok")
+        repeat(4) { session.backspace() }
+        session.enter("x ")
+        assertEquals("thx ", field.all)
+    }
+
+    @Test fun `does not take a part of an address for a word`() {
+        val engine = FakeEngine("hello", corrections = mapOf("helo" to "hello"))
+        val session = TypingSession(FakeField("www.he"), engine, suggests = true, corrects = { true })
+        session.enter("lo")
+        assertEquals("lo" to "www.he", engine.calls.last())
+    }
+
     @Test fun `picking a suggestion adds a space that punctuation takes back`() {
         session.enter("hel")
         session.pick("hello")

@@ -133,7 +133,7 @@ impl Typed {
             is_upper,
             starts_upper: letters().next().is_some_and(char::is_uppercase),
             is_code: text.chars().any(|c| !c.is_alphabetic() && !text::is_apostrophe(c)),
-            is_mixed: !is_upper && letters().skip(1).any(char::is_uppercase),
+            is_mixed: !is_upper && !holds_shift(&text) && letters().skip(1).any(char::is_uppercase),
             text,
         }
     }
@@ -156,6 +156,15 @@ impl Typed {
             word.to_owned()
         }
     }
+}
+
+/// Whether the second letter is only a capital because shift was held for too long, as in "HEllo". "TVs" has to be so.
+fn holds_shift(text: &str) -> bool {
+    let is_plural = text.chars().count() == 3 && text.ends_with('s');
+    let mut letters = text.chars();
+    let starts = letters.next().is_some_and(char::is_uppercase) && letters.next().is_some_and(char::is_uppercase);
+    let rest = letters.as_str();
+    starts && !is_plural && !rest.is_empty() && rest.chars().all(char::is_lowercase)
 }
 
 /// Whether all that makes `touches` more than a word are digits above the letters that may have been hit by mistake.

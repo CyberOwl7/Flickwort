@@ -5,6 +5,9 @@
 //! each fix it is counted whether it makes the text more like the right one or less. Where both are the same, every fix is
 //! a false alarm. With `FLICKWORT_PRINT=1`, the wrong ones are printed.
 //!
+//! `FLICKWORT_MISSPELLED` does the same for sentences with one word that does not exist, and counts how often the right
+//! one is offered first, or at all.
+//!
 //! ```text
 //! FLICKWORT_GRAMMAR=pairs.tsv cargo test --release --test grammar -- --nocapture
 //! ```
@@ -13,11 +16,12 @@ mod keyboard;
 
 use std::sync::LazyLock;
 
-use flickwort_engine::{Engine, Fix, FixKind, Grammar, mend, proofread};
-use keyboard::{ENGLISH, GERMAN};
+use flickwort_engine::{Engine, Fix, FixKind, Grammar, Languages, mend, prefer, proofread};
+use keyboard::{DUTCH, ENGLISH, GERMAN};
 
 static ENGLISH_ENGINE: LazyLock<Engine> = LazyLock::new(|| ENGLISH.engine());
 static GERMAN_ENGINE: LazyLock<Engine> = LazyLock::new(|| GERMAN.engine());
+static DUTCH_ENGINE: LazyLock<Engine> = LazyLock::new(|| DUTCH.engine());
 static GRAMMAR: LazyLock<Grammar> = LazyLock::new(|| {
     let data = include_bytes!("../../../app/src/main/assets/grammar.bin");
     Grammar::read(data.to_vec()).expect("grammar.bin fits this version")
@@ -148,6 +152,42 @@ fn distance(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
+/// What the misspelled `word` in `text` may be, the likeliest first.
+fn choices(text: &str, word: &str) -> Vec<String> {
+    let fix = fixes(text).into_iter().find(|fix| &text[fix.range.clone()] == word);
+    fix.map(|fix| std::iter::once(fix.text).chain(fix.others).collect()).unwrap_or_default()
+}
+
+#[test]
+fn choices_fit_the_sentence() {
+    for text in ["I ikes brutal stuff.", "Looked interesting as a game. I ikes brutal stuff."] {
+        let choices = choices(text, "ikes");
+        assert_eq!(choices[0], "like");
+        assert!(!choices.iter().any(|word| word == "likes" || word == "yikes"), "{choices:?}");
+    }
+    assert_eq!(choices("She ikes brutal stuff.", "ikes"), ["likes"]);
+    assert_eq!(fixed("If I press send in the kehbaord, it works"), "If I press send in the keyboard, it works");
+}
+
+#[test]
+fn finds_slips_in_words_with_a_capital() {
+    assert_eq!(fixed("HEllo there, I am home."), "Hello there, I am home.");
+    assert_eq!(fixed("HTe weather is beautiful today."), "The weather is beautiful today.");
+    assert_eq!(choices("Wie läuft es im Büdo?", "Büdo")[0], "Büro");
+    for text in ["I own two TVs and an iPhone.", "I met Siobhan at the party.", "Wir fahren morgen nach Zandvoort."] {
+        assert_eq!(fixes(text), [], "{text}");
+    }
+}
+
+#[test]
+fn offers_the_form_that_fits_while_typing() {
+    for (before, right) in [("I ", "like"), ("Looked interesting as a game. I ", "like"), ("She ", "likes")] {
+        let mut words = Languages::new(&engines()).suggest(&ENGLISH.taps("ikes"), before, 3).words;
+        prefer(&engines(), &GRAMMAR, before, &mut words);
+        assert_eq!(words[0], right, "{before}");
+    }
+}
+
 const KINDS: [FixKind; 4] = [FixKind::Spelling, FixKind::Grammar, FixKind::Order, FixKind::Marks];
 
 /// How many fixes make the text better, neither better nor worse, and worse, for each kind. At last the same for whole
@@ -204,5 +244,67 @@ fn measures_pairs() {
                 [0, 1, 2].map(|verdict| parts.iter().map(|part| part.fixes[index][verdict]).sum::<usize>());
             println!("  {name}: {better} better, {neither} neither, {worse} worse");
         }
+    }
+}
+
+/// What is offered for the misspelled word of each pair: whether the first choice is certain, the place of the right one,
+/// and how many there are.
+fn offers(engines: &[&Engine], pairs: &[(&str, &str)], prints: bool) -> Vec<(bool, Option<usize>, usize)> {
+    let offer = |&(wrong, right): &(&str, &str)| {
+        let at = wrong.bytes().zip(right.bytes()).take_while(|(a, b)| a == b).count();
+        let all = proofread(engines, &GRAMMAR, wrong);
+        let word = wrong[..wrong.floor_char_boundary(at)].rfind(' ').map_or(0, |space| space + 1);
+        let fix =
+            all.iter().find(|fix| word <= fix.range.start && fix.range.start <= at && fix.range.end > at.min(word));
+        let Some(fix) = fix else {
+            if prints {
+                println!("  {wrong}: nothing, {}", &right[word..]);
+            }
+            return (false, None, 0);
+        };
+        let choices: Vec<&String> = std::iter::once(&fix.text).chain(&fix.others).collect();
+        let is_right = |choice: &&String| {
+            let new = format!("{}{choice}{}", &wrong[..fix.range.start], &wrong[fix.range.end..]);
+            // other fixes next to the word can come with it
+            let words = |text: &str| text.to_lowercase().replace(|c: char| !c.is_alphanumeric() && c != ' ', "");
+            words(&new) == words(right)
+        };
+        let place = choices.iter().position(is_right);
+        if prints && place != Some(0) {
+            println!("  {wrong}: {choices:?}{}", if fix.is_certain { " certain" } else { "" });
+        }
+        (fix.is_certain, place, choices.len())
+    };
+    pairs.iter().map(offer).collect()
+}
+
+#[test]
+fn measures_misspelled_words() {
+    let Ok(paths) = std::env::var("FLICKWORT_MISSPELLED") else { return };
+    let prints = std::env::var("FLICKWORT_PRINT").is_ok();
+    for path in paths.split(':') {
+        let file = std::fs::read_to_string(path).expect("the file is readable");
+        let pairs: Vec<(&str, &str)> = file.lines().filter_map(|line| line.split_once('\t')).collect();
+        let engines: [&Engine; 2] =
+            if path.contains("_nl") { [&DUTCH_ENGINE, &ENGLISH_ENGINE] } else { [&ENGLISH_ENGINE, &GERMAN_ENGINE] };
+        let offers: Vec<_> = std::thread::scope(|scope| {
+            let parts = pairs.chunks(pairs.len().div_ceil(4).max(1));
+            let parts: Vec<_> = parts.map(|part| scope.spawn(move || offers(&engines, part, prints))).collect();
+            parts.into_iter().flat_map(|part| part.join().unwrap()).collect()
+        });
+        let count =
+            |is_it: fn(&(bool, Option<usize>, usize)) -> bool| offers.iter().filter(|offer| is_it(offer)).count();
+        println!(
+            "{path}: {} texts, right and certain {}, right and first {}, right and another {}, wrong and certain {}, \
+             wrong {}, nothing {}, {:.2} choices each",
+            offers.len(),
+            count(|offer| offer.0 && offer.1 == Some(0)),
+            count(|offer| !offer.0 && offer.1 == Some(0)),
+            count(|offer| offer.1.is_some_and(|place| place > 0)),
+            count(|offer| offer.0 && offer.1.is_none()),
+            count(|offer| !offer.0 && offer.1.is_none() && offer.2 > 0),
+            count(|offer| offer.2 == 0),
+            offers.iter().map(|offer| offer.2).sum::<usize>() as f32 / offers.len() as f32,
+        );
     }
 }
