@@ -42,8 +42,11 @@ data class FieldRules(
             InputType.TYPE_TEXT_VARIATION_PHONETIC,
         )
 
-        /** Reads the rules from an [EditorInfo.inputType]. */
-        fun of(inputType: Int): FieldRules {
+        /** The kinds of text fields that are only for messages. */
+        private val MESSAGES = setOf(InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE, InputType.TYPE_TEXT_VARIATION_LONG_MESSAGE)
+
+        /** Reads the rules from an [EditorInfo.inputType] and [EditorInfo.imeOptions]. */
+        fun of(inputType: Int, imeOptions: Int = 0): FieldRules {
             val variation = inputType and InputType.TYPE_MASK_VARIATION
             return when (inputType and InputType.TYPE_MASK_CLASS) {
                 InputType.TYPE_CLASS_NUMBER -> if (variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) {
@@ -53,13 +56,13 @@ data class FieldRules(
                 }
                 InputType.TYPE_CLASS_PHONE -> FieldRules(Page.PHONE, glides = true)
                 InputType.TYPE_CLASS_DATETIME -> FieldRules(Page.DATE_TIME, glides = true)
-                InputType.TYPE_CLASS_TEXT -> ofText(inputType, variation)
+                InputType.TYPE_CLASS_TEXT -> ofText(inputType, variation, sends = imeOptions and EditorInfo.IME_MASK_ACTION == EditorInfo.IME_ACTION_SEND)
                 // TYPE_NULL and anything Android may add
                 else -> FieldRules(Page.LETTERS, glides = true, wantsKeyPresses = true)
             }
         }
 
-        private fun ofText(inputType: Int, variation: Int): FieldRules {
+        private fun ofText(inputType: Int, variation: Int, sends: Boolean): FieldRules {
             val isPassword = variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
                 variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
                 variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
@@ -67,10 +70,12 @@ data class FieldRules(
                 variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
             val isAddress = variation == InputType.TYPE_TEXT_VARIATION_URI
             // Browsers ask for no suggestions wherever a website has turned autofill off, even in a chat, and chat apps
-            // suggest names themselves. If they still ask for corrections, it is text like any other.
+            // suggest names or emotes themselves. If they still ask for corrections or capitals, or if enter sends what is
+            // written, it is text like any other.
             val optsOut = inputType and (InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
-            val wantsCorrections = inputType and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT != 0
-            val isProse = !isPassword && !isEmail && !isAddress && (!optsOut || wantsCorrections)
+            val sentences = InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            val isMessage = inputType and sentences != 0 || variation in MESSAGES || sends
+            val isProse = !isPassword && !isEmail && !isAddress && (!optsOut || isMessage)
             return FieldRules(
                 page = Page.LETTERS,
                 leftOfSpace = if (isEmail) '@' else if (isAddress) '/' else ',',

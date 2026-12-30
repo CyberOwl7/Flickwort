@@ -413,7 +413,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun startSession(info: EditorInfo) {
-        rules = FieldRules.of(info.inputType)
+        rules = FieldRules.of(info.inputType, info.imeOptions)
         val wasLocked = isLocked
         isLocked = isPhoneLocked(this)
         if (isLocked != wasLocked) useLearnedWords() else useHabits()
