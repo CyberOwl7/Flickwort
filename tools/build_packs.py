@@ -13,7 +13,7 @@ To see which emotes are worth adding, run it with --emotes instead. That asks 7T
 that are used most.
 
 Each output line is a word as it is written, its Zipf frequency, and "rude" if it is. Words that the language's own list
-offers already, written the same way, are left out unless they are rare there.
+offers already, written the same way, are left out unless they are rare there, and so are words in Latin letters for Russian.
 """
 import json
 import math
@@ -24,7 +24,7 @@ from collections import Counter
 from pathlib import Path
 
 TOOLS = Path(__file__).parent
-LANGUAGES = ["en", "de", "nl"]
+LANGUAGES = ["en", "de", "nl", "es", "ru"]
 PACKS = ["gaming", "twitch", "internet", "anime", "tech"]
 # Whoever turns on a pack uses its words more than others do, but still far less than "the". A word that is too common here
 # would replace other words.
@@ -81,6 +81,8 @@ def build(chat, output):
         keys = {word.lower() for word in listed}
         for pack in PACKS:
             words = read_words(TOOLS / f"packs/{pack}.txt") | read_words(TOOLS / f"packs/{pack}_{code}.txt")
+            if code == "ru":  # its keys have no other letters
+                words = {word: is_rude for word, is_rude in words.items() if re.fullmatch("[а-яё]+", word.lower())}
             lines = []
             for word, is_rude in sorted(words.items(), key=lambda item: (item[0].lower(), item[0])):
                 if listed.get(word, 0) >= RAREST:

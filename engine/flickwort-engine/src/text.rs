@@ -3,6 +3,11 @@
 
 use std::ops::Range;
 
+/// Where endings take the place of others, as in "книга" and "книгу", or "hablo" and "habla": how long they are at most, and
+/// how much of the word stays the same at least.
+const LONGEST_ENDING: usize = 2;
+const SHORTEST_STEM: usize = 3;
+
 /// A piece of text that matters for which word comes next.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Token<'a> {
@@ -69,9 +74,43 @@ fn end_of_word(text: &str) -> usize {
     end
 }
 
-/// The form of a word that is looked up: lowercase, with plain apostrophes.
+/// The form of a word that is looked up: lowercase, with plain apostrophes, and without the dots of the Russian "ё", which
+/// most people leave out.
 pub fn key(word: &str) -> String {
-    word.chars().map(|c| if is_apostrophe(c) { '\'' } else { c }).flat_map(char::to_lowercase).collect()
+    word.chars()
+        .map(|c| if is_apostrophe(c) { '\'' } else { c })
+        .flat_map(char::to_lowercase)
+        .map(without_dots)
+        .collect()
+}
+
+/// Whether `letter` is one of those that Russian is written with.
+pub fn is_cyrillic(letter: char) -> bool {
+    ('\u{400}'..='\u{52F}').contains(&letter)
+}
+
+/// "е" for "ё", and every other letter as it is.
+pub fn without_dots(letter: char) -> char {
+    match letter {
+        'ё' => 'е',
+        'Ё' => 'Е',
+        _ => letter,
+    }
+}
+
+/// `word` with the dots where `model` has them, if both have as many letters.
+pub fn with_dots_of(word: &str, model: &str) -> String {
+    if word.chars().count() != model.chars().count() {
+        return word.to_owned();
+    }
+    let is_same = key(word) == key(model);
+    let dots = |(letter, model): (char, char)| match (without_dots(letter), model) {
+        ('е', 'ё' | 'Ё') => 'ё',
+        ('Е', 'ё' | 'Ё') => 'Ё',
+        (plain, _) if is_same => plain,
+        _ => letter,
+    };
+    word.chars().zip(model.chars()).map(dots).collect()
 }
 
 /// `word` with a capital at the start.
@@ -93,6 +132,13 @@ fn with_capital(word: &str) -> impl Iterator<Item = char> {
     // "ij" is one letter in Dutch, as in "IJsland", and other languages have no words that start with it
     let count = if word.starts_with("ij") { 2 } else { 1 };
     word.chars().take(count).flat_map(char::to_uppercase).chain(word.chars().skip(count))
+}
+
+/// Whether two words are the same but for a short ending, as in "хорошо" and "хорошая".
+pub(crate) fn differ_in_ending(one: &str, other: &str) -> bool {
+    let same = one.chars().zip(other.chars()).take_while(|(a, b)| a == b).count();
+    let longest = one.chars().count().max(other.chars().count());
+    one != other && same >= SHORTEST_STEM && longest - same <= LONGEST_ENDING
 }
 
 #[cfg(test)]
@@ -132,6 +178,16 @@ mod tests {
     fn keys_are_lowercase_with_plain_apostrophes() {
         assert_eq!(key("Don’t"), "don't");
         assert_eq!(key("Äpfel"), "äpfel");
+        assert_eq!(key("Ёлка"), "елка");
+    }
+
+    #[test]
+    fn dots_are_copied_from_the_same_letters() {
+        assert_eq!(with_dots_of("еще", "ешё"), "ещё");
+        assert_eq!(with_dots_of("Елка", "ёлка"), "Ёлка");
+        assert_eq!(with_dots_of("ещё", "еще"), "еще");
+        assert_eq!(with_dots_of("ещё", "ече"), "ещё");
+        assert_eq!(with_dots_of("идет", "ёж"), "идет");
     }
 
     #[test]

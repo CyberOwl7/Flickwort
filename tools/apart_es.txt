@@ -1,0 +1,13 @@
+# Words that are never a part of a new one, so that a glide over two words is not taken for one that is made of them.
+# Used by build_words_es_ru.py.
+el la los las un una unos unas de del al en con por para sin sobre entre hasta desde hacia según que qué como cómo
+cuando cuándo donde dónde quien quién cual cuál cuyo y e o u ni pero sino porque pues aunque si sí no ya aún más muy
+menos tan tanto tanta mucho mucha muchos muchas poco poca pocos pocas todo toda todos todas otro otra otros otras
+algo alguien algún alguna nada nadie ningún ninguna cada este esta esto estos estas ese esa eso esos esas aquel aquella
+yo tú él ella ello nosotros nosotras vosotros vosotras ellos ellas usted ustedes me te se nos os le les lo mi mis tu tus
+su sus mí ti nuestro nuestra nuestros nuestras vuestro vuestra mío mía tuyo tuya suyo suya
+ser soy eres es somos sois son era eras eran fue fui fueron sea sean estar estoy estás está estamos están estaba
+haber he has ha hemos han había hay tener tengo tienes tiene tenemos tienen hacer hago haces hace hacen hecho
+ir voy vas va vamos van puede puedo pueden quiero quiere quieres decir dice dijo ver bien mal así aquí ahí allí allá
+ahora hoy ayer mañana siempre nunca también tampoco solo casi luego después antes entonces todavía
+gracias hola adiós bueno buena buenos buenas vale

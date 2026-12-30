@@ -31,6 +31,13 @@ const ENDINGS: [&str; 7] = ["s", "es", "ed", "d", "n", "en", "t"];
 /// Texts with more words than this in a sentence that could be anything are not in a known language.
 const MOST_UNSURE: usize = 4;
 
+/// A language that a text can be in: its words, and the network that knows its grammar if there is one.
+#[derive(Clone, Copy)]
+pub struct Reader<'a> {
+    pub engine: &'a Engine,
+    pub grammar: Option<&'a Grammar>,
+}
+
 /// How likely each kind of change must be.
 struct Needed {
     word: f32,
@@ -67,11 +74,12 @@ const CERTAIN_APOSTROPHE: f32 = 0.85;
 
 /// Words that nobody writes twice in a row on purpose.
 const NEVER_TWICE: &str = " the a an to of in and is for with my your at on it und ist ich zu in mit für ein eine nicht von auf \
-     den dem im wir ";
+     den dem im wir de el los las un una que y con por para en es se mi tu su в на с и что я не к по за из от для это мы он ";
 
 /// Short forms that people choose in chats. They are no mistakes.
 const SHORT: &str = " u ur r n k y cause sooo soo b c plz pls thx tho cuz cos coz bc gonna wanna gotta kinda ya yea yeah nah ne nen \
-     nem nix isses haste kannste biste vllt evtl bzw lg vg ";
+     nem nix isses haste kannste biste vllt evtl bzw lg vg q xq pq tb tmb tqm bn ntp dnd xfa pa щас ща чё че чо шо спс пжл пж плз норм \
+     инфа чел ваще мож ток прив ";
 
 /// Forms that follow a rule where the right ones don't. They look more like other words than like the right ones, so no
 /// list of similar words has these. The network turns them into the form that the sentence needs.
@@ -86,7 +94,10 @@ const TOO_REGULAR: &str = "beated=beat becomed=became begined=began beginned=beg
      throwed=threw tooths=teeth understanded=understood waked=woke weared=wore winned=won womans=women writed=wrote \
      gebleibt=geblieben gebringt=gebracht geesst=gegessen gefahrt=gefahren gefindet=gefunden gegebt=gegeben \
      gegeht=gegangen gehelft=geholfen gekommt=gekommen gelest=gelesen genehmt=genommen geschlaft=geschlafen \
-     geschreibt=geschrieben geseht=gesehen gesprecht=gesprochen getrinkt=getrunken gewerdet=geworden";
+     geschreibt=geschrieben geseht=gesehen gesprecht=gesprochen getrinkt=getrunken gewerdet=geworden \
+     abrido=abierto escribido=escrito ponido=puesto rompido=roto volvido=vuelto morido=muerto hacido=hecho \
+     cubrido=cubierto descubrido=descubierto devolvido=devuelto resolvido=resuelto veido=visto andé=anduve \
+     conducí=conduje traducí=traduje ихний=их ихняя=их ихние=их ихнего=их ихней=их";
 
 /// Marks that have no space before them.
 const CLOSES: [Kind; 8] = [
@@ -131,9 +142,10 @@ struct Part {
     text: String,
 }
 
-/// Finds everything to fix in `text`, in order. The first one of `engines` has the language that is most likely.
-pub fn proofread(engines: &[&Engine], grammar: &Grammar, text: &str) -> Vec<Fix> {
-    let mut checked = check(engines, text, SUGGESTIONS);
+/// Finds everything to fix in `text`, in order. The first one of `readers` has the language that is most likely.
+pub fn proofread(readers: &[Reader], text: &str) -> Vec<Fix> {
+    let engines: Vec<&Engine> = readers.iter().map(|reader| reader.engine).collect();
+    let mut checked = check(&engines, text, SUGGESTIONS);
     for word in checked.iter_mut().filter(|word| word.verdict == Verdict::Misspelled) {
         let wrong = Typed::of(text[word.range.clone()].to_owned());
         let mut forms = TOO_REGULAR.split_whitespace().filter_map(|pair| pair.split_once('='));
@@ -151,16 +163,15 @@ pub fn proofread(engines: &[&Engine], grammar: &Grammar, text: &str) -> Vec<Fix>
     for pieces in sentences(text) {
         let Some(range) = range_of(&pieces) else { continue };
         let sentence = &text[range.clone()];
-        let judge = judge_of(engines, sentence);
-        let judge = judge.filter(|judge| judge.words.has_grammar());
+        let reader = reader_of(readers, sentence);
         let words =
             checked.iter_mut().filter(|word| range.contains(&word.range.start) && word.verdict != Verdict::Right);
         let mut words: Vec<&mut Checked> = words.collect();
-        if judge.is_some() {
+        if let Some((_, grammar)) = &reader {
             fit(grammar, text, range.clone(), &mut words);
         }
         let words: Vec<&Checked> = words.into_iter().map(|word| &*word).collect();
-        let (better, maybe) = improve(judge.as_ref(), grammar, sentence, range.start, &words);
+        let (better, maybe) = improve(reader.as_ref(), sentence, range.start, &words);
         let gap = &text[end..range.start];
         if end > 0 && gap.len() > 1 && gap.chars().all(|c| c == ' ') {
             fixes.push(fix(end..range.start, " ", FixKind::Marks));
@@ -188,13 +199,12 @@ pub fn proofread(engines: &[&Engine], grammar: &Grammar, text: &str) -> Vec<Fix>
 /// Finds the words of the last sentence of `text` that are certainly wrong, to change them while the user types. `text`
 /// is all that was written before the cursor and ends with a finished word or a mark. `ends` says whether the sentence
 /// ends there, if there is no mark yet.
-pub fn mend(engines: &[&Engine], grammar: &Grammar, text: &str, ends: bool) -> Vec<Fix> {
+pub fn mend(readers: &[Reader], text: &str, ends: bool) -> Vec<Fix> {
     let Some(pieces) = sentences(text).pop() else { return Vec::new() };
     let Some(range) = range_of(&pieces) else { return Vec::new() };
     let is_finished =
         ends || pieces.last().is_some_and(|piece| ends_sentence(piece.kind)) || text[range.end..].contains('\n');
-    let judge = judge_of(engines, &text[range]).filter(|judge| judge.words.has_grammar());
-    let Some(judge) = judge else { return Vec::new() };
+    let Some((judge, grammar)) = reader_of(readers, &text[range]) else { return Vec::new() };
     let needed = if is_finished { CERTAIN } else { CERTAIN_SO_FAR };
     let edits = grammar.edits(text, &pieces, is_finished, CERTAIN_APOSTROPHE);
     let replaced = edits.into_iter().filter_map(|edit| {
@@ -236,19 +246,29 @@ fn ends_sentence(kind: Kind) -> bool {
     matches!(kind, Kind::Period | Kind::Question | Kind::Exclamation | Kind::Ellipsis)
 }
 
-/// Whether the networks for grammar, marks and commas have learned the language of the last sentence of `text`.
-pub fn has_grammar(engines: &[&Engine], text: &str) -> bool {
+/// Which of `engines` has the language of the last sentence of `text`, or `None` if no networks for grammar, marks and commas
+/// have learned that.
+pub fn language_of(engines: &[&Engine], text: &str) -> Option<usize> {
     let range = sentences(text).last().and_then(|pieces| range_of(pieces));
-    range.and_then(|range| judge_of(engines, &text[range])).is_none_or(|judge| judge.words.has_grammar())
+    let Some((language, judge)) = range.and_then(|range| judge_of(engines, &text[range])) else { return Some(0) };
+    judge.words.has_grammar().then_some(language)
 }
 
-/// The judge for the language of `sentence`.
-fn judge_of<'a>(engines: &[&'a Engine], sentence: &str) -> Option<Judge<'a>> {
+/// The judge and the grammar for the language of `sentence`, if there are both.
+fn reader_of<'a>(readers: &[Reader<'a>], sentence: &str) -> Option<(Judge<'a>, &'a Grammar)> {
+    let engines: Vec<&Engine> = readers.iter().map(|reader| reader.engine).collect();
+    let (language, judge) = judge_of(&engines, sentence)?;
+    let grammar = readers[language].grammar.filter(|_| judge.words.has_grammar())?;
+    Some((judge, grammar))
+}
+
+/// Which of `engines` has the language of `sentence`, and its judge.
+fn judge_of<'a>(engines: &[&'a Engine], sentence: &str) -> Option<(usize, Judge<'a>)> {
     let cost =
         |judge: &Judge| -> f32 { sentences_of_words(sentence).iter().map(|runs| judge.cost_of_sentence(runs)).sum() };
-    let judges = engines.iter().map(|engine| engine.judge()).map(|judge| (cost(&judge), judge));
+    let judges = engines.iter().map(|engine| engine.judge()).enumerate();
     // the first one of equal ones
-    judges.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, judge)| judge)
+    judges.map(|judge| (cost(&judge.1), judge)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, judge)| judge)
 }
 
 /// Sorts the suggestions for the misspelled `words` of a `sentence` by how well they fit its grammar, and leaves out the
@@ -297,15 +317,24 @@ fn fit(grammar: &Grammar, whole: &str, sentence: Range<usize>, words: &mut [&mut
 
 /// Puts another form of the first of `words`, which are offered for the one being typed after `before`, in its place if
 /// only that fits the grammar of the sentence, like "like" for "likes" after "I".
-pub fn prefer(engines: &[&Engine], grammar: &Grammar, before: &str, words: &mut [String]) {
+pub fn prefer(readers: &[Reader], before: &str, words: &mut [String]) {
     let Some(first) = words.first().map(|word| text::key(word)) else { return };
     let is_form = |word: &String| {
         let key = text::key(word);
-        ENDINGS.iter().any(|end| key.strip_suffix(end) == Some(&first) || first.strip_suffix(end) == Some(&key))
+        let changes_ending = readers.iter().any(|reader| reader.engine.words.changes_endings());
+        changes_ending && text::differ_in_ending(&key, &first)
+            || ENDINGS.iter().any(|end| key.strip_suffix(end) == Some(&first) || first.strip_suffix(end) == Some(&key))
     };
-    let Some(other) = words.iter().position(is_form).filter(|_| has_grammar(engines, before)) else { return };
+    let Some(other) = words.iter().position(is_form) else { return };
     let start = sentences(before).last().and_then(|pieces| range_of(pieces)).map_or(0, |range| range.start);
     let before = &before[start..];
+    // at the start of a sentence, it is the first language
+    let grammar = if before.is_empty() {
+        readers.first().and_then(|reader| reader.grammar.filter(|_| reader.engine.words.has_grammar()))
+    } else {
+        reader_of(readers, before).map(|(_, grammar)| grammar)
+    };
+    let Some(grammar) = grammar else { return };
     let objection = |word: &str| objection(grammar, &format!("{before}{word}"), before.len(), false);
     if objection(&words[0]) >= UNFIT && objection(&words[other]) < 1.0 - UNFIT {
         words[..=other].rotate_right(1);
@@ -327,19 +356,13 @@ fn objection(grammar: &Grammar, text: &str, at: usize, finished: bool) -> f32 {
 }
 
 /// What a `sentence` should be, and the same with everything that is only likely. It starts at `start` in the text that
-/// the misspelled `words` are from. Without a `judge`, only these change.
-fn improve(
-    judge: Option<&Judge>,
-    grammar: &Grammar,
-    sentence: &str,
-    start: usize,
-    words: &[&Checked],
-) -> (String, String) {
+/// the misspelled `words` are from. Without a `reader`, only these change.
+fn improve(reader: Option<&(Judge, &Grammar)>, sentence: &str, start: usize, words: &[&Checked]) -> (String, String) {
     let mut better = sentence.to_owned();
     for word in words.iter().rev().filter(|word| word.is_certain) {
         better.replace_range(word.range.start - start..word.range.end - start, &word.suggestions[0]);
     }
-    let Some(judge) = judge else { return (better.clone(), better) };
+    let Some((judge, grammar)) = reader else { return (better.clone(), better) };
     let read_again = |text: &str, needed: &Needed| {
         // what was one sentence can be two by now
         let mut next = text.to_owned();
@@ -396,6 +419,7 @@ fn choose(
                 "," => comma,
                 // nobody has to end a message with a period, but two sentences need one between them
                 "." | "!" if edit.at == pieces.len() => return false,
+                "¿" | "¡" => limits.missing,
                 "." | "?" | "!" | ":" | "-" => limits.mark,
                 _ => limits.missing,
             },
@@ -404,6 +428,17 @@ fn choose(
             && !matches!(edit.change, Change::Insert(_))
             && old.is_some_and(|old| is_own(judge, &text[old.range.clone()]));
         edit.likelihood >= needed && !is_own
+    });
+    // Spanish marks at the start need one at the end, which many people write alone
+    let ends_with = |kind: Kind, mark: &str| {
+        let is_added = |edit: &Edit| matches!(&edit.change, Change::Insert(new) | Change::Replace(new) if new == mark);
+        pieces.iter().any(|piece| piece.kind == kind) || edits.iter().any(is_added)
+    };
+    let (asks, exclaims) = (ends_with(Kind::Question, "?"), ends_with(Kind::Exclamation, "!"));
+    edits.retain(|edit| match &edit.change {
+        Change::Insert(new) if new == "¿" => asks,
+        Change::Insert(new) if new == "¡" => exclaims,
+        _ => true,
     });
     // quotes only come in pairs
     let count = |quote: &str, kind: Kind| {
@@ -543,8 +578,8 @@ fn rewrite(judge: &Judge, text: &str, pieces: &[Piece], edits: &[Edit]) -> Strin
             }
         }
     }
-    let starts_with_word =
-        first_word.is_some_and(|first| pieces[..first].iter().all(|piece| piece.kind == Kind::OpenQuote));
+    let starts_with_word = first_word
+        .is_some_and(|first| pieces[..first].iter().all(|piece| piece.kind == Kind::OpenQuote || piece.is_opening()));
     if let Some(first) = parts.iter_mut().find(|part| part.text.chars().any(char::is_alphanumeric))
         && starts_with_word
         && !is_only_learned(judge, &first.text)
@@ -568,6 +603,7 @@ fn remove(judge: &Judge, parts: &mut Vec<Part>, at: usize, is_first: bool) {
 
 fn insert(judge: &Judge, parts: &mut Vec<Part>, at: usize, new: &str, before: &str, is_first: bool) {
     let has_curly = parts.iter().any(|part| part.text.contains(['“', '”']));
+    let has_angles = parts.iter().any(|part| part.text.contains(['«', '»']));
     let has_low = parts.iter().any(|part| part.text.contains('„'));
     let is_word = new.starts_with(char::is_alphanumeric);
     if is_word || new.starts_with('/') {
@@ -587,8 +623,15 @@ fn insert(judge: &Judge, parts: &mut Vec<Part>, at: usize, new: &str, before: &s
         return parts.insert(at, Part { space, text: word });
     }
     match new {
+        "¿" | "¡" => {
+            if let Some(next) = parts.get_mut(at) {
+                next.text.insert_str(0, new);
+            }
+        }
         OPEN_QUOTE => {
-            let quote = if has_low {
+            let quote = if has_angles {
+                "«"
+            } else if has_low {
                 "„"
             } else if has_curly {
                 "“"
@@ -601,7 +644,9 @@ fn insert(judge: &Judge, parts: &mut Vec<Part>, at: usize, new: &str, before: &s
         }
         _ if at == 0 => {}
         CLOSE_QUOTE => {
-            let quote = if has_low {
+            let quote = if has_angles {
+                "»"
+            } else if has_low {
                 "“"
             } else if has_curly {
                 "”"

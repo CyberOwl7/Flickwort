@@ -82,9 +82,9 @@ class NativeEngine(
     @Volatile
     var habits: NativeHabits? = null
 
-    /** Reads whole sentences for [mend], or null as long as nothing can. */
+    /** Reads whole sentences in this language, or null as long as nothing can. */
     @Volatile
-    var grammar: NativeGrammar? = null
+    var networks: SentenceNetworks? = null
 
     override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = lock.write {
         check(handle != 0L)
@@ -138,7 +138,7 @@ class NativeEngine(
             suggest(handles, habits, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
         }
         val (words, correction) = found.drop(1).filterNotNull() to found[0]
-        val sorted = if (correction == null && words.size > 1) grammar?.prefer(speakers, before, words) else null
+        val sorted = if (correction == null && words.size > 1) NativeGrammar.prefer(speakers, before, words) else null
         return Suggestions(sorted ?: words, correction)
     }
 
@@ -164,10 +164,23 @@ class NativeEngine(
         ).toList()
     }
 
-    /** Whether the networks for grammar, marks and commas have learned the language of the last sentence of [text]. */
-    fun hasGrammar(text: String): Boolean = withSpeakers { handles -> hasGrammar(handles, text.wellFormed()) }
+    /** Whether the last sentence of [text] is certainly a question. [text] ends before the mark. */
+    fun isQuestion(text: String) = readSentence(text) { it.marks?.isQuestion(text) } == true
 
-    override fun mend(text: String, ends: Boolean) = grammar?.mend(speakers, text, ends).orEmpty()
+    /** The places of the spaces in [text] that a comma certainly belongs before, in order. [text] ends with a finished word. */
+    fun missingCommas(text: String) = readSentence(text) { networks -> networks.commas?.missing(text)?.ifEmpty { null } }.orEmpty()
+
+    /** Asks the networks of the language that the last sentence of [text] is in. They answer null for nothing. */
+    private fun <T : Any> readSentence(text: String, ask: (SentenceNetworks) -> T?): T? {
+        val speakers = speakers
+        val answers = speakers.mapNotNull { it.networks }.distinct().associateWith(ask)
+        // which language it is takes longer to find out, and most of the time there is no answer in any
+        if (answers.values.all { it == null || it == false }) return null
+        val language = reading(speakers) { handles, open -> open.getOrNull(languageOf(handles, text.wellFormed())) }
+        return answers[language?.networks]
+    }
+
+    override fun mend(text: String, ends: Boolean) = NativeGrammar.mend(speakers, text, ends)
 
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> = withSpeakers { handles ->
         val xs = FloatArray(path.size) { path[it].x }
@@ -249,12 +262,17 @@ class NativeEngine(
         }
 
         /** Asks several engines at once, while nobody can change them. Those that were closed are left out. */
-        internal inline fun <T> reading(engines: List<NativeEngine>, ask: (LongArray) -> T): T {
+        internal inline fun <T> reading(engines: List<NativeEngine>, ask: (LongArray) -> T): T =
+            reading(engines) { handles, _ -> ask(handles) }
+
+        /** The same, and also passes on which of them are not closed. */
+        internal inline fun <T> reading(engines: List<NativeEngine>, ask: (LongArray, List<NativeEngine>) -> T): T {
             // always in the same order, so that two threads never wait for each other
             val locks = engines.sortedBy(System::identityHashCode).map { it.lock.readLock() }
             locks.forEach { it.lock() }
             try {
-                return ask(engines.map { it.handle }.filter { it != 0L }.toLongArray())
+                val open = engines.filter { it.handle != 0L }
+                return ask(LongArray(open.size) { open[it].handle }, open)
             } finally {
                 locks.forEach { it.unlock() }
             }
@@ -346,8 +364,9 @@ class NativeEngine(
         @JvmStatic
         private external fun settled(handles: LongArray, text: String): Int
 
+        /** The same for the last sentence, or -1 if no networks have learned its language. */
         @JvmStatic
-        private external fun hasGrammar(handles: LongArray, text: String): Boolean
+        private external fun languageOf(handles: LongArray, text: String): Int
 
         /**
          * Returns an array with the words of a stroke, and an [IntArray] with how many of them are certain and then the first

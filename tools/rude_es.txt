@@ -1,0 +1,12 @@
+# Vulgar words and insults, which are only offered as long as the user allows that. Used by build_words_es_ru.py. Each is
+# written as it should be typed.
+mierda mierdas joder jodido jodida jodidos jodidas jodiendo jode jodas jódete jodete jodí jodió coño coños cojones cojón
+cojonudo cojonuda acojonante descojonarse puta putas puto putos putada putadas putero hijoputa hijaputa hijueputa
+hijodeputa gilipollas gilipollez gilipolleces cabrón cabron cabrona cabrones cabronazo capullo capullos polla pollas
+pollón follar follamos follando folla follas follé follada mamada mamadas mamón mamona mamones chupapollas soplapollas
+cagar cagada cagado cagando cagarla cagón pedorro pendejo pendeja pendejos pendejas pendejada pendejadas
+chingar chingada chingado chinga chingas chingón chingona chingones chinguen verga vergas pinche pinches culero culera
+culeros pelotudo pelotuda pelotudos conchudo carajo carajos ramera
+rameras furcia furcias guarra guarras huevón huevona huevones hueón weón weon culiao culiado cojudo cojuda
+teta tetas pajero pajera pajillero mear meada
+subnormal subnormales tarado tarada mongolo mongola retrasado

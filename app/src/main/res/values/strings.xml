@@ -357,4 +357,6 @@
     <string name="subtype_english" translatable="false">English</string>
     <string name="subtype_german" translatable="false">Deutsch</string>
     <string name="subtype_dutch" translatable="false">Nederlands</string>
+    <string name="subtype_spanish" translatable="false">Español</string>
+    <string name="subtype_russian" translatable="false">Русский</string>
 </resources>

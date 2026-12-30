@@ -6,7 +6,7 @@ mod random;
 mod typist;
 
 use flickwort_engine::{Engine, Touch, text};
-use keyboard::{DIGITS, DUTCH, ENGLISH, GERMAN, HEIGHT, Language, WIDTH};
+use keyboard::{DIGITS, DUTCH, ENGLISH, GERMAN, HEIGHT, Language, RUSSIAN, SPANISH, WIDTH};
 use random::Random;
 use typist::{Typist, type_word};
 
@@ -125,4 +125,14 @@ fn fixes_nearly_all_digits_in_german() {
 #[test]
 fn fixes_nearly_all_digits_in_dutch() {
     fixes_nearly_all(&DUTCH);
+}
+
+#[test]
+fn fixes_nearly_all_digits_in_spanish() {
+    fixes_nearly_all(&SPANISH);
+}
+
+#[test]
+fn fixes_nearly_all_digits_in_russian() {
+    fixes_nearly_all(&RUSSIAN);
 }

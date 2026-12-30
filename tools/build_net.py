@@ -10,6 +10,7 @@ cores. The texts are read like in build_context.py. The files in the app are mad
   and every third day of chat that chat.py takes from common-pile/ubuntu_irc_filtered
 - German: deu_sentences.tsv.bz2 and both files of the source MOSEL from coral-nlp/german-commons
 - Dutch: nld_sentences.tsv.bz2, and from FBK-MT/mosel nl/ytc.tsv and the first 500 MB of nl/voxpopuli.tsv
+- Spanish and Russian: the same texts as for their contexts
 
 The network sees up to eight words before a place and three behind it, as many as have been typed. Each word stands for
 a row of numbers, and two layers turn those of the words around into one row that is compared with the row of each word
@@ -51,10 +52,15 @@ START, UNKNOWN = 0, 1
 # The keys of each language, with how many keys each row is indented.
 ROWS = {"en": [("qwertyuiop", 0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5)],
         "de": [("qwertzuiopü", 0), ("asdfghjklöä", 0), ("yxcvbnmß", 1.5)],
-        "nl": [("qwertyuiop", 0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5)]}
+        "nl": [("qwertyuiop", 0), ("asdfghjkl", 0.5), ("zxcvbnm", 1.5)],
+        "es": [("qwertyuiop", 0), ("asdfghjklñ", 0), ("zxcvbnm", 1.5)],
+        "ru": [("йцукенгшщзх", 0), ("фывапролджэ", 0), ("ячсмитьбю", 1)]}
 # The same endings as in the word lists, and forms that people mix up, on top of confused_<code>.txt. Only for learning.
 ENDINGS = {"en": ["", "s", "es", "ed", "d", "ing"], "de": ["", "e", "en", "er", "em", "es", "n", "t", "st", "te", "r", "m"],
-           "nl": ["", "e", "en", "er", "s", "t", "te", "ten", "de", "den", "n", "je", "jes"]}
+           "nl": ["", "e", "en", "er", "s", "t", "te", "ten", "de", "den", "n", "je", "jes"],
+           "es": ["", "s", "es", "a", "as", "o", "os", "e", "en", "an", "n", "r", "do", "da", "ndo", "ó", "é", "á"],
+           "ru": ["", "а", "у", "ы", "е", "и", "ой", "ом", "ам", "ах", "о", "ов", "ю", "я", "ь", "л", "ла", "ло", "ли", "т",
+                  "ть", "ет", "ит", "ый", "ая", "ое", "ые", "ого", "ую", "тся", "ться"]}
 FORMS = {"en": ["have has had", "is are was were", "a an", "this these", "do does did", "go goes went", "me my",
                 "send sent", "he his him", "she her", "they them their"],
          "de": ["bin bist ist", "den dem der die das", "ein eine einen einem einer", "mich mir", "dich dir",
@@ -62,7 +68,9 @@ FORMS = {"en": ["have has had", "is are was were", "a an", "this these", "do doe
                 "sein seine seinen", "mein meine meinen"],
          "nl": ["ben bent is zijn", "de het een", "heb hebt heeft hebben", "me mij mijn", "je jij jou jouw", "ze zij",
                 "we wij", "hem hen hun", "dit dat die deze", "en een", "kan kun kunt kunnen", "wil wilt willen",
-                "zal zult zullen", "ga gaat gaan", "doe doet doen", "moet moeten", "was waren", "geen niet"]}
+                "zal zult zullen", "ga gaat gaan", "doe doet doen", "moet moeten", "was waren", "geen niet"],
+         # the ones in confused_es.txt and confused_ru.txt are all there is
+         "es": [], "ru": []}
 
 
 def read(code, words_path, texts):
