@@ -157,6 +157,14 @@ class TextTranslator(private val context: Context, private val preferences: Pref
 
     /** The language of the text if the user has said so. Otherwise, it is found out. */
     var from: String? = null
+        set(value) {
+            field = value
+            source = value
+        }
+
+    /** The language that the text most likely is in, or null as long as nobody knows. */
+    var source: String? = null
+        private set
 
     var state: TranslationState = TranslationState.Running
         private set
@@ -205,6 +213,7 @@ class TextTranslator(private val context: Context, private val preferences: Pref
             mainThread.post {
                 if (result == null || own.get()) return@post
                 state = result
+                if (result is TranslationState.Done) source = result.translation.from.ifEmpty { null }
                 onChange()
             }
         }
