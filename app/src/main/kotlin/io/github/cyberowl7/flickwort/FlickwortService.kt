@@ -61,7 +61,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private var languages = listOf(Language.ENGLISH)
     private var language = Language.ENGLISH
 
-    /** What the user writes in, if Flickwort finds that out. The keys stay those of [language], which can be another one. */
+    /** What the user writes in, if Flickwort finds that out. The keys stay those for [language], which can be another one. */
     private val lock = LanguageLock()
 
     /** The only language that counts, or null while a word can be in any of them. */
@@ -183,8 +183,13 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Settings can change while the keyboard is open below them. */
     private val showPreferences: () -> Unit = {
+        val oldKeys = letters?.language
         keyboard?.let(::applyPreferences)
         useLock()
+        letters?.takeIf { it.language != oldKeys }?.let { keys ->
+            session?.moveKeys(keys)
+            search?.session?.moveKeys(keys)
+        }
         useHabits()
         clipboard.update()
         if (!preferences.offersClips) dropOffer()
@@ -262,7 +267,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     private fun showLanguage(view: KeyboardView) {
         val shown = spoken?.let(::listOf) ?: languages
-        view.setLanguage(language, switches = languages.size > 1, label = shown.joinToString(" · ") { it.ownName })
+        view.setLanguage(preferences.keysFor(language), switches = languages.size > 1, label = shown.joinToString(" · ") { it.ownName })
     }
 
     /** Finds out which language the user writes in, unless that is known already. */

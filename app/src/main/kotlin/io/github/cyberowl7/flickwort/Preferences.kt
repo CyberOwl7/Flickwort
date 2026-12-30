@@ -284,6 +284,19 @@ class Preferences(private val context: Context) {
     val lastLanguage: Language?
         get() = stored.getString("language", null)?.let(Language::of)?.takeIf { it in languages }
 
+    /** Whether the keys stay the same in all languages that can be typed on them. */
+    var keepsKeys: Boolean
+        get() = stored.getBoolean("keeps_keys", false)
+        set(value) = stored.edit { putBoolean("keeps_keys", value) }
+
+    /** The language whose keys stay then, one of [Language.withOwnKeys]. */
+    var keptKeys: Language
+        get() = stored.getString("kept_keys", null)?.let(Language::of)?.takeIf { it in Language.withOwnKeys } ?: Language.ENGLISH
+        set(value) = stored.edit { putString("kept_keys", value.code) }
+
+    /** The language whose keys to show for [language]. */
+    fun keysFor(language: Language) = keptKeys.takeIf { keepsKeys && language.fitsOn(it) } ?: language
+
     private inline fun <reified T : Enum<T>> choice(name: String, default: T) =
         enumValues<T>().find { it.name == stored.getString(name, null) } ?: default
 

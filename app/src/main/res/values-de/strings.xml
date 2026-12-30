@@ -35,6 +35,9 @@
     <string name="rank_languages_found">Je weiter oben eine Sprache steht, desto eher legt sich Flickwort auf sie fest</string>
     <string name="rank_languages_mixed">Je weiter oben eine Sprache steht, desto eher werden ihre Wörter gewählt</string>
     <string name="language_up">%s nach oben</string>
+    <string name="keep_keys">Gleiche Tasten in jeder Sprache</string>
+    <string name="keep_keys_detail">Die Buchstaben bleiben an ihrem Platz, wenn die Sprache wechselt</string>
+    <string name="keep_keys_marks">Wo ein Buchstabe wie ä oder ß keine Taste hat, tippe den einfachen: Aus „fur“ wird „für“ und aus „strase“ wird „Straße“. Gibt es beide Wörter, wie „schon“ und „schön“, entscheidet der Satz. Das andere steht über den Tasten. Du kannst den Buchstaben auch gedrückt halten und zur Seite wischen, um selbst zu wählen.</string>
     <string name="app_language">Sprache dieser Einstellungen</string>
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">Deutsch</string>

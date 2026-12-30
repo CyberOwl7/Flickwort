@@ -359,7 +359,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     }
 
     /**
-     * Shows the letters of [language], and a key to leave it if the user [switches] between languages.
+     * Shows the keys of [language], and one to go to the next if the user [switches] between languages.
      *
      * @param label what the space bar says then
      */

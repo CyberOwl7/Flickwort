@@ -17,7 +17,7 @@ The ones from rude_de.txt are marked as rude: they are treated the same way as l
 Each output line is a word and its Zipf frequency: the base 10 logarithm of how often it is used in a billion words.
 The lines from confused_de.txt follow after "=", the ones from kept_de.txt after "!", and the endings of words after "~".
 The letters that can join two words into a longer one follow after "+", and the words from apart_de.txt, which are never a
-part of new ones, after "/".
+part of new ones, after "/". "@" says what the engine has to know about the language, see `Words::parse`.
 """
 import gzip
 import math
@@ -50,6 +50,8 @@ APART_WORDS = Path(__file__).with_name("apart_de.txt")
 ENDINGS = "e en er em es n r m s t st te"
 # what can be between two words that make a longer one, or nothing, as in "Arbeitszimmer" and "durchzuarbeiten"
 JOINTS = "s es n en er e zu"
+# "schon" is not a careless way to write "schön"
+TRAITS = "needs-marks"
 # in wordfreq, single letters are mostly abbreviations, and no German word has just one
 SHORTEST = 2
 SHORTEST_VERB = 4
@@ -241,7 +243,7 @@ def main(frequencies, sentences, output):
     groups = read_lines(CONFUSED_WORDS)
     unknown = [word for group in groups for word in group.split(">")[-1].split() if word != ">" and word.lower() not in listed]
     assert not unknown, f"not in the word list: {unknown}"
-    rules = [f"~\t{ENDINGS}\n", f"+\t{JOINTS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in read_lines(KEPT_WORDS)),
+    rules = [f"~\t{ENDINGS}\n", f"+\t{JOINTS}\n", f"@\t{TRAITS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in read_lines(KEPT_WORDS)),
              *(f"/\t{line}\n" for line in read_lines(APART_WORDS))]
     Path(output).write_text("".join(lines + rules), encoding="utf-8")
     print(f"{len(lines)} words, {len(hidden)} of them hidden, {len(rude)} rude")

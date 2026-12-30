@@ -52,7 +52,7 @@ pub(crate) type Run<'a> = Vec<(usize, &'a str)>;
 /// Checks all words of `text`, with up to `limit` suggestions for each. The first one of `engines` has the language
 /// that is most likely. Words with digits and addresses are left out.
 pub fn check(engines: &[&Engine], text: &str, limit: usize) -> Vec<Checked> {
-    let judges: Vec<Judge> = engines.iter().map(|engine| engine.judge()).collect();
+    let judges: Vec<Judge> = engines.iter().map(|engine| Judge { expects_plain: false, ..engine.judge() }).collect();
     let sentences = sentences(text);
     let costs: Vec<Vec<f32>> =
         sentences.iter().map(|runs| judges.iter().map(|judge| judge.cost_of_sentence(runs)).collect()).collect();

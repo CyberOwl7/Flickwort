@@ -287,6 +287,7 @@ impl Engine {
             net: self.net.as_ref(),
             keyboard: &self.keyboard,
             rank: self.rank,
+            expects_plain: true,
         }
     }
 }
