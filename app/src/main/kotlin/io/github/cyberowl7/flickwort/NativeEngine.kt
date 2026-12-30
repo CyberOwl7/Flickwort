@@ -133,9 +133,13 @@ class NativeEngine(
         setRank(handle, rank)
     }
 
-    override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions = withHabits { handles, habits ->
-        val found = suggest(handles, habits, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
-        Suggestions(found.drop(1).filterNotNull(), correction = found[0])
+    override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions {
+        val found = withHabits { handles, habits ->
+            suggest(handles, habits, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
+        }
+        val (words, correction) = found.drop(1).filterNotNull() to found[0]
+        val sorted = if (correction == null && words.size > 1) grammar?.prefer(speakers, before, words) else null
+        return Suggestions(sorted ?: words, correction)
     }
 
     override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? = withSpeakers { handles ->

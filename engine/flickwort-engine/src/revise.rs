@@ -17,6 +17,8 @@ use crate::{Point, Touch, glide, text};
 const SURE_IN_HINDSIGHT: f32 = 0.95;
 /// The same for "a" and other single letters. They are changed for the grammar only.
 const SURE_OF_LETTER: f32 = 0.98;
+/// How likely the best other meaning must be among the others, to take a word that may be a name for a slip.
+const CLEAR_SLIP: f32 = 0.9;
 /// How many meanings of each word to look at, and how many ways to read the words.
 const MOST_MEANINGS: usize = 12;
 const MOST_WAYS: usize = 200;
@@ -52,14 +54,75 @@ struct Candidates {
     is_glide: bool,
     /// Whether a word next to it is in capitals without a need, so that it is no abbreviation.
     is_shouted: bool,
+    /// What the capital has added to the cost of all other words.
+    penalty: f32,
     meanings: Vec<Meaning>,
+}
+
+/// What each of some finished words can mean, and how likely that is.
+pub(crate) struct Weighed {
+    /// What is before each word, and at last the whole text.
+    texts: Vec<String>,
+    candidates: Vec<Candidates>,
+    shares: Vec<Vec<f32>>,
+}
+
+impl Weighed {
+    /// What the word at `index` may be instead of what was typed, the likeliest first, and how likely each is.
+    pub fn others(&self, index: usize) -> Vec<(String, f32)> {
+        let Candidates { typed, meanings, .. } = &self.candidates[index];
+        let can_be =
+            |meaning: &Meaning| meaning.key != typed.key && meaning.entry.as_ref().is_some_and(|known| !known.hidden);
+        let mut others: Vec<(String, f32)> = meanings
+            .iter()
+            .zip(&self.shares[index])
+            .filter(|(meaning, _)| can_be(meaning))
+            .map(|(meaning, &share)| (typed.match_case(&meaning.text), share))
+            .collect();
+        others.sort_by(|a, b| b.1.total_cmp(&a.1));
+        others
+    }
+
+    /// How likely the word at `index` is a slip of the likeliest other one, if its capital says nothing.
+    pub fn likelihood_of_slip(&self, index: usize) -> f32 {
+        let Candidates { typed, meanings, penalty, .. } = &self.candidates[index];
+        let typed = meanings.iter().position(|meaning| meaning.key == typed.key);
+        let typed = typed.map_or(0.0, |typed| self.shares[index][typed]);
+        let others = self.others(index);
+        let Some((best, share)) = others.first().filter(|best| best.1 > 0.0) else { return 0.0 };
+        let all: f32 = others.iter().map(|other| other.1).sum();
+        // two words, or many that are as likely, are far from what was typed
+        if best.contains(' ') || share / all < CLEAR_SLIP {
+            return 0.0;
+        }
+        let share = share * penalty.exp();
+        share / (share + typed)
+    }
 }
 
 impl Judge<'_> {
     /// Judges the words again. The last one is only judged if the sentence `ends` after it.
     pub fn revise(&self, words: &[Finished], before_text: &str, ends: bool) -> Vec<Option<String>> {
+        let judged = if ends { words.len() } else { words.len().saturating_sub(1) };
+        let weighed = self.weigh(words, before_text, ends, judged);
+        weighed.map_or_else(|| vec![None; words.len()], |weighed| self.revise_weighed(words, &weighed, judged))
+    }
+
+    /// The same for the first `judged` words, with what [`Judge::weigh`] has found.
+    pub fn revise_weighed(&self, words: &[Finished], weighed: &Weighed, judged: usize) -> Vec<Option<String>> {
+        let Weighed { texts, candidates, shares } = weighed;
         let mut changes = vec![None; words.len()];
-        let Some(context) = self.context else { return changes };
+        for index in 0..judged {
+            let change = self.judge_finished(&candidates[index], &shares[index], &texts[index]);
+            changes[index] = change.filter(|text| text != words[index].shown);
+        }
+        changes
+    }
+
+    /// Finds how likely all meanings of the words are together. The network only reads the first `judged` words, because
+    /// that takes time. `None` if nothing is known about sentences.
+    pub fn weigh(&self, words: &[Finished], before_text: &str, ends: bool, judged: usize) -> Option<Weighed> {
+        let context = self.context?;
         let mut texts = vec![before_text.to_owned()];
         for word in words {
             texts.push(format!("{}{} ", texts[texts.len() - 1], word.shown));
@@ -70,7 +133,6 @@ impl Judge<'_> {
             word.is_shouted |= word.typed.is_upper && self.ends_shouted(behind.shown);
         }
         let mut shares = shares(context, &candidates, context.before(before_text));
-        let judged = if ends { words.len() } else { words.len().saturating_sub(1) };
         if let Some(net) = self.net {
             for index in 0..judged {
                 let behind = texts[words.len()].strip_prefix(texts[index + 1].as_str()).unwrap_or_default();
@@ -78,11 +140,7 @@ impl Judge<'_> {
                 reweigh(net, &place, &candidates[index].meanings, &mut shares[index]);
             }
         }
-        for index in 0..judged {
-            let change = self.judge_finished(&candidates[index], &shares[index], &texts[index]);
-            changes[index] = change.filter(|text| text != words[index].shown);
-        }
-        changes
+        Some(Weighed { texts, candidates, shares })
     }
 
     fn candidates(&self, word: &Finished, before_text: &str) -> Candidates {
@@ -102,10 +160,12 @@ impl Judge<'_> {
             _ => Vec::new(),
         };
         // a capital that the sentence does not explain may be there because it is a name
-        if typed.is_upper || typed.starts_upper && !starts_sentence(before_text) {
+        let is_name = typed.is_upper || typed.starts_upper && !starts_sentence(before_text);
+        let penalty = if is_name { CAPITALS } else { 0.0 };
+        if is_name {
             for meaning in meanings.iter_mut().filter(|meaning| meaning.key != typed.key) {
-                meaning.taps += CAPITALS;
-                meaning.cost += CAPITALS;
+                meaning.taps += penalty;
+                meaning.cost += penalty;
             }
         }
         if !meanings.iter().any(|meaning| meaning.key == shown) {
@@ -126,7 +186,7 @@ impl Judge<'_> {
         meanings.sort_by(|a, b| is_given(b).cmp(&is_given(a)).then(likely(a).total_cmp(&likely(b))));
         meanings.truncate(MOST_MEANINGS);
         let is_shouted = typed.is_upper && self.ends_shouted(before_text);
-        Candidates { typed, is_glide: matches!(word.input, Input::Glide(_)), is_shouted, meanings }
+        Candidates { typed, is_glide: matches!(word.input, Input::Glide(_)), is_shouted, penalty, meanings }
     }
 
     /// Everything a glide can mean.
@@ -150,7 +210,7 @@ impl Judge<'_> {
 
     /// What a word should be, if that is certain, where `shares` is how likely each of its meanings is.
     fn judge_finished(&self, word: &Candidates, shares: &[f32], before_text: &str) -> Option<String> {
-        let Candidates { typed, is_glide, is_shouted, meanings } = word;
+        let Candidates { typed, is_glide, is_shouted, meanings, .. } = word;
         let (best, &share) = shares.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1))?;
         let best = &meanings[best];
         // how it is written depends on the words before, which may have changed since
