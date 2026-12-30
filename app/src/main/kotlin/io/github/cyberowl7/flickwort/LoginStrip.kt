@@ -17,7 +17,6 @@ import android.view.ViewTreeObserver
 import android.view.inputmethod.InlineSuggestion
 import android.view.inputmethod.InlineSuggestionInfo
 import android.view.inputmethod.InlineSuggestionsRequest
-import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.inline.InlineContentView
@@ -28,28 +27,6 @@ import androidx.autofill.inline.common.ImageViewStyle
 import androidx.autofill.inline.common.TextViewStyle
 import androidx.autofill.inline.common.ViewStyle
 import androidx.autofill.inline.v1.InlineSuggestionUi
-
-/** The [keyboard], and the logins above its keys. */
-@SuppressLint("ViewConstructor") // only made in code
-class KeyboardFrame(val keyboard: KeyboardView) : FrameLayout(keyboard.context) {
-    val logins = LoginStrip(context) { keyboard.hasLogins = it }
-
-    init {
-        addView(keyboard, LayoutParams(LayoutParams.MATCH_PARENT, WRAP_CONTENT))
-        addView(logins, LayoutParams(0, 0))
-        keyboard.onLoginPlace = ::placeLogins
-    }
-
-    @SuppressLint("RtlHardcoded") // the keys are never mirrored
-    private fun placeLogins(place: Rect?) {
-        logins.isCovered = place == null
-        if (place == null) return
-        val params = LayoutParams(place.width(), place.height(), Gravity.TOP or Gravity.LEFT)
-        params.leftMargin = place.left
-        params.topMargin = place.top
-        logins.layoutParams = params
-    }
-}
 
 /**
  * The logins, addresses and codes that the user's password manager offers for a text field.

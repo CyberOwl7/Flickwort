@@ -247,6 +247,38 @@
     <string name="remember_clips">Kopiertes merken</string>
     <string name="remember_clips_detail">Eine Stunde lang, Angeheftetes, bis du es entfernst. Nichts davon verlässt dieses Handy. Passwörter, die eine App als geheim markiert, merkt sich Flickwort nie.</string>
 
+    <!-- tools for selecting, copying and pasting -->
+    <string name="tools">Kopieren und Einfügen</string>
+    <string name="tools_strip">Werkzeuge anstelle der Vorschläge</string>
+    <string name="tools_bar">Werkzeuge in einer eigenen Leiste</string>
+    <string name="tools_off">Werkzeuge sind aus</string>
+    <string name="tool_place">Werkzeuge zum Markieren, Kopieren und Einfügen</string>
+    <string name="tool_place_strip">Vorschläge</string>
+    <string name="tool_place_strip_detail">Der Pfeil neben den Vorschlägen tauscht sie gegen die Werkzeuge. Sie kommen auch von selbst, solange Text markiert ist, und gehen, wenn du weiterschreibst.</string>
+    <string name="tool_place_bar">Leiste</string>
+    <string name="tool_place_bar_detail">Immer da, in einer Leiste über den Vorschlägen. Im Querformat sind sie hinter dem Pfeil neben den Vorschlägen.</string>
+    <string name="tool_place_off">Aus</string>
+    <string name="tool_place_off_detail">Keine Werkzeuge über den Tasten.</string>
+    <string name="tools_shown">Welche Werkzeuge</string>
+    <string name="tool_select">Markieren</string>
+    <string name="tool_select_detail">Markiert das Wort am Cursor. Tippe noch einmal für den Satz, den Absatz und alles.</string>
+    <string name="tool_select_all">Alles markieren</string>
+    <string name="tool_select_all_detail">Markiert den ganzen Text.</string>
+    <string name="tool_cut">Ausschneiden</string>
+    <string name="tool_cut_detail">Kopiert, was markiert ist, und löscht es.</string>
+    <string name="tool_copy">Kopieren</string>
+    <string name="tool_copy_detail">Gedrückt halten fügt es zu dem hinzu, was du zuletzt kopiert hast.</string>
+    <string name="tool_paste">Einfügen</string>
+    <string name="tool_paste_detail">Gedrückt halten zeigt alles, was du in letzter Zeit kopiert hast.</string>
+    <string name="tool_previous_word">Ein Wort zurück</string>
+    <string name="tool_previous_word_detail">Bewegt den Cursor oder macht die Markierung größer oder kleiner. Gedrückt halten geht weiter.</string>
+    <string name="tool_next_word">Ein Wort vor</string>
+    <string name="tool_next_word_detail">Tippe vorher auf die Umschalttaste, um ab dem Cursor zu markieren.</string>
+    <string name="tool_start">Zum Anfang</string>
+    <string name="tool_start_detail">Bewegt den Cursor oder die Markierung zum Anfang des Textes.</string>
+    <string name="tool_end">Zum Ende</string>
+    <string name="tool_end_detail">Bewegt den Cursor oder die Markierung zum Ende des Textes.</string>
+
     <!-- gestures -->
     <string name="gestures">Gesten</string>
     <string name="gestures_glide">Wörter wischen und andere Gesten</string>
@@ -317,6 +349,8 @@
         <item>Damit kannst du ihn für immer ausblenden.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Auf den kleinen Pfeil über den Tasten tippen oder Text markieren</item>
+        <item>Zeigt Werkzeuge zum Markieren, Ausschneiden, Kopieren und Einfügen.</item>
         <item>Einen Text kopieren und dann ein Textfeld öffnen</item>
         <item>Zeigt ihn über den Tasten. Tippe darauf, um ihn einzufügen.</item>
         <item>Auf den Smiley über den Tasten tippen</item>
