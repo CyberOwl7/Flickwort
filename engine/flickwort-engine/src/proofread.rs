@@ -17,6 +17,19 @@ const LEAST: f32 = 0.15;
 const MOST_ROUNDS: usize = 4;
 /// How many other suggestions there are for a misspelled word.
 const SUGGESTIONS: usize = 4;
+/// How likely a suggestion must be, compared to the best one, once the grammar has had its say.
+const FITS: f32 = 0.05;
+/// How likely it must be to make it a certain one.
+const SURE_OF_FIT: f32 = 0.95;
+/// Doubts of the network about a suggestion that are less likely than this are ignored, and it is never surer than that.
+const LEAST_OBJECTION: f32 = 0.1;
+const MOST_OBJECTION: f32 = 0.995;
+/// How likely a form of a word must not fit, to offer another one before it.
+const UNFIT: f32 = 0.7;
+/// What makes another form of a word.
+const ENDINGS: [&str; 7] = ["s", "es", "ed", "d", "n", "en", "t"];
+/// Texts with more words than this in a sentence that could be anything are not in a known language.
+const MOST_UNSURE: usize = 4;
 
 /// How likely each kind of change must be.
 struct Needed {
@@ -125,18 +138,28 @@ pub fn proofread(engines: &[&Engine], grammar: &Grammar, text: &str) -> Vec<Fix>
         let wrong = Typed::of(text[word.range.clone()].to_owned());
         let mut forms = TOO_REGULAR.split_whitespace().filter_map(|pair| pair.split_once('='));
         if let Some((_, right)) = forms.find(|(regular, _)| *regular == wrong.key) {
-            *word = Checked { suggestions: vec![wrong.match_case(right)], is_certain: true, ..word.clone() };
+            *word = Checked {
+                suggestions: vec![wrong.match_case(right)],
+                likelihoods: vec![1.0],
+                is_certain: true,
+                ..word.clone()
+            };
         }
     }
     let mut fixes = Vec::new();
     let mut end = 0;
     for pieces in sentences(text) {
         let Some(range) = range_of(&pieces) else { continue };
-        let words = checked.iter().filter(|word| range.contains(&word.range.start) && word.verdict != Verdict::Right);
-        let words: Vec<&Checked> = words.collect();
         let sentence = &text[range.clone()];
         let judge = judge_of(engines, sentence);
         let judge = judge.filter(|judge| judge.words.has_grammar());
+        let words =
+            checked.iter_mut().filter(|word| range.contains(&word.range.start) && word.verdict != Verdict::Right);
+        let mut words: Vec<&mut Checked> = words.collect();
+        if judge.is_some() {
+            fit(grammar, text, range.clone(), &mut words);
+        }
+        let words: Vec<&Checked> = words.into_iter().map(|word| &*word).collect();
         let (better, maybe) = improve(judge.as_ref(), grammar, sentence, range.start, &words);
         let gap = &text[end..range.start];
         if end > 0 && gap.len() > 1 && gap.chars().all(|c| c == ' ') {
@@ -226,6 +249,81 @@ fn judge_of<'a>(engines: &[&'a Engine], sentence: &str) -> Option<Judge<'a>> {
     let judges = engines.iter().map(|engine| engine.judge()).map(|judge| (cost(&judge), judge));
     // the first one of equal ones
     judges.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, judge)| judge)
+}
+
+/// Sorts the suggestions for the misspelled `words` of a `sentence` by how well they fit its grammar, and leaves out the
+/// ones that don't. The sentence is a part of the `whole` text.
+fn fit(grammar: &Grammar, whole: &str, sentence: Range<usize>, words: &mut [&mut Checked]) {
+    let (start, sentence) = (sentence.start, &whole[sentence]);
+    if words.iter().filter(|word| !word.is_certain).count() > MOST_UNSURE {
+        return;
+    }
+    for index in 0..words.len() {
+        if words[index].is_certain || words[index].suggestions.len() < 2 {
+            continue;
+        }
+        let likelihoods: Vec<f32> = (0..words[index].suggestions.len())
+            .map(|choice| {
+                // the others as they most likely should be
+                let (mut text, mut at) = (sentence.to_owned(), 0);
+                for (other, word) in words.iter().enumerate().rev() {
+                    let choice = if other == index { choice } else { 0 };
+                    let Some(new) = word.suggestions.get(choice) else { continue };
+                    let range = word.range.start - start..word.range.end - start;
+                    if other == index {
+                        at = range.start;
+                    } else if other < index {
+                        at = (at + new.len()).saturating_sub(range.len());
+                    }
+                    text.replace_range(range, new);
+                }
+                words[index].likelihoods[choice] * (1.0 - objection(grammar, &text, at, true))
+            })
+            .collect();
+        let word = &mut *words[index];
+        // the rest is how likely it is right as it is
+        let rest = 1.0 - word.likelihoods.iter().sum::<f32>().min(1.0);
+        let mut choices: Vec<(String, f32)> = word.suggestions.drain(..).zip(likelihoods).collect();
+        choices.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let total = rest + choices.iter().map(|choice| choice.1).sum::<f32>();
+        let least = choices[0].1 * FITS;
+        choices.retain(|choice| choice.1 >= least);
+        // it may still be a name
+        let is_capital = whole[word.range.clone()].starts_with(char::is_uppercase);
+        word.is_certain = !is_capital && choices[0].1 / total >= SURE_OF_FIT;
+        (word.suggestions, word.likelihoods) = choices.into_iter().unzip();
+    }
+}
+
+/// Puts another form of the first of `words`, which are offered for the one being typed after `before`, in its place if
+/// only that fits the grammar of the sentence, like "like" for "likes" after "I".
+pub fn prefer(engines: &[&Engine], grammar: &Grammar, before: &str, words: &mut [String]) {
+    let Some(first) = words.first().map(|word| text::key(word)) else { return };
+    let is_form = |word: &String| {
+        let key = text::key(word);
+        ENDINGS.iter().any(|end| key.strip_suffix(end) == Some(&first) || first.strip_suffix(end) == Some(&key))
+    };
+    let Some(other) = words.iter().position(is_form).filter(|_| has_grammar(engines, before)) else { return };
+    let start = sentences(before).last().and_then(|pieces| range_of(pieces)).map_or(0, |range| range.start);
+    let before = &before[start..];
+    let objection = |word: &str| objection(grammar, &format!("{before}{word}"), before.len(), false);
+    if objection(&words[0]) >= UNFIT && objection(&words[other]) < 1.0 - UNFIT {
+        words[..=other].rotate_right(1);
+    }
+}
+
+/// How likely the word at `at` in `text` does not fit there. If the text is not `finished`, more words may follow.
+fn objection(grammar: &Grammar, text: &str, at: usize, finished: bool) -> f32 {
+    let pieces = sentences(text).into_iter().find(|pieces| range_of(pieces).is_some_and(|range| range.contains(&at)));
+    let Some(pieces) = pieces else { return 0.0 };
+    let Some(piece) = pieces.iter().position(|piece| piece.range.contains(&at)) else { return 0.0 };
+    let edits = grammar.edits(text, &pieces, finished, LEAST_OBJECTION);
+    let is_near = |edit: &&Edit| match &edit.change {
+        Change::Replace(_) | Change::Remove => edit.at.abs_diff(piece) <= 1 && pieces[edit.at].kind == Kind::Word,
+        Change::Insert(new) => (piece..=piece + 1).contains(&edit.at) && new.starts_with(char::is_alphabetic),
+        Change::Move(_) => false,
+    };
+    edits.iter().filter(is_near).map(|edit| edit.likelihood).fold(0.0, f32::max).min(MOST_OBJECTION)
 }
 
 /// What a `sentence` should be, and the same with everything that is only likely. It starts at `start` in the text that
