@@ -6,7 +6,7 @@
 
 use std::ops::Range;
 
-use crate::correct::{Judge, Typed};
+use crate::correct::{Judge, Typed, starts_sentence};
 use crate::revise::{Finished, Input};
 use crate::text::{self, Token};
 use crate::{Engine, Touch};
@@ -18,6 +18,11 @@ const REST_OF_TEXT: f32 = 0.2;
 /// How many words to each side show which language a word is in, if it is in a word list of both.
 const WORDS_AROUND: usize = 4;
 
+/// How likely a suggestion must be, compared to the best one.
+const WORTH_A_LOOK: f32 = 0.01;
+/// How likely an unknown word with a capital must be a slip and not a name.
+const SURE_OF_SLIP: f32 = 0.99;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
     Right,
@@ -28,13 +33,15 @@ pub enum Verdict {
 }
 
 /// A word of a text that was checked.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Checked {
     /// Where it is in the text, in bytes.
     pub range: Range<usize>,
     pub verdict: Verdict,
     /// What it could be instead, best first. Empty for right words.
     pub suggestions: Vec<String>,
+    /// How likely each of them is.
+    pub likelihoods: Vec<f32>,
     /// Whether the first suggestion is certain.
     pub is_certain: bool,
 }
@@ -97,7 +104,11 @@ fn check_run(
         .map(|(&(_, shown), touches)| Finished { input: Input::Taps(touches), shown })
         .collect();
     // the last word has nothing behind it that could say more
-    let mut corrections = judge.revise(&finished, &text[..start], false);
+    let weighed = judge.weigh(&finished, &text[..start], false, words.len());
+    let mut corrections = match &weighed {
+        Some(weighed) => judge.revise_weighed(&finished, weighed, words.len() - 1),
+        None => vec![None; words.len()],
+    };
     if let Some(((start, _), touches)) = words.last().zip(touches.last()) {
         corrections[words.len() - 1] = judge.suggest_whole(touches, &text[..*start], 1).correction;
     }
@@ -107,6 +118,16 @@ fn check_run(
             .iter()
             .enumerate()
             .all(|(other, judge)| judge.is_listed(&keys[index]) == (is_here == (other == language)))
+    };
+    // where every noun has a capital, or the sentence starts, it does not make a name
+    let is_slip = |index: usize| {
+        let (start, word) = words[index];
+        let typed = Typed::of(word.to_owned());
+        let says_nothing = judge.words.has_capital_nouns() || starts_sentence(&text[..start]);
+        typed.starts_upper
+            && !(typed.is_upper || typed.is_mixed)
+            && says_nothing
+            && weighed.as_ref().is_some_and(|weighed| weighed.likelihood_of_slip(index) >= SURE_OF_SLIP)
     };
     for (index, &(start, word)) in words.iter().enumerate() {
         let key = &keys[index];
@@ -137,19 +158,28 @@ fn check_run(
             // hidden words include common mistakes, like "dont"
             Some(_) if judge.is_listed(key) && judge.find(key).is_none_or(|entry| !entry.hidden) => Verdict::WrongWord,
             Some(_) => Verdict::Misspelled,
-            None if is_known || is_foreign || is_likely_name(word) => Verdict::Right,
+            None if is_known || is_foreign => Verdict::Right,
+            None if is_likely_name(word) && !is_slip(index) => Verdict::Right,
             None => Verdict::Misspelled,
         };
         let is_certain = correction.is_some();
-        let mut suggestions: Vec<String> = correction.into_iter().collect();
+        let mut suggestions: Vec<(String, f32)> = correction.into_iter().map(|correction| (correction, 1.0)).collect();
         if verdict != Verdict::Right {
-            for other in judge.suggest_whole(&touches[index], before, limit).words.into_iter().map(as_in_text) {
-                if suggestions.len() < limit && other != word && !suggestions.contains(&other) {
-                    suggestions.push(other);
+            let mut others = weighed.as_ref().map(|weighed| weighed.others(index)).unwrap_or_default();
+            if others.is_empty() {
+                let words = judge.suggest_whole(&touches[index], before, limit).words;
+                others.extend(words.into_iter().map(|word| (word, 0.0)));
+            }
+            let least = others[..].first().map_or(0.0, |best| best.1 * WORTH_A_LOOK);
+            for (other, share) in others.into_iter().map(|(other, share)| (as_in_text(other), share)) {
+                let is_new = other != word && suggestions.iter().all(|suggestion| suggestion.0 != other);
+                if suggestions.len() < limit && share >= least && is_new {
+                    suggestions.push((other, share));
                 }
             }
         }
-        checked.push(Checked { range: start..start + word.len(), verdict, suggestions, is_certain });
+        let (suggestions, likelihoods) = suggestions.into_iter().unzip();
+        checked.push(Checked { range: start..start + word.len(), verdict, suggestions, likelihoods, is_certain });
     }
 }
 

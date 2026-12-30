@@ -66,6 +66,17 @@ class FieldRulesTest {
         assertFalse(FieldRules.of(text or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT).corrects)
     }
 
+    @Test fun `corrects chat messages, also if the app suggests names or emotes itself`() {
+        for (flag in listOf(InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE)) {
+            assertTrue(FieldRules.of(text or flag, EditorInfo.IME_ACTION_SEND).corrects)
+            assertTrue(FieldRules.of(text or flag or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES).corrects)
+            assertTrue(FieldRules.of(text or flag or InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE).corrects)
+            assertFalse(FieldRules.of(text or flag, EditorInfo.IME_ACTION_DONE).corrects)
+        }
+        assertFalse(FieldRules.of(text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, EditorInfo.IME_ACTION_SEND).corrects)
+        assertFalse(FieldRules.of(text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, EditorInfo.IME_ACTION_SEND).suggests)
+    }
+
     @Test fun `suggests but does not correct where people write names or search`() {
         val names = listOf(
             InputType.TYPE_TEXT_VARIATION_PERSON_NAME,
