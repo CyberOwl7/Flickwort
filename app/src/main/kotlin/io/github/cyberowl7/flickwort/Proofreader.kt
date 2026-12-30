@@ -13,8 +13,9 @@ import java.util.concurrent.Executors
  *
  * @param offset where [text] begins in the field
  * @param cursor where the cursor or the end of the selection is in [text]
+ * @param selected how many characters before the [cursor] are selected
  */
-data class WholeText(val text: String, val offset: Int, val cursor: Int)
+data class WholeText(val text: String, val offset: Int, val cursor: Int, val selected: Int = 0)
 
 /**
  * Finds what to fix in a text field for the keyboard. Only for the main thread, but it checks in the background.

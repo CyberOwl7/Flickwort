@@ -10,7 +10,8 @@
 #   _build.ps1 setup                           only checks the tools, and on Windows gets the missing ones
 #
 # There are two apps: the offline edition has all languages and no network permission, the online edition downloads languages
-# and updates itself. The language-*.zip next to them are what the online edition downloads, so a release needs them too.
+# and updates itself. The language-*.zip and translation-*.zip next to them are what the online edition downloads, so a
+# release needs them too.
 #
 # "build" and "rebuild" first get the latest commits of the checked-out branch. CI=1 skips that, and asks nothing.
 #
@@ -314,7 +315,7 @@ function Build-Apk($variant) {
     $script:Apks += $apk
   }
   if ($variant -eq "release") {
-    foreach ($download in Get-ChildItem (Join-Path $outputs "languages/language-*.zip")) {
+    foreach ($download in Get-ChildItem (Join-Path $outputs "languages/*.zip")) {
       Copy-Item -LiteralPath $download.FullName -Destination (Join-Path $Root "apk/Flickwort-$version-$($download.Name)") -Force
     }
   }

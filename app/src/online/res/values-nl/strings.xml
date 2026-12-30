@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Only for the online edition. The first ones take the place of those in src/main. -->
 <resources>
-    <string name="setup_enable_detail">Android waarschuwt bij elk toetsenbord dat je toevoegt. Deze editie gaat alleen online om talen en updates te downloaden. Wat je typt blijft op deze telefoon.</string>
-    <string name="about_privacy">Dit is de online-editie. Die gaat voor twee dingen online: om de talen te downloaden die je kiest, en om nieuwe versies op te halen. Beide komen van GitHub, dat net als elke website je IP-adres ziet. Wat je typt blijft op deze telefoon. Wil je dat Android daar zelf voor zorgt, neem dan de offline-editie, die helemaal geen internettoegang heeft.</string>
+    <string name="setup_enable_detail">Android waarschuwt bij elk toetsenbord dat je toevoegt. Deze editie gaat alleen online om talen en updates te downloaden. Wat je typt blijft op deze telefoon, tenzij je een dienst kiest die het vertaalt.</string>
+    <string name="about_privacy">Dit is de online-editie. Die gaat online om de talen te downloaden die je kiest, en om nieuwe versies op te halen. Beide komen van GitHub, dat net als elke website je IP-adres ziet. Wat je typt blijft op deze telefoon. De enige uitzondering bepaal je zelf: geef je Flickwort een sleutel voor een vertaaldienst, dan stuurt het de teksten die je vertaalt daarheen. Wil je dat Android daar zelf voor zorgt, neem dan de offline-editie, die helemaal geen internettoegang heeft.</string>
 
     <string name="language_download">%s ophalen</string>
     <string name="language_missing">Downloaden, %s</string>
@@ -22,4 +22,26 @@
     <string name="update_look">Zoeken naar een update</string>
     <string name="update_looking">Zoeken…</string>
     <string name="update_newest">Je hebt de nieuwste versie</string>
+
+    <string name="translation_privacy">Op deze telefoon gaat je tekst nergens heen. Een dienst krijgt de tekst die je vertaalt, samen met je sleutel en je IP-adres. Wat die ermee doet, staat in de eigen voorwaarden. Voordat je de vertaling opent, wordt er niets verstuurd. Je sleutel blijft op deze telefoon en komt nooit in back-ups.</string>
+    <string name="translator">Vertaler</string>
+    <string name="translator_detail">Met een dienst zijn er meer talen en vaak betere vertalingen. Je hebt er een eigen sleutel voor nodig.</string>
+    <string name="translate_on_phone_detail">Privé, werkt zonder internet</string>
+    <string name="translate_key_saved">Je sleutel is opgeslagen. Tik nog een keer om hem te wijzigen.</string>
+    <string name="translate_deepl">Heeft een sleutel voor de DeepL-API nodig</string>
+    <string name="translate_microsoft">Heeft een sleutel van Azure nodig, dat een gratis abonnement heeft</string>
+    <string name="translate_google">Heeft een sleutel van Google Cloud nodig, elke maand is wat tekst gratis</string>
+    <string name="translate_libre">Je eigen server, of een waarvoor je een sleutel hebt</string>
+    <string name="translate_key_detail">Wat je vertaalt, wordt vanaf nu naar %s gestuurd, tot je weer voor deze telefoon kiest.</string>
+    <string name="translate_key">Sleutel</string>
+    <string name="translate_key_optional">Sleutel, als de server er een nodig heeft</string>
+    <string name="translate_get_key">Waar krijg je een sleutel?</string>
+    <string name="translate_forget_key">Vergeten</string>
+    <string name="translate_region">Regio</string>
+    <string name="translate_region_detail">Zoals die naast je sleutel staat, bijvoorbeeld westeurope. Laat leeg als die globaal is.</string>
+    <string name="translate_address">Adres van de server</string>
+    <string name="translate_address_detail">Het moet met https:// beginnen</string>
+    <string name="translate_libre_page">Wat is LibreTranslate?</string>
+    <string name="translate_downloads">Om op deze telefoon te vertalen</string>
+    <string name="translate_downloads_detail">Elke taal vertaalt naar het Engels en terug. Met twee talen kun je ook daartussen vertalen.</string>
 </resources>

@@ -57,6 +57,9 @@ fun HomePage(
             LinkRow(stringResource(R.string.tools), stringResource(toolSummary(preferences)), R.drawable.ic_clipboard) {
                 onOpen(Screen.TOOLS)
             }
+            LinkRow(stringResource(R.string.translation), stringResource(R.string.translation_summary), R.drawable.ic_translate) {
+                onOpen(Screen.TRANSLATION)
+            }
             LinkRow(
                 stringResource(R.string.gestures),
                 stringResource(if (preferences.gestures.glides) R.string.gestures_glide else R.string.gestures_no_glide),
