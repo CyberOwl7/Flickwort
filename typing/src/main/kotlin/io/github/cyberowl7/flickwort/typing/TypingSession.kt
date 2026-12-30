@@ -368,6 +368,7 @@ class TypingSession(
             if (word.isEmpty()) {
                 before = target.textBefore(CONTEXT_LENGTH) + if (needsSpace) " " else ""
                 if (!needsSpace) startMending(isTyping = true)
+                if (!needsSpace && touch.typed.isLetter()) resumeWord()
                 startTyped()
             }
             if (needsSpace) {
@@ -401,6 +402,24 @@ class TypingSession(
         }
         if (touch.typed == '.') chooseMark()
         refresh()
+    }
+
+    /**
+     * Goes on with the word that ends at the cursor, for example after its end was deleted, so that all of it is judged and
+     * not only what is added now.
+     */
+    private fun resumeWord() {
+        if (!corrects() || spacing != Spacing.SENTENCES || target.hasSelection()) return
+        val start = before.takeLastWhile { it.isLetter() || it == '\'' }.trimStart('\'')
+        val rest = before.dropLast(start.length)
+        if (start.isEmpty() || start.length > LONGEST_WORD || isAttached(rest)) return
+        if (target.textAfter(1).any { it.isLetterOrDigit() }) return
+        // if Flickwort has changed this word, the user is putting it right
+        if (start.lowercase() in insisted || history.find { it.shown.startsWith(start) }?.original != null) return
+        target.finishComposing() // an app that has restarted the keyboard can still show the start as being typed
+        target.deleteBefore(start.length)
+        word += tapsFor(start)
+        before = rest
     }
 
     /** Turns the period that was just typed into a question mark, if it is behind a question. */
