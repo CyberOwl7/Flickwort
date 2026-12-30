@@ -26,7 +26,7 @@
     <string name="language_choice">Qué idioma esperar</string>
     <string name="language_found">Detectar</string>
     <string name="language_mixed">Mezclar</string>
-    <string name="language_picked">Tecla del globo</string>
+    <string name="language_picked">Globo</string>
     <string name="language_found_detail">Tras unas palabras, Flickwort sabe en qué idioma escribes. A partir de ahí solo corrige y sugiere palabras de ese, hasta que se cierra el teclado. La barra espaciadora muestra cuál es, y la tecla del globo que tiene al lado lo cambia. También lleva a los idiomas con otras letras, como el ruso.</string>
     <string name="language_mixed_detail">Cada palabra puede ser de cualquiera de tus idiomas, también en mitad de una frase. La tecla del globo junto a la barra espaciadora solo cambia las letras de las teclas. Los idiomas con otras letras, como el ruso, no se mezclan con los demás.</string>
     <string name="language_picked_detail">Flickwort solo corrige y sugiere palabras del idioma que aparece en la barra espaciadora. La tecla del globo que tiene al lado pasa al siguiente.</string>

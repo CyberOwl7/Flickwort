@@ -11,8 +11,8 @@ use std::collections::HashSet;
 
 use flickwort_engine::Commas;
 
-/// How many percent of the commas in the German and Russian messages must be found, where the rules are clear. Most others are between two sentences, which is up
-/// to the writer.
+/// How many percent of the commas in the German and Russian messages must be found, where the rules are clear. Most
+/// others are between two sentences, which is up to the writer.
 const FEWEST_FOUND: usize = 50;
 
 /// The network for a language. English and German share one.
