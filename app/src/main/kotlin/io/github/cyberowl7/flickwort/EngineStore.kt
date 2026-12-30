@@ -3,15 +3,17 @@ package io.github.cyberowl7.flickwort
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.AssetFileDescriptor
 import android.util.Log
 import io.github.cyberowl7.flickwort.typing.KeyboardLayout
 import io.github.cyberowl7.flickwort.typing.Language
 import io.github.cyberowl7.flickwort.typing.Page
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.Executors
 
 /** Shares the engines between the keyboard and the spell checker, because each has to be loaded. */
-class EngineStore private constructor(context: Context) {
+class EngineStore private constructor(private val context: Context) {
     private class Shared(val engine: NativeEngine) {
         var users = 0
 
@@ -98,9 +100,9 @@ class EngineStore private constructor(context: Context) {
     }
 
     private fun load(language: Language): NativeEngine? = try {
-        val files = assets.list("").orEmpty()
-        val open = { kind: String -> "${kind}_${language.code}.bin".takeIf { it in files }?.let(assets::openFd) }
-        val engine = assets.openFd("words_${language.code}.bin").use { words ->
+        val open = { kind: String -> Edition.openData(context, "${kind}_${language.code}.bin") }
+        val engine = open("words").use { words ->
+            words ?: throw FileNotFoundException("its words are not on the phone")
             open("context").use { context -> open("net").use { net -> NativeEngine(words, context, net) } }
         }
         // until the keyboard is on the screen, which may never happen if only the spell checker is used
@@ -129,3 +131,7 @@ class EngineStore private constructor(context: Context) {
         fun of(context: Context) = store ?: EngineStore(context.applicationContext).also { store = it }
     }
 }
+
+/** Opens a file that is in the app and not compressed there, or returns null if there is none with this name. */
+fun openAsset(context: Context, name: String): AssetFileDescriptor? =
+    if (name in context.assets.list("").orEmpty()) context.assets.openFd(name) else null
