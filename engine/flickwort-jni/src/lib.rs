@@ -10,7 +10,7 @@ use std::{fs::File, mem::ManuallyDrop, os::fd::FromRawFd};
 
 use flickwort_engine::{
     Capitals, Commas, Context, Data, Engine, Finished, Fix, FixKind, Grammar, Habits, Input, Keyboard, Languages,
-    Marks, Net, Point, Touch, Verdict, Words, check, has_grammar, mend, proofread,
+    Marks, Net, Point, Touch, Verdict, Words, check, has_grammar, mend, prefer, proofread,
 };
 use jni::JNIEnv;
 use jni::errors::Result;
@@ -830,6 +830,38 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_m
         let engines = unsafe { self::engines(env, &engines) }?;
         let text: String = env.get_string(&text)?.into();
         fixes(env, &text, mend(&engines, grammar, &text, ends != 0))
+    })
+}
+
+/// Returns the `words` that are offered for the one being typed after `before`, with the form first that fits the sentence.
+///
+/// # Safety
+/// The same as for `proofread`.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_prefer<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    engines: JLongArray<'a>,
+    before: JString<'a>,
+    words: JObjectArray<'a>,
+) -> jobjectArray {
+    let grammar = unsafe { &*(handle as *const Grammar) };
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let engines = unsafe { self::engines(env, &engines) }?;
+        let before: String = env.get_string(&before)?.into();
+        let mut offered: Vec<String> = Vec::new();
+        for index in 0..env.get_array_length(&words)? {
+            let word = JString::from(env.get_object_array_element(&words, index)?);
+            offered.push(env.get_string(&word)?.into());
+        }
+        prefer(&engines, grammar, &before, &mut offered);
+        let result = env.new_object_array(offered.len() as i32, "java/lang/String", JObject::null())?;
+        for (index, word) in offered.iter().enumerate() {
+            let word = env.new_string(word)?;
+            env.set_object_array_element(&result, index as i32, word)?;
+        }
+        Ok(result.into_raw())
     })
 }
 

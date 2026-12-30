@@ -38,6 +38,16 @@ class NativeGrammar(data: AssetFileDescriptor) : AutoCloseable {
     fun mend(engines: List<NativeEngine>, text: String, ends: Boolean): List<TextChange> =
         ask(engines) { handles -> mend(handle, handles, text.wellFormed(), ends) }.map { TextChange(it.start, it.end, it.choices[0]) }
 
+    /**
+     * Sorts the [words] that are offered for the one being typed after [before]: "like" comes before "likes" if only that
+     * fits the sentence.
+     */
+    fun prefer(engines: List<NativeEngine>, before: String, words: List<String>): List<String> = NativeEngine.reading(engines) { handles ->
+        lock.read {
+            if (handle == 0L || handles.isEmpty()) words else prefer(handle, handles, before.wellFormed(), words.toTypedArray()).asList()
+        }
+    }
+
     private inline fun ask(engines: List<NativeEngine>, find: (LongArray) -> Array<Any>): List<Fix> {
         val result = NativeEngine.reading(engines) { handles ->
             lock.read { if (handle == 0L || handles.isEmpty()) return emptyList() else find(handles) }
@@ -80,5 +90,8 @@ class NativeGrammar(data: AssetFileDescriptor) : AutoCloseable {
         /** Returns the same as [proofread]. */
         @JvmStatic
         private external fun mend(handle: Long, engines: LongArray, text: String, ends: Boolean): Array<Any>
+
+        @JvmStatic
+        private external fun prefer(handle: Long, engines: LongArray, before: String, words: Array<String>): Array<String>
     }
 }
