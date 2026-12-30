@@ -190,6 +190,8 @@ pub struct Words {
     has_grammar: bool,
     /// Whether most forms of a word end in other letters, as in "книга" and "книгу", and not only in more of them.
     changes_endings: bool,
+    /// Whether people often leave out the marks of letters, as in "esta manana".
+    skips_marks: bool,
     /// The words with only one letter that can be next to a missing space, like "a".
     one_letter: String,
     /// Letters that nobody hears, and pairs of those that sound the same, one after the other.
@@ -228,9 +230,9 @@ impl Words {
     /// word, "!" words that are written on purpose, "/" words that are never a part of new ones, like "the", and "+" the
     /// letters that can join two words into a longer one. "@" has what is special about the language: "small-nouns" if it
     /// joins words but writes nouns without a capital, "no-grammar" if no network for whole sentences knows it,
-    /// "other-endings" if most forms of a word end in other letters instead of more, and "one-letter:" with the words that
-    /// have only one letter, if those are not the English ones. "silent:" has letters that nobody hears, and "alike:" pairs
-    /// of letters that sound the same, one after the other.
+    /// "other-endings" if most forms of a word end in other letters instead of more, "skips-marks" if people often leave
+    /// out the marks of letters, and "one-letter:" with the words that have only one letter, if those are not the English
+    /// ones. "silent:" has letters that nobody hears, and "alike:" pairs of letters that sound the same, one after the other.
     /// Everything else is skipped.
     pub fn parse(text: &str) -> Self {
         let entries = text.lines().filter_map(|line| {
@@ -306,6 +308,7 @@ impl Words {
             has_capital_nouns: true,
             has_grammar: true,
             changes_endings: false,
+            skips_marks: false,
             one_letter: "ai".to_owned(),
             silent: String::new(),
             alike: Vec::new(),
@@ -344,6 +347,7 @@ impl Words {
         self.has_capital_nouns = !traits.contains("small-nouns");
         self.has_grammar = !traits.contains("no-grammar");
         self.changes_endings = traits.contains("other-endings");
+        self.skips_marks = traits.contains("skips-marks");
         if let Some(letters) = traits.iter().find_map(|line| line.strip_prefix("one-letter:")) {
             self.one_letter = letters.to_owned();
         }
@@ -526,6 +530,11 @@ impl Words {
     /// Whether most forms of a word end in other letters, and not only in more of them.
     pub(crate) fn changes_endings(&self) -> bool {
         self.changes_endings
+    }
+
+    /// Whether people often leave out the marks of letters.
+    pub(crate) fn skips_marks(&self) -> bool {
+        self.skips_marks
     }
 
     /// Whether the networks for grammar, marks and commas have learned the language.

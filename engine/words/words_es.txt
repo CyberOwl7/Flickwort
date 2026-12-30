@@ -237274,7 +237274,7 @@ Zürich	2.34
 úvea	1.14
 úvula	1.70
 ~	s es a as o os e en an n r do da dos das ndo mos
-@	other-endings one-letter:yaoeu silent:h alike:bvcsczszgj
+@	other-endings skips-marks one-letter:yaoeu silent:h alike:bvcsczszgj
 =	si sí
 =	el él
 =	tu tú
