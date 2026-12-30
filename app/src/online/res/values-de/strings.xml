@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Only for the online edition. The first ones take the place of those in src/main. -->
 <resources>
-    <string name="setup_enable_detail">Android warnt vor jeder neuen Tastatur. Diese Ausgabe geht nur ins Internet, um Sprachen und Updates zu laden. Was du schreibst, bleibt auf diesem Handy.</string>
-    <string name="about_privacy">Das ist die Online-Ausgabe. Sie geht nur für zwei Dinge ins Internet: um die Sprachen zu laden, die du auswählst, und um neue Versionen zu holen. Beides kommt von GitHub, das wie jede Website deine IP-Adresse sieht. Was du schreibst, bleibt auf diesem Handy. Wenn Android selbst dafür sorgen soll, nimm die Offline-Ausgabe, die gar keinen Internetzugriff hat.</string>
+    <string name="setup_enable_detail">Android warnt vor jeder neuen Tastatur. Diese Ausgabe geht nur ins Internet, um Sprachen und Updates zu laden. Was du schreibst, bleibt auf diesem Handy, außer du wählst einen Dienst, der es übersetzt.</string>
+    <string name="about_privacy">Das ist die Online-Ausgabe. Sie geht ins Internet, um die Sprachen zu laden, die du auswählst, und um neue Versionen zu holen. Beides kommt von GitHub, das wie jede Website deine IP-Adresse sieht. Was du schreibst, bleibt auf diesem Handy. Die einzige Ausnahme bestimmst du: Gibst du Flickwort einen Schlüssel für einen Übersetzungsdienst, schickt es die Texte dorthin, die du übersetzt. Wenn Android selbst dafür sorgen soll, nimm die Offline-Ausgabe, die gar keinen Internetzugriff hat.</string>
 
     <string name="language_download">%s holen</string>
     <string name="language_missing">Herunterladen, %s</string>
@@ -22,4 +22,26 @@
     <string name="update_look">Nach einem Update suchen</string>
     <string name="update_looking">Wird gesucht …</string>
     <string name="update_newest">Du hast die neueste Version</string>
+
+    <string name="translation_privacy">Auf diesem Handy geht dein Text nirgendwohin. Ein Dienst bekommt den Text, den du übersetzt, zusammen mit deinem Schlüssel und deiner IP-Adresse. Was er damit macht, steht in seinen Bedingungen. Bevor du die Übersetzung öffnest, wird nichts gesendet. Dein Schlüssel bleibt auf diesem Handy und kommt nie in Backups.</string>
+    <string name="translator">Übersetzer</string>
+    <string name="translator_detail">Mit einem Dienst gibt es mehr Sprachen und oft bessere Übersetzungen. Du brauchst dafür einen eigenen Schlüssel.</string>
+    <string name="translate_on_phone_detail">Privat, funktioniert ohne Internet</string>
+    <string name="translate_key_saved">Dein Schlüssel ist gespeichert. Tippe noch einmal, um ihn zu ändern.</string>
+    <string name="translate_deepl">Braucht einen Schlüssel für die DeepL-API</string>
+    <string name="translate_microsoft">Braucht einen Schlüssel von Azure, wo es einen kostenlosen Tarif gibt</string>
+    <string name="translate_google">Braucht einen Schlüssel von Google Cloud, jeden Monat ist etwas Text kostenlos</string>
+    <string name="translate_libre">Dein eigener Server oder einer, für den du einen Schlüssel hast</string>
+    <string name="translate_key_detail">Was du übersetzt, wird ab jetzt an %s gesendet, bis du wieder dieses Handy auswählst.</string>
+    <string name="translate_key">Schlüssel</string>
+    <string name="translate_key_optional">Schlüssel, falls der Server einen braucht</string>
+    <string name="translate_get_key">Wo gibt es einen Schlüssel?</string>
+    <string name="translate_forget_key">Vergessen</string>
+    <string name="translate_region">Region</string>
+    <string name="translate_region_detail">So wie sie neben deinem Schlüssel steht, zum Beispiel westeurope. Lass sie leer, wenn sie global ist.</string>
+    <string name="translate_address">Adresse des Servers</string>
+    <string name="translate_address_detail">Sie muss mit https:// beginnen</string>
+    <string name="translate_libre_page">Was ist LibreTranslate?</string>
+    <string name="translate_downloads">Zum Übersetzen auf diesem Handy</string>
+    <string name="translate_downloads_detail">Jede übersetzt ins Englische und zurück. Mit zweien kannst du auch zwischen diesen übersetzen.</string>
 </resources>

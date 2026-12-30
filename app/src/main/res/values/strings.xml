@@ -284,6 +284,31 @@
     <string name="tool_end">To the end</string>
     <string name="tool_end_detail">Moves the cursor or the selection to the end of the text.</string>
 
+    <!-- translation -->
+    <string name="translation">Translation</string>
+    <string name="translation_summary">Your text in another language</string>
+    <string name="translation_detail">Hold the lines with the check mark above the keys to translate the text field, or only what is selected. If the field is empty, you can translate what you copied.</string>
+    <string name="translation_targets">Languages to choose from</string>
+    <string name="translation_privacy">Everything is translated on this phone. Your text goes nowhere.</string>
+    <string name="translate">Translate</string>
+    <string name="translate_tool_detail">Translates what is selected, or the whole text.</string>
+    <string name="translate_from_to">%1$s → %2$s</string>
+    <string name="translate_replace">Replace</string>
+    <string name="translate_insert">Insert</string>
+    <string name="translate_from">From: %s</string>
+    <string name="translate_with">Use %s</string>
+    <string name="translate_here">Use this phone</string>
+    <string name="translate_on_phone">On this phone</string>
+    <string name="translate_running">Translating…</string>
+    <string name="translate_empty">Write something first, or copy a text, then translate it here.</string>
+    <string name="translate_copied">Tap to translate what you copied:\n“%s”</string>
+    <string name="translate_missing">The languages for this are not on this phone yet. Tap here to get them.</string>
+    <string name="translate_key_refused">%s doesn’t accept your key. Tap here to check it.</string>
+    <string name="translate_limit">%s takes no more text now. Your limit may be used up.</string>
+    <string name="translate_no_connection">No connection to %s. Tap to try again.</string>
+    <string name="translate_too_long">That is too much at once. Select a part of it and tap here.</string>
+    <string name="translate_failed">That didn’t work. Tap to try again.</string>
+
     <!-- gestures -->
     <string name="gestures">Gestures</string>
     <string name="gestures_glide">Glide typing, flicks and slides</string>
@@ -340,6 +365,8 @@
     <string-array name="tips_fix">
         <item>Tap the lines with the check mark above the keys</item>
         <item>Checks the whole text and lists what to fix. Tap a line to fix it.</item>
+        <item>Hold the lines with the check mark</item>
+        <item>Translates the text, or what is selected.</item>
         <item>Press backspace right after a correction</item>
         <item>Brings your word back.</item>
         <item>Tap the arrow above the keys</item>

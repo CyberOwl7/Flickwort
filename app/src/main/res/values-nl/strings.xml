@@ -283,6 +283,31 @@
     <string name="tool_end">Naar het einde</string>
     <string name="tool_end_detail">Verplaatst de cursor of de selectie naar het einde van de tekst.</string>
 
+    <!-- translation -->
+    <string name="translation">Vertaling</string>
+    <string name="translation_summary">Je tekst in een andere taal</string>
+    <string name="translation_detail">Houd de regels met het vinkje boven de toetsen ingedrukt om het tekstveld te vertalen, of alleen wat geselecteerd is. Is het veld leeg, dan kun je vertalen wat je hebt gekopieerd.</string>
+    <string name="translation_targets">Talen om uit te kiezen</string>
+    <string name="translation_privacy">Alles wordt op deze telefoon vertaald. Je tekst gaat nergens heen.</string>
+    <string name="translate">Vertalen</string>
+    <string name="translate_tool_detail">Vertaalt wat geselecteerd is, of de hele tekst.</string>
+    <string name="translate_from_to">%1$s → %2$s</string>
+    <string name="translate_replace">Vervangen</string>
+    <string name="translate_insert">Invoegen</string>
+    <string name="translate_from">Van: %s</string>
+    <string name="translate_with">%s gebruiken</string>
+    <string name="translate_here">Deze telefoon gebruiken</string>
+    <string name="translate_on_phone">Op deze telefoon</string>
+    <string name="translate_running">Vertalen…</string>
+    <string name="translate_empty">Schrijf eerst iets of kopieer een tekst, dan kun je die hier vertalen.</string>
+    <string name="translate_copied">Tik om te vertalen wat je hebt gekopieerd:\n“%s”</string>
+    <string name="translate_missing">De talen hiervoor staan nog niet op deze telefoon. Tik hier om ze op te halen.</string>
+    <string name="translate_key_refused">%s accepteert je sleutel niet. Tik hier om hem te controleren.</string>
+    <string name="translate_limit">%s neemt nu geen tekst meer aan. Misschien is je limiet bereikt.</string>
+    <string name="translate_no_connection">Geen verbinding met %s. Tik om het opnieuw te proberen.</string>
+    <string name="translate_too_long">Dat is te veel in één keer. Selecteer een deel ervan en tik hier.</string>
+    <string name="translate_failed">Dat lukte niet. Tik om het opnieuw te proberen.</string>
+
     <!-- gestures -->
     <string name="gestures">Gebaren</string>
     <string name="gestures_glide">Woorden vegen en andere gebaren</string>
@@ -339,6 +364,8 @@
     <string-array name="tips_fix">
         <item>Tik op de regels met het vinkje boven de toetsen</item>
         <item>Controleert de hele tekst en laat zien wat er beter kan. Tik op een regel om die over te nemen.</item>
+        <item>Houd de regels met het vinkje ingedrukt</item>
+        <item>Vertaalt de tekst, of wat geselecteerd is.</item>
         <item>Druk direct na een verbetering op backspace</item>
         <item>Zet je eigen woord terug.</item>
         <item>Tik op de pijl boven de toetsen</item>

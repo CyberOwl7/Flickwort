@@ -225,6 +225,26 @@ class Preferences(private val context: Context) {
         get() = stored.getString("hidden_tools", null)?.split(',').orEmpty().let { hidden -> Tool.entries.filter { it.name !in hidden } }
         set(value) = stored.edit { putString("hidden_tools", (Tool.entries - value.toSet()).joinToString(",") { it.name }) }
 
+    /** The languages that the user wants to translate into, as ISO 639 codes. Until they choose, the ones that Flickwort knows and those of the phone. */
+    var translationTargets: List<String>
+        get() = stored.getString("translation_targets", null)?.split(',') ?: (Language.entries.map { it.code } + phoneLanguages()).distinct()
+        set(value) = stored.edit { putString("translation_targets", value.joinToString(",")) }
+
+    /** The ones that they have picked, the last one first. */
+    var recentTargets: List<String>
+        get() = stored.getString("recent_targets", null)?.split(',').orEmpty()
+        set(value) = stored.edit { putString("recent_targets", value.take(MOST_RECENT).joinToString(",")) }
+
+    /** The service that translates over the network, if the user has set up one. Only for the online edition. */
+    var translationService: String?
+        get() = stored.getString("translation_service", null)
+        set(value) = stored.edit { putString("translation_service", value) }
+
+    /** Whether that one is used now, and not the phone. */
+    var translatesOnline: Boolean
+        get() = stored.getBoolean("translates_online", true)
+        set(value) = stored.edit { putBoolean("translates_online", value) }
+
     /** The skin tone of all emojis that have one, from 1 to 5, or 0 for yellow. */
     var emojiTone: Int
         get() = stored.getInt("emoji_tone", 0)
@@ -305,6 +325,7 @@ class Preferences(private val context: Context) {
         const val ROW_HEIGHT = "chosen_row_height"
         const val OLD_ROW_HEIGHT = "row_height"
         const val OLD_DEFAULT_ROW_HEIGHT = 54
+        const val MOST_RECENT = 5
     }
 }
 

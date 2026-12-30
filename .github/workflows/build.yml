@@ -74,7 +74,7 @@ jobs:
             cp app/build/outputs/apk/$edition/preview/app-$edition-preview.apk preview/flickwort-preview-$edition.apk
           done
           # LanguageStore.kt looks for these names
-          for file in app/build/outputs/languages/language-*.zip; do cp "$file" "preview/flickwort-preview-$(basename "$file")"; done
+          for file in app/build/outputs/languages/*.zip; do cp "$file" "preview/flickwort-preview-$(basename "$file")"; done
           (cd screenshots && zip -q ../preview/screenshots.zip *.png)
       - uses: actions/cache/save@v4
         with:

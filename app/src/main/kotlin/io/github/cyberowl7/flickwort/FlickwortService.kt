@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.flickwort
 
-import android.content.Intent
 import android.content.res.AssetFileDescriptor
 import android.content.res.Configuration
 import android.graphics.Paint
@@ -150,6 +149,15 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         Proofreader(this, engines, grammar = { grammar.takeIf { rules.isProse } })
     }
 
+    private val translator by lazy { TextTranslator(this, preferences, { spoken ?: language }, ::showTranslation) }
+    private var hasTranslator = false
+
+    /** The text that is being translated, while that is on the screen. */
+    private var translated: TranslatedText? = null
+
+    /** What to translate, and from where to where it is in the text field. The [place] is null if it was copied. */
+    private class TranslatedText(val text: String, val place: IntRange?)
+
     /** The text that [fixes] are for, while they are on the screen. */
     private var checked: WholeText? = null
     private var fixes: List<Fix> = emptyList()
@@ -198,6 +206,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         clipboard.update()
         if (!preferences.offersClips) dropOffer()
         showTools()
+        if (keyboard?.page == Page.TRANSLATE) showTranslation()
     }
 
     private val useLearnedWords = {
@@ -355,6 +364,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         loader.shutdown()
         thinker.shutdown()
         proofreader.close()
+        if (hasTranslator) translator.close()
         clipboard.stop()
         mainThread.removeCallbacks(endOffer)
         engines.values.forEach { it.grammar = null } // the spell checker can still use them
@@ -532,7 +542,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
 
     /** Whether this page can be on screen in a text field that starts with [first]. */
     private fun Page.isFor(first: Page) =
-        this == first || isPanel && this in panels() || this == Page.CHECK && canCheck || this in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS) || first == Page.LETTERS && this == Page.NUMBER_PAD
+        this == first || isPanel && this in panels() || (this == Page.CHECK || this == Page.TRANSLATE) && canCheck || this in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS) || first == Page.LETTERS && this == Page.NUMBER_PAD
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
@@ -542,6 +552,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         session?.finish()
         report.store()
         proofreader.cancel()
+        endTranslation()
     }
 
     /** The next text can be in another language. */
@@ -615,6 +626,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
             if (target?.wholeText()?.text != checked?.text) checkText()
             return
         }
+        if (keyboard?.page == Page.TRANSLATE) return followText() else if (translated != null) endTranslation()
         if (!checksSpelling) {
             proofreader.cancel()
             keyboard?.mistakes = 0
@@ -692,6 +704,144 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         showFixes(R.string.check_running)
         if (fixes.isEmpty()) checkText() // the right words can show what else is wrong
         refresh()
+    }
+
+    // the translation
+
+    override fun onHoldCheck(): Boolean {
+        if (!canCheck) return false
+        openTranslation()
+        return true
+    }
+
+    private fun openTranslation() {
+        if (!canCheck) return
+        session?.finish()
+        hasTranslator = true
+        translator.from = null
+        keyboard?.show(Page.TRANSLATE)
+        translate(textToTranslate())
+        refresh()
+    }
+
+    /** What is selected, or all of the text. Null if the app doesn't say. */
+    private fun textToTranslate(): TranslatedText? {
+        val whole = target?.wholeText() ?: return null
+        val place = if (whole.selected > 0) whole.cursor - whole.selected until whole.cursor else whole.text.indices
+        return TranslatedText(whole.text.substring(place), place.first + whole.offset..place.last + whole.offset)
+    }
+
+    private fun translate(text: TranslatedText?) {
+        mainThread.removeCallbacks(translateSoon)
+        translated = text
+        if (text == null || text.text.isBlank()) {
+            translator.cancel()
+            showTranslation()
+        } else {
+            translator.translate(text.text)
+        }
+    }
+
+    private val translateSoon = Runnable { if (keyboard?.page == Page.TRANSLATE) translate(textToTranslate()) }
+
+    /** Translates again once the user pauses if the text is another one, for example because something was undone. */
+    private fun followText() {
+        val old = translated
+        val new = textToTranslate()
+        if (old?.text == new?.text && old?.place == new?.place || old != null && old.place == null && new?.text.isNullOrBlank()) return
+        translator.cancel()
+        mainThread.removeCallbacks(translateSoon)
+        mainThread.postDelayed(translateSoon, PAUSE_MS)
+    }
+
+    private fun endTranslation() {
+        translated = null
+        mainThread.removeCallbacks(translateSoon)
+        if (hasTranslator) translator.rest()
+    }
+
+    /** What was copied, if the text field is empty and it is nobody's secret. */
+    private fun copiedToTranslate() =
+        clipboard.latest()?.takeIf { translated?.text?.isBlank() == true && !it.isSecret && !isPhoneLocked(this) }
+
+    private fun showTranslation() {
+        val view = keyboard?.takeIf { it.page == Page.TRANSLATE } ?: return
+        val text = translated
+        val state = translator.state.takeIf { !text?.text.isNullOrBlank() }
+        val done = state as? TranslationState.Done
+        val service = translator.service
+        val message = when (state) {
+            null -> copiedToTranslate()?.let { getString(R.string.translate_copied, it.preview.shortened()) }
+                ?: getString(if (text == null) R.string.check_unreadable else R.string.translate_empty)
+            is TranslationState.Failed -> getString(state.problem.message, service.title)
+            else -> getString(R.string.translate_running)
+        }
+        val from = done?.translation?.from?.ifEmpty { null } ?: translator.from
+        view.translation.show(
+            TranslationPanel.Content(
+                from,
+                to = done?.to,
+                targets = translator.chosenTargets.filter { it != from },
+                text = done?.translation?.text,
+                message,
+                isCopied = text?.place == null,
+                translator = service.title,
+                otherTranslator = translator.otherService?.let { if (it is PhoneTranslator) getString(R.string.translate_here) else getString(R.string.translate_with, it.title) },
+            ),
+        )
+    }
+
+    private fun String.shortened() = if (length > MOST_COPIED) take(MOST_COPIED) + "…" else this
+
+    override fun onUseTranslation() {
+        val text = translated ?: return
+        val done = translator.state as? TranslationState.Done ?: return
+        val place = text.place
+        if (place == null) {
+            session?.insert(done.translation.text)
+        } else {
+            val whole = target?.wholeText() ?: return
+            // the app can have changed the text
+            val isThere = whole.text.regionMatches(place.first - whole.offset, text.text, 0, text.text.length)
+            if (!isThere) return translate(textToTranslate())
+            session?.fix(listOf(TextChange(place.first, place.last + 1, done.translation.text)), areFixes = false)
+        }
+        keyboard?.show(rules.page)
+        endTranslation()
+        lock.release() // the text is in another language now
+        judged = null
+        useLock()
+        refresh()
+    }
+
+    override fun onTranslateInto(code: String) {
+        preferences.recentTargets = listOf(code) + (preferences.recentTargets - code)
+        translate(translated)
+    }
+
+    /** Takes the next language that the user has to do with. */
+    override fun onOtherSource() {
+        val done = translator.state as? TranslationState.Done
+        val current = translator.from ?: done?.translation?.from
+        val choices = translator.chosenTargets
+        translator.from = choices.getOrNull((choices.indexOf(current) + 1) % choices.size.coerceAtLeast(1))
+        translate(translated)
+    }
+
+    override fun onSwitchTranslator() {
+        translator.switchService()
+        translate(translated)
+    }
+
+    override fun onTranslationMessage() {
+        val state = translator.state
+        val copied = copiedToTranslate()
+        when {
+            copied != null -> translate(TranslatedText(copied.text, place = null))
+            translated?.text.isNullOrBlank() -> translate(textToTranslate())
+            state is TranslationState.Failed && state.problem.isForSettings -> openSettings(Screen.TRANSLATION)
+            state is TranslationState.Failed -> translate(textToTranslate())
+        }
     }
 
     private fun wantsCapital(): Boolean {
@@ -862,10 +1012,10 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         refresh()
     }
 
-    private fun openSettings(): Boolean {
+    private fun openSettings(screen: Screen? = null): Boolean {
         if (isPhoneLocked(this)) return false
         requestHideSelf(0)
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        startActivity(MainActivity.open(this, screen))
         return true
     }
 
@@ -908,6 +1058,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         Tool.CUT, Tool.COPY -> target?.hasSelection() == true && !rules.isPassword
         Tool.SELECT_ALL, Tool.START, Tool.END -> target != null
         Tool.PASTE -> session != null && !isLocked && clipboard.hasAny
+        Tool.TRANSLATE -> canCheck
     } && search == null
 
     override fun onToggleTools() {
@@ -923,6 +1074,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
             Tool.CUT -> cut()
             Tool.COPY -> copy(adds = false)
             Tool.PASTE -> paste()
+            Tool.TRANSLATE -> openTranslation()
             Tool.PREVIOUS_WORD -> move(Move.PREVIOUS_WORD)
             Tool.NEXT_WORD -> move(Move.NEXT_WORD)
             Tool.START -> move(Move.START)
@@ -999,6 +1151,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
     }
 
     private fun openPanel(page: Page) {
+        if (page == Page.CHECK) return onCheck()
+        if (page == Page.TRANSLATE) return openTranslation()
         keyboard?.show(page)
         if (page == Page.EMOJIS) showEmojis() else showClips()
         if (page == Page.EMOJIS) loadFinder()
@@ -1169,6 +1323,12 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
     private companion object {
         const val TAG = "Flickwort"
         const val DECIMAL_MARKS = ".,"
+
+        /** How long to wait for more changes of the text before it is translated again. */
+        const val PAUSE_MS = 700L
+
+        /** How much of a copied text to show before it is translated. */
+        const val MOST_COPIED = 120
         const val CAPITAL_FLAGS = InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
             InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
     }

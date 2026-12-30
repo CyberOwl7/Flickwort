@@ -41,7 +41,7 @@ import kotlin.math.min
 /** Draws the keyboard and the suggestions above it, and turns touches into key presses. */
 @SuppressLint("ViewConstructor") // only made in code
 class KeyboardView(context: Context, private val listener: Listener) : View(context) {
-    interface Listener : EmojiSearchPanel.Listener, ClipboardPanel.Listener, CheckPanel.Listener {
+    interface Listener : EmojiSearchPanel.Listener, ClipboardPanel.Listener, CheckPanel.Listener, TranslationPanel.Listener {
         /** [key] was tapped at [x], [y], measured from the top left of the keys. */
         fun onTap(key: Key, x: Float, y: Float, timeMs: Long)
 
@@ -64,6 +64,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         /** The button that checks the text was tapped, or the number of mistakes that is there instead. */
         fun onCheck() = Unit
 
+        /** The same button was held. Returns whether that did something. */
+        fun onHoldCheck(): Boolean = false
+
         /** The arrow next to the suggestions was tapped, which shows the tools in their place or takes them away. */
         fun onToggleTools() = Unit
 
@@ -81,6 +84,11 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         override fun onFix(fix: Fix, choice: Int) = Unit
         override fun onFixAll() = Unit
         override fun onKeep(fix: Fix) = Unit
+        override fun onUseTranslation() = Unit
+        override fun onTranslateInto(code: String) = Unit
+        override fun onOtherSource() = Unit
+        override fun onSwitchTranslator() = Unit
+        override fun onTranslationMessage() = Unit
 
         /** The copied text above the keys was tapped, or the button next to it, which only [closes] it. */
         fun onOffer(choice: PasteChoice, closes: Boolean) = Unit
@@ -278,6 +286,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     val emojiSearch = EmojiSearchPanel(context, panelHost, listener)
     val clipboard = ClipboardPanel(context, panelHost, listener)
     val check = CheckPanel(context, panelHost, listener)
+    val translation = TranslationPanel(context, panelHost, listener)
 
     /** What is above the last row of keys now, or above all of them, if it is not other keys or the suggestions. */
     private val panel
@@ -286,6 +295,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             page == Page.EMOJIS -> emojis
             page == Page.CLIPBOARD -> clipboard
             page == Page.CHECK -> check
+            page == Page.TRANSLATE -> translation
             else -> null
         }
 
@@ -569,7 +579,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         return mapOf(Side.BOTH to middle - height..middle, other to middle..middle + height)
     }
 
-    /** Whether the [panel] handles touches at [x], [y]. The undo button stays where it is above the clipboard and what to fix. */
+    /** Whether the [panel] handles touches at [x], [y]. The undo button stays where it is above the clipboard, what to fix and the translation. */
     private fun isOnPanel(x: Float, y: Float, timeMs: Long): Boolean {
         val layout = layout ?: return false
         if (isSearching) return y < keysTop && !isForLetter(layout, x, y, timeMs)
@@ -613,6 +623,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         if (clicks && doesSomething) audio.playSoundEffect(soundOf(key), SYSTEM_VOLUME)
         if (isUndo) startTimer(press, REPEAT_DELAY_MS) { repeatUndo(press) }
         if (isPanelButton) startTimer(press, holdTime.ms) { holdPanelButton(press) }
+        if (isCheck) startTimer(press, holdTime.ms) { holdCheck(press) }
         // never shorter than elsewhere in Android, because a slow tap must still pick the word
         if (suggestion >= 0) startTimer(press, longHoldMs) { askToHide(press) }
         when (key?.action) {
@@ -639,6 +650,12 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         if (vibrates) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         tellPlaces()
         invalidate()
+    }
+
+    private fun holdCheck(press: Press) {
+        if (!listener.onHoldCheck()) return
+        press.isUsed = true
+        if (vibrates) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
     }
 
     private fun holdPanelButton(press: Press) {
@@ -931,7 +948,12 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         icons.draw(canvas, iconOf(panels.first()), left + panelButtonWidth / 2, stripHeight / 2, palette.faint)
     }
 
-    private fun iconOf(panel: Page) = if (panel == Page.EMOJIS) R.drawable.ic_emoji else R.drawable.ic_clipboard
+    private fun iconOf(panel: Page) = when (panel) {
+        Page.EMOJIS -> R.drawable.ic_emoji
+        Page.CHECK -> R.drawable.ic_check_text
+        Page.TRANSLATE -> R.drawable.ic_translate
+        else -> R.drawable.ic_clipboard
+    }
 
     /** Draws the button that checks the text, or the number of mistakes with the wavy line that spell checkers use. */
     private fun drawCheckButton(canvas: Canvas) {

@@ -279,6 +279,31 @@
     <string name="tool_end">Zum Ende</string>
     <string name="tool_end_detail">Bewegt den Cursor oder die Markierung zum Ende des Textes.</string>
 
+    <!-- translation -->
+    <string name="translation">Übersetzung</string>
+    <string name="translation_summary">Dein Text in einer anderen Sprache</string>
+    <string name="translation_detail">Halte die Zeilen mit dem Haken über den Tasten gedrückt, um das Textfeld zu übersetzen, oder nur, was markiert ist. Ist das Feld leer, kannst du übersetzen, was du kopiert hast.</string>
+    <string name="translation_targets">Sprachen zur Auswahl</string>
+    <string name="translation_privacy">Alles wird auf diesem Handy übersetzt. Dein Text geht nirgendwohin.</string>
+    <string name="translate">Übersetzen</string>
+    <string name="translate_tool_detail">Übersetzt, was markiert ist, oder den ganzen Text.</string>
+    <string name="translate_from_to">%1$s → %2$s</string>
+    <string name="translate_replace">Ersetzen</string>
+    <string name="translate_insert">Einfügen</string>
+    <string name="translate_from">Von: %s</string>
+    <string name="translate_with">%s nehmen</string>
+    <string name="translate_here">Dieses Handy nehmen</string>
+    <string name="translate_on_phone">Auf diesem Handy</string>
+    <string name="translate_running">Wird übersetzt …</string>
+    <string name="translate_empty">Schreib erst etwas oder kopiere einen Text, dann kannst du ihn hier übersetzen.</string>
+    <string name="translate_copied">Tippe, um zu übersetzen, was du kopiert hast:\n„%s“</string>
+    <string name="translate_missing">Die Sprachen dafür sind noch nicht auf diesem Handy. Tippe hier, um sie zu holen.</string>
+    <string name="translate_key_refused">%s nimmt deinen Schlüssel nicht an. Tippe hier, um ihn zu prüfen.</string>
+    <string name="translate_limit">%s nimmt gerade keinen Text mehr an. Vielleicht ist dein Kontingent aufgebraucht.</string>
+    <string name="translate_no_connection">Keine Verbindung zu %s. Tippe, um es noch einmal zu versuchen.</string>
+    <string name="translate_too_long">Das ist zu viel auf einmal. Markiere einen Teil davon und tippe hier.</string>
+    <string name="translate_failed">Das hat nicht geklappt. Tippe, um es noch einmal zu versuchen.</string>
+
     <!-- gestures -->
     <string name="gestures">Gesten</string>
     <string name="gestures_glide">Wörter wischen und andere Gesten</string>
@@ -335,6 +360,8 @@
     <string-array name="tips_fix">
         <item>Auf die Zeilen mit dem Haken über den Tasten tippen</item>
         <item>Prüft den ganzen Text und zeigt, was zu verbessern ist. Tippe auf eine Zeile, um sie zu übernehmen.</item>
+        <item>Die Zeilen mit dem Haken gedrückt halten</item>
+        <item>Übersetzt den Text oder was markiert ist.</item>
         <item>Direkt nach einer Korrektur die Löschtaste drücken</item>
         <item>Bringt dein Wort zurück.</item>
         <item>Auf den Pfeil über den Tasten tippen</item>

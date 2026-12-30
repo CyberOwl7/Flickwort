@@ -248,6 +248,11 @@ class NativeEngine(
             if (handles.size == engines.size) engines.getOrNull(settled(handles, text.wellFormed())) else null
         }
 
+        /** Which of [engines], which can't be empty, has the language that [text] is most likely in. */
+        fun guessed(engines: List<NativeEngine>, text: String): NativeEngine = reading(engines) { handles ->
+            if (handles.size == engines.size) engines[guessed(handles, text.wellFormed())] else engines.first()
+        }
+
         /** Asks several engines at once, while nobody can change them. Those that were closed are left out. */
         internal inline fun <T> reading(engines: List<NativeEngine>, ask: (LongArray) -> T): T {
             // always in the same order, so that two threads never wait for each other
@@ -345,6 +350,10 @@ class NativeEngine(
         /** Returns the place of the engine whose language it is, or -1. */
         @JvmStatic
         private external fun settled(handles: LongArray, text: String): Int
+
+        /** Returns the place of the engine whose language it most likely is. */
+        @JvmStatic
+        private external fun guessed(handles: LongArray, text: String): Int
 
         @JvmStatic
         private external fun hasGrammar(handles: LongArray, text: String): Boolean
