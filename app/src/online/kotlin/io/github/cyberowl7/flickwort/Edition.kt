@@ -52,7 +52,7 @@ object Edition {
             !store.isDownloaded(language) -> SwitchRow(language.ownName, isOn, enabled = enabled, onChange = onChange)
             !store.has(language) -> DownloadRow(store, language)
             else -> {
-                SwitchRow(language.ownName, isOn, stringResource(R.string.language_downloaded, sizeOf(store, language)), enabled, onChange)
+                SwitchRow(language.ownName, isOn, stringResource(R.string.language_downloaded, sizeOf(store, language)), enabled, onChange = onChange)
                 if (!isOn) LinkRow(stringResource(R.string.language_delete, language.ownName)) { store.delete(language) }
             }
         }
