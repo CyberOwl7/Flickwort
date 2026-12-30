@@ -18,6 +18,8 @@ pub(crate) const SURE: f32 = 0.9;
 const SURE_OF_OTHER_WORD: f32 = 0.975;
 /// The same for words that people write on purpose, like "yea".
 pub(crate) const SURE_OF_KEPT: f32 = 0.995;
+/// How sure it must be to add marks that have no keys, where people often leave them out, like "está" for "esta".
+pub(crate) const SURE_OF_LEFT_OUT: f32 = 0.95;
 /// How sure it must be to give a word a capital that is also written without one, like "essen" in German.
 pub(crate) const SURE_OF_CAPITAL: f32 = 0.9;
 /// How likely the other way to write a word must be, to offer it.
@@ -189,6 +191,11 @@ fn has_slipped_digits(touches: &[Touch], keyboard: &Keyboard) -> bool {
 }
 
 impl Judge<'_> {
+    /// Whether `typed` is `key` without its marks, in a language where people often write like that.
+    pub fn leaves_out_marks(&self, typed: &str, key: &str) -> bool {
+        self.words.skips_marks() && self.is_listed(key) && decode::lacks_marks(self.keyboard, typed, key)
+    }
+
     /// The cost of `entry` as the next word.
     pub fn cost(&self, before: &Before, entry: Entry) -> f32 {
         self.context.map_or(entry.cost, |context| context.cost(before, entry.key, entry.cost))
@@ -529,7 +536,9 @@ pub(crate) fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], bef
             return None;
         }
     }
-    let needed = if judges.iter().any(|judge| judge.words.is_kept(&typed.key)) {
+    let needed = if judges.iter().any(|judge| judge.leaves_out_marks(&typed.key, &best.key)) {
+        SURE_OF_LEFT_OUT
+    } else if judges.iter().any(|judge| judge.words.is_kept(&typed.key)) {
         SURE_OF_KEPT
     } else if judges.iter().any(|judge| judge.is_listed(&typed.key)) {
         SURE_OF_OTHER_WORD

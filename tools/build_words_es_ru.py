@@ -277,6 +277,8 @@ def main(code, frequencies, output, *sources):
     assert not missing, f"not in the word list: {missing}"
     traits = " ".join(f"{name}:{letters[code].replace(' ', '')}" for name, letters in
                       (("one-letter", ONE_LETTER), ("silent", SILENT), ("alike", ALIKE)))
+    # Spanish is often written without its accents, as in "esta manana"
+    traits = "skips-marks " * (code == "es") + traits
     rules = [f"~\t{ENDINGS[code]}\n", f"@\tother-endings {traits}\n",
              *(f"=\t{group}\n" for group in groups),
              *(f"!\t{line}\n" for line in read_lines(HERE / f"kept_{code}.txt")),

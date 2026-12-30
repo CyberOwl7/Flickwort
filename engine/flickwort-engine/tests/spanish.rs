@@ -3,6 +3,7 @@
 
 mod keyboard;
 
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use flickwort_engine::{Capitals, Engine, Languages, Verdict, check};
@@ -113,4 +114,32 @@ fn finds_the_language_among_all_with_these_letters() {
         println!("{}: {right} of {} messages settled, {wrong} on another language", language.name, settled.len());
         assert!(right * 10 >= settled.len() * 7 && wrong * 50 <= settled.len(), "{}", language.name);
     }
+}
+
+#[test]
+fn accents_that_are_left_out_come_back() {
+    let plain = |word: &str| -> String {
+        let marked = "áéíóúü".chars().zip("aeiouu".chars());
+        let marked: HashMap<char, char> = marked.collect();
+        word.chars().map(|letter| *marked.get(&letter).unwrap_or(&letter)).collect()
+    };
+    let (mut marked, mut fixed, mut others, mut broken) = (0, 0, 0, 0);
+    for message in SPANISH.messages.lines() {
+        let result = write(&plain(message));
+        for (word, shown) in message.split(' ').zip(result.split(' ')) {
+            if plain(word) == word {
+                others += 1;
+                broken += usize::from(plain(shown) != shown);
+            } else {
+                marked += 1;
+                fixed += usize::from(word == shown);
+                if word != shown {
+                    println!("  missed {word}: {result}");
+                }
+            }
+        }
+    }
+    println!("{fixed} of {marked} words get their accents, {broken} of {others} others got some");
+    assert!(fixed * 100 >= marked * 90);
+    assert!(broken * 500 <= others);
 }
