@@ -23,7 +23,7 @@ A clean Android keyboard that stays out of your way, written from scratch.
 - **Paste with one tap.** A text you just copied shows up above the keys until you start to type. Passwords stay hidden there, and number fields only offer numbers. You can turn it off.
 - **Emojis and what you copied.** All emojis of your phone, with the ones you use at the front. Tap the magnifier to find one by what it is called, in English, German, Dutch or several of them, also with typos. Next to them is what you copied in the last hour, and the texts you pinned. Hold the smiley to get there right away. Only pinned texts are stored, passwords that an app marks as secret are never remembered, and nothing shows while the phone is locked. You can turn the history off.
 - **Your logins above the keys.** In a login field, the logins from your password manager take the place of the suggestions, and one tap fills them in. This needs Android 11 or later and a password manager that is turned on in your phone's settings. Android draws the logins itself, so Flickwort never sees them.
-- **Everything runs on your phone.** Flickwort has no internet permission, so it cannot send what you type anywhere. Android only copies your learned and hidden words, your shortcuts and your settings into backups or to a new phone if you allow it, and never what the next words are learned from or your typing report.
+- **Everything runs on your phone.** What you type goes nowhere. The [offline edition](#offline-or-online) has no internet permission, so Android itself makes sure of that. Android only copies your learned and hidden words, your shortcuts and your settings into backups or to a new phone if you allow it, and never what the next words are learned from or your typing report.
 - **Knows your language.** Turn on two or all of English, German and Dutch, and just write. After a few words Flickwort knows which one it is, and from then on it only suggests and corrects words of that language, until the keyboard closes. The space bar shows which one, and the globe key next to it changes it. If you mix languages within a sentence, choose Mix under Languages, and every word can be in any of them. Or let only the globe key decide. If you write in one of them most of the time, put it at the top of the order there, and Flickwort settles on it sooner, or prefers its words if you mix. The settings are in all three languages too.
 - **Numbers within reach.** A number pad is one flick away, and comes by itself where an app asks for a number, a phone number or a date. It always has a period and a comma, and ABC takes you to the letters. If you type many, turn on a number row that always stays above the letters.
 - **Within reach of one thumb.** Hold the enter key, and the keyboard shrinks to one side of the screen. The buttons next to it move it to the other side or make it wide again.
@@ -31,17 +31,34 @@ A clean Android keyboard that stays out of your way, written from scratch.
 
 Flickwort is a keyboard for English, German and Dutch with suggestions, auto-correction and glide typing.
 
+## Offline or online
+
+There are two editions of Flickwort. They type the same, and only differ in this:
+
+| | Offline | Online |
+| --- | --- | --- |
+| Internet permission | None. Android would refuse any connection | Yes, for the two things below |
+| Languages | All in the app | English in the app, the others are downloaded when you pick them, and can be deleted |
+| Updates | You download each new version yourself | Looks for a new version once a day and installs it |
+| Size of the download | About 100 MB | About 45 MB, and 18 MB for each language |
+
+They are separate apps with names of their own, so an update can never bring the internet permission to the offline edition. They can be installed next to each other, but do not share words and settings.
+
+The online edition only fetches files from this repository's releases, and sends nothing about you or your phone along. GitHub sees your IP address, as any website does. All of this is in [one short file](app/src/online/kotlin/io/github/cyberowl7/flickwort/Network.kt). A language is only used if it is exactly the file that the app was built with, and Android only installs an update that is signed with the same key. Languages are downloaded when you tap them. The only other downloads wait for Wi-Fi: updates, which you can turn off under About, and languages that are turned on but missing, for example on a new phone.
+
+From Android 12 on, updates install by themselves while the phone is not in use, once you have tapped "Allow updates" under About. On older versions, the first page of the settings offers them.
+
 ## Install a preview
 
 Flickwort needs Android 10 or later.
 
-1. On your phone, download `flickwort-preview.apk` from the [latest preview](https://github.com/CyberOwl7/Flickwort/releases/tag/preview).
+1. On your phone, download `flickwort-preview-offline.apk` or `flickwort-preview-online.apk` from the [latest preview](https://github.com/CyberOwl7/Flickwort/releases/tag/preview). [What is the difference?](#offline-or-online)
 2. Open it, and allow your browser to install apps if Android asks.
 3. Open Flickwort, turn it on and switch to it.
 
 To use the spell checker too, open Typing in Flickwort's settings, tap Spell checker and choose Flickwort. If that opens another page, search your phone's settings for "spell checker". Android only asks for it while the phone's language is English, German or Dutch.
 
-Preview builds are signed with a key that is public in this repository, so only install ones you got from here or built yourself. They install next to a later release, not over it.
+Preview builds are signed with a key that is public in this repository, so only install ones you got from here or built yourself. They install next to a later release, not over it. The online preview downloads languages, but does not update itself.
 
 ## How it is built
 
@@ -51,16 +68,18 @@ Preview builds are signed with a key that is public in this repository, so only 
 | `typing` | What key presses do to the text. Kotlin without Android, so its tests run anywhere |
 | `engine` | Turns taps and glides into ranked words. Rust, called through a thin JNI layer |
 
+What only one edition does is in `app/src/offline` and `app/src/online`, everything else in `app/src/main`. The build stops if the offline edition asks for any permission, also if a library brings it.
+
 The scripts in `scripts/` do the usual jobs with one click. Double-click the `.cmd` files on Windows. On Linux and macOS run the `.sh` files, which need PowerShell 7.
 
 | Script | What it does |
 | --- | --- |
-| `Build Flickwort` | Gets the latest commits and builds the APK into `apk/` |
+| `Build Flickwort` | Gets the latest commits and builds the APKs of both editions into `apk/` |
 | `Test Flickwort` | Runs the tests of the word engine and the app |
 | `Rebuild Flickwort (all)` | Deletes all build outputs, builds the APK and runs the tests |
 | `Make signing key` | Makes the private key for signed releases. It never replaces one |
-| `Make signed release` | Gets the latest commits, suggests the next version and makes the APK for others, signed with your private key, and publishes it on GitHub |
-| `Send APK to phone` | Installs the APK over USB or shares it over Wi-Fi, and builds it first if needed |
+| `Make signed release` | Gets the latest commits, suggests the next version and makes the APKs of both editions for others, signed with your private key, and publishes them on GitHub with the languages for the online edition |
+| `Send APK to phone` | Installs the offline edition over USB or shares it over Wi-Fi, and builds it first if needed. Add `online` for the other one |
 
 They need [Rust](https://rustup.rs), JDK 21 or newer and the Android SDK. The scripts get Rust's Android targets and the NDK, and on Windows also Java and the SDK if they are missing.
 
@@ -70,9 +89,11 @@ Phones only install an update that is signed with the same key as the app they h
 
 The key is valid for 100 years. The scripts never replace a key. If you want a new one, and have not given anyone a release signed with the old one yet, rename both files and run `Make signing key` again. A phone that has a release with the old key has to uninstall it first, which deletes its words and settings.
 
-`Make signed release` suggests the next version. Press Enter to take it, or type another one, such as `0.2.0` or `0.2.0-beta.1`, or the kind of step: `patch`, `minor`, `major`, `beta`, `rc` or `release`. It refuses a version that exists or that phones would not take as an update. Once the APK is made, it commits the version to `main` pushes it with a tag, such as `v0.2.0`, and publishes a release with the APK on GitHub. If the APK can't be made, nothing changes. If the push or the upload fails, run it again and press Enter: it finishes the same version with the same APK. It needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`.
+`Make signed release` suggests the next version. Press Enter to take it, or type another one, such as `0.2.0` or `0.2.0-beta.1`, or the kind of step: `patch`, `minor`, `major`, `beta`, `rc` or `release`. It refuses a version that exists or that phones would not take as an update. Once the APKs are made, it commits the version to `main`, pushes it with a tag, such as `v0.2.0`, and publishes a release on GitHub with both APKs and the languages for the online edition. If the APKs can't be made, nothing changes. If the push or the upload fails, run it again and press Enter: it finishes the same version with the same files.
 
-The version is in `version.properties`, and Android's `versionCode` follows from it. Releases are made from the newest `main`. To make a signed APK without a new version, from any branch, run `Make signed release` with `current` in a console.
+Online editions take the newest release that is not a prerelease as their update, within about a day. So whatever is published there reaches those phones by itself, and whoever has the signing key and access to the repository decides what runs on them. It needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`.
+
+The version is in `version.properties`, and Android's `versionCode` follows from it. Releases are made from the newest `main`. To make signed APKs without a new version, from any branch, run `Make signed release` with `current` in a console.
 
 A release is a separate app from a preview, so both can be installed at once. It starts without the preview's learned words, shortcuts and settings, and they stay in the preview.
 
@@ -83,7 +104,7 @@ To sign without the script, set `FLICKWORT_KEYSTORE_FILE` and `FLICKWORT_KEYSTOR
 To run the steps yourself you need Rust with the targets `aarch64-linux-android`, `armv7-linux-androideabi` and `x86_64-linux-android`, JDK 21 or newer, and the Android SDK with the NDK version from `app/build.gradle.kts`.
 
 ```
-./gradlew assemblePreview           # app/build/outputs/apk/preview
+./gradlew assemblePreview           # app/build/outputs/apk/<edition>/preview
 ./gradlew :typing:test              # needs only the JDK
 cd engine && cargo test             # needs only Rust
 tools/smoke_test.py <apk> <folder>  # types on a running emulator and saves screenshots
@@ -122,7 +143,7 @@ The word packs, `pack_<pack>_<code>.txt`, are lists in `tools/packs` that were c
 
 `engine/flickwort-engine/src/glide.bin` is another one, which says which keys a gliding finger meant. It only sees how the finger moves, so it works for every language and layout. It is made by `tools/build_glide.py` from about a million glides of [FUTO's open collection](https://huggingface.co/datasets/futo-org/swipe.futo.org), on the processor, in about 35 minutes. The people whose glides tune and test the engine are left out. `strokes.bin` next to it is the same network after it has also learned from strokes of several words.
 
-The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). `context_de.bin` and `net_de.bin` are made by `tools/build_context.py` and `tools/build_net.py` as well, from the German sentences of Tatoeba and the speech in [German Commons](https://huggingface.co/datasets/coral-nlp/german-commons). They also show which words are written with a capital, and where. The Dutch word list, `words_nl.txt`, is made by `tools/build_words_nl.py` from wordfreq and the list of [OpenTaal](https://github.com/OpenTaal/opentaal-wordlist), and `context_nl.bin` and `net_nl.bin` are made from the Dutch sentences of Tatoeba and the speech in [MOSEL](https://huggingface.co/datasets/FBK-MT/mosel). `marks.bin`, `commas.bin` and `grammar.bin` have not learned Dutch, which `no-grammar` in the line with "@" at the end of its word list says, so nothing uses them for Dutch sentences. `emojis.txt` is made by `tools/build_emojis.py` from the list of the Unicode Consortium, and `emoji_words_en.txt`, `emoji_words_de.txt` and `emoji_words_nl.txt`, which the emoji search uses, by `tools/build_emoji_words.py` from its [CLDR](https://github.com/unicode-org/cldr) data. To add a language, give it a word list, emoji words and an entry in `Language.kt`. The texts of the app are separate: `values/strings.xml` and one `values-<code>/strings.xml` per language, which also has to be named in `locales_config.xml` and `app/build.gradle.kts`. A missing translation makes `lintPreview` fail. A `context_<code>.bin` and a `net_<code>.bin` are optional. If the networks for whole sentences do not learn the language, its word list needs the line with "@".
+The German word list, `words_de.txt`, is made by `tools/build_words_de.py` from [wordfreq](https://github.com/rspeer/wordfreq) and [igerman98](https://www.j3e.de/ispell/igerman98/). `context_de.bin` and `net_de.bin` are made by `tools/build_context.py` and `tools/build_net.py` as well, from the German sentences of Tatoeba and the speech in [German Commons](https://huggingface.co/datasets/coral-nlp/german-commons). They also show which words are written with a capital, and where. The Dutch word list, `words_nl.txt`, is made by `tools/build_words_nl.py` from wordfreq and the list of [OpenTaal](https://github.com/OpenTaal/opentaal-wordlist), and `context_nl.bin` and `net_nl.bin` are made from the Dutch sentences of Tatoeba and the speech in [MOSEL](https://huggingface.co/datasets/FBK-MT/mosel). `marks.bin`, `commas.bin` and `grammar.bin` have not learned Dutch, which `no-grammar` in the line with "@" at the end of its word list says, so nothing uses them for Dutch sentences. `emojis.txt` is made by `tools/build_emojis.py` from the list of the Unicode Consortium, and `emoji_words_en.txt`, `emoji_words_de.txt` and `emoji_words_nl.txt`, which the emoji search uses, by `tools/build_emoji_words.py` from its [CLDR](https://github.com/unicode-org/cldr) data. To add a language, give it a word list, emoji words and an entry in `Language.kt`. The texts of the app are separate: `values/strings.xml` and one `values-<code>/strings.xml` per language, which also has to be named in `locales_config.xml` and `app/build.gradle.kts`. A missing translation makes `lintOfflinePreview` or `lintOnlinePreview` fail. To let the online edition download the language instead of bringing it along, add it to `downloadedLanguages` in `app/build.gradle.kts`. A `context_<code>.bin` and a `net_<code>.bin` are optional. If the networks for whole sentences do not learn the language, its word list needs the line with "@".
 
 The build turns the word lists into `words_en.bin` and `words_de.bin`. The engine uses these and the other `.bin` files right from the APK, which is why they are not compressed there. So the languages are ready at once, and Android can drop their data from memory at any time and read it again.
 

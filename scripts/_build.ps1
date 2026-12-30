@@ -2,12 +2,15 @@
 # Shared by the scripts in this folder: sets up the tools, builds the APK and runs the tests, on Windows (Windows
 # PowerShell 5.1 or PowerShell 7) and on Linux and macOS (PowerShell 7).
 #
-#   _build.ps1 build [preview|release|debug]   APK into apk/, optimized unless it says debug
+#   _build.ps1 build [preview|release|debug]   both APKs into apk/, optimized unless it says debug
 #   _build.ps1 build release [version]         the same for a release, and asks for the version unless it is given
 #   _build.ps1 test                            tests of the word engine (cargo) and of the app (Gradle)
 #   _build.ps1 rebuild                         deletes every build output and cache, builds the APK, runs the tests
 #   _build.ps1 key                             makes the key for signed releases, unless there is one
 #   _build.ps1 setup                           only checks the tools, and on Windows gets the missing ones
+#
+# There are two apps: the offline edition has all languages and no network permission, the online edition downloads languages
+# and updates itself. The language-*.zip next to them are what the online edition downloads, so a release needs them too.
 #
 # "build" and "rebuild" first get the latest commits of the checked-out branch. CI=1 skips that, and asks nothing.
 #
@@ -292,35 +295,48 @@ function Show-KeyWarning {
 
 # --- Commands -----------------------------------------------------------------------------------------------------
 function Build-Apk($variant) {
-  Step "Building the $variant APK"
+  Step "Building the $variant APKs"
   $task = ":app:assemble" + $variant.Substring(0, 1).ToUpperInvariant() + $variant.Substring(1)
   Invoke-Native "The build failed, see above." $Gradlew $task
-  $folder = Join-Path $Root "app/build/outputs/apk/$variant"
-  $version = (Get-Content -Raw -LiteralPath (Join-Path $folder "output-metadata.json") | ConvertFrom-Json).elements[0].versionName
-  if ($variant -ne "release" -and $version -notlike "*-$variant") { $version += "-$variant" }
+  $outputs = Join-Path $Root "app/build/outputs"
+  $metadata = Join-Path $outputs "apk/offline/$variant/output-metadata.json"
+  $version = (Get-Content -Raw -LiteralPath $metadata | ConvertFrom-Json).elements[0].versionName -replace "-$variant$", ""
   # never in the place of a release's own APK, which may still have to go to GitHub
   if ($variant -eq "release" -and -not $IsNewRelease -and -not (Test-ReleaseCode $version)) { $version += "-unreleased" }
-  $apk = Join-Path $Root "apk/Flickwort-$version.apk"
+  $ending = if ($variant -eq "release") { "" } else { "-$variant" }
   New-Item -ItemType Directory -Force (Join-Path $Root "apk") | Out-Null
-  Copy-Item -LiteralPath (Join-Path $folder "app-$variant.apk") -Destination $apk -Force
-  (Get-Item -LiteralPath $apk).LastWriteTime = Get-Date # when it was built, also if Gradle had nothing to do
-  if ($variant -eq "release") { Test-Signature $apk }
-  $script:Apk = $apk # not returned: capturing the output would take the console away from Gradle
+  $script:Apks = @() # not returned: capturing the output would take the console away from Gradle
+  foreach ($edition in "online", "offline") {
+    $apk = Join-Path $Root "apk/Flickwort-$version-$edition$ending.apk"
+    Copy-Item -LiteralPath (Join-Path $outputs "apk/$edition/$variant/app-$edition-$variant.apk") -Destination $apk -Force
+    (Get-Item -LiteralPath $apk).LastWriteTime = Get-Date # when it was built, also if Gradle had nothing to do
+    if ($variant -eq "release") { Test-Signature $apk }
+    $script:Apks += $apk
+  }
+  if ($variant -eq "release") {
+    foreach ($download in Get-ChildItem (Join-Path $outputs "languages/language-*.zip")) {
+      Copy-Item -LiteralPath $download.FullName -Destination (Join-Path $Root "apk/Flickwort-$version-$($download.Name)") -Force
+    }
+  }
 }
 
-# Takes the APK of an earlier run that made it but didn't get it to GitHub.
-function Use-ReleaseApk {
-  $script:Apk = Get-ReleaseApk $NewVersion
-  Step "Checking $Apk"
-  Test-Signature $Apk
+# Takes the APKs of an earlier run that made them but didn't get them to GitHub.
+function Use-ReleaseFiles {
+  $script:Apks = @(Get-ReleaseFiles $NewVersion | Where-Object { $_ -like "*.apk" })
+  foreach ($apk in $Apks) {
+    Step "Checking $apk"
+    Test-Signature $apk
+  }
 }
+
+function Show-Apks { foreach ($apk in $Apks) { Write-Host "`nBuilt: $apk" -ForegroundColor Green } }
 
 function Invoke-Tests {
   Step "Testing the word engine"
   Push-Location engine
   try { Invoke-Native "The word engine's tests failed, see above." cargo test --locked } finally { Pop-Location }
   Step "Testing the app"
-  Invoke-Native "The app's tests failed, see above." $Gradlew :typing:test :app:testDebugUnitTest
+  Invoke-Native "The app's tests failed, see above." $Gradlew :typing:test :app:testOfflineDebugUnitTest :app:testOnlineDebugUnitTest
   Write-Host "`nAll tests passed." -ForegroundColor Green
 }
 
@@ -354,9 +370,9 @@ try {
       Initialize-Tools
       if ($Variant -eq "release") { Initialize-ReleaseKey }
       if ($IsNewRelease) { Confirm-Release }
-      if ($IsNewRelease -and $HasApk) { Use-ReleaseApk } else { Build-Apk $Variant }
+      if ($IsNewRelease -and $HasFiles) { Use-ReleaseFiles } else { Build-Apk $Variant }
       if ($IsNewRelease) { Save-Version; Publish-Release }
-      Write-Host "`nBuilt: $Apk" -ForegroundColor Green
+      Show-Apks
       if ($OldBranch) { Warn $OldBranch }
       Show-KeyWarning
     }
@@ -373,12 +389,12 @@ try {
       Initialize-Tools
       if ($Variant -eq "release") { Initialize-ReleaseKey }
       if ($IsNewRelease) { Confirm-Release }
-      if ($IsNewRelease -and $HasApk) { throw "Flickwort $NewVersion has its APK already. Run Make signed release to finish it." }
+      if ($IsNewRelease -and $HasFiles) { throw "Flickwort $NewVersion has its APKs already. Run Make signed release to finish it." }
       Remove-BuildOutputs
       Build-Apk $Variant
       Invoke-Tests
       if ($IsNewRelease) { Save-Version; Publish-Release }
-      Write-Host "`nBuilt: $Apk" -ForegroundColor Green
+      Show-Apks
       if ($OldBranch) { Warn $OldBranch }
       Show-KeyWarning
     }

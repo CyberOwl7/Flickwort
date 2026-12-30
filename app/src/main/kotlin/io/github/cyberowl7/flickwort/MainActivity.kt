@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setup = findSetup()
+        Edition.start(this)
         val preferences = Preferences(this)
         val memory = WordMemory.of(this)
         val shortcuts = ShortcutMemory.of(this)
