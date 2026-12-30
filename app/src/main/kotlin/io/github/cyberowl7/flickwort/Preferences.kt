@@ -61,7 +61,7 @@ data class Look(
 }
 
 /** The user's settings. They are readable before the first unlock, because the lock screen needs a keyboard too. */
-class Preferences(context: Context) {
+class Preferences(private val context: Context) {
     private val stored = context.createDeviceProtectedStorageContext()
         .getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -225,13 +225,27 @@ class Preferences(context: Context) {
         get() = stored.getBoolean("allows_backup", false)
         set(value) = stored.edit { putBoolean("allows_backup", value) }
 
-    /** The languages the user types in, never empty. Until they choose, English and the languages of the phone. */
+    /**
+     * The languages the user types in, never empty. Until they choose, English and the languages of the phone, as far as
+     * their words are here.
+     */
     var languages: List<Language>
-        get() {
-            val chosen = stored.getString("languages", null)?.split(',')?.let(::languagesOf).orEmpty()
-            return chosen.ifEmpty { languagesOf(listOf(Language.ENGLISH.code) + phoneLanguages()) }
-        }
+        get() = chosenLanguages().ifEmpty { wantedLanguages.filter { Edition.has(context, it) } }
         set(value) = stored.edit { putString("languages", value.joinToString(",") { it.code }) }
+
+    /** The same with those whose words have to be downloaded first. */
+    val wantedLanguages: List<Language>
+        get() = chosenLanguages().ifEmpty { languagesOf(listOf(Language.ENGLISH.code) + phoneLanguages()) }
+
+    private fun chosenLanguages() = stored.getString("languages", null)?.split(',')?.let(::languagesOf).orEmpty()
+
+    /** Makes everyone who listens look for the words of their languages again. */
+    fun onLanguagesDownloaded() = stored.edit { putLong("languages_downloaded", System.currentTimeMillis()) }
+
+    /** Whether to look for new versions. Only for the online edition. */
+    var updatesItself: Boolean
+        get() = stored.getBoolean("updates_itself", true)
+        set(value) = stored.edit { putBoolean("updates_itself", value) }
 
     /** The word packs that are turned on for [language]. */
     fun packs(language: Language): Set<WordPack> {

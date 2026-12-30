@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the online edition. The first ones take the place of those in src/main. -->
+<resources>
+    <string name="setup_enable_detail">Android warnt vor jeder neuen Tastatur. Diese Ausgabe geht nur ins Internet, um Sprachen und Updates zu laden. Was du schreibst, bleibt auf diesem Handy.</string>
+    <string name="about_privacy">Das ist die Online-Ausgabe. Sie geht nur für zwei Dinge ins Internet: um die Sprachen zu laden, die du auswählst, und um neue Versionen zu holen. Beides kommt von GitHub, das wie jede Website deine IP-Adresse sieht. Was du schreibst, bleibt auf diesem Handy. Wenn Android selbst dafür sorgen soll, nimm die Offline-Ausgabe, die gar keinen Internetzugriff hat.</string>
+
+    <string name="language_download">%s holen</string>
+    <string name="language_missing">Herunterladen, %s</string>
+    <string name="language_downloaded">Heruntergeladen, %s</string>
+    <string name="language_delete">%s von diesem Handy löschen</string>
+    <string name="downloading">Wird geladen, %d %%</string>
+    <string name="download_failed">Das hat nicht geklappt. Tippe, um es noch einmal zu versuchen.</string>
+
+    <string name="updates">Updates</string>
+    <string name="updates_itself">Automatisch aktualisieren</string>
+    <string name="updates_itself_detail">Sieht einmal am Tag über WLAN auf GitHub nach und installiert eine neue Version, während du das Handy nicht benutzt.</string>
+    <string name="updates_itself_detail_old">Sieht einmal am Tag über WLAN auf GitHub nach und lädt eine neue Version. Installieren kannst du sie dann auf der ersten Seite dieser App.</string>
+    <string name="updates_allow">Updates erlauben</string>
+    <string name="updates_allow_detail">Android fragt einmal, ob Flickwort Apps installieren darf. Es installiert nur sich selbst.</string>
+    <string name="update_ready">Flickwort %s ist bereit</string>
+    <string name="update_ready_detail">Tippe, um es zu installieren</string>
+    <string name="update_look">Nach einem Update suchen</string>
+    <string name="update_looking">Wird gesucht …</string>
+    <string name="update_newest">Du hast die neueste Version</string>
+</resources>

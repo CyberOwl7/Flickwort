@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Flickwort must never request android.permission.INTERNET: what people type stays on their phone. -->
+<!-- No permissions here: the offline edition must never have any, above all not android.permission.INTERNET. What the online
+     edition needs is in src/online. In both, what people type stays on their phone. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 

@@ -178,6 +178,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         clipboard.start()
         loader.execute(::loadMarks)
         loader.execute(::loadEmojis)
+        Edition.start(this)
     }
 
     /** Settings can change while the keyboard is open below them. */
@@ -295,8 +296,11 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun load(language: Language) = loader.execute {
-        val loaded = store.borrow(language) ?: return@execute // typing works without suggestions
-        mainThread.post { useEngine(language, loaded) }
+        val loaded = store.borrow(language)
+        mainThread.post {
+            // typing works without suggestions, and the words may still be downloaded
+            if (loaded == null) requested -= language else useEngine(language, loaded)
+        }
     }
 
     private fun useEngine(language: Language, loaded: NativeEngine) {
