@@ -73,17 +73,15 @@ private class FakeEngine(
     private val corrections: Map<String, String> = emptyMap(),
     private val hindsight: Map<String, String> = emptyMap(),
     private val slips: Map<String, String> = emptyMap(),
-) : SuggestionEngine {
+) : FakeSuggestions() {
     val spaces = mutableListOf<Touch>()
 
     val calls = mutableListOf<Pair<String, String>>()
     var lastTouches = emptyList<Touch>()
 
-    override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
-
     override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions {
         lastTouches = touches.toList()
-        val typed = textOf(touches)
+        val typed = touches.text()
         calls += typed to before
         val correction = corrections[typed]
         return Suggestions((listOfNotNull(correction) + words).distinct().take(limit), correction)
@@ -91,22 +89,18 @@ private class FakeEngine(
 
     override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? {
         spaces += space
-        return slips["${textOf(first)} ${textOf(second)}"]
+        return slips["${first.text()} ${second.text()}"]
     }
 
     override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) = words.indices.map { index ->
-        val typed = textOf(words[index].touches)
+        val typed = words[index].touches.text()
         val next = words.drop(index + 1).map { it.shown } + listOfNotNull(".".takeIf { ends })
         next.getOrNull(0)?.let { hindsight["$typed $it"] } ?: next.getOrNull(1)?.let { hindsight["$typed * $it"] }
     }
 
-    override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int) = emptyList<String>()
-
     override fun knows(word: String) = word in words
 
     override fun isSlip(word: String, before: String) = word == "recieve"
-
-    private fun textOf(touches: List<Touch>) = touches.joinToString("") { it.typed.toString() }
 }
 
 private class FakeLearner : Learner {
@@ -130,12 +124,9 @@ class TypingSessionTest {
     private val field = FakeField()
     private val engine = FakeEngine("hello", "help", "held", "helm")
     private val session = TypingSession(field, engine, suggests = true)
-    private var now = 0L
+    private val typist = Typist()
 
-    private fun TypingSession.enter(text: String) = text.forEach {
-        now += 1000
-        if (it == ' ') space(now) else type(Touch(0f, 0f, now, it))
-    }
+    private fun TypingSession.enter(text: String) = typist.type(this, text)
 
     @Test fun `types words, spaces and symbols`() {
         session.enter("it's 5 (ok), done")
@@ -288,8 +279,8 @@ class TypingSessionTest {
     @Test fun `never shows a password to the engine`() {
         val session = TypingSession(field, engine, suggests = false)
         session.enter("hunter2")
-        session.space(now + 1)
-        session.space(now + 2)
+        session.space(typist.now + 1)
+        session.space(typist.now + 2)
         assertEquals("hunter2  ", field.text)
         assertTrue(engine.calls.isEmpty())
         assertTrue(session.suggestions.isEmpty())
@@ -401,7 +392,7 @@ class TypingSessionTest {
 
     @Test fun `a later backspace only deletes`() {
         correcting.enter("teh ")
-        correcting.space(now + 5000)
+        correcting.space(typist.now + 5000)
         correcting.backspace()
         correcting.backspace()
         assertEquals("the", field.all)
@@ -621,7 +612,7 @@ class TypingSessionTest {
         val engine = FakeEngine("me", "time", slips = slips)
         val session = TypingSession(field, engine, suggests = true, corrects = { true }, learner = learner)
         session.enter("no ti")
-        session.space(now, 40f, 50f)
+        session.space(typist.now, 40f, 50f)
         assertEquals(listOf("no", "ti"), learner.noticed)
         session.enter("me")
         assertEquals("no ti me", field.all)

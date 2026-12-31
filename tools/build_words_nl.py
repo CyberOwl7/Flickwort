@@ -123,7 +123,8 @@ def main(frequencies, dictionary, sentences, output, *texts):
     listed = {word.lower() for word in words}
     # what the list has already is written the way the list says
     words |= {word: common.get(word.lower(), RAREST) for word in extra if word.lower() not in listed or word != word.lower()}
-    for word in [word for word in words if any(other != word and other.lower() == word for other in extra)]:
+    respelled = {word.lower() for word in extra if word != word.lower()}
+    for word in [word for word in words if word in respelled]:
         if word.lower() not in known:
             del words[word]
     words |= {word: common.get(word, RAREST) for word in rude if word not in words}
@@ -132,8 +133,8 @@ def main(frequencies, dictionary, sentences, output, *texts):
     short = {word: SHORT_FORM_FREQUENCY for word in LEFT_OF_SHORT_FORMS}
     mistakes = {word: common.get(word, RAREST) for word in MISTAKES}
     never = slurs | short | mistakes
-    for key in never:
-        words = {word: zipf for word, zipf in words.items() if word.lower() != key} if key in listed else words
+    replaced = never.keys() & listed
+    words = {word: zipf for word, zipf in words.items() if word.lower() not in replaced}
 
     listed = {word.lower(): zipf for word, zipf in words.items()} | never
     pairs = count_pairs(sentences)

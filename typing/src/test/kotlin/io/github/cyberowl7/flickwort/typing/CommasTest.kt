@@ -5,10 +5,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** Knows every word but "dsas", which becomes "dass", and glides "dass". Changes "das" before "er" into "dass". */
-private object DassEngine : SuggestionEngine {
-    override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
+private object DassEngine : FakeSuggestions() {
     override fun suggest(touches: List<Touch>, before: String, limit: Int) =
-        if (touches.joinToString("") { it.typed.toString() } == "dsas") Suggestions(listOf("dass"), "dass") else Suggestions(listOf("dass"))
+        if (touches.text() == "dsas") Suggestions(listOf("dass"), "dass") else Suggestions(listOf("dass"))
 
     override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) = words.mapIndexed { index, word ->
         "dass".takeIf { word.shown == "das" && words.getOrNull(index + 1)?.shown == "er" }
@@ -28,19 +27,9 @@ class CommasTest {
         missingCommas = { text -> Regex("(?<=\\w) (?=dass$|dass |der \\w+$)").findAll(text).map { it.range.first }.toList() },
     )
     private val path = listOf(PathPoint(0f, 0f, 0))
-    private var now = 0L
+    private val typist = Typist()
 
-    private fun type(text: String) {
-        for (char in text) {
-            now += 1000
-            when (char) {
-                ' ' -> session.space(now)
-                '\n' -> session.newLine()
-                '<' -> session.backspace()
-                else -> session.type(Touch(0f, 0f, now, char))
-            }
-        }
-    }
+    private fun type(text: String) = typist.type(session, text)
 
     private fun assertTypes(expected: String, keys: String) {
         type(keys)

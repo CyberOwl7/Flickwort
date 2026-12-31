@@ -52,8 +52,7 @@ class LanguageLockTest {
 
     @Test fun `hears of the words of a session as they are in the text`() {
         val session = TypingSession(OwnField(), null, suggests = true, language = lock)
-        var now = 0L
-        "one two three ".forEach { now += 1000; if (it == ' ') session.space(now) else session.type(Touch(0f, 0f, now, it)) }
+        Typist().type(session, "one two three ")
         assertEquals("one two three", lock.text)
     }
 }

@@ -6,11 +6,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** Corrects "teh", "god" once "job" follows, and "ti me". Glides give "of" and then "if". */
-private object MistakenEngine : SuggestionEngine {
-    private fun textOf(touches: List<Touch>) = touches.joinToString("") { it.typed.toString() }
-
-    override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
-    override fun suggest(touches: List<Touch>, before: String, limit: Int) = when (textOf(touches)) {
+private object MistakenEngine : FakeSuggestions() {
+    override fun suggest(touches: List<Touch>, before: String, limit: Int) = when (touches.text()) {
         "teh" -> Suggestions(listOf("the", "tech"), "the")
         "adn" -> Suggestions(listOf("and", "add"))
         else -> Suggestions()
@@ -21,10 +18,9 @@ private object MistakenEngine : SuggestionEngine {
     }
 
     override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String) =
-        "time".takeIf { textOf(first) + textOf(second) == "time" }
+        "time".takeIf { first.text() + second.text() == "time" }
 
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int) = listOf("of", "if", "or")
-    override fun knows(word: String) = true
 }
 
 /** What a [TypingSession] tells its [Reporter]. */
@@ -35,17 +31,9 @@ class ReportingTest {
         field, MistakenEngine, suggests = true, corrects = { true }, reporter = report,
         shortcuts = mapOf("mfg" to "Gruesse")::get, expands = { true },
     )
-    private var now = 0L
+    private val typist = Typist()
 
-    /** Types [text], in which "<" is backspace. */
-    private fun type(text: String) = text.forEach {
-        now += 1000
-        when (it) {
-            ' ' -> session.space(now)
-            '<' -> session.backspace()
-            else -> session.type(Touch(0f, 0f, now, it))
-        }
-    }
+    private fun type(text: String) = typist.type(session, text)
 
     private fun glide() = session.glide(List(3) { PathPoint(0f, 0f, 0) }, Capitals.NONE)
 

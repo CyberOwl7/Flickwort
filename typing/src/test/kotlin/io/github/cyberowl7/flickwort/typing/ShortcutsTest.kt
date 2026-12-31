@@ -50,9 +50,8 @@ class ShortcutsTest {
 }
 
 /** Corrects "mfg" and "teh", and joins every two words that it may. */
-private object EagerEngine : SuggestionEngine {
-    override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
-    override fun suggest(touches: List<Touch>, before: String, limit: Int) = when (touches.joinToString("") { it.typed.toString() }) {
+private object EagerEngine : FakeSuggestions() {
+    override fun suggest(touches: List<Touch>, before: String, limit: Int) = when (touches.text()) {
         "mfg" -> Suggestions(listOf("mug", "mfg"), "mug")
         "teh" -> Suggestions(listOf("the"), "the")
         else -> Suggestions(listOf("hello"))
@@ -85,7 +84,7 @@ class ExpandingTest {
         put("adr", "Example Street 1\n12345 Town")
         put("mail", "me@example.com")
     }
-    private var now = 0L
+    private val typist = Typist()
 
     private fun session(
         engine: SuggestionEngine? = EagerEngine,
@@ -99,14 +98,7 @@ class ExpandingTest {
 
     private val session = session()
 
-    private fun type(text: String, session: TypingSession = this.session) = text.forEach {
-        now += 1000
-        when (it) {
-            ' ' -> session.space(now)
-            '\n' -> session.newLine()
-            else -> session.type(Touch(0f, 0f, now, it))
-        }
-    }
+    private fun type(text: String, session: TypingSession = this.session) = typist.type(session, text)
 
     @Test fun `a finished shortcut becomes its text, before any correction`() {
         type("mfg")

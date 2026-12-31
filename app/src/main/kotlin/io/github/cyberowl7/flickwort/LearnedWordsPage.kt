@@ -16,11 +16,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,28 +31,13 @@ import java.io.IOException
 
 /** The words that [memory] has learned, kept up to date. */
 @Composable
-fun learnedWords(memory: WordMemory) = wordsOf(memory) { it.words }
-
-/** What [choose] takes from [memory], kept up to date. */
-@Composable
-private fun wordsOf(memory: WordMemory, choose: (WordMemory) -> List<String>): List<String> {
-    var words by remember {
-        memory.load()
-        mutableStateOf(choose(memory))
-    }
-    DisposableEffect(memory) {
-        val update = { words = choose(memory) }
-        memory.listen(update)
-        onDispose { memory.stopListening(update) }
-    }
-    return words
-}
+fun learnedWords(memory: WordMemory) = latest(memory) { it.words }
 
 /** Shows what Flickwort has learned, to save it or to forget it, and what it never offers. */
 @Composable
 fun LearnedWordsPage(memory: WordMemory, onBack: () -> Unit) = SettingsPage(stringResource(R.string.learned_words), onBack) {
     val words = learnedWords(memory)
-    val hidden = wordsOf(memory) { it.hidden }
+    val hidden = latest(memory) { it.hidden }
     var asksToForgetAll by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val saver = rememberLauncherForActivityResult(CreateDocument("text/plain")) { file: Uri? ->
