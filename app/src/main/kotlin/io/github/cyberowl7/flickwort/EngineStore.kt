@@ -60,7 +60,7 @@ class EngineStore private constructor(private val context: Context) {
 
     /** Gives an engine the packs that are turned on for its [language]. This reads files if there are others now. */
     private fun usePacks(language: Language, shared: Shared) {
-        val packs = preferences.packs(language)
+        val packs = preferences.packs(language.base)
         if (packs == shared.packs) return
         try {
             shared.engine.setPacks(packs.joinToString("") { pack -> assets.open(pack.file(language)).use { it.reader().readText() } })
@@ -70,7 +70,7 @@ class EngineStore private constructor(private val context: Context) {
         }
     }
 
-    private fun ladder() = if (preferences.ranksLanguages) preferences.ladder else emptyList()
+    private fun ladder() = if (preferences.ranksLanguages) preferences.ladder.filter { it.speech == null } else emptyList()
 
     /** How many languages the user prefers to this one. */
     private fun rank(language: Language) = ladder.indexOf(language).coerceAtLeast(0)
@@ -100,7 +100,7 @@ class EngineStore private constructor(private val context: Context) {
     }
 
     private fun load(language: Language): NativeEngine? = try {
-        val open = { kind: String -> Edition.openData(context, "${kind}_${language.code}.bin") }
+        val open = { kind: String -> Edition.openData(context, "${kind}_${language.base.code}.bin") }
         val engine = open("words").use { words ->
             words ?: throw FileNotFoundException("its words are not on the phone")
             open("context").use { context -> open("net").use { net -> NativeEngine(words, context, net) } }

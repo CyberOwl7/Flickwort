@@ -1,0 +1,9 @@
+# Words that people write in messages on purpose, although other words look like them. They are only
+# changed into another one if that is nearly certain. Used by build_words_es_ru.py.
+ja jaja jajaja jajajaja je jeje jejeje ji jiji jijiji jo jojo juas
+ay uy uf uff ah oh eh ey oye che bah puf puaj hmm mmm mm aja ajá ajam ea epa opa upa huy guau wow
+ok okey okay oki vale dale va nah nop sip sep simón chao chau hey hola holi holis bye
+la lo los las le les un una del al en me nos os y o e u
+q k xq pq pk tb tmb tmbn bn mñn finde porfa porfis porfi profe cole uni peli pelis bici tele cel celu compu insta face
+wsp wasap wa tqm tkm tk xfa xfavor dnd msj grax ntp lol xd omg wtf bro bros crush random nomás pa pal na to
+tío tía tíos tías wey güey we vos sos tenés querés podés sabés vení mirá che boludo parce pana chévere chido padre

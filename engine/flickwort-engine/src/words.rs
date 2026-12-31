@@ -190,6 +190,15 @@ pub struct Words {
     has_grammar: bool,
     /// Whether words are wrong without their marks, as in German, and not only written with care.
     needs_marks: bool,
+    /// Whether most forms of a word end in other letters, as in "книга" and "книгу", and not only in more of them.
+    changes_endings: bool,
+    /// Whether people often leave out the marks of letters, as in "esta manana".
+    skips_marks: bool,
+    /// The words with only one letter that can be next to a missing space, like "a".
+    one_letter: String,
+    /// Letters that nobody hears, and pairs of those that sound the same, one after the other.
+    silent: String,
+    alike: Vec<char>,
     /// The words that the user does not want to see, by their index, in order.
     hidden_by_user: Vec<usize>,
     /// The same as they are looked up, with the ones that are not listed.
@@ -222,8 +231,11 @@ impl Words {
     /// ones on the right that the one on the left is often written for. "~" has the endings that make other forms of a
     /// word, "!" words that are written on purpose, "/" words that are never a part of new ones, like "the", and "+" the
     /// letters that can join two words into a longer one. "@" has what is special about the language: "small-nouns" if it
-    /// joins words but writes nouns without a capital, "no-grammar" if no network for whole sentences knows it, and
-    /// "needs-marks" if letters such as "ä" are never written without their marks, unless the keyboard lacks them.
+    /// joins words but writes nouns without a capital, "no-grammar" if no network for whole sentences knows it,
+    /// "other-endings" if most forms of a word end in other letters instead of more, "skips-marks" if people often leave
+    /// out the marks of letters, "needs-marks" if letters such as "ä" are never written without theirs, unless the keyboard
+    /// lacks them, and "one-letter:" with the words that have only one letter, if those are not the English
+    /// ones. "silent:" has letters that nobody hears, and "alike:" pairs of letters that sound the same, one after the other.
     /// Everything else is skipped.
     pub fn parse(text: &str) -> Self {
         let entries = text.lines().filter_map(|line| {
@@ -299,6 +311,11 @@ impl Words {
             has_capital_nouns: true,
             has_grammar: true,
             needs_marks: false,
+            changes_endings: false,
+            skips_marks: false,
+            one_letter: "ai".to_owned(),
+            silent: String::new(),
+            alike: Vec::new(),
             hidden_by_user: Vec::new(),
             hidden_keys: HashSet::new(),
             allows_rude: false,
@@ -334,6 +351,17 @@ impl Words {
         self.has_capital_nouns = !traits.contains("small-nouns");
         self.has_grammar = !traits.contains("no-grammar");
         self.needs_marks = traits.contains("needs-marks");
+        self.changes_endings = traits.contains("other-endings");
+        self.skips_marks = traits.contains("skips-marks");
+        if let Some(letters) = traits.iter().find_map(|line| line.strip_prefix("one-letter:")) {
+            self.one_letter = letters.to_owned();
+        }
+        if let Some(letters) = traits.iter().find_map(|line| line.strip_prefix("silent:")) {
+            self.silent = letters.to_owned();
+        }
+        if let Some(letters) = traits.iter().find_map(|line| line.strip_prefix("alike:")) {
+            self.alike = letters.chars().collect();
+        }
         if let Some(joints) = text.lines().find_map(|line| line.strip_prefix("+\t")) {
             self.joints = std::iter::once("").chain(joints.split_whitespace()).map(str::to_owned).collect();
         }
@@ -504,6 +532,16 @@ impl Words {
         self.joins_words() && self.has_capital_nouns
     }
 
+    /// Whether most forms of a word end in other letters, and not only in more of them.
+    pub(crate) fn changes_endings(&self) -> bool {
+        self.changes_endings
+    }
+
+    /// Whether people often leave out the marks of letters.
+    pub(crate) fn skips_marks(&self) -> bool {
+        self.skips_marks
+    }
+
     /// Whether the networks for grammar, marks and commas have learned the language.
     pub(crate) fn has_grammar(&self) -> bool {
         self.has_grammar
@@ -512,6 +550,22 @@ impl Words {
     /// Whether a word that was typed without its marks is wrong, even if there is another one that has none.
     pub(crate) fn needs_marks(&self) -> bool {
         self.needs_marks
+    }
+
+    /// Whether `key` is a word with only one letter.
+    pub(crate) fn is_one_letter_word(&self, key: &str) -> bool {
+        let mut letters = key.chars();
+        letters.next().is_some_and(|letter| self.one_letter.contains(letter)) && letters.next().is_none()
+    }
+
+    /// Whether nobody hears `letter`.
+    pub(crate) fn is_silent(&self, letter: char) -> bool {
+        self.silent.contains(letter)
+    }
+
+    /// Whether the two letters sound the same.
+    pub(crate) fn are_alike(&self, one: char, other: char) -> bool {
+        self.alike.as_chunks::<2>().0.iter().any(|pair| *pair == [one, other] || *pair == [other, one])
     }
 
     /// Whether to offer `key`, which is made of two words. That can be a word that is listed but not offered otherwise.

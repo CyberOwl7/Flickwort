@@ -73,12 +73,14 @@ class TypingSession(
     private val background: Background? = null,
     private val shortcuts: (String) -> String? = { null },
     private val expands: () -> Boolean = { false },
-    private val reporter: Reporter? = null,
+    reporter: Reporter? = null,
     private val language: LanguageLock? = null,
 ) {
     private val questions = Questions(background)
     private var ownEngine = engine
     private val engine get() = if (ownEngine == null) null else questions.prepared ?: ownEngine
+    private val givenReporter = reporter
+    private val reporter get() = givenReporter?.takeIf { ownEngine?.teaches != false }
     private val target = UndoLog(field, remembersSteps)
 
     /** The words that the last [undo] brought back. If the user goes on after that, they insist on them. */
@@ -939,7 +941,7 @@ class TypingSession(
     /** Lets the learner see what was typed. The text field may have been emptied already. */
     private fun study() {
         if (unstudied.isEmpty() && word.isEmpty()) return
-        if (offersNext()) learner?.study(latestText, unstudied + listOf(typedWord()).filter { it.isNotEmpty() })
+        if (offersNext() && ownEngine?.teaches != false) learner?.study(latestText, unstudied + listOf(typedWord()).filter { it.isNotEmpty() })
         unstudied.clear()
         next = null
     }
@@ -951,6 +953,7 @@ class TypingSession(
      */
     fun switchTo(engine: SuggestionEngine?, letters: KeyboardLayout?) {
         settle()
+        if (ownEngine?.teaches == false || engine?.teaches == false) study() // this only counts with the old one, or not at all
         ownEngine = engine
         next = null
         recent.clear() // their taps were on the old keys
@@ -1706,8 +1709,8 @@ class TypingSession(
         /** How much text to look at on each side to select or pass a part of it. More takes long to come from the app. */
         private const val SURROUNDINGS = 20_000
         private const val CLOSES_WORD = ".,!?;:)"
-        private const val FINISHES_WORD = "$CLOSES_WORD\"”"
-        private const val BEFORE_WORD = "\"“”„'‘([{¿¡*~…!?,;:—–"
+        private const val FINISHES_WORD = "$CLOSES_WORD\"”»"
+        private const val BEFORE_WORD = "\"“”„«'‘([{¿¡*~…!?,;:—–"
 
         /** Follows characters that are also shown as text otherwise, such as a heart. */
         private const val EMOJI_STYLE = '\uFE0F'
@@ -1744,7 +1747,7 @@ class TypingSession(
 
         /** Returns how [typed] is to be remembered: without capitals that say nothing about the word itself. */
         private fun plainForm(typed: String, before: String): String {
-            val sentence = before.trimEnd(' ', '"', '“', '„', '(', '\'')
+            val sentence = before.trimEnd(' ', '"', '“', '„', '«', '(', '\'', '¿', '¡')
             return when {
                 typed.length > 1 && typed.none { it.isLowerCase() } -> typed.lowercase()
                 sentence.isEmpty() || sentence.last() in ENDS_SENTENCE -> typed.replaceFirstChar { it.lowercase() }
@@ -1758,7 +1761,7 @@ class TypingSession(
             return when {
                 last == '"' -> text.count { it == '"' } % 2 == 0 // it closes a quote
                 last.isLetterOrDigit() || endsWithEmoji(text) -> true
-                else -> last in "$CLOSES_WORD”…%’"
+                else -> last in "$CLOSES_WORD”»…%’"
             }
         }
 

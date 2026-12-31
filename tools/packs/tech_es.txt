@@ -1,0 +1,16 @@
+# Palabras de quienes programan o trastean con ordenadores. Las palabras para todos los idiomas están en tech.txt.
+programar programador programadora programadores desarrollador desarrolladora desarrolladores código codear codea codeando codificar
+depurar depurador depurando debuggear debuguear debuggeando desplegar despliegue despliegues desplegado deployar deploy deployment
+commitear commit commits commiteado pushear pusheado push pullear pull mergear mergeado merge conflicto conflictos rebasear rebase rama
+ramas branch branches repo repos repositorio repositorios forkear fork forks clonar clonado refactorizar refactorizado refactorización
+implementar implementación compilar compilado compilador compilación parchear parche parches hostear hosteado hosting servidor
+servidores server servers actualizar actualización actualizaciones update updates downgrade bootear booteo arranque reiniciar
+reinicio flashear flasheado flasheo rootear rooteado bootloader firmware contenedor contenedores clúster interfaz interfaces base
+bases query queries consulta consultas script scripts scripting terminal consola carpeta carpetas directorio directorios variable
+variables entorno entornos dependencia dependencias paquete paquetes biblioteca bibliotecas librería librerías framework frameworks
+frontend backend feature features funcionalidad bug bugs bugfix hotfix release releases ticket tickets pipeline pipelines
+endpoint endpoints webhook webhooks soldar soldador soldadura placa placas gráfica gráficas fuente disipador ventilador procesador
+overclockear overclock procesadores disco discos duro duros fibra router homelab crashear crasheo crashea crasheó
+loguear logueo logueado loguearse deslogear cachear cacheado caché parsear parseado parseo testear testeo tests unitario unitarios
+nube autoalojado autoalojar cifrado cifrar descifrar contraseña contraseñas copia respaldo respaldos ciberseguridad informático
+informática algoritmo algoritmos bucle bucles array arrays cadena cadenas booleano puntero punteros hilo hilos sintaxis indentar

@@ -12,6 +12,10 @@ how much of what the network learns from is from that text. The file in the app 
 - 5: part-0001.parquet of the source MOSEL from coral-nlp/german-commons
 - 15:eng_sentences.tsv.bz2
 - 15: the first 120 MB of youtube-commons-0000.json.gz from common-pile/youtube_filtered
+Spanish and Russian have files of their own, made of their sentences from Tatoeba, and of what open_texts.py takes from
+Wikipedia and from the captions in espnet/yodas:
+- commas_es.bin: 35:spa_sentences.tsv.bz2, 35: Wikipedia and 30: captions
+- commas_ru.bin: 40:rus_sentences.tsv.bz2, 35: Wikipedia and 25: captions
 
 The network is the one of build_marks.py, but it says something after every word: whether there should be a comma before
 that word, before the one before it, and so on. The later it is, the more it knows about what follows the comma. Where

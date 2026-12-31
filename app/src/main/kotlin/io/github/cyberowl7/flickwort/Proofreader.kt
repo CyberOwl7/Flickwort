@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.UserDictionary
 import android.util.Log
+import io.github.cyberowl7.flickwort.typing.Speech
 import java.util.concurrent.Executors
 
 /**
@@ -21,12 +22,14 @@ data class WholeText(val text: String, val offset: Int, val cursor: Int, val sel
  * Finds what to fix in a text field for the keyboard. Only for the main thread, but it checks in the background.
  *
  * @param engines the ones of all languages, the likeliest first
- * @param grammar null to look only for misspelled words
+ * @param readsSentences whether to look for more than misspelled words
+ * @param speech what to turn the text into instead, or null to look for mistakes
  */
 class Proofreader(
     private val context: Context,
     private val engines: () -> List<NativeEngine>,
-    private val grammar: () -> NativeGrammar?,
+    private val readsSentences: () -> Boolean,
+    private val speech: () -> Speech?,
 ) {
     private val mainThread = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -52,22 +55,28 @@ class Proofreader(
         val own = request
         mainThread.postDelayed({
             val whole = read() ?: return@postDelayed
-            val (engines, grammar) = engines() to grammar()
+            val (engines, readsSentences, speech) = Triple(engines(), readsSentences(), speech())
             worker.execute {
-                val fixes = find(whole, engines, grammar) { own != request }
+                val fixes = if (speech != null) translate(whole.text, speech) else find(whole, engines, readsSentences) { own != request }
                 mainThread.post { if (own == request) onResult(whole, fixes.filter { nameOf(it, whole.text) !in kept }) }
             }
         }, if (waits) PAUSE_MS else 0)
     }
 
-    private fun find(whole: WholeText, engines: List<NativeEngine>, grammar: NativeGrammar?, isCanceled: () -> Boolean): List<Fix> {
+    private fun translate(text: String, speech: Speech) =
+        speech.changesIn(text).map { Fix(it.start, it.end, listOf(it.text), FixKind.SPELLING, isCertain = true) }
+
+    private fun find(whole: WholeText, engines: List<NativeEngine>, readsSentences: Boolean, isCanceled: () -> Boolean): List<Fix> {
         val fixes = ArrayList<Fix>()
         // always the same parts, wherever the cursor is
         for (part in partsOf(whole.text, PART)) {
             if (part.last < whole.cursor - REACH || part.first > whole.cursor + REACH) continue
             if (isCanceled()) return emptyList()
             val text = whole.text.substring(part)
-            val found = known.getOrPut(Triple(engines, grammar, text)) { grammar?.proofread(engines, text) ?: misspelled(engines, text) }
+            val networks = if (readsSentences) engines.map { it.networks } else null // they can still be loading
+            val found = known.getOrPut(Triple(engines, networks, text)) {
+                if (readsSentences) NativeGrammar.proofread(engines, text) else misspelled(engines, text)
+            }
             found.mapTo(fixes) { it.copy(start = part.first + it.start, end = part.first + it.end) }
         }
         if (fixes.none { it.kind == FixKind.SPELLING }) return fixes

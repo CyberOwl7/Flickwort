@@ -12,9 +12,18 @@ use std::time::Instant;
 
 use flickwort_engine::Marks;
 
+/// The network for a language. English and German share one.
+fn marks_for(language: &str) -> Marks {
+    let data: &[u8] = match language {
+        "Spanish" => include_bytes!("../../../app/src/main/assets/marks_es.bin"),
+        "Russian" => include_bytes!("../../../app/src/main/assets/marks_ru.bin"),
+        _ => include_bytes!("../../../app/src/main/assets/marks.bin"),
+    };
+    Marks::read(data.to_vec()).expect("the file fits this version")
+}
+
 fn marks() -> Marks {
-    let data = include_bytes!("../../../app/src/main/assets/marks.bin");
-    Marks::read(data.to_vec()).expect("marks.bin fits this version")
+    marks_for("English")
 }
 
 /// Returns how many percent of the questions were found, and of the other sentences were taken for one.
@@ -40,17 +49,18 @@ fn measure(marks: &Marks, name: &str, sentences: &[(&str, bool)]) -> (f32, f32) 
 
 #[test]
 fn finds_the_questions_among_messages() {
-    let marks = marks();
     let questions: HashSet<&str> = include_str!("data/questions.txt").lines().collect();
     let mut found = 0;
     for (name, messages) in [
         ("English", include_str!("data/messages_en.txt")),
         ("German", include_str!("data/messages_de.txt")),
         ("mixed", include_str!("data/messages_mixed.txt")),
+        ("Spanish", include_str!("data/messages_es.txt")),
+        ("Russian", include_str!("data/messages_ru.txt")),
     ] {
         let sentences: Vec<(&str, bool)> = messages.lines().map(|line| (line, questions.contains(line))).collect();
         found += sentences.iter().filter(|sentence| sentence.1).count();
-        let (right, wrong) = measure(&marks, name, &sentences);
+        let (right, wrong) = measure(&marks_for(name), name, &sentences);
         assert!(right >= 70.0, "only {right:.1}% found in {name}");
         assert!(wrong <= 1.0, "{wrong:.1}% changed in {name}");
     }
@@ -60,8 +70,9 @@ fn finds_the_questions_among_messages() {
 #[test]
 fn finds_the_questions_in_other_texts() {
     let Ok(files) = std::env::var("FLICKWORT_MARKED") else { return };
-    let marks = marks();
     for file in files.split(':') {
+        let language = [("_es", "Spanish"), ("_ru", "Russian")].into_iter().find(|(end, _)| file.contains(end));
+        let marks = marks_for(language.map_or("English", |language| language.1));
         let text = std::fs::read_to_string(file).expect("the file is readable");
         let sentences: Vec<(&str, bool)> =
             text.lines().map(|line| (line.trim_end_matches(['.', '!', '?']), line.ends_with('?'))).collect();

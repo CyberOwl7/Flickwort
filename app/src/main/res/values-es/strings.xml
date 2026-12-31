@@ -1,0 +1,428 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same order and headings as in values/strings.xml. The user is always "tú". -->
+<resources>
+    <!-- setup -->
+    <string name="setup_title">Configurar Flickwort</string>
+    <string name="setup_enable">Activar Flickwort</string>
+    <string name="setup_enable_detail">Android avisa con cada teclado que añades. Flickwort no tiene acceso a internet, así que lo que escribes se queda en este teléfono.</string>
+    <string name="setup_choose">Cambiar a Flickwort</string>
+    <string name="setup_choose_detail">Puedes volver a tu otro teclado cuando quieras si mantienes pulsada la barra espaciadora.</string>
+    <string name="setup_done">Flickwort es tu teclado</string>
+    <string name="setup_step_done">Hecho</string>
+    <string name="try_label">Pruébalo aquí</string>
+
+    <!-- settings -->
+    <string name="languages">Idiomas</string>
+    <string name="languages_one">Activa todos los idiomas en los que escribes.</string>
+    <string name="speech_detail">Pirate y UwU son inglés por diversión: todo lo que escribes se convierte en esa forma de hablar. Solo la tecla del globo cambia a ellos. Si borras justo después de una palabra, vuelve lo que escribiste.</string>
+    <string name="word_packs">Paquetes de palabras</string>
+    <string name="word_packs_none">Jerga de videojuegos, emotes de Twitch y más</string>
+    <string name="word_packs_detail">Activa las palabras que usáis tú y tu gente. Flickwort las sugiere, corrige sus erratas y ya no las cambia por otras.</string>
+    <string name="word_packs_detail_each">Activa las palabras que usáis tú y tu gente, para cada idioma. Flickwort las sugiere, corrige sus erratas y ya no las cambia por otras.</string>
+    <string name="pack_gaming">Videojuegos</string>
+    <string name="pack_twitch">Twitch</string>
+    <string name="pack_internet">Jerga de internet</string>
+    <string name="pack_anime">Anime y manga</string>
+    <string name="pack_tech">Programación y tecnología</string>
+    <string name="language_choice">Qué idioma esperar</string>
+    <string name="language_found">Detectar</string>
+    <string name="language_mixed">Mezclar</string>
+    <string name="language_picked">Globo</string>
+    <string name="language_found_detail">Tras unas palabras, Flickwort sabe en qué idioma escribes. A partir de ahí solo corrige y sugiere palabras de ese, hasta que se cierra el teclado. La barra espaciadora muestra cuál es, y la tecla del globo que tiene al lado lo cambia. También lleva a los idiomas con otras letras, como el ruso.</string>
+    <string name="language_mixed_detail">Cada palabra puede ser de cualquiera de tus idiomas, también en mitad de una frase. La tecla del globo junto a la barra espaciadora solo cambia las letras de las teclas. Los idiomas con otras letras, como el ruso, no se mezclan con los demás.</string>
+    <string name="language_picked_detail">Flickwort solo corrige y sugiere palabras del idioma que aparece en la barra espaciadora. La tecla del globo que tiene al lado pasa al siguiente.</string>
+    <string name="language_ladder">Orden</string>
+    <string name="rank_languages">Preferir algunos idiomas</string>
+    <string name="rank_languages_found">Cuanto más arriba está un idioma, antes se decide Flickwort por él</string>
+    <string name="rank_languages_mixed">Cuanto más arriba está un idioma, más fácil es que se elijan sus palabras</string>
+    <string name="language_up">Subir %s</string>
+    <string name="keep_keys">Las mismas teclas en todos los idiomas</string>
+    <string name="keep_keys_detail">Las letras se quedan en su sitio cuando cambia el idioma</string>
+    <string name="keep_keys_marks">Si una letra como ä o ß no tiene tecla, escribe la sencilla: «fur» se convierte en «für» y «strase» en «Straße». Si existen las dos palabras, como «schon» y «schön», decide la frase. La otra está encima de las teclas. También puedes mantener pulsada la letra y deslizar para elegir tú.</string>
+    <string name="app_language">Idioma de estos ajustes</string>
+    <!-- the language that this file is in, by its own name -->
+    <string name="app_language_name">Español</string>
+    <string name="correct">Corregir palabras al escribir</string>
+    <string name="correct_detail">Solo cuando Flickwort está seguro de lo que querías decir. Si borras justo después, vuelve tu palabra.</string>
+    <string name="rude_words">Permitir palabrotas</string>
+    <string name="rude_words_detail">Si está desactivado, nunca se sugieren, pero tampoco se cambian cuando las escribes.</string>
+    <string name="learned_words">Palabras aprendidas</string>
+    <string name="learned_words_none">Todavía ninguna. Flickwort aprende las palabras que recuperas tras una corrección y las desconocidas que escribes tres veces, salvo que parezcan un desliz. Se quedan en este teléfono, a no ser que las guardes en un archivo o permitas las copias de seguridad en «Acerca de».</string>
+    <string name="learned_words_forget">Olvidar %s</string>
+    <string name="learned_words_save">Guardar en un archivo</string>
+    <string name="learned_words_forget_all">Olvidar todas</string>
+    <string name="learned_words_forget_all_question">¿Olvidar todas las palabras aprendidas? Esto no se puede deshacer.</string>
+    <string name="hidden_words">Sugerencias ocultas</string>
+    <string name="hidden_words_detail">Flickwort nunca sugiere estas palabras. Para ocultar otra, mantenla pulsada encima de las teclas.</string>
+    <string name="hidden_words_show">Volver a sugerir %s</string>
+    <string name="hide_word">Ocultar «%s»</string>
+    <!-- the other answer, which has little room -->
+    <string name="hide_word_not">Cancelar</string>
+    <!-- what the user typed, above the keys next to its correction -->
+    <string name="typed_word">«%s»</string>
+    <string name="learned_words_not_saved">No se pudo guardar el archivo</string>
+    <string name="next_words">Sugerir la palabra siguiente</string>
+    <string name="next_words_detail">Aprende de lo que escribes. Eso se queda en este teléfono y nunca va en las copias de seguridad.</string>
+    <string name="forget_habits">Olvidar lo que escribo</string>
+    <string name="forget_habits_detail">Las sugerencias vuelven a empezar con lo que escribe la mayoría</string>
+    <string name="forget_habits_question">¿Olvidar qué palabras usas una tras otra? Tus palabras aprendidas se quedan. Esto no se puede deshacer.</string>
+    <string name="cancel">Cancelar</string>
+    <string name="back">Atrás</string>
+    <string name="two_things">%1$s · %2$s</string>
+
+    <!-- appearance -->
+    <string name="appearance">Aspecto</string>
+    <string name="brightness_system">Sistema</string>
+    <string name="brightness_light">Claro</string>
+    <string name="brightness_dark">Oscuro</string>
+    <string name="theme">Tema</string>
+    <string name="theme_sapling">Brote</string>
+    <string name="theme_phone">Fondo</string>
+    <string name="theme_ink">Tinta</string>
+    <string name="theme_slate">Pizarra</string>
+    <string name="theme_sea">Mar</string>
+    <string name="theme_plum">Ciruela</string>
+    <string name="theme_rose">Rosa</string>
+    <string name="theme_clay">Arcilla</string>
+    <string name="theme_honey">Miel</string>
+    <string name="theme_retro">Retro</string>
+    <string name="theme_dawn">Alba</string>
+    <string name="theme_lagoon">Laguna</string>
+    <string name="black">Fondo negro</string>
+    <string name="black_detail">Ahorra batería en pantallas OLED.</string>
+    <string name="shape">Diseño de las teclas</string>
+    <string name="shape_soft">Suave</string>
+    <string name="shape_round">Redondo</string>
+    <string name="shape_square">Cuadrado</string>
+    <string name="shape_raised">En relieve</string>
+    <string name="shape_outlined">Contorno</string>
+    <string name="shape_flat">Plano</string>
+    <string name="keys">Teclas</string>
+    <string name="row_height">Altura</string>
+    <string name="percent">%d %%</string>
+    <string name="shows_number_row">Mostrar siempre la fila de números</string>
+    <string name="shows_number_row_detail">La primera fila de letras tiene entonces más símbolos en su lugar.</string>
+    <string name="shows_held">Mostrar números y símbolos en las letras</string>
+    <string name="shows_held_detail">Puedes escribirlos en cualquier caso: desliza hacia abajo sobre una letra o mantenla pulsada.</string>
+    <string name="shows_popups">Ampliar la letra pulsada</string>
+    <string name="shows_popups_detail">Nunca en contraseñas.</string>
+    <string name="hides_bar">Ocultar la barra bajo las teclas</string>
+    <string name="hides_bar_detail">La flecha y el botón de teclado de Android. Ve atrás para cerrar el teclado y mantén pulsada la barra espaciadora para cambiar. Solo con navegación por gestos.</string>
+    <string name="side">Una mano</string>
+    <string name="side_left">Izquierda</string>
+    <string name="side_both">No</string>
+    <string name="side_right">Derecha</string>
+    <string name="side_detail">Acerca todas las teclas a un solo pulgar. Mantén pulsada la tecla Intro para activarlo o desactivarlo mientras escribes. Solo con el teléfono en vertical.</string>
+    <string name="reset_look">Volver al aspecto original</string>
+
+    <!-- typing -->
+    <string name="typing">Escritura</string>
+    <string name="typing_words">Palabras</string>
+    <string name="typing_yours">Tus palabras</string>
+    <string name="typing_sentences">Frases</string>
+    <string name="typing_spelling">Ortografía</string>
+    <string name="typing_corrects">Corrige y sugiere palabras</string>
+    <string name="typing_suggests">Sugiere palabras</string>
+    <string name="capitalize">Mayúscula al empezar una frase</string>
+    <string name="capitalize_detail">En los campos de texto que la piden.</string>
+    <string name="choose_marks">Signos de interrogación con la tecla del punto</string>
+    <string name="choose_marks_detail">El punto tras una pregunta se convierte en un signo de interrogación. Si borras justo después, vuelve el punto.</string>
+    <string name="mend">Corregir la gramática al escribir</string>
+    <string name="mend_detail">Vuelve a palabras anteriores cuando el resto de la frase muestra que están mal, como «un» delante de «casa».</string>
+    <string name="add_commas">Comas que faltan</string>
+    <string name="add_commas_detail">Añade una coma donde falta con seguridad, como delante de «pero». Si borras justo después, desaparece.</string>
+    <string name="double_space">Punto con doble espacio</string>
+    <string name="double_space_detail">Toca dos veces la barra espaciadora después de una palabra.</string>
+    <string name="learned_words_zero">Todavía ninguna</string>
+    <plurals name="learned_words_count">
+        <item quantity="one">%d palabra</item>
+        <item quantity="many">%d de palabras</item>
+        <item quantity="other">%d palabras</item>
+    </plurals>
+    <string name="learned_words_detail">Flickwort nunca corrige estas palabras. Se quedan en este teléfono, a no ser que las guardes en un archivo o permitas las copias de seguridad en «Acerca de».</string>
+
+    <!-- shortcuts -->
+    <string name="shortcuts">Atajos</string>
+    <string name="shortcuts_none">Escribe unas letras para un texto más largo</string>
+    <plurals name="shortcuts_count">
+        <item quantity="one">%d atajo</item>
+        <item quantity="many">%d de atajos</item>
+        <item quantity="other">%d atajos</item>
+    </plurals>
+    <string name="shortcuts_detail">Escribe unas letras y un espacio, y Flickwort escribe el texto completo. Por ejemplo, «ntp» puede convertirse en «no te preocupes». Si borras justo después, vuelven las letras. En los campos para direcciones web y de correo, toca el texto que aparece encima de las teclas.</string>
+    <string name="shortcuts_privacy">Tus atajos se quedan en este teléfono, a no ser que permitas las copias de seguridad en «Acerca de». No funcionan en contraseñas ni con el teléfono bloqueado.</string>
+    <string name="shortcut_add">Añadir un atajo</string>
+    <string name="shortcut_new">Atajo nuevo</string>
+    <string name="shortcut_change">Cambiar atajo</string>
+    <string name="shortcut_name">Atajo</string>
+    <string name="shortcut_name_detail">De 2 a %d letras o cifras. Mejor que no sea una palabra que uses.</string>
+    <string name="shortcut_taken">Ya tienes este atajo</string>
+    <string name="shortcut_text">Texto</string>
+    <string name="shortcut_save">Guardar</string>
+    <string name="shortcut_delete">Eliminar</string>
+
+    <!-- typing report -->
+    <string name="report">Informe de escritura</string>
+    <string name="report_off">Mira en qué se equivoca Flickwort contigo</string>
+    <plurals name="report_on">
+        <item quantity="one">%,d palabra hasta ahora</item>
+        <item quantity="many">%,d de palabras hasta ahora</item>
+        <item quantity="other">%,d palabras hasta ahora</item>
+    </plurals>
+    <string name="report_keep">Llevar un informe</string>
+    <string name="report_keep_detail">Anota qué correcciones deshaces y qué palabras arreglas a mano.</string>
+    <string name="report_privacy">Solo se guardan palabras sueltas, nunca frases, números ni dónde las escribiste. Nada de contraseñas, pestañas privadas ni con el teléfono bloqueado. El informe se queda en este teléfono, nunca va en las copias de seguridad y solo sale de aquí si lo compartes.</string>
+    <string name="report_empty">Todavía nada. Escribe como siempre y vuelve en unos días.</string>
+    <!-- followed by a date -->
+    <string name="report_since">Desde el %s</string>
+    <plurals name="report_words">
+        <item quantity="one">%,d palabra</item>
+        <item quantity="many">%,d de palabras</item>
+        <item quantity="other">%,d palabras</item>
+    </plurals>
+    <string name="report_words_glided">%,d de ellas deslizadas</string>
+    <plurals name="report_corrections">
+        <item quantity="one">%,d corrección de Flickwort</item>
+        <item quantity="many">%,d de correcciones de Flickwort</item>
+        <item quantity="other">%,d correcciones de Flickwort</item>
+    </plurals>
+    <string name="report_corrections_undone">%,d de ellas deshechas</string>
+    <string name="report_by_hand">Arregladas a mano</string>
+    <string name="report_by_hand_detail">%1$,d tras deslizar, %2$,d tras teclear</string>
+    <!-- titles of lists of changes -->
+    <string name="report_undone">Correcciones que deshiciste</string>
+    <string name="report_glided">Deslizamientos que salieron mal</string>
+    <string name="report_fixed">Palabras tecleadas que arreglaste</string>
+    <!-- the wrong word and the right one -->
+    <string name="report_change">%1$s → %2$s</string>
+    <plurals name="report_times">
+        <item quantity="one">%d vez</item>
+        <item quantity="many">%d de veces</item>
+        <item quantity="other">%d veces</item>
+    </plurals>
+    <!-- read aloud by screen readers. A change, as above -->
+    <string name="report_remove">Quitar %s</string>
+    <string name="report_share">Compartir</string>
+    <string name="report_share_detail">Al compartir, todo lo que hay en esta página se envía a la aplicación que elijas. Quita antes lo que quieras guardarte para ti.</string>
+    <string name="report_shared_title">Informe de escritura de Flickwort, versión %s</string>
+    <string name="report_delete">Eliminar el informe</string>
+    <string name="report_delete_question">¿Eliminar todo lo que hay en el informe? Si está activado, vuelve a empezar desde ahora. Esto no se puede deshacer.</string>
+
+    <!-- spell checker -->
+    <string name="spell_checker">Corrector ortográfico</string>
+    <string name="spell_checker_detail">Subraya los errores en otras aplicaciones. Elige Flickwort en los ajustes de Android.</string>
+    <string name="spell_checker_on">Flickwort subraya los errores en otras aplicaciones</string>
+
+    <string name="checks_everywhere">Contar los errores mientras escribes</string>
+    <string name="checks_everywhere_detail">Muestra un número encima de las teclas en cuanto haces una pausa. Tócalo para ver qué corregir. Nunca en contraseñas.</string>
+
+    <!-- the check of the whole text -->
+    <string name="show_check">Botón para revisar el texto</string>
+    <string name="show_check_detail">Revisa la ortografía, la gramática, el orden de las palabras y la puntuación de todo el texto. Toca las líneas con la marca de verificación encima de las teclas.</string>
+    <string name="check">Revisión del texto</string>
+    <plurals name="check_count">
+        <item quantity="one">%d corrección</item>
+        <item quantity="many">%d de correcciones</item>
+        <item quantity="other">%d correcciones</item>
+    </plurals>
+    <string name="check_fix_all">Corregir todo</string>
+    <string name="check_running">Revisando…</string>
+    <string name="check_done">No queda nada que corregir.</string>
+    <string name="check_empty">Escribe algo primero y revísalo aquí después.</string>
+    <string name="check_unreadable">Esta aplicación no deja que el teclado lea su texto.</string>
+    <!-- what kind of mistake it is -->
+    <string name="check_spelling">Ortografía</string>
+    <string name="check_grammar">Gramática</string>
+    <string name="check_order">Orden de las palabras</string>
+    <string name="check_marks">Puntuación y mayúsculas</string>
+    <string name="check_unsure">%s, no es seguro</string>
+
+    <!-- emojis and clipboard -->
+    <string-array name="emoji_groups">
+        <item>Recientes</item>
+        <item>Caritas</item>
+        <item>Personas</item>
+        <item>Animales y naturaleza</item>
+        <item>Comida y bebida</item>
+        <item>Viajes y lugares</item>
+        <item>Actividades</item>
+        <item>Objetos</item>
+        <item>Símbolos</item>
+        <item>Banderas</item>
+    </string-array>
+    <string name="emoji_search">Buscar emojis</string>
+    <string name="emoji_search_nothing">No se encontró ningún emoji</string>
+    <string name="clipboard">Portapapeles</string>
+    <string name="clipboard_clear">Vaciar</string>
+    <string name="clipboard_secret">Texto oculto, toca para pegarlo</string>
+    <string name="clipboard_empty">Lo que copias aparece aquí durante una hora. Fija lo que quieras conservar.</string>
+    <string name="clipboard_empty_off">Lo último que copiaste aparece aquí. Fija lo que quieras conservar.</string>
+    <string name="offer_clips">Ofrecer lo que acabo de copiar</string>
+    <string name="offer_clips_detail">Lo muestra encima de las teclas durante cinco minutos, o hasta que empiezas a escribir. Tócalo para pegarlo.</string>
+    <string name="remember_clips">Recordar lo que copio</string>
+    <string name="remember_clips_detail">Durante una hora, o hasta que lo quites si lo fijas. Nada sale de este teléfono, y las contraseñas que una aplicación marca como secretas nunca se guardan.</string>
+
+    <!-- tools for selecting, copying and pasting -->
+    <string name="tools">Copiar y pegar</string>
+    <string name="tools_strip">Herramientas en lugar de las sugerencias</string>
+    <string name="tools_bar">Herramientas en su propia barra</string>
+    <string name="tools_off">Las herramientas están desactivadas</string>
+    <string name="tool_place">Herramientas para seleccionar, copiar y pegar</string>
+    <string name="tool_place_strip">Sugerencias</string>
+    <string name="tool_place_strip_detail">La flecha junto a las sugerencias las cambia por las herramientas. También aparecen solas mientras hay texto seleccionado y se van cuando sigues escribiendo.</string>
+    <string name="tool_place_bar">Barra</string>
+    <string name="tool_place_bar_detail">Siempre visibles, en una barra encima de las sugerencias. Con el teléfono en horizontal, están detrás de la flecha junto a las sugerencias.</string>
+    <string name="tool_place_off">No</string>
+    <string name="tool_place_off_detail">Sin herramientas encima de las teclas.</string>
+    <string name="tools_shown">Qué herramientas</string>
+    <string name="tool_select">Seleccionar</string>
+    <string name="tool_select_detail">Selecciona la palabra donde está el cursor. Toca otra vez para la frase, el párrafo y todo.</string>
+    <string name="tool_select_all">Seleccionar todo</string>
+    <string name="tool_select_all_detail">Selecciona todo el texto.</string>
+    <string name="tool_cut">Cortar</string>
+    <string name="tool_cut_detail">Copia lo seleccionado y lo elimina.</string>
+    <string name="tool_copy">Copiar</string>
+    <string name="tool_copy_detail">Mantenla pulsada para añadirlo a lo último que copiaste.</string>
+    <string name="tool_paste">Pegar</string>
+    <string name="tool_paste_detail">Mantenla pulsada para ver todo lo que copiaste hace poco.</string>
+    <string name="tool_previous_word">Palabra anterior</string>
+    <string name="tool_previous_word_detail">Mueve el cursor, o amplía o reduce la selección. Mantenla pulsada para seguir.</string>
+    <string name="tool_next_word">Palabra siguiente</string>
+    <string name="tool_next_word_detail">Toca antes la tecla de mayúsculas para seleccionar desde el cursor.</string>
+    <string name="tool_start">Al principio</string>
+    <string name="tool_start_detail">Lleva el cursor o la selección al principio del texto.</string>
+    <string name="tool_end">Al final</string>
+    <string name="tool_end_detail">Lleva el cursor o la selección al final del texto.</string>
+
+    <!-- translation -->
+    <string name="translation">Traducción</string>
+    <string name="translation_summary">Tu texto en otro idioma</string>
+    <string name="translation_detail">Mantén pulsadas las líneas con la marca de verificación encima de las teclas para traducir el campo de texto, o solo lo seleccionado. Si el campo está vacío, puedes traducir lo que copiaste.</string>
+    <string name="translation_targets">Idiomas para elegir</string>
+    <string name="translation_privacy">Todo se traduce en este teléfono. Tu texto no va a ninguna parte.</string>
+    <string name="translate">Traducir</string>
+    <string name="translate_tool_detail">Traduce lo seleccionado, o todo el texto.</string>
+    <string name="translate_from_to">%1$s → %2$s</string>
+    <string name="translate_replace">Reemplazar</string>
+    <string name="translate_insert">Insertar</string>
+    <string name="translate_from">De: %s</string>
+    <string name="translate_with">Usar %s</string>
+    <string name="translate_here">Usar este teléfono</string>
+    <string name="translate_on_phone">En este teléfono</string>
+    <string name="translate_running">Traduciendo…</string>
+    <string name="translate_empty">Escribe algo primero, o copia un texto, y tradúcelo aquí.</string>
+    <string name="translate_copied">Toca para traducir lo que copiaste:\n«%s»</string>
+    <string name="translate_missing">Los idiomas para esto aún no están en este teléfono. Toca aquí para obtenerlos.</string>
+    <string name="translate_key_refused">%s no acepta tu clave. Toca aquí para comprobarla.</string>
+    <string name="translate_limit">%s no acepta más texto por ahora. Puede que hayas agotado tu límite.</string>
+    <string name="translate_no_connection">Sin conexión con %s. Toca para intentarlo de nuevo.</string>
+    <string name="translate_too_long">Es demasiado de una vez. Selecciona una parte y toca aquí.</string>
+    <string name="translate_failed">No ha funcionado. Toca para intentarlo de nuevo.</string>
+
+    <!-- gestures -->
+    <string name="gestures">Gestos</string>
+    <string name="gestures_glide">Escritura deslizando y otros gestos</string>
+    <string name="gestures_no_glide">La escritura deslizando está desactivada</string>
+    <string name="glide">Escribir deslizando</string>
+    <string name="glide_detail">Traza una línea por las letras de una palabra. Para sustituir una palabra, toca dentro de ella y desliza la nueva.</string>
+    <string name="glide_on">Deslizar sin levantar el dedo (experimental)</string>
+    <string name="glide_on_detail">Escribe una frase entera de un solo trazo. Desliza de palabra en palabra, y Flickwort averigua dónde acaba cada una. Las palabras aparecen encima de las teclas y se escriben cuando levantas el dedo.</string>
+    <string name="flick">Deslizar hacia abajo para números y símbolos</string>
+    <string name="flick_detail">Escribe lo que hay en la esquina de una letra.</string>
+    <string name="slide_space">Deslizar por la barra espaciadora para mover el cursor</string>
+    <string name="slide_space_detail">Cuanto más lejos deslizas, más rápido va. Con las mayúsculas activadas, selecciona texto.</string>
+    <string name="slide_backspace">Deslizar a la izquierda desde la tecla de borrar para eliminar palabras</string>
+    <string name="slide_backspace_detail">Primero se marcan las palabras, y se eliminan cuando sueltas. Vuelve hacia atrás para conservarlas.</string>
+    <string name="slide_symbols">Deslizar hacia arriba en \?123 para el teclado numérico</string>
+    <string name="slide_symbols_detail">Basta un toque corto. Si mantienes pulsada la tecla, también se abre.</string>
+
+    <!-- touch -->
+    <string name="touch">Sonido y vibración</string>
+    <string name="touch_both">Vibra y suena</string>
+    <string name="touch_vibrates">Vibra</string>
+    <string name="touch_clicks">Suena</string>
+    <string name="touch_silent">En silencio</string>
+    <string name="vibrate">Vibrar al pulsar teclas</string>
+    <string name="vibrate_detail">También hay que activar la respuesta táctil en los ajustes de Android.</string>
+    <string name="clicks">Sonar al pulsar teclas</string>
+    <string name="clicks_detail">No suena mientras el teléfono está en silencio.</string>
+    <string name="hold_time">Tiempo de pulsación</string>
+    <string name="hold_time_short">Corto</string>
+    <string name="hold_time_normal">Normal</string>
+    <string name="hold_time_long">Largo</string>
+    <string name="hold_time_detail">Cuánto hay que mantener pulsada una tecla para su número, sus letras con acento y otros extras.</string>
+
+    <!-- tips and about -->
+    <string name="tips">Consejos</string>
+    <string name="tips_write">Escribir</string>
+    <string name="tips_fix">Corregir</string>
+    <string name="tips_more">Emojis y más</string>
+    <!-- each gesture, and then what it does -->
+    <string-array name="tips_write">
+        <item>Desliza de letra en letra</item>
+        <item>Escribe una palabra. Los espacios se ponen solos.</item>
+        <item>Desliza hacia abajo sobre una letra, o mantenla pulsada</item>
+        <item>Escribe el número o el símbolo de su esquina.</item>
+        <item>Mantén pulsada una letra y desliza</item>
+        <item>Elige una con acento, como á o ü. En las teclas con ? y ! están ¿ y ¡.</item>
+        <item>Desliza hacia arriba en \?123, o mantenla pulsada</item>
+        <item>Abre el teclado numérico. ABC te lleva de vuelta.</item>
+        <item>Toca dos veces la tecla de mayúsculas</item>
+        <item>Escribe solo mayúsculas, hasta que la vuelvas a tocar.</item>
+        <item>Escribe un atajo y un espacio</item>
+        <item>Escribe un texto más largo, como «no te preocupes» para «ntp». Añade los tuyos en «Escritura».</item>
+    </string-array>
+    <string-array name="tips_fix">
+        <item>Toca las líneas con la marca de verificación encima de las teclas</item>
+        <item>Revisa todo el texto y muestra qué corregir. Toca una línea para corregirla.</item>
+        <item>Mantén pulsadas las líneas con la marca de verificación</item>
+        <item>Traduce el texto, o lo seleccionado.</item>
+        <item>Borra justo después de una corrección</item>
+        <item>Recupera tu palabra.</item>
+        <item>Toca la flecha encima de las teclas</item>
+        <item>Deshace la última palabra, corrección o eliminación. Mantenla pulsada para volver más atrás.</item>
+        <item>Desliza a la izquierda desde la tecla de borrar</item>
+        <item>Elimina palabras enteras. Vuelve hacia atrás para conservarlas.</item>
+        <item>Toca una palabra que ya escribiste</item>
+        <item>Muestra qué más podría ser.</item>
+        <item>Desliza por la barra espaciadora</item>
+        <item>Mueve el cursor. Toca antes la tecla de mayúsculas para seleccionar texto.</item>
+        <item>Mantén pulsada una sugerencia</item>
+        <item>Te permite ocultarla para siempre.</item>
+    </string-array>
+    <string-array name="tips_more">
+        <item>Toca la flecha pequeña encima de las teclas, o selecciona texto</item>
+        <item>Muestra herramientas para seleccionar, cortar, copiar y pegar.</item>
+        <item>Copia un texto y abre un campo de texto</item>
+        <item>Lo muestra encima de las teclas. Tócalo para pegarlo.</item>
+        <item>Toca la carita encima de las teclas</item>
+        <item>Abre los emojis. Mantenla pulsada para ver lo que copiaste.</item>
+        <item>Toca la lupa encima de los emojis</item>
+        <item>Encuentra uno por su nombre. Intro escribe el primero.</item>
+        <item>Toca un inicio de sesión encima de las teclas</item>
+        <item>Lo rellena. Los datos vienen del gestor de contraseñas que elegiste en los ajustes del teléfono.</item>
+        <item>Mantén pulsada una mano o una persona</item>
+        <item>Te deja elegir un tono de piel.</item>
+        <item>Mantén pulsada la tecla Intro</item>
+        <item>Hace el teclado pequeño para una mano. Mantenla pulsada otra vez para volver.</item>
+        <item>Mantén pulsada la tecla de la coma</item>
+        <item>Abre Flickwort.</item>
+        <item>Mantén pulsada la barra espaciadora</item>
+        <item>Cambia a otro teclado.</item>
+    </string-array>
+    <string name="about">Acerca de</string>
+    <string name="about_version">Versión %s, software libre bajo la GNU GPL 3.0</string>
+    <string name="about_privacy">Flickwort no tiene acceso a internet, así que lo que escribes se queda en este teléfono.</string>
+    <string name="allow_backup">Incluir en las copias de seguridad</string>
+    <string name="allow_backup_detail">Permite que Android copie tus palabras aprendidas y ocultas, tus atajos y tus ajustes a un teléfono nuevo, y a su copia en la nube si está cifrada con tu bloqueo de pantalla.</string>
+    <string name="source_code">Código fuente</string>
+    <string name="license">Licencia de Flickwort</string>
+    <string name="library_licenses">Licencias de las bibliotecas</string>
+    <string name="word_list_licenses">Licencias de palabras y emojis</string>
+
+    <!-- read aloud by screen readers -->
+    <string name="keyboard">Teclado Flickwort</string>
+    <string name="keyboard_preview">Vista previa del teclado</string>
+
+    <string name="subtype_all_languages">Todos los idiomas</string>
+</resources>
