@@ -15,9 +15,12 @@ enum class Page {
     EMOJIS, CLIPBOARD,
 
     /** What to fix in the text. */
-    CHECK;
+    CHECK,
 
-    val isPanel get() = this == EMOJIS || this == CLIPBOARD || this == CHECK
+    /** The text in another language. */
+    TRANSLATE;
+
+    val isPanel get() = this == EMOJIS || this == CLIPBOARD || this == CHECK || this == TRANSLATE
 
     /** Whether this has large digits instead of letters or symbols. */
     val isPad get() = this == NUMBER_PAD || this == NUMBER || this == PIN || this == PHONE || this == DATE_TIME
@@ -66,7 +69,7 @@ data class Key(
  *
  * @param hasLanguageKey whether there is a key to switch to the next language, for people who type in more than one
  * @param hasNumberRow whether there is a row of digits above the letters and symbols
- * @param panels the pages without letters that the user can switch between
+ * @param panels the pages that the user can switch between to insert something
  */
 class KeyboardLayout(
     val page: Page,
@@ -162,11 +165,13 @@ class KeyboardLayout(
                 types("789") + Spec(KeyAction.Backspace),
                 listOf(Spec(TO_LETTERS)) + types("0,") + Spec(KeyAction.Enter),
             )
-            Page.EMOJIS, Page.CLIPBOARD, Page.CHECK -> List(ROWS - 1) { emptyList<Spec>() } + listOf(panelRow())
+            Page.EMOJIS, Page.CLIPBOARD, Page.CHECK, Page.TRANSLATE -> List(ROWS - 1) { emptyList<Spec>() } + listOf(panelRow())
         }
     }
 
     private fun panelRow(): List<Spec> {
+        // what to do with the text is of one kind, and what to put into it of another
+        val panels = if (page == Page.CHECK || page == Page.TRANSLATE) listOf(Page.CHECK, Page.TRANSLATE) else panels
         val others = if (panels.size > 1) panels.map { Spec(KeyAction.GoTo(it)) } else emptyList()
         return listOf(Spec(KeyAction.Back, 1.5f)) + others +
             Spec(KeyAction.Space, columns - 4.5f - others.size) +

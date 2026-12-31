@@ -51,6 +51,13 @@ class KeyboardLayoutTest {
         }
     }
 
+    @Test fun `the text check and the translation lead to each other`() {
+        for (page in listOf(Page.CHECK, Page.TRANSLATE)) {
+            val actions = KeyboardLayout(page, 1000f, 800f).keys.map { it.action }
+            assertEquals(listOf(KeyAction.Back, KeyAction.GoTo(Page.CHECK), KeyAction.GoTo(Page.TRANSLATE), KeyAction.Space), actions.take(4))
+        }
+    }
+
     @Test fun `panels only have the last row, and keys to switch if there is something to switch to`() {
         fun actions(vararg panels: Page) = KeyboardLayout(Page.CLIPBOARD, 1000f, 800f, panels = panels.toList()).keys.map { it.action }
         val common = listOf(KeyAction.Space, KeyAction.Backspace, KeyAction.Enter)
