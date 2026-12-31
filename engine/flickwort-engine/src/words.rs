@@ -188,6 +188,8 @@ pub struct Words {
     has_capital_nouns: bool,
     /// Whether the networks for grammar, marks and commas have learned the language.
     has_grammar: bool,
+    /// Whether words are wrong without their marks, as in German, and not only written with care.
+    needs_marks: bool,
     /// The words that the user does not want to see, by their index, in order.
     hidden_by_user: Vec<usize>,
     /// The same as they are looked up, with the ones that are not listed.
@@ -220,7 +222,8 @@ impl Words {
     /// ones on the right that the one on the left is often written for. "~" has the endings that make other forms of a
     /// word, "!" words that are written on purpose, "/" words that are never a part of new ones, like "the", and "+" the
     /// letters that can join two words into a longer one. "@" has what is special about the language: "small-nouns" if it
-    /// joins words but writes nouns without a capital, and "no-grammar" if no network for whole sentences knows it.
+    /// joins words but writes nouns without a capital, "no-grammar" if no network for whole sentences knows it, and
+    /// "needs-marks" if letters such as "ä" are never written without their marks, unless the keyboard lacks them.
     /// Everything else is skipped.
     pub fn parse(text: &str) -> Self {
         let entries = text.lines().filter_map(|line| {
@@ -295,6 +298,7 @@ impl Words {
             apart,
             has_capital_nouns: true,
             has_grammar: true,
+            needs_marks: false,
             hidden_by_user: Vec::new(),
             hidden_keys: HashSet::new(),
             allows_rude: false,
@@ -329,6 +333,7 @@ impl Words {
         let traits: HashSet<&str> = traits.collect();
         self.has_capital_nouns = !traits.contains("small-nouns");
         self.has_grammar = !traits.contains("no-grammar");
+        self.needs_marks = traits.contains("needs-marks");
         if let Some(joints) = text.lines().find_map(|line| line.strip_prefix("+\t")) {
             self.joints = std::iter::once("").chain(joints.split_whitespace()).map(str::to_owned).collect();
         }
@@ -502,6 +507,11 @@ impl Words {
     /// Whether the networks for grammar, marks and commas have learned the language.
     pub(crate) fn has_grammar(&self) -> bool {
         self.has_grammar
+    }
+
+    /// Whether a word that was typed without its marks is wrong, even if there is another one that has none.
+    pub(crate) fn needs_marks(&self) -> bool {
+        self.needs_marks
     }
 
     /// Whether to offer `key`, which is made of two words. That can be a word that is listed but not offered otherwise.
@@ -860,11 +870,12 @@ mod tests {
     fn knows_what_is_special_about_a_language() {
         let traits = |rules: &str| {
             let words = Words::parse(&format!("fiets\t5\n{rules}"));
-            (words.joins_words(), words.has_capital_nouns(), words.has_grammar())
+            (words.joins_words(), words.has_capital_nouns(), words.has_grammar(), words.needs_marks())
         };
-        assert_eq!(traits(""), (false, false, true));
-        assert_eq!(traits("+\ts\n"), (true, true, true));
-        assert_eq!(traits("+\ts\n@\tsmall-nouns no-grammar\n"), (true, false, false));
+        assert_eq!(traits(""), (false, false, true, false));
+        assert_eq!(traits("+\ts\n"), (true, true, true, false));
+        assert_eq!(traits("+\ts\n@\tsmall-nouns no-grammar\n"), (true, false, false, false));
+        assert_eq!(traits("+\ts\n@\tneeds-marks\n"), (true, true, true, true));
     }
 
     #[test]

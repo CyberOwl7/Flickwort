@@ -278,6 +278,28 @@ pub(crate) fn plain(letter: char) -> char {
     }
 }
 
+/// Whether `typed` is `key` without some of its marks, because `keyboard` has no keys for them, like "fur" for "für". For
+/// "ß" that can be "s" or "ss".
+pub(crate) fn lacks_marks(keyboard: &Keyboard, typed: &str, key: &str) -> bool {
+    let is_lost = |letter: char| plain(letter) != letter && keyboard.keys.iter().all(|key| key.0 != letter);
+    let mut rest = typed.chars().peekable();
+    let mut lost = false;
+    for letter in key.chars() {
+        let Some(typed) = rest.next() else { return false };
+        if typed == letter {
+            continue;
+        }
+        if typed != plain(letter) || !is_lost(letter) {
+            return false;
+        }
+        lost = true;
+        if letter == 'ß' {
+            rest.next_if_eq(&'s');
+        }
+    }
+    lost && rest.next().is_none()
+}
+
 /// What the taps cost if they are the first letters of `key` and more are missing. That is `None` if they are something
 /// else. It only allows for keys that were missed and apostrophes that were left out, but is much faster than a search.
 pub(crate) fn cost_of_start(taps: &[Tap], key: &str) -> Option<f32> {

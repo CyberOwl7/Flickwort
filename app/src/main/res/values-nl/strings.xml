@@ -35,6 +35,9 @@
     <string name="rank_languages_found">Hoe hoger een taal staat, hoe eerder Flickwort ervoor kiest</string>
     <string name="rank_languages_mixed">Hoe hoger een taal staat, hoe eerder de woorden ervan worden gekozen</string>
     <string name="language_up">%s omhoog</string>
+    <string name="keep_keys">Dezelfde toetsen in elke taal</string>
+    <string name="keep_keys_detail">De letters blijven op hun plek als de taal verandert</string>
+    <string name="keep_keys_marks">Heeft een letter zoals ä of ß geen toets, typ dan de gewone: “fur” wordt “für” en “strase” wordt “Straße”. Bestaan beide woorden, zoals “schon” en “schön”, dan beslist de zin. Het andere staat boven de toetsen. Je kunt de letter ook ingedrukt houden en opzij vegen om zelf te kiezen.</string>
     <string name="app_language">Taal van deze instellingen</string>
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">Nederlands</string>

@@ -6,8 +6,8 @@
 
 use crate::context::{Before, Context};
 use crate::correct::{
-    CAPITALS, GLIDE_SENTENCE, Judge, Meaning, SURE, SURE_OF_CAPITAL, SURE_OF_KEPT, SURE_OF_TYPED, Typed,
-    starts_sentence,
+    GLIDE_SENTENCE, Judge, Meaning, SURE, SURE_OF_CAPITAL, SURE_OF_KEPT, SURE_OF_MARKS, SURE_OF_TYPED, Typed,
+    cost_of_changing_name, starts_sentence,
 };
 use crate::decode::Tap;
 use crate::net::{Mix, Net, Place};
@@ -54,9 +54,9 @@ struct Candidates {
     is_glide: bool,
     /// Whether a word next to it is in capitals without a need, so that it is no abbreviation.
     is_shouted: bool,
-    /// What the capital has added to the cost of all other words.
-    penalty: f32,
     meanings: Vec<Meaning>,
+    /// What the capital has added to the cost of each of them.
+    penalties: Vec<f32>,
 }
 
 /// What each of some finished words can mean, and how likely that is.
@@ -85,7 +85,7 @@ impl Weighed {
 
     /// How likely the word at `index` is a slip of the likeliest other one, if its capital says nothing.
     pub fn likelihood_of_slip(&self, index: usize) -> f32 {
-        let Candidates { typed, meanings, penalty, .. } = &self.candidates[index];
+        let Candidates { typed, meanings, penalties, .. } = &self.candidates[index];
         let typed = meanings.iter().position(|meaning| meaning.key == typed.key);
         let typed = typed.map_or(0.0, |typed| self.shares[index][typed]);
         let others = self.others(index);
@@ -95,6 +95,9 @@ impl Weighed {
         if best.contains(' ') || share / all < CLEAR_SLIP {
             return 0.0;
         }
+        let likeliest = |penalty: &(f32, f32)| penalty.0 == *share;
+        let shares = self.shares[index].iter().copied();
+        let penalty = shares.zip(penalties.iter().copied()).find(likeliest).map_or(0.0, |(_, penalty)| penalty);
         let share = share * penalty.exp();
         share / (share + typed)
     }
@@ -161,12 +164,17 @@ impl Judge<'_> {
         };
         // a capital that the sentence does not explain may be there because it is a name
         let is_name = typed.is_upper || typed.starts_upper && !starts_sentence(before_text);
-        let penalty = if is_name { CAPITALS } else { 0.0 };
-        if is_name {
-            for meaning in meanings.iter_mut().filter(|meaning| meaning.key != typed.key) {
-                meaning.taps += penalty;
-                meaning.cost += penalty;
+        let penalty = |meaning: &Meaning| {
+            if is_name && meaning.key != typed.key {
+                cost_of_changing_name(meaning, self.lacks_marks(&typed, meaning))
+            } else {
+                0.0
             }
+        };
+        for meaning in &mut meanings {
+            let penalty = penalty(meaning);
+            meaning.taps += penalty;
+            meaning.cost += penalty;
         }
         if !meanings.iter().any(|meaning| meaning.key == shown) {
             let alone = self.find(&shown).map(|entry| entry.cost);
@@ -185,8 +193,10 @@ impl Judge<'_> {
         let likely = |meaning: &Meaning| meaning.cost.min(meaning.taps + meaning.alone.unwrap_or(0.0));
         meanings.sort_by(|a, b| is_given(b).cmp(&is_given(a)).then(likely(a).total_cmp(&likely(b))));
         meanings.truncate(MOST_MEANINGS);
+        let penalties =
+            meanings.iter().map(|meaning| if meaning.entry.is_some() { penalty(meaning) } else { 0.0 }).collect();
         let is_shouted = typed.is_upper && self.ends_shouted(before_text);
-        Candidates { typed, is_glide: matches!(word.input, Input::Glide(_)), is_shouted, penalty, meanings }
+        Candidates { typed, is_glide: matches!(word.input, Input::Glide(_)), is_shouted, meanings, penalties }
     }
 
     /// Everything a glide can mean.
@@ -235,6 +245,8 @@ impl Judge<'_> {
                 return None;
             }
             SURE_OF_LETTER
+        } else if !is_glide && self.lacks_marks(typed, best) {
+            SURE_OF_MARKS
         } else if !is_glide && self.words.is_kept(&typed.key) {
             SURE_OF_KEPT
         } else if !is_glide && self.is_listed(&typed.key) {
