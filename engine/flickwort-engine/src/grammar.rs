@@ -474,7 +474,7 @@ fn best(scores: &[f32], usual: usize) -> Option<(usize, f32)> {
     (choice != usual).then_some((choice, share))
 }
 
-fn shares(scores: &[f32]) -> Vec<f32> {
+pub(crate) fn shares(scores: &[f32]) -> Vec<f32> {
     let most = scores.iter().copied().fold(f32::NEG_INFINITY, f32::max);
     let mut shares: Vec<f32> = scores.iter().map(|score| (score - most).exp()).collect();
     let total: f32 = shares.iter().sum();

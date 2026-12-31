@@ -62,9 +62,11 @@ function Get-VersionTags($lines) {
 
 # What a release consists of. The online edition asks GitHub for these names: Release.kt and LanguagePack.kt have them too.
 function Get-ReleaseFiles($name) {
-  $list = Select-String -LiteralPath (Join-Path $Root "app/build.gradle.kts") -Pattern '^val downloadedLanguages = listOf\((.+)\)'
-  $languages = $list.Matches[0].Groups[1].Value -split "," | ForEach-Object { "language-$($_.Trim().Trim('"')).zip" }
-  @("offline.apk", "online.apk") + $languages | ForEach-Object { Join-Path $Root "apk/Flickwort-$name-$_" }
+  $downloads = foreach ($kind in @("downloadedLanguages", "language"), @("translatedLanguages", "translation")) {
+    $list = Select-String -LiteralPath (Join-Path $Root "app/build.gradle.kts") -Pattern "^val $($kind[0]) = listOf\((.+)\)"
+    $list.Matches[0].Groups[1].Value -split "," | ForEach-Object { "$($kind[1])-$($_.Trim().Trim('"')).zip" }
+  }
+  @("offline.apk", "online.apk") + $downloads | ForEach-Object { Join-Path $Root "apk/Flickwort-$name-$_" }
 }
 
 function Test-ReleaseFiles($name) { -not (Get-ReleaseFiles $name | Where-Object { -not (Test-Path $_) }) }
@@ -209,9 +211,9 @@ function Publish-Release {
   $notes = "Download one of these on your phone and open it:
 
 - **Flickwort-$NewVersion-offline.apk** has all languages and no internet permission. To update it, download the next version here.
-- **Flickwort-$NewVersion-online.apk** is smaller, downloads the languages you pick, and updates itself.
+- **Flickwort-$NewVersion-online.apk** is smaller, downloads the languages you pick, can translate with a service that you have a key for, and updates itself.
 
-They are separate apps, so words and settings stay in the one you have. The language files are what the online edition downloads by itself."
+They are separate apps, so words and settings stay in the one you have. The language and translation files are what the online edition downloads by itself."
   if ($PageState -eq "empty") { $options = @("upload", $tag) + $files + "--clobber" }
   else {
     $options = @("create", $tag) + $files + "--verify-tag", "--title", "Flickwort $NewVersion", "--generate-notes",

@@ -11,11 +11,20 @@ import java.util.zip.ZipInputStream
 /** A file with the data of a language, such as `net_de.bin`. */
 data class LanguageFile(val name: String, val size: Long, val sha256: String)
 
-/** What has to be downloaded for a language. */
-data class LanguagePack(val language: Language, val downloadSize: Long, val files: List<LanguageFile>) {
+/** What has to be downloaded for a language. The [id] is its code, with [TRANSLATION] before it for what translates it. */
+data class LanguagePack(val id: String, val downloadSize: Long, val files: List<LanguageFile>) {
+    /** The language that this has the words of, or null. */
+    val language get() = Language.of(id)
+
+    /** The code of the language that this translates to English and back, or null. */
+    val translated get() = id.removePrefix(TRANSLATION).takeIf { it != id }
+
     /** The name of the download is the same in every release. */
-    val fileName get() = "language-${language.code}.zip"
+    val fileName get() = if (translated == null) "language-$id.zip" else "$id.zip"
 }
+
+private const val TRANSLATION = "translation-"
+
 
 /** Reads the list that PackLanguages in build.gradle.kts makes. Languages that this version doesn't know are left out. */
 fun readLanguagePacks(list: String): List<LanguagePack> {
@@ -25,7 +34,7 @@ fun readLanguagePacks(list: String): List<LanguagePack> {
         if (parts.size == 2) packs += Triple(parts[0], parts[1].toLong(), mutableListOf())
         else packs.last().third += LanguageFile(parts[0], parts[1].toLong(), parts[2])
     }
-    return packs.mapNotNull { (code, size, files) -> Language.of(code)?.let { LanguagePack(it, size, files) } }
+    return packs.map { (id, size, files) -> LanguagePack(id, size, files) }.filter { it.language != null || it.translated != null }
 }
 
 /**

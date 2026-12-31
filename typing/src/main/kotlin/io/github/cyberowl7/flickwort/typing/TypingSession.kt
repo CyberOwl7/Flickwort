@@ -868,8 +868,10 @@ class TypingSession(
      * Makes [changes] anywhere in the text, which are in order and don't overlap. Their places are counted from the start of
      * the text field. The cursor stays where it is in the text, and one [undo] takes all of them back. Does nothing if the
      * app doesn't say where the cursor is.
+     *
+     * @param areFixes whether something was wrong before
      */
-    fun fix(changes: List<TextChange>) {
+    fun fix(changes: List<TextChange>, areFixes: Boolean = true) {
         settle()
         startKey()
         endWord()
@@ -882,7 +884,7 @@ class TypingSession(
                 target.select(change.start, change.end)
                 val old = target.selectedText()
                 target.edit(Kind.CHANGED, joins = false, follows = index > 0) { target.commit(change.text) }
-                if (isOneWord(old) && isOneWord(change.text)) reportFixed(old, change.text)
+                if (areFixes && isOneWord(old) && isOneWord(change.text)) reportFixed(old, change.text)
             }
             val position = cursor + changes.filter { it.start < cursor }.sumOf { it.text.length - (minOf(it.end, cursor) - it.start) }
             target.select(position, position)
