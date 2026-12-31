@@ -14,6 +14,7 @@
     <!-- settings -->
     <string name="languages">Talen</string>
     <string name="languages_one">Zet alle talen aan waarin je typt.</string>
+    <string name="speech_detail">Pirate en UwU zijn Engels voor de lol: alles wat je typt, wordt in die manier van praten veranderd. Alleen de wereldbol schakelt ernaar over. Backspace direct na een woord brengt terug wat je typte.</string>
     <string name="word_packs">Woordpakketten</string>
     <string name="word_packs_none">Gametaal, Twitch-emotes en meer</string>
     <string name="word_packs_detail">Zet de woorden aan die jij en je vrienden gebruiken. Flickwort stelt ze dan voor, verbetert typfouten erin en maakt er geen andere woorden meer van.</string>

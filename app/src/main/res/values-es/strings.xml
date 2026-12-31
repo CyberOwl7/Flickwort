@@ -14,6 +14,7 @@
     <!-- settings -->
     <string name="languages">Idiomas</string>
     <string name="languages_one">Activa todos los idiomas en los que escribes.</string>
+    <string name="speech_detail">Pirate y UwU son inglés por diversión: todo lo que escribes se convierte en esa forma de hablar. Solo la tecla del globo cambia a ellos. Si borras justo después de una palabra, vuelve lo que escribiste.</string>
     <string name="word_packs">Paquetes de palabras</string>
     <string name="word_packs_none">Jerga de videojuegos, emotes de Twitch y más</string>
     <string name="word_packs_detail">Activa las palabras que usáis tú y tu gente. Flickwort las sugiere, corrige sus erratas y ya no las cambia por otras.</string>
