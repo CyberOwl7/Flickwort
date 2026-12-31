@@ -179,6 +179,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
 
     /** Whether what is selected was already selected when the text field was opened, which some apps do with all of it. */
     private var isPreselected = false
+
+    /** Whether the next move in the text editing begins to select. */
+    private var startsSelection = false
     private var letters: KeyboardLayout? = null
 
     private var rules = FieldRules.of(InputType.TYPE_NULL)
@@ -525,7 +528,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
     private fun keyTarget() = KeyTarget(
         write = { currentInputConnection?.commitText(it, 1) },
         pressBackspace = { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) },
-        pressArrow = { isLeft -> sendDownUpKeyEvents(if (isLeft) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) },
+        pressArrow = { sendDownUpKeyEvents(it.keyCode) },
     )
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
@@ -557,6 +560,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         offeredType = info.inputType
         if (!restarting) {
             wantsTools = null
+            startsSelection = false
             isPreselected = target?.hasSelection() == true
         }
         refresh()
@@ -564,7 +568,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
 
     /** Whether this page can be on screen in a text field that starts with [first]. */
     private fun Page.isFor(first: Page) =
-        this == first || isPanel && this in panels() || (this == Page.CHECK || this == Page.TRANSLATE) && canCheck || this in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS) || first == Page.LETTERS && this == Page.NUMBER_PAD
+        this == first || isPanel && this in panels() || (this == Page.CHECK || this == Page.TRANSLATE) && canCheck || this == Page.EDIT || this in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS) || first == Page.LETTERS && this == Page.NUMBER_PAD
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
@@ -627,6 +631,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         showSuggestions()
         showTools()
         view.canUndo = session?.canUndo == true
+        showEditing()
         findLanguage()
         countMistakes()
     }
@@ -1090,6 +1095,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         Tool.SELECT_ALL, Tool.START, Tool.END -> target != null
         Tool.PASTE -> session != null && !isLocked && clipboard.hasAny
         Tool.TRANSLATE -> canCheck
+        Tool.EDIT -> session != null
     } && search == null
 
     override fun onToggleTools() {
@@ -1106,6 +1112,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
             Tool.COPY -> copy(adds = false)
             Tool.PASTE -> paste()
             Tool.TRANSLATE -> openTranslation()
+            Tool.EDIT -> openEditing()
             Tool.PREVIOUS_WORD -> move(Move.PREVIOUS_WORD)
             Tool.NEXT_WORD -> move(Move.NEXT_WORD)
             Tool.START -> move(Move.START)
@@ -1160,6 +1167,73 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         if (selects) shift.onTyped()
     }
 
+    // the text editing
+
+    private fun openEditing() {
+        session?.finish()
+        startsSelection = false
+        keyboard?.show(Page.EDIT)
+        refresh()
+    }
+
+    /** Whether moving the cursor selects text. What is selected already always grows or shrinks. */
+    private val isSelecting get() = startsSelection || target?.hasSelection() == true
+
+    private fun showEditing() {
+        val view = keyboard?.takeIf { it.page == Page.EDIT } ?: return
+        // there is nowhere to go in an empty text field
+        val isEmpty = target?.wholeText()?.text?.isEmpty() == true
+        val usable = EditAction.entries.filterTo(mutableSetOf()) { action ->
+            when (action) {
+                EditAction.BACK -> true
+                EditAction.UNDO -> view.canUndo
+                EditAction.SELECT -> target != null && !isEmpty
+                EditAction.SELECT_ALL -> canUse(Tool.SELECT_ALL) && !isEmpty
+                EditAction.CUT -> canUse(Tool.CUT)
+                EditAction.COPY -> canUse(Tool.COPY)
+                EditAction.PASTE -> canUse(Tool.PASTE)
+                else -> session != null && !isEmpty
+            }
+        }
+        view.edit.show(usable, isSelecting, view.hasUndo)
+    }
+
+    override fun onEdit(action: EditAction) {
+        val session = session ?: return
+        when (action) {
+            EditAction.BACK -> keyboard?.show(rules.page)
+            EditAction.UNDO -> session.undo()
+            EditAction.LEFT -> session.move(Move.PREVIOUS_CHARACTER, isSelecting)
+            EditAction.RIGHT -> session.move(Move.NEXT_CHARACTER, isSelecting)
+            // with a single line, an arrow key could lead to the next text field
+            EditAction.UP -> session.move(if (target == null || rules.isMultiLine) Move.LINE_UP else Move.START, isSelecting)
+            EditAction.DOWN -> session.move(if (target == null || rules.isMultiLine) Move.LINE_DOWN else Move.END, isSelecting)
+            EditAction.START -> session.move(Move.START, isSelecting)
+            EditAction.END -> session.move(Move.END, isSelecting)
+            EditAction.SELECT -> {
+                startsSelection = !isSelecting
+                if (!startsSelection) session.unselect()
+            }
+            EditAction.SELECT_ALL -> selectAll()
+            EditAction.CUT -> cut()
+            EditAction.COPY -> copy(adds = false)
+            EditAction.PASTE -> paste()
+            EditAction.BACKSPACE -> session.backspace()
+        }
+        if (action in EditAction.ENDS_SELECTION) startsSelection = false
+        refresh()
+    }
+
+    override fun onHoldEdit(action: EditAction): Boolean {
+        val tool = when (action) {
+            EditAction.COPY -> Tool.COPY
+            EditAction.PASTE -> Tool.PASTE
+            else -> return false
+        }
+        startsSelection = false
+        return onHoldTool(tool)
+    }
+
     // emojis and the clipboard
 
     /** Runs in the background, because asking for every emoji takes a while. */
@@ -1184,6 +1258,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
     private fun openPanel(page: Page) {
         if (page == Page.CHECK) return onCheck()
         if (page == Page.TRANSLATE) return openTranslation()
+        if (page == Page.EDIT) return openEditing()
         keyboard?.show(page)
         if (page == Page.EMOJIS) showEmojis() else showClips()
         if (page == Page.EMOJIS) loadFinder()
@@ -1297,6 +1372,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         findOffer()
         showSuggestions()
         showTools()
+        showEditing()
     }
 
     /** Looks for a text that was just copied. */

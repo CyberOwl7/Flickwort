@@ -45,7 +45,7 @@ private class FakeField(var text: String = "", private val sharesText: Boolean =
     override fun cursorPosition(): Int? = null
     override fun expectedPosition(): Int? = null
     override fun select(start: Int, end: Int) = error("there is no position to start from")
-    override fun pressArrows(characters: Int) = Unit
+    override fun pressArrow(arrow: Arrow) = Unit
     override fun deleteAfter(length: Int) = check(length == 0)
     override fun deleteBefore(length: Int) {
         check(composing.isEmpty())

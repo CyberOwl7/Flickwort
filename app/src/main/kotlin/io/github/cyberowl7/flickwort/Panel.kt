@@ -68,12 +68,19 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
     private var last = 0f
     private var isScrolling = false
 
-    /** Whether something was held and the finger is still down. */
-    private var isHeld = false
+    /** What was held, as long as the finger is still down. */
+    protected var held: T? = null
+        private set
+
+    /** What [repeat] does again and again. */
+    private var repeated: Runnable? = null
 
     /** How long the whole list is on the way that it scrolls. */
     protected abstract val listLength: Float
     private val furthest get() = (listLength - if (scrollsSideways) width else bottom - stripHeight).coerceAtLeast(0f)
+
+    /** Whether a finger can move the list. If not, one that slips a little still taps. */
+    protected open val scrolls get() = true
 
     /** What is at [x], [y]. The strip ends at [stripHeight]. */
     protected abstract fun targetAt(x: Float, y: Float): T?
@@ -82,6 +89,17 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
 
     /** Returns whether holding [target] did something, so that letting go must not count as a tap. */
     protected open fun onHold(target: T) = false
+
+    /** Does [step] now and every [intervalMs] while the finger stays down, until that returns false. For use in [onHold]. */
+    protected fun repeat(intervalMs: Long, step: () -> Boolean) {
+        val next = object : Runnable {
+            override fun run() {
+                if (step() && repeated === this) handler.postDelayed(this, intervalMs)
+            }
+        }
+        repeated = next
+        next.run()
+    }
 
     /** The finger that holds something has moved to [x], [y]. */
     protected open fun onDrag(x: Float, y: Float) = Unit
@@ -101,6 +119,8 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
         onPlaced()
         scrollTo(scroll)
     }
+
+    protected fun redraw() = host.redraw()
 
     protected fun scrollTo(position: Float) {
         scroll = position.coerceIn(0f, furthest)
@@ -137,19 +157,19 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
         val target = pressed ?: return
         if (!onHold(target)) return
         pressed = null
-        isHeld = true
+        if (tracker != null) held = target // it can have closed the panel
         host.onTouched(isHold = true)
         host.redraw()
     }
 
     fun move(event: MotionEvent, x: Float, y: Float) {
         tracker?.addMovement(event) ?: return
-        if (isHeld) {
+        if (held != null) {
             if (hypot(x - startX, y - startY) > slop) onDrag(x, y)
             return
         }
         val now = if (scrollsSideways) x else y
-        if (!isScrolling && startY > stripHeight && abs(now - if (scrollsSideways) startX else startY) > slop) {
+        if (scrolls && !isScrolling && startY > stripHeight && abs(now - if (scrollsSideways) startX else startY) > slop) {
             isScrolling = true
             release()
             last = now
@@ -168,7 +188,7 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
         val tracker = tracker ?: return
         val target = pressed
         release()
-        if (isHeld) {
+        if (held != null) {
             onRelease()
         } else if (isScrolling) {
             tracker.computeCurrentVelocity(1000, mostFling)
@@ -190,7 +210,9 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
     open fun cancel() {
         release()
         isScrolling = false
-        isHeld = false
+        held = null
+        repeated?.let(handler::removeCallbacks)
+        repeated = null
         tracker?.recycle()
         tracker = null
         host.redraw()
