@@ -120,7 +120,8 @@ class Corruptor:
         number = vocabulary.number
         self.numbers = np.array([number[word] for word in text.words], np.int32)[text.numbers]
         self.cases, self.starts = text.cases, text.starts
-        self.opening = {number[mark] for mark in OPENING if mark in number}
+        # texts in other languages can have these marks too, but nothing is said about them there
+        self.opening = {number[mark] for mark in OPENING if number.get(mark) in vocabulary.missing_number}
         self.comma, self.period, self.question, self.exclamation, self.open, self.close, self.end, self.more = (
             number[kind] for kind in (",", ".", "?", "!", "<open>", "<close>", "<end>", "<more>"))
         self.slashes = [number.get(word, -1) for word in SLASHES.get(code, NO_SLASHES)]

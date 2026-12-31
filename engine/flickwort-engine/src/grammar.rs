@@ -74,7 +74,7 @@ pub(crate) struct Piece {
     pub kind: Kind,
     pub range: Range<usize>,
     /// The word as it is looked up.
-    key: String,
+    pub key: String,
 }
 
 impl Piece {

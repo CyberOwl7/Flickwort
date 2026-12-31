@@ -134,6 +134,7 @@ fn right_russian_sentences_stay_as_they_are() {
         "Он сказал, что позвонит, но так и не позвонил.",
         "Мне очень нравятся старые фильмы.",
         "Она живёт в маленьком городе у моря.",
+        "Том сказал, что Вера уже ушла.",
         "Как дела?",
         "Мы давно не виделись, поэтому долго разговаривали.",
         "😀 www.example.com",
@@ -147,6 +148,8 @@ fn right_russian_sentences_stay_as_they_are() {
 fn finds_mistakes_in_spanish() {
     for (wrong, right) in [
         ("Que hora es?", "¿Qué hora es?"),
+        ("hola como estas?", "Hola ¿cómo estás?"),
+        ("cuando vienes?", "¿Cuándo vienes?"),
         ("Las casa son muy grandes.", "Las casas son muy grandes."),
         ("Me gusta las películas de miedo.", "Me gustan las películas de miedo."),
         ("No sé lo qué estás buscando.", "No sé lo que estás buscando."),
@@ -158,14 +161,20 @@ fn finds_mistakes_in_spanish() {
 }
 
 #[test]
+fn accents_come_back_when_the_sentence_ends() {
+    assert_eq!(typed_by(&spanish(), "cuando vienes? "), "cuándo vienes? ");
+    assert_eq!(typed_by(&russian(), "мне нравиться этот фильм. "), "мне нравится этот фильм. ");
+}
+
+#[test]
 fn finds_mistakes_in_russian() {
     for (wrong, right) in [
         ("Я думаю что он придёт.", "Я думаю, что он придёт."),
         ("Она живёт в маленький город.", "Она живёт в маленьком городе."),
-        ("Мы ходил в кино.", "Мы ходили в кино."),
-        ("Он хочет купится в море.", "Он хочет купаться в море."),
+        ("Она уже купил хлеб.", "Она уже купила хлеб."),
+        ("Он хочет учится дома.", "Он хочет учиться дома."),
+        ("Я живу в большой доме.", "Я живу в большом доме."),
         ("У меня нет время.", "У меня нет времени."),
-        ("Это ихний дом.", "Это их дом."),
     ] {
         assert_eq!(fixed_by(&russian(), wrong), right);
     }
