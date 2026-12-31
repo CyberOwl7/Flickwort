@@ -5,11 +5,11 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.os.SystemClock
 import android.text.TextUtils
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.graphics.ColorUtils
+import kotlin.math.min
 
 /**
  * What the [EditPanel] can do.
@@ -23,9 +23,16 @@ enum class EditAction(@param:DrawableRes val icon: Int = 0, @param:StringRes val
     RIGHT(R.drawable.ic_to_right, repeatMs = 60),
     UP(R.drawable.ic_to_up, repeatMs = 120),
     DOWN(R.drawable.ic_to_down, repeatMs = 120),
-    START(R.drawable.ic_to_start),
-    END(R.drawable.ic_to_end),
+    PREVIOUS_WORD(R.drawable.ic_word_left, repeatMs = 180),
+    NEXT_WORD(R.drawable.ic_word_right, repeatMs = 180),
+    START(R.drawable.ic_text_start),
+    END(R.drawable.ic_text_end),
+
+    /** From now on, moving the cursor selects, until this is tapped again. */
     SELECT(title = R.string.tool_select),
+
+    /** Selects the word at the cursor, and then more with each tap. */
+    SELECT_WORD(title = R.string.edit_select_word),
     SELECT_ALL(title = R.string.tool_select_all),
     CUT(title = R.string.tool_cut),
     COPY(title = R.string.tool_copy),
@@ -38,7 +45,12 @@ enum class EditAction(@param:DrawableRes val icon: Int = 0, @param:StringRes val
     }
 }
 
-/** Large keys to move the cursor, select, copy and paste, in place of all others. */
+/**
+ * Large keys to move the cursor, select, copy and paste, in place of all others.
+ *
+ * The arrows are a cross with Select in its middle, and the corners go further in the same direction. No key becomes another
+ * one while the user works, so that fingers can learn the places. On wide screens the keys are where the thumbs are.
+ */
 class EditPanel(private val context: Context, host: Host, private val listener: Listener) :
     Panel<EditAction>(context, host) {
     interface Listener {
@@ -60,24 +72,23 @@ class EditPanel(private val context: Context, host: Host, private val listener: 
 
     /** Whether a held arrow has passed more than one character. */
     private var isMovingOn = false
-
-    /** When everything was selected. */
-    private var selectedAllMs = 0L
+    private var hasSelection = false
     private val bounds = RectF()
 
     override val listLength get() = 0f
     override val scrolls get() = false
 
-    /** @param isSelecting whether moving the cursor selects text */
-    fun show(usable: Set<EditAction>, isSelecting: Boolean, hasUndo: Boolean) {
+    /**
+     * @param isSelecting whether moving the cursor selects text
+     * @param hasSelection whether some is selected already
+     */
+    fun show(usable: Set<EditAction>, isSelecting: Boolean, hasSelection: Boolean, hasUndo: Boolean) {
+        this.hasSelection = hasSelection
         this.usable = usable
         this.isSelecting = isSelecting
         this.hasUndo = hasUndo
         redraw()
     }
-
-    /** Cutting takes the place of selecting everything once something is selected. */
-    private fun shown(action: EditAction) = if (action == EditAction.SELECT_ALL && EditAction.CUT in usable) EditAction.CUT else action
 
     override fun targetAt(x: Float, y: Float): EditAction? {
         val action = if (y < stripHeight) {
@@ -87,23 +98,28 @@ class EditPanel(private val context: Context, host: Host, private val listener: 
                 else -> null
             }
         } else {
-            val column = (x / width * COLUMNS).coerceIn(0f, COLUMNS - 0.01f)
+            val column = columnAt(x)?.coerceIn(0f, COLUMNS - 0.01f) ?: return null
             val row = ((y - stripHeight) / rowHeight).coerceIn(0f, ROWS - 0.01f)
-            PLACES.entries.find { (_, place) -> column >= place.left && column < place.right && row >= place.top && row < place.bottom }
-                ?.let { shown(it.key) }
+            PLACES.entries.find { (_, place) -> column >= place.left && column < place.right && row >= place.top && row < place.bottom }?.key
         }
         return action?.takeIf { it in usable }
     }
 
+    private val columnWidth get() = min(width / COLUMNS, WIDEST_COLUMN * density)
+
+    /** Where [column] begins. On wide screens, there is a gap before the last one. */
+    private fun leftOf(column: Float) = if (column < LAST_COLUMN) column * columnWidth else width - (COLUMNS - column) * columnWidth
+
+    /** The column at [x], or null in the gap. */
+    private fun columnAt(x: Float) = when {
+        x >= leftOf(LAST_COLUMN) -> LAST_COLUMN + (x - leftOf(LAST_COLUMN)) / columnWidth
+        x < LAST_COLUMN * columnWidth -> x / columnWidth
+        else -> null
+    }
+
     private val rowHeight get() = (bottom - stripHeight) / ROWS
 
-    override fun onTap(target: EditAction) {
-        val now = SystemClock.uptimeMillis()
-        // a second tap that was meant for the key as it was before must not delete the text
-        if (target == EditAction.CUT && now - selectedAllMs < DOUBLE_TAP_MS) return
-        if (target == EditAction.SELECT_ALL) selectedAllMs = now
-        listener.onEdit(target)
-    }
+    override fun onTap(target: EditAction) = listener.onEdit(target)
 
     override fun onHold(target: EditAction): Boolean {
         if (target.repeatMs == 0L) return listener.onHoldEdit(target)
@@ -132,7 +148,7 @@ class EditPanel(private val context: Context, host: Host, private val listener: 
 
     override fun draw(canvas: Canvas, painter: KeyPainter, palette: Palette) {
         drawTop(canvas, palette)
-        for ((place, bounds) in PLACES) drawKey(canvas, painter, palette, shown(place), bounds)
+        for ((action, place) in PLACES) drawKey(canvas, painter, palette, action, place)
     }
 
     private fun drawTop(canvas: Canvas, palette: Palette) {
@@ -156,14 +172,14 @@ class EditPanel(private val context: Context, host: Host, private val listener: 
 
     /** @param place in columns and rows */
     private fun drawKey(canvas: Canvas, painter: KeyPainter, palette: Palette, action: EditAction, place: RectF) {
-        val column = width / COLUMNS
-        bounds.set(place.left * column, stripHeight + place.top * rowHeight, place.right * column, stripHeight + place.bottom * rowHeight)
+        val left = leftOf(place.left)
+        bounds.set(left, stripHeight + place.top * rowHeight, left + place.width() * columnWidth, stripHeight + place.bottom * rowHeight)
         val x = bounds.centerX()
         val space = bounds.width() - 12 * density
         bounds.inset(KeyPainter.GAP_X * density, KeyPainter.GAP_Y * density)
         val kind = when {
             action == EditAction.SELECT && isSelecting -> KeyKind.ENTER
-            place.left >= COLUMNS - 1 -> KeyKind.FUNCTION
+            place.left >= LAST_COLUMN || place.top >= ROWS - 1 -> KeyKind.FUNCTION
             else -> KeyKind.LETTER
         }
         val isDown = isDown(action)
@@ -173,7 +189,7 @@ class EditPanel(private val context: Context, host: Host, private val listener: 
         label.color = color
         label.typeface = MEDIUM
         label.textSize = 15 * density
-        val title = context.getString(action.title)
+        val title = context.getString(if (action == EditAction.SELECT_WORD && hasSelection) R.string.edit_select_more else action.title)
         // "Select all" is much longer in other languages
         val lines = if (label.measureText(title) > space && ' ' in title) title.split(' ', limit = 2) else listOf(title)
         label.textSize *= (0.97f * space / lines.maxOf(label::measureText)).coerceIn(SMALLEST, 1f)
@@ -191,23 +207,30 @@ class EditPanel(private val context: Context, host: Host, private val listener: 
     private companion object {
         const val COLUMNS = 4
         const val ROWS = 4
+        const val LAST_COLUMN = 3f
+
+        /** In dp. More would only be further to go for the thumbs. */
+        const val WIDEST_COLUMN = 104
 
         /** Where the keys are, in columns and rows. */
         val PLACES = mapOf(
-            EditAction.LEFT to RectF(0f, 0f, 1f, 3f),
+            EditAction.PREVIOUS_WORD to RectF(0f, 0f, 1f, 1f),
             EditAction.UP to RectF(1f, 0f, 2f, 1f),
+            EditAction.NEXT_WORD to RectF(2f, 0f, 3f, 1f),
+            EditAction.LEFT to RectF(0f, 1f, 1f, 2f),
             EditAction.SELECT to RectF(1f, 1f, 2f, 2f),
+            EditAction.RIGHT to RectF(2f, 1f, 3f, 2f),
+            EditAction.START to RectF(0f, 2f, 1f, 3f),
             EditAction.DOWN to RectF(1f, 2f, 2f, 3f),
-            EditAction.RIGHT to RectF(2f, 0f, 3f, 3f),
-            EditAction.SELECT_ALL to RectF(3f, 0f, 4f, 1f),
+            EditAction.END to RectF(2f, 2f, 3f, 3f),
+            EditAction.SELECT_WORD to RectF(0f, 3f, 1.5f, 4f),
+            EditAction.SELECT_ALL to RectF(1.5f, 3f, 3f, 4f),
+            EditAction.CUT to RectF(3f, 0f, 4f, 1f),
             EditAction.COPY to RectF(3f, 1f, 4f, 2f),
             EditAction.PASTE to RectF(3f, 2f, 4f, 3f),
-            EditAction.START to RectF(0f, 3f, 1.5f, 4f),
-            EditAction.END to RectF(1.5f, 3f, 3f, 4f),
             EditAction.BACKSPACE to RectF(3f, 3f, 4f, 4f),
         )
         const val UNDO_WIDTH = 48 // in dp
-        const val DOUBLE_TAP_MS = 500
         const val DIMMED_ALPHA = 90
 
         /** How much smaller a title can become to fit on its key. */

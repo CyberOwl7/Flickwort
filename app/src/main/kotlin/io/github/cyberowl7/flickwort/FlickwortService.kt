@@ -1188,6 +1188,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
                 EditAction.BACK -> true
                 EditAction.UNDO -> view.canUndo
                 EditAction.SELECT -> target != null && !isEmpty
+                EditAction.SELECT_WORD, EditAction.PREVIOUS_WORD, EditAction.NEXT_WORD -> canUse(Tool.SELECT) && !isEmpty
                 EditAction.SELECT_ALL -> canUse(Tool.SELECT_ALL) && !isEmpty
                 EditAction.CUT -> canUse(Tool.CUT)
                 EditAction.COPY -> canUse(Tool.COPY)
@@ -1195,7 +1196,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
                 else -> session != null && !isEmpty
             }
         }
-        view.edit.show(usable, isSelecting, view.hasUndo)
+        view.edit.show(usable, isSelecting, target?.hasSelection() == true, view.hasUndo)
     }
 
     override fun onEdit(action: EditAction) {
@@ -1208,12 +1209,15 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
             // with a single line, an arrow key could lead to the next text field
             EditAction.UP -> session.move(if (target == null || rules.isMultiLine) Move.LINE_UP else Move.START, isSelecting)
             EditAction.DOWN -> session.move(if (target == null || rules.isMultiLine) Move.LINE_DOWN else Move.END, isSelecting)
+            EditAction.PREVIOUS_WORD -> session.move(Move.PREVIOUS_WORD, isSelecting)
+            EditAction.NEXT_WORD -> session.move(Move.NEXT_WORD, isSelecting)
             EditAction.START -> session.move(Move.START, isSelecting)
             EditAction.END -> session.move(Move.END, isSelecting)
             EditAction.SELECT -> {
                 startsSelection = !isSelecting
                 if (!startsSelection) session.unselect()
             }
+            EditAction.SELECT_WORD -> if (!session.selectMore()) selectAll()
             EditAction.SELECT_ALL -> selectAll()
             EditAction.CUT -> cut()
             EditAction.COPY -> copy(adds = false)

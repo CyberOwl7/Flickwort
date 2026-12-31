@@ -281,6 +281,8 @@
     <string name="tool_paste_detail">Hold it to see everything you copied lately.</string>
     <string name="edit">Text editing</string>
     <string name="edit_detail">Opens large keys to move the cursor, select, copy and paste. The arrow at the top takes you back.</string>
+    <string name="edit_select_word">Select word</string>
+    <string name="edit_select_more">Select more</string>
     <string name="tool_previous_word">Word back</string>
     <string name="tool_previous_word_detail">Moves the cursor, or makes the selection larger or smaller. Hold it to go on.</string>
     <string name="tool_next_word">Word forward</string>

@@ -18,12 +18,12 @@ import kotlin.math.floor
  * @param repeats whether holding it does the same again and again
  */
 enum class Tool(@param:DrawableRes val icon: Int, @param:StringRes val title: Int, @param:StringRes val detail: Int, val repeats: Boolean = false) {
+    EDIT(R.drawable.ic_edit_text, R.string.edit, R.string.edit_detail),
     SELECT(R.drawable.ic_select, R.string.tool_select, R.string.tool_select_detail),
     SELECT_ALL(R.drawable.ic_select_all, R.string.tool_select_all, R.string.tool_select_all_detail),
     CUT(R.drawable.ic_cut, R.string.tool_cut, R.string.tool_cut_detail),
     COPY(R.drawable.ic_copy, R.string.tool_copy, R.string.tool_copy_detail),
     PASTE(R.drawable.ic_paste, R.string.tool_paste, R.string.tool_paste_detail),
-    EDIT(R.drawable.ic_edit_text, R.string.edit, R.string.edit_detail),
     TRANSLATE(R.drawable.ic_translate, R.string.translate, R.string.translate_tool_detail),
     PREVIOUS_WORD(R.drawable.ic_word_left, R.string.tool_previous_word, R.string.tool_previous_word_detail, repeats = true),
     NEXT_WORD(R.drawable.ic_word_right, R.string.tool_next_word, R.string.tool_next_word_detail, repeats = true),
