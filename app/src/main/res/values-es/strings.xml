@@ -287,6 +287,8 @@
     <string name="tool_paste_detail">Mantenla pulsada para ver todo lo que copiaste hace poco.</string>
     <string name="edit">Editar texto</string>
     <string name="edit_detail">Abre teclas grandes para mover el cursor, seleccionar, copiar y pegar. La flecha de arriba te lleva de vuelta.</string>
+    <string name="edit_select_word">Seleccionar palabra</string>
+    <string name="edit_select_more">Seleccionar más</string>
     <string name="tool_previous_word">Palabra anterior</string>
     <string name="tool_previous_word_detail">Mueve el cursor, o amplía o reduce la selección. Mantenla pulsada para seguir.</string>
     <string name="tool_next_word">Palabra siguiente</string>

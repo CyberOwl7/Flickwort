@@ -276,6 +276,8 @@
     <string name="tool_paste_detail">Gedrückt halten zeigt alles, was du in letzter Zeit kopiert hast.</string>
     <string name="edit">Text bearbeiten</string>
     <string name="edit_detail">Öffnet große Tasten, um den Cursor zu bewegen, zu markieren, zu kopieren und einzufügen. Mit dem Pfeil oben geht es zurück.</string>
+    <string name="edit_select_word">Wort markieren</string>
+    <string name="edit_select_more">Mehr markieren</string>
     <string name="tool_previous_word">Ein Wort zurück</string>
     <string name="tool_previous_word_detail">Bewegt den Cursor oder macht die Markierung größer oder kleiner. Gedrückt halten geht weiter.</string>
     <string name="tool_next_word">Ein Wort vor</string>

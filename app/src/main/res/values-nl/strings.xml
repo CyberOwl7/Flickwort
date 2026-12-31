@@ -280,6 +280,8 @@
     <string name="tool_paste_detail">Houd ingedrukt om alles te zien wat je onlangs hebt gekopieerd.</string>
     <string name="edit">Tekst bewerken</string>
     <string name="edit_detail">Opent grote toetsen om de cursor te verplaatsen, te selecteren, te kopiëren en te plakken. Met de pijl bovenaan ga je terug.</string>
+    <string name="edit_select_word">Woord selecteren</string>
+    <string name="edit_select_more">Meer selecteren</string>
     <string name="tool_previous_word">Woord terug</string>
     <string name="tool_previous_word_detail">Verplaatst de cursor, of maakt de selectie groter of kleiner. Houd ingedrukt om door te gaan.</string>
     <string name="tool_next_word">Woord vooruit</string>
