@@ -10,6 +10,7 @@ use crate::check::{Checked, Verdict, check, sentences as sentences_of_words};
 use crate::correct::{Judge, Typed};
 use crate::grammar::{CLOSE_QUOTE, Change, Edit, Grammar, Kind, OPEN_QUOTE, Piece, sentences};
 use crate::mistakes::mistakes;
+use crate::rules::{is_in, paired};
 use crate::{Engine, text};
 
 /// Changes that are less likely than this are never looked at.
@@ -206,10 +207,10 @@ pub fn proofread(readers: &[Reader], text: &str) -> Vec<Fix> {
     for word in &mut checked {
         let wrong = Typed::of(text[word.range.clone()].to_owned());
         let right = match word.verdict {
-            Verdict::Misspelled => right_form(TOO_REGULAR, &wrong.key).or_else(|| right_form(NOT_WORDS, &wrong.key)),
+            Verdict::Misspelled => paired(TOO_REGULAR, &wrong.key).or_else(|| paired(NOT_WORDS, &wrong.key)),
             // "Informations-" can be the start of a German word
             _ if text[word.range.end..].starts_with('-') => None,
-            _ => right_form(NOT_WORDS, &wrong.key),
+            _ => paired(NOT_WORDS, &wrong.key),
         };
         if let Some(right) = right {
             *word = Checked {
@@ -266,11 +267,6 @@ pub fn proofread(readers: &[Reader], text: &str) -> Vec<Fix> {
         end = range.end;
     }
     fixes
-}
-
-/// What is right instead of `wrong`, if `pairs` has that.
-fn right_form(pairs: &'static str, wrong: &str) -> Option<&'static str> {
-    pairs.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|pair| pair.0 == wrong).map(|pair| pair.1)
 }
 
 /// Finds the words of the last sentence of `text` that are certainly wrong, to change them while the user types. `text`
@@ -637,15 +633,12 @@ fn is_article(word: &str) -> bool {
 fn is_name(judge: &Judge, text: &str, pieces: &[Piece], at: usize) -> bool {
     let typed = Typed::of(text[pieces[at].range.clone()].to_owned());
     let is_inside = at > 0 && matches!(pieces[at - 1].kind, Kind::Word | Kind::Comma);
-    judge.words.changes_endings()
-        && typed.starts_upper
-        && !typed.is_upper
-        && (is_inside || NAMES.contains(&format!(" {} ", typed.key)))
+    judge.words.changes_endings() && typed.starts_upper && !typed.is_upper && (is_inside || is_in(&typed.key, NAMES))
 }
 
 /// Whether the user writes `word` like that on purpose.
 fn is_own(judge: &Judge, word: &str) -> bool {
-    is_only_learned(judge, word) || SHORT.contains(&format!(" {} ", text::key(word)))
+    is_only_learned(judge, word) || is_in(&text::key(word), SHORT)
 }
 
 fn is_only_learned(judge: &Judge, word: &str) -> bool {
@@ -739,7 +732,7 @@ fn rewrite(judge: &Judge, text: &str, pieces: &[Piece], edits: &[Edit]) -> Strin
     if edits.is_empty() {
         for at in (1..pieces.len()).rev() {
             let key = text::key(&parts[at].text);
-            if key == text::key(&parts[at - 1].text) && NEVER_TWICE.contains(&format!(" {key} ")) {
+            if key == text::key(&parts[at - 1].text) && is_in(&key, NEVER_TWICE) {
                 parts.remove(at);
             }
         }
@@ -768,9 +761,17 @@ fn remove(judge: &Judge, parts: &mut Vec<Part>, at: usize, is_first: bool) {
 }
 
 fn insert(judge: &Judge, parts: &mut Vec<Part>, at: usize, new: &str, before: &str, is_first: bool) {
-    let has_curly = parts.iter().any(|part| part.text.contains(['“', '”']));
-    let has_angles = parts.iter().any(|part| part.text.contains(['«', '»']));
-    let has_low = parts.iter().any(|part| part.text.contains('„'));
+    let has = |quotes: &[char]| parts.iter().any(|part| part.text.contains(quotes));
+    // the kind that the sentence already has
+    let [open, close] = if has(&['«', '»']) {
+        ["«", "»"]
+    } else if has(&['„']) {
+        ["„", "“"]
+    } else if has(&['“', '”']) {
+        ["“", "”"]
+    } else {
+        ["\"", "\""]
+    };
     let is_word = new.starts_with(char::is_alphanumeric);
     if is_word || new.starts_with('/') {
         let Some(mut word) = (if is_word { listed(judge, new, before) } else { Some(new.to_owned()) }) else { return };
@@ -789,38 +790,13 @@ fn insert(judge: &Judge, parts: &mut Vec<Part>, at: usize, new: &str, before: &s
         return parts.insert(at, Part { space, text: word });
     }
     match new {
-        "¿" | "¡" => {
+        "¿" | "¡" | OPEN_QUOTE => {
             if let Some(next) = parts.get_mut(at) {
-                next.text.insert_str(0, new);
-            }
-        }
-        OPEN_QUOTE => {
-            let quote = if has_angles {
-                "«"
-            } else if has_low {
-                "„"
-            } else if has_curly {
-                "“"
-            } else {
-                "\""
-            };
-            if let Some(next) = parts.get_mut(at) {
-                next.text.insert_str(0, quote);
+                next.text.insert_str(0, if new == OPEN_QUOTE { open } else { new });
             }
         }
         _ if at == 0 => {}
-        CLOSE_QUOTE => {
-            let quote = if has_angles {
-                "»"
-            } else if has_low {
-                "“"
-            } else if has_curly {
-                "”"
-            } else {
-                "\""
-            };
-            parts[at - 1].text.push_str(quote);
-        }
+        CLOSE_QUOTE => parts[at - 1].text.push_str(close),
         "-" => {
             if let Some(next) = parts.get_mut(at) {
                 next.space = "-".to_owned();
@@ -869,11 +845,12 @@ fn differences(old: &str, new: &str, base: usize, words: &[&Checked]) -> Vec<Fix
     }
     let (old_units, new_units) = (units(old), units(new));
     let same = |a: usize, b: usize| old[old_units[a].clone()] == new[new_units[b].clone()];
+    let worth = |a: usize| if old[old_units[a].clone()].trim().is_empty() { 1 } else { 4 };
     // how much the rest of both has in common, where words count more than spaces
     let width = new_units.len() + 1;
     let mut common = vec![0u32; (old_units.len() + 1) * width];
     for a in (0..old_units.len()).rev() {
-        let worth = if old[old_units[a].clone()].trim().is_empty() { 1 } else { 4 };
+        let worth = worth(a);
         for b in (0..new_units.len()).rev() {
             let skipped = common[(a + 1) * width + b].max(common[a * width + b + 1]);
             common[a * width + b] =
@@ -885,10 +862,11 @@ fn differences(old: &str, new: &str, base: usize, words: &[&Checked]) -> Vec<Fix
     let (mut a, mut b) = (0, 0);
     while a < old_units.len() || b < new_units.len() {
         let here = common[a * width + b];
-        if a < old_units.len() && b < new_units.len() && same(a, b) && {
-            let worth = if old[old_units[a].clone()].trim().is_empty() { 1 } else { 4 };
-            here == common[(a + 1) * width + b + 1] + worth
-        } {
+        let is_same = a < old_units.len()
+            && b < new_units.len()
+            && same(a, b)
+            && here == common[(a + 1) * width + b + 1] + worth(a);
+        if is_same {
             (a, b) = (a + 1, b + 1);
             continue;
         }
