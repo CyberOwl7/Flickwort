@@ -13,20 +13,18 @@ import java.time.LocalDate
  * It shows single words that the user wrote, so it is only kept if they want that, and backups never have it, see
  * data_extraction_rules.xml.
  */
-class ReportMemory private constructor(context: Context) : Reporter {
+class ReportMemory private constructor(context: Context) : Memory(), Reporter {
     private val preferences = Preferences(context)
     private val stored = StoredText(context, "typing_report.txt")
-    private val listeners = mutableSetOf<() -> Unit>()
     private var isStored = true
 
     /** Null as long as it can't be read, which it can't be before the phone was unlocked once. */
     private var report: TypingReport? = null
 
-    /** Reads the report if that is possible by now. */
-    fun load() {
+    override fun load() {
         if (report != null) return
         report = TypingReport(stored.read() ?: return, today())
-        listeners.forEach { it() }
+        tellListeners()
     }
 
     /** Returns the report as it is now, or null if that is unknown. */
@@ -52,7 +50,7 @@ class ReportMemory private constructor(context: Context) : Reporter {
         if (isStored) return
         isStored = true
         stored.write(report.toString())
-        listeners.forEach { it() }
+        tellListeners()
     }
 
     fun remove(kind: TypingReport.Kind, change: TypingReport.Change) {
@@ -76,15 +74,6 @@ class ReportMemory private constructor(context: Context) : Reporter {
     private fun storeNow() {
         isStored = false
         store()
-    }
-
-    /** Calls [listener] whenever the [report] changes, until [stopListening]. */
-    fun listen(listener: () -> Unit) {
-        listeners += listener
-    }
-
-    fun stopListening(listener: () -> Unit) {
-        listeners -= listener
     }
 
     companion object {

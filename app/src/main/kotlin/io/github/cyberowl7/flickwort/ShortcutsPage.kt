@@ -17,11 +17,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -37,18 +35,7 @@ import io.github.cyberowl7.flickwort.typing.Shortcuts
 
 /** The user's shortcuts, kept up to date. */
 @Composable
-fun shortcutsOf(memory: ShortcutMemory): List<Shortcut> {
-    var all by remember {
-        memory.load()
-        mutableStateOf(memory.all)
-    }
-    DisposableEffect(memory) {
-        val update = { all = memory.all }
-        memory.listen(update)
-        onDispose { memory.stopListening(update) }
-    }
-    return all
-}
+fun shortcutsOf(memory: ShortcutMemory) = latest(memory) { it.all }
 
 /** Shows the user's shortcuts, to add more, change them or delete them. */
 @Composable

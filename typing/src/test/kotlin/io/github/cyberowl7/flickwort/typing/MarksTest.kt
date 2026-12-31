@@ -5,12 +5,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** Knows the word "you", and corrects "yuo". */
-private object YouEngine : SuggestionEngine {
-    override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
+private object YouEngine : FakeSuggestions() {
     override fun suggest(touches: List<Touch>, before: String, limit: Int) =
-        if (touches.joinToString("") { it.typed.toString() } == "yuo") Suggestions(listOf("you"), "you") else Suggestions(listOf("you"))
+        if (touches.text() == "yuo") Suggestions(listOf("you"), "you") else Suggestions(listOf("you"))
 
-    override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) = words.map { null }
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int) = listOf("you")
     override fun knows(word: String) = word != "yuo"
 }
@@ -25,14 +23,9 @@ class MarksTest {
             it.endsWith("how are you") || it.endsWith("what is node")
         },
     )
-    private var now = 0L
+    private val typist = Typist()
 
-    private fun type(text: String) {
-        for (char in text) {
-            now += 1000
-            if (char == ' ') session.space(now) else session.type(Touch(0f, 0f, now, char))
-        }
-    }
+    private fun type(text: String) = typist.type(session, text)
 
     @Test fun `a period behind a question becomes a question mark`() {
         type("Hello how are you. Fine.")
@@ -49,7 +42,7 @@ class MarksTest {
 
     @Test fun `two quick spaces can also make a question mark`() {
         type("how are you ")
-        session.space(now + 200)
+        session.space(typist.now + 200)
         assertEquals("how are you? ", field.text)
         session.backspace()
         assertEquals("how are you. ", field.text)

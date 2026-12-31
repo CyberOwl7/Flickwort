@@ -13,7 +13,8 @@ import io.github.cyberowl7.flickwort.typing.EmojiGroup
 import kotlin.math.ceil
 
 /** All emojis, with a button for the search and a tab for each group in the strip. Holding one shows its skin tones. */
-class EmojiPanel(private val context: Context, host: Host, private val listener: Listener) : Panel<EmojiPanel.Target>(context, host) {
+class EmojiPanel(private val context: Context, host: Host, private val listener: Listener) :
+    EmojiListPanel<EmojiPanel.Target>(context, host, listener) {
     interface Listener {
         fun onEmoji(emoji: String)
 
@@ -41,11 +42,8 @@ class EmojiPanel(private val context: Context, host: Host, private val listener:
 
     private var groups: List<EmojiGroup> = emptyList()
     private var recent: List<String> = emptyList()
-    private var tone = 0
     private var sections: List<Section> = emptyList()
-    private var choice: ToneChoice? = null
 
-    private val emojiPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val tabPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val gray = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
 
@@ -56,7 +54,6 @@ class EmojiPanel(private val context: Context, host: Host, private val listener:
             postConcat(ColorMatrix(floatArrayOf(0.7f, 0f, 0f, 0f, 76f, 0f, 0.7f, 0f, 0f, 76f, 0f, 0f, 0.7f, 0f, 76f, 0f, 0f, 0f, 1f, 0f)))
         },
     )
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private var columns = 1
     private var cellWidth = 0f
@@ -91,11 +88,6 @@ class EmojiPanel(private val context: Context, host: Host, private val listener:
         listLength = top + BOTTOM_SPACE * density
     }
 
-    override fun reset() {
-        choice = null
-        super.reset()
-    }
-
     /** The first one is the button for the search. */
     private val tabWidth get() = width / (sections.size + 1)
 
@@ -126,29 +118,12 @@ class EmojiPanel(private val context: Context, host: Host, private val listener:
         }
     }
 
-    private fun choose(tone: Int) {
-        val emoji = choice?.emoji ?: return
-        choice = null
-        listener.onTone(tone)
-        listener.onEmoji(emoji.inTone(tone))
-    }
-
     override fun onHold(target: Target): Boolean {
         if (target !is Target.Cell) return false
         val x = (target.index % columns + 0.5f) * cellWidth
         val top = stripHeight - scroll + sections[target.section].top + headerHeight + target.index / columns * cellHeight
         choice = ToneChoice.above(sections[target.section].emojis[target.index], x, top, width, density)
         return choice != null
-    }
-
-    override fun onDrag(x: Float, y: Float) {
-        choice?.onDrag(x, y)
-        scrollTo(scroll)
-    }
-
-    /** Without a slide to one of them, the skin tones stay open for a tap. */
-    override fun onRelease() {
-        choice?.tone?.let(::choose)
     }
 
     override fun draw(canvas: Canvas, painter: KeyPainter, palette: Palette) {
@@ -163,6 +138,7 @@ class EmojiPanel(private val context: Context, host: Host, private val listener:
         label.color = palette.faint
         label.textAlign = Paint.Align.LEFT
         emojiPaint.textSize = 27 * density
+        val cell = pressed as? Target.Cell
         for ((number, section) in sections.withIndex()) {
             if (section.top > visible.endInclusive) break
             canvas.drawCentered(section.title, 10 * density, section.top + headerHeight / 2, label)
@@ -172,7 +148,7 @@ class EmojiPanel(private val context: Context, host: Host, private val listener:
             for (index in first until last.coerceAtMost(section.emojis.size)) {
                 val left = index % columns * cellWidth
                 val top = cells + index / columns * cellHeight
-                if (pressed == Target.Cell(number, index)) drawPressed(canvas, palette, left, top, left + cellWidth, top + cellHeight)
+                if (cell != null && cell.section == number && cell.index == index) drawPressed(canvas, palette, left, top, left + cellWidth, top + cellHeight)
                 canvas.drawCentered(section.emojis[index].inTone(tone), left + cellWidth / 2, top + cellHeight / 2, emojiPaint)
             }
         }
@@ -195,17 +171,12 @@ class EmojiPanel(private val context: Context, host: Host, private val listener:
             tabPaint.alpha = if (index == current) 255 else dimmedAlpha
             canvas.drawCentered(section.icon, left + tabWidth / 2, stripHeight / 2, tabPaint)
             if (index == current) {
-                fill.color = palette.accent
+                fillPaint.color = palette.accent
                 val half = 9 * density
                 val x = left + tabWidth / 2
-                canvas.drawRoundRect(x - half, stripHeight - 5 * density, x + half, stripHeight - 2.5f * density, density, density, fill)
+                canvas.drawRoundRect(x - half, stripHeight - 5 * density, x + half, stripHeight - 2.5f * density, density, density, fillPaint)
             }
         }
-    }
-
-    private fun drawPressed(canvas: Canvas, palette: Palette, left: Float, top: Float, right: Float, bottom: Float) {
-        fill.color = palette.pressed
-        canvas.drawRoundRect(left, top, right, bottom, 8 * density, 8 * density, fill)
     }
 
     private companion object {
