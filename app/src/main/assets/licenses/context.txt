@@ -35,11 +35,13 @@ Also in grammar.bin: which words are forms of the same one, from LemmInflect by 
 (https://github.com/languagetool-org/german-pos-dict) under CC BY-SA 4.0, which is based on the work of Morphy and
 LanguageTool. For Spanish they come from spanish-pos-dict 2.5 by Jaume Ortolà and Softcatalà
 (https://github.com/jaumeortola/spanish-dict-tools) under the GNU LGPL 2.1, and for Russian from the dictionary of OpenCorpora
-(https://opencorpora.org) under CC BY-SA 3.0. How often people mistake one word for another was counted in C4_200M by Google
-under CC BY 4.0, in Falko-MERLIN, put together by Adriane Boyd (2018, https://github.com/adrianeboyd/boyd-wnut2018) from
-Falko under CC BY 3.0 and MERLIN under CC BY-SA 4.0, for Spanish in COWS-L2H by Sam Davidson, Aaron Yamada, Paloma
-Fernández-Mira and others (https://github.com/ucdaviscl/cowsl2h) under the Apache License 2.0, and for Russian in RuGECv1 by
-alexanderpl (https://huggingface.co/datasets/alexanderpl/ru_gec_v1) under the Apache License 2.0.
+(https://opencorpora.org) under CC BY-SA 3.0. Wrong sentences with their corrections, and how often people mistake one word
+for another, are from C4_200M by Google under CC BY 4.0, whose texts are from C4 by Allen AI under ODC-BY 1.0
+(https://opendatacommons.org/licenses/by/1-0/), and from Falko-MERLIN, put together by Adriane Boyd (2018,
+https://github.com/adrianeboyd/boyd-wnut2018) from Falko under CC BY 3.0 and MERLIN under CC BY-SA 4.0. For Spanish, how
+often that happens was counted in COWS-L2H by Sam Davidson, Aaron Yamada, Paloma Fernández-Mira and others
+(https://github.com/ucdaviscl/cowsl2h) under the Apache License 2.0, and for Russian in RuGECv1 by alexanderpl
+(https://huggingface.co/datasets/alexanderpl/ru_gec_v1) under the Apache License 2.0.
 
 
 The license of LemmInflect:

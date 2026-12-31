@@ -12,10 +12,12 @@ Needs numpy, torch and lemminflect, and pyarrow for .parquet files. The texts ar
 says how much of what the network learns in a language is from that text, and the millions how many words of it are read.
 
 The network learns from right sentences that this script puts mistakes into, see grammar/corrupt.py. How often people make
-which mistake was counted in pairs of wrong and right sentences, see grammar/mistakes.py. Only these counts are used, none
-of the sentences.
+which mistake was counted in pairs of wrong and right sentences, see grammar/mistakes.py. In English, more mistakes follow
+rules, such as "I look forward to meet you", see grammar/typical.py. A part of what it learns are the pairs themselves, see
+grammar/pairs.py.
 
-grammar.bin was made in a bit more than three hours on four cores, in three runs that went on from each other, from:
+grammar.bin was made in about eight hours on four cores, in several runs that went on from each other. The first ones had
+four layers, only counted the mistakes in the pairs, and knew nothing of typical.py. It is from:
 - forms of German words: german-pos-dict 1.2.1 by LanguageTool, from Maven Central, turned into text by
   grammar/DumpForms.java
 - mistakes_en: the first 400 MB of data.zip from liweili/c4_200m on Hugging Face, which has the pairs of C4_200M
@@ -28,7 +30,7 @@ grammar.bin was made in a bit more than three hours on four cores, in three runs
 - de:42:14:deu_sentences.tsv.bz2, and from coral-nlp/german-commons German Political Speeches (de:17:10), Plenarprotokolle
   des Bundestages (de:10:8), part-0001.parquet of MOSEL (de:13:5), Wikivoyage (de:9:6) and Wikinews (de:9:6)
 
-grammar_es.bin and grammar_ru.bin took an hour and a quarter each, from:
+grammar_es.bin and grammar_ru.bin took an hour and a quarter each, with four layers and only the counts of the pairs, from:
 - forms of Spanish words: spanish-pos-dict 2.5 by Softcatalà, from Maven Central, turned into text like the German one
 - forms of Russian words: the dictionary of OpenCorpora in pymorphy3-dicts-ru, turned into text by grammar/dump_forms_ru.py
 - mistakes_es: the pairs of COWS-L2H, essays of people who learn Spanish and their corrections, one {"src", "tgt"} per line
@@ -59,7 +61,9 @@ sys.path.insert(0, str(Path(__file__).parent / "grammar"))
 import choices
 import corrupt
 import mistakes
+import pairs
 import texts
+import typical
 from pieces import FIRST_WORD, KINDS
 
 MAGIC = b"FlkGra01"
@@ -67,7 +71,7 @@ MAGIC = b"FlkGra01"
 ROOM = 2
 COMMAS_ARE_CLEAR = {"de", "ru"}
 # numbers for each word and each place in the sentence, heads, inner width, layers
-WORD, WIDTH, HEADS, INNER, LAYERS = 96, 256, 4, 640, 4
+WORD, WIDTH, HEADS, INNER, LAYERS = 96, 256, 4, 640, 6
 # how far apart two words can be for their distance to matter
 REACH = 12
 MOVES = 2 * corrupt.FARTHEST + 1
@@ -75,14 +79,43 @@ MOST_PAIRS = 2_500_000
 # how many places are read at once, in sentences of about the same length
 BATCH, LENGTHS = 8192, (12, 20, 32, 52)
 LEARNING_RATE, WARM_UP = 2e-3, 400
-ENGLISH_SHARE = 0.48
+# how many processes make mistakes
+FEEDERS = 2
+ENGLISH_SHARE = 0.7
 # how many sentences are picked because they have quotation marks, which are rare otherwise
-QUOTED = 0.04
+QUOTED = {"en": 0.08, "de": 0.04, "es": 0.04, "ru": 0.04}
+# how many sentences are from the pairs, and how many of these are read
+PAIRED, MOST_LEARNED = {"en": 0.22, "de": 0.1}, 1_000_000
+# how many of the other English sentences are picked because they have a place for a rare kind of mistake, how many are
+# looked for of each kind, up to which length, and how many a kind needs to be picked as often as the others
+PICKED, MOST_PLACES, LONGEST_PICKED, ENOUGH_PLACES = 0.3, 160_000, 30, 3000
 # how many of the words that are right are asked about, because most of them are easy
 ASKED = 0.35
 
 
-def make_batches(queue, vocabulary, corruptors, files, shares, seed):
+def find_places(start):
+    vocabulary, corruptor, maker, step = shared
+    found = {kind: [] for kind in typical.RARE}
+    for sentence in range(start, len(corruptor.starts) - 1, step):
+        first, end = corruptor.starts[sentence : sentence + 2]
+        if end - first <= LONGEST_PICKED:
+            for kind in maker.kinds_in(corruptor.numbers[first:end].tolist()):
+                found[kind].append(sentence)
+    return found
+
+
+def places_of(vocabulary, corruptor, maker):
+    """Returns the sentences that have a place for each rare kind of mistake."""
+    global shared
+    step = 2 * multiprocessing.cpu_count()
+    shared = vocabulary, corruptor, maker, step
+    with multiprocessing.Pool() as pool:
+        parts = pool.map(find_places, range(0, step, 2))
+    found = {kind: sum((part[kind] for part in parts), [])[:MOST_PLACES] for kind in typical.RARE}
+    return {kind: sentences for kind, sentences in found.items() if sentences}
+
+
+def make_batches(queue, vocabulary, corruptors, files, shares, learned, maker, places, seed):
     """Puts batches into the queue for ever."""
     torch.set_num_threads(1)
     rng, numbers = random.Random(seed), np.random.default_rng(seed)
@@ -92,16 +125,23 @@ def make_batches(queue, vocabulary, corruptors, files, shares, seed):
         sentences[code] = [np.flatnonzero(files[code] == file) for file in range(len(shares[code]))]
         # so that a file with long sentences does not count more
         weights[code] = [share / lengths[own].mean() for share, own in zip(shares[code], sentences[code])]
-        places = np.flatnonzero(corruptor.numbers == corruptor.open)
-        quoted[code] = np.unique(np.searchsorted(corruptor.starts, places, "right") - 1)
+        quotes = np.flatnonzero(corruptor.numbers == corruptor.open)
+        quoted[code] = np.unique(np.searchsorted(corruptor.starts, quotes, "right") - 1)
+    kinds, often = list(places), [min(1, len(found) / ENOUGH_PLACES) for found in places.values()]
     waiting = {length: [] for length in LENGTHS}
     while True:
         code = next(iter(corruptors))
         if len(corruptors) > 1 and rng.random() >= ENGLISH_SHARE:
             code = "de"
-        picks_quoted = rng.random() < QUOTED and len(quoted[code])
-        own = quoted[code] if picks_quoted else rng.choices(sentences[code], weights[code])[0]
-        items = corruptors[code].corrupt(int(own[rng.randrange(len(own))]), rng)
+        if rng.random() < PAIRED.get(code, 0):
+            items = learned[code].pick(rng)
+        elif code == "en" and rng.random() < PICKED:
+            kind = rng.choices(kinds, often)[0]
+            items = corruptors[code].corrupt(rng.choice(places[kind]), rng, maker, kind)
+        else:
+            picks_quoted = rng.random() < QUOTED[code] and len(quoted[code])
+            own = quoted[code] if picks_quoted else rng.choices(sentences[code], weights[code])[0]
+            items = corruptors[code].corrupt(int(own[rng.randrange(len(own))]), rng, maker if code == "en" else None)
         length = next((length for length in LENGTHS if len(items) <= length), None)
         if length is None:
             continue
@@ -313,13 +353,13 @@ def write(path, network, vocabulary, corruptors):
 def main():
     output, hours, codes, all_forms, *rest = sys.argv[1:]
     codes = codes.split(",")
-    pairs, rest = rest[:len(codes)], rest[len(codes):]
+    paths, rest = dict(zip(codes, rest)), rest[len(codes):]
     sources = {code: [] for code in codes}
     for argument in rest:
         code, share, millions, path = argument.split(":", 3)
         sources[code].append((path, float(share), float(millions) * 1e6))
     read, found, common, groups, counted = {}, {}, {}, {}, {}
-    for code, path in zip(codes, pairs):
+    for code, path in paths.items():
         read[code] = texts.Texts([source[0] for source in sources[code]], [source[2] for source in sources[code]])
         counted[code] = mistakes.count(path, MOST_PAIRS)
         common[code], groups[code] = choices.read_words(code), choices.read_groups(code)
@@ -327,6 +367,11 @@ def main():
     vocabulary = corrupt.Vocabulary(read, found, common)
     corruptors = {code: corrupt.Corruptor(code, read[code], vocabulary, found[code], groups[code], *counted[code])
                   for code in codes}
+    learned = {code: pairs.Pairs(path, MOST_LEARNED, vocabulary, corruptors[code]) for code, path in paths.items() if code in PAIRED}
+    maker, places = None, {}
+    if "en" in codes:
+        maker = typical.Typical(vocabulary, corruptors["en"], groups["en"])
+        places = places_of(vocabulary, corruptors["en"], maker)
     files = {code: read[code].files for code in codes}
     shares = {code: [source[1] for source in sources[code]] for code in codes}
     del read
@@ -334,11 +379,13 @@ def main():
     torch.manual_seed(0)
     network = Network(vocabulary.known, len(vocabulary.missing))
     queue = multiprocessing.Queue(24)
-    arguments = queue, vocabulary, corruptors, files, shares, 1
-    worker = multiprocessing.Process(target=make_batches, args=arguments, daemon=True)
-    worker.start()
+    arguments = queue, vocabulary, corruptors, files, shares, learned, maker, places
+    workers = [multiprocessing.Process(target=make_batches, args=(*arguments, seed), daemon=True) for seed in range(FEEDERS)]
+    for worker in workers:
+        worker.start()
     train(network, queue, float(hours))
-    worker.terminate()
+    for worker in workers:
+        worker.terminate()
     write(output, network, vocabulary, corruptors)
 
 
