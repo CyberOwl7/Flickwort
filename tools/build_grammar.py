@@ -62,6 +62,7 @@ import choices
 import corrupt
 import mistakes
 import pairs
+import tables
 import texts
 import typical
 from pieces import FIRST_WORD, KINDS
@@ -302,13 +303,8 @@ def write(path, network, vocabulary, corruptors):
         removable.insert(at, np.zeros(known))
     with open(path, "wb") as file:
         numbers = lambda values: file.write(np.asarray(values, "<u4").tobytes())
-        floats = lambda values: file.write(values.astype("<f4").tobytes())
-
-        def table(values):
-            scale = np.abs(values).max(1) / 127
-            scale[scale == 0] = 1
-            floats(scale)
-            file.write(np.rint(values / scale[:, None]).astype(np.int8).tobytes())
+        floats = lambda values: file.write(tables.floats(values))
+        table = lambda values: file.write(tables.rows(values))
 
         file.write(MAGIC)
         numbers([known, WORD, WIDTH, HEADS, INNER, LAYERS, corrupt.PARTS, len(vocabulary.missing)])

@@ -78,8 +78,13 @@ impl Sentence<'_> {
     }
 }
 
-fn is_in(word: &str, list: &str) -> bool {
+pub(crate) fn is_in(word: &str, list: &str) -> bool {
     !word.is_empty() && list.split_whitespace().any(|entry| entry == word)
+}
+
+/// What `pairs` such as "went=gone" have for `word`.
+pub(crate) fn paired(pairs: &'static str, word: &str) -> Option<&'static str> {
+    pairs.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|pair| pair.0 == word).map(|pair| pair.1)
 }
 
 type English = fn(&Sentence, usize) -> Option<Hit>;
@@ -388,7 +393,7 @@ fn adverb(s: &Sentence, at: usize) -> Option<Hit> {
     }
     let ahead = 1 + usize::from(is_in(s.next(at, 1), "very so really too pretty extremely"));
     let word = s.next(at, ahead);
-    let (_, right) = PAIRS.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|p| p.0 == word)?;
+    let right = paired(PAIRS, word)?;
     if !s.ends_clause(at + ahead) {
         return None;
     }
@@ -463,7 +468,7 @@ fn participle_after_have(s: &Sentence, at: usize) -> Option<Hit> {
     }
     let ahead = 1 + usize::from(is_in(s.next(at, 1), "never already just also not always"));
     let word = s.next(at, ahead);
-    let (_, right) = PAIRS.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|p| p.0 == word)?;
+    let right = paired(PAIRS, word)?;
     hit(at + ahead, at + ahead, right, "After \"have\" comes the past participle.")
 }
 
@@ -490,7 +495,7 @@ fn forward_to(s: &Sentence, at: usize) -> Option<Hit> {
         return None;
     }
     let verb = s.next(at, 3);
-    let (_, right) = VERBS.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|p| p.0 == verb)?;
+    let right = paired(VERBS, verb)?;
     // "I look forward to work" may mean the job
     if verb == "work" && s.ends_clause(at + 3) {
         return None;
@@ -517,7 +522,7 @@ fn past_day(s: &Sentence, at: usize) -> Option<Hit> {
         return None;
     }
     let verb = s.next(subject, 1);
-    let (_, right) = PAIRS.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|p| p.0 == verb)?;
+    let right = paired(PAIRS, verb)?;
     hit(subject + 1, subject + 1, right, "It is over, so it needs the past tense.")
 }
 
@@ -649,7 +654,7 @@ fn perfect_with_be(s: &Sentence, at: usize, _: Knows) -> Option<Hit> {
          gereist umgezogen spazierengegangen mitgekommen zurückgekommen";
     const OTHERS: &str = "und oder ist sind bin war waren aber";
     let have = s.key(at);
-    let (_, right) = PAIRS.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|p| p.0 == have)?;
+    let right = paired(PAIRS, have)?;
     let last = (1..=9).find(|ahead| !s.next(at, *ahead).is_empty() && s.ends_clause(at + ahead))?;
     let done = s.key(at + last);
     let between = |word: &str| (1..last).any(|ahead| is_in(s.next(at, ahead), word));
