@@ -26,8 +26,9 @@ the one in grammar.bin how right sentences look. For Flickwort the counts were r
 Also in grammar.bin: which words are forms of the same one, from LemmInflect by Brad Jascob
 (https://github.com/bjascob/LemmInflect) under the license below, and from german-pos-dict
 (https://github.com/languagetool-org/german-pos-dict) under CC BY-SA 4.0, which is based on the work of Morphy and
-LanguageTool. How often people mistake one word for another was counted in C4_200M by Google under CC BY 4.0, and in
-Falko-MERLIN, put together by Adriane Boyd (2018, https://github.com/adrianeboyd/boyd-wnut2018) from Falko under CC BY 3.0
+LanguageTool. Wrong sentences with their corrections, and how often people mistake one word for another, are from C4_200M
+by Google under CC BY 4.0, whose texts are from C4 by Allen AI under ODC-BY 1.0
+(https://opendatacommons.org/licenses/by/1-0/), and from Falko-MERLIN, put together by Adriane Boyd (2018, https://github.com/adrianeboyd/boyd-wnut2018) from Falko under CC BY 3.0
 and MERLIN under CC BY-SA 4.0.
 
 

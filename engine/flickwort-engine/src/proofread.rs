@@ -42,11 +42,22 @@ struct Needed {
     comma: [f32; 2],
     quote: f32,
     order: f32,
+    /// A period between two sentences that have nothing there.
+    period: f32,
 }
 
 /// To change it without a question, when the user wants everything fixed.
-const SHOWN: Needed =
-    Needed { word: 0.7, slash: 0.75, mark: 0.9, missing: 0.75, extra: 0.9, comma: [0.9, 0.6], quote: 0.65, order: 0.8 };
+const SHOWN: Needed = Needed {
+    word: 0.7,
+    slash: 0.75,
+    mark: 0.9,
+    missing: 0.7,
+    extra: 0.8,
+    comma: [0.8, 0.6],
+    quote: 0.65,
+    order: 0.7,
+    period: 0.7,
+};
 /// To show it, so that the user can decide.
 const UNSURE: Needed = Needed {
     word: 0.5,
@@ -54,10 +65,13 @@ const UNSURE: Needed = Needed {
     mark: 0.65,
     missing: 0.55,
     extra: 0.75,
-    comma: [0.75, 0.5],
+    comma: [0.65, 0.5],
     quote: 0.4,
-    order: 0.65,
+    order: 0.6,
+    period: 0.55,
 };
+/// The same for a word next to another one that has to change.
+const TOGETHER: f32 = 0.5;
 /// How likely another word must be to put it there while the user types.
 const CERTAIN: f32 = 0.92;
 /// The same as long as the sentence may go on.
@@ -87,6 +101,12 @@ const TOO_REGULAR: &str = "beated=beat becomed=became begined=began beginned=beg
      gebleibt=geblieben gebringt=gebracht geesst=gegessen gefahrt=gefahren gefindet=gefunden gegebt=gegeben \
      gegeht=gegangen gehelft=geholfen gekommt=gekommen gelest=gelesen genehmt=genommen geschlaft=geschlafen \
      geschreibt=geschrieben geseht=gesehen gesprecht=gesprochen getrinkt=getrunken gewerdet=geworden";
+
+/// Words that some lists have because many people write them, but that are no good English.
+const NOT_WORDS: &str = "informations=information advices=advice homeworks=homework furnitures=furniture luggages=luggage \
+     baggages=baggage knowledges=knowledge equipments=equipment feedbacks=feedback softwares=software \
+     hisself=himself theirselves=themselves theirself=themselves ourself=ourselves goodest=best \
+     worser=worse bestest=best worstest=worst";
 
 /// Marks that have no space before them.
 const CLOSES: [Kind; 8] = [
@@ -134,13 +154,19 @@ struct Part {
 /// Finds everything to fix in `text`, in order. The first one of `engines` has the language that is most likely.
 pub fn proofread(engines: &[&Engine], grammar: &Grammar, text: &str) -> Vec<Fix> {
     let mut checked = check(engines, text, SUGGESTIONS);
-    for word in checked.iter_mut().filter(|word| word.verdict == Verdict::Misspelled) {
+    for word in &mut checked {
         let wrong = Typed::of(text[word.range.clone()].to_owned());
-        let mut forms = TOO_REGULAR.split_whitespace().filter_map(|pair| pair.split_once('='));
-        if let Some((_, right)) = forms.find(|(regular, _)| *regular == wrong.key) {
+        let right = match word.verdict {
+            Verdict::Misspelled => right_form(TOO_REGULAR, &wrong.key).or_else(|| right_form(NOT_WORDS, &wrong.key)),
+            // "Informations-" can be the start of a German word
+            _ if text[word.range.end..].starts_with('-') => None,
+            _ => right_form(NOT_WORDS, &wrong.key),
+        };
+        if let Some(right) = right {
             *word = Checked {
                 suggestions: vec![wrong.match_case(right)],
                 likelihoods: vec![1.0],
+                verdict: Verdict::Misspelled,
                 is_certain: true,
                 ..word.clone()
             };
@@ -171,10 +197,19 @@ pub fn proofread(engines: &[&Engine], grammar: &Grammar, text: &str) -> Vec<Fix>
                 found.push(Fix { is_certain: false, ..unsure });
             }
         }
+        let key_at = |range: &Range<usize>| text::key(&text[range.clone()]);
         for word in words.into_iter().filter(|word| !word.is_certain) {
             let Some((first, others)) = word.suggestions.split_first() else { continue };
+            let (mut text, mut others) = (first.clone(), others.to_vec());
+            // a capital alone does not make "mik" a word
+            let own =
+                found.iter().position(|fix| fix.range == word.range && text::key(&fix.text) == key_at(&word.range));
+            if let Some(own) = own {
+                found.remove(own);
+                text = text::starting_upper(&text);
+                others.iter_mut().for_each(|other| *other = text::starting_upper(other));
+            }
             if found.iter().all(|fix| are_apart(&fix.range, &word.range)) {
-                let (text, others) = (first.clone(), others.to_vec());
                 found.push(Fix { range: word.range.clone(), text, others, kind: FixKind::Spelling, is_certain: false });
             }
         }
@@ -183,6 +218,11 @@ pub fn proofread(engines: &[&Engine], grammar: &Grammar, text: &str) -> Vec<Fix>
         end = range.end;
     }
     fixes
+}
+
+/// What is right instead of `wrong`, if `pairs` has that.
+fn right_form(pairs: &'static str, wrong: &str) -> Option<&'static str> {
+    pairs.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|pair| pair.0 == wrong).map(|pair| pair.1)
 }
 
 /// Finds the words of the last sentence of `text` that are certainly wrong, to change them while the user types. `text`
@@ -207,6 +247,9 @@ pub fn mend(engines: &[&Engine], grammar: &Grammar, text: &str, ends: bool) -> V
         // "and/or" has no space
         if new.starts_with('/') && edit.at > 0 && edit.likelihood >= needed {
             return Some(fix(pieces[edit.at - 1].range.end..piece.range.end, new, FixKind::Grammar));
+        }
+        if is_fine(&pieces, text, edit.at, new) {
+            return None;
         }
         let old = &text[piece.range.clone()];
         let is_same = text::key(old).replace('\'', "") == new.replace('\'', "");
@@ -381,11 +424,20 @@ fn choose(
     language: usize,
 ) -> Vec<Edit> {
     let comma = limits.comma[language];
+    let all = edits.clone();
+    let is_word_change = |edit: &Edit| {
+        let is_word = pieces.get(edit.at).is_some_and(|old| old.kind == Kind::Word);
+        is_word && matches!(&edit.change, Change::Remove | Change::Replace(_))
+    };
     edits.retain(|edit| {
         let old = pieces.get(edit.at);
         let is_word = old.is_some_and(|old| old.kind == Kind::Word);
         let needed = match &edit.change {
             Change::Replace(new) if new.starts_with('/') => limits.slash,
+            // the next word decides between "a" and "an", so there is nothing else it could be
+            Change::Replace(new) if is_article(new) && old.is_some_and(|old| is_article(&text[old.range.clone()])) => {
+                TOGETHER
+            }
             Change::Replace(_) if is_word => limits.word,
             Change::Replace(_) => limits.mark,
             Change::Remove if is_word => limits.extra,
@@ -396,14 +448,22 @@ fn choose(
                 "," => comma,
                 // nobody has to end a message with a period, but two sentences need one between them
                 "." | "!" if edit.at == pieces.len() => return false,
-                "." | "?" | "!" | ":" | "-" => limits.mark,
+                "." => limits.period,
+                "?" | "!" | ":" | "-" => limits.mark,
                 _ => limits.missing,
             },
         };
         let is_own = is_word
             && !matches!(edit.change, Change::Insert(_))
             && old.is_some_and(|old| is_own(judge, &text[old.range.clone()]));
-        edit.likelihood >= needed && !is_own
+        let is_fine = matches!(&edit.change, Change::Replace(new) if is_fine(pieces, text, edit.at, new));
+        // "suggested to go" needs two changes at once, and the network is less sure about each of them
+        let is_together = |edit: &Edit| {
+            let is_near = |other: &&Edit| other.at.abs_diff(edit.at) == 1;
+            let is_sure = |other: &Edit| is_word_change(other) && other.likelihood >= limits.extra;
+            is_word_change(edit) && edit.likelihood >= TOGETHER && all.iter().filter(is_near).any(is_sure)
+        };
+        (edit.likelihood >= needed || is_together(edit)) && !is_own && !is_fine
     });
     // quotes only come in pairs
     let count = |quote: &str, kind: Kind| {
@@ -440,6 +500,18 @@ fn choose(
     // the last one first, so that the places of the others stay the same
     chosen.sort_by_key(|edit| std::cmp::Reverse(edit.at));
     chosen
+}
+
+/// Whether the word at `at` is right although `new` is more common there: "Good, see you", "at yours" and "we'd been".
+fn is_fine(pieces: &[Piece], text: &str, at: usize, new: &str) -> bool {
+    let old = text::key(&text[pieces[at].range.clone()]);
+    old == "good" && new == "well" && (at == 0 || pieces[at - 1].kind == Kind::Comma)
+        || old == "yours" && new == "you"
+        || new.strip_suffix("'ve").is_some_and(|start| old.strip_suffix("'d") == Some(start))
+}
+
+fn is_article(word: &str) -> bool {
+    ["a", "an"].contains(&word)
 }
 
 /// Whether the user writes `word` like that on purpose.
