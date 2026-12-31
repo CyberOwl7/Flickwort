@@ -33,7 +33,10 @@ impl Languages<'_> {
 
     fn suggest_any(&self, touches: &[Touch], before_text: &str, limit: usize, is_finished: bool) -> Suggestions {
         let typed = Typed::new(touches, self.judges[0].keyboard);
-        if touches.is_empty() || typed.is_code {
+        // the cursor can be in an English word while the keys are Russian
+        let is_other =
+            || self.judges[0].is_in_other_letters(&touches.iter().map(|touch| touch.typed).collect::<String>());
+        if touches.is_empty() || typed.is_code || is_other() {
             return Suggestions::default();
         }
         let taps: Vec<Tap> = touches.iter().map(|touch| Tap::new(self.judges[0].keyboard, touch)).collect();

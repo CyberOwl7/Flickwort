@@ -1,0 +1,370 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same order and headings as in values/strings.xml. The user is always "вы", in lowercase. -->
+<resources>
+    <!-- setup -->
+    <string name="setup_title">Настройка Flickwort</string>
+    <string name="setup_enable">Включить Flickwort</string>
+    <string name="setup_enable_detail">Android предупреждает о каждой добавленной клавиатуре. У Flickwort нет доступа в интернет, поэтому то, что вы пишете, остаётся на этом телефоне.</string>
+    <string name="setup_choose">Переключиться на Flickwort</string>
+    <string name="setup_choose_detail">Вернуться можно в любой момент: удерживайте пробел.</string>
+    <string name="setup_done">Flickwort — ваша клавиатура</string>
+    <string name="setup_step_done">Готово</string>
+    <string name="try_label">Попробуйте здесь</string>
+
+    <!-- settings -->
+    <string name="languages">Языки</string>
+    <string name="languages_one">Включите все языки, на которых вы пишете.</string>
+    <string name="word_packs">Наборы слов</string>
+    <string name="word_packs_none">Игровой сленг, эмоуты Twitch и другое</string>
+    <string name="word_packs_detail">Включите слова, которыми пользуетесь вы и ваши друзья. Flickwort будет их предлагать, исправлять в них опечатки и больше не будет менять их на другие.</string>
+    <string name="word_packs_detail_each">Включите для каждого языка слова, которыми пользуетесь вы и ваши друзья. Flickwort будет их предлагать, исправлять в них опечатки и больше не будет менять их на другие.</string>
+    <string name="pack_gaming">Игры</string>
+    <string name="pack_twitch">Twitch</string>
+    <string name="pack_internet">Интернет-сленг</string>
+    <string name="pack_anime">Аниме и манга</string>
+    <string name="pack_tech">Программирование и техника</string>
+    <string name="language_choice">Какой язык ожидать</string>
+    <string name="language_found">Определять</string>
+    <string name="language_mixed">Смешивать</string>
+    <string name="language_picked">Глобус</string>
+    <string name="language_found_detail">После нескольких слов Flickwort понимает, на каком языке вы пишете. С этого момента он исправляет и предлагает только слова этого языка, пока клавиатура не закроется. Язык показан на пробеле, а клавиша с глобусом рядом меняет его. Она же переключает на языки с другими буквами, например с английского на русский.</string>
+    <string name="language_mixed_detail">Каждое слово может быть на любом из ваших языков, даже посреди предложения. Клавиша с глобусом рядом с пробелом меняет только буквы на клавишах. Языки с разными буквами, такие как русский и английский, не смешиваются.</string>
+    <string name="language_picked_detail">Flickwort исправляет и предлагает только слова того языка, который показан на пробеле. Клавиша с глобусом рядом переключает на следующий.</string>
+    <string name="language_ladder">Порядок</string>
+    <string name="rank_languages">Предпочитать некоторые языки</string>
+    <string name="rank_languages_found">Чем выше язык, тем скорее Flickwort выберет его</string>
+    <string name="rank_languages_mixed">Чем выше язык, тем чаще выбираются его слова</string>
+    <string name="language_up">Поднять: %s</string>
+    <string name="app_language">Язык этих настроек</string>
+    <!-- the language that this file is in, by its own name -->
+    <string name="app_language_name">Русский</string>
+    <string name="correct">Исправлять слова при вводе</string>
+    <string name="correct_detail">Только если Flickwort уверен, что вы имели в виду. Сотрите символ сразу после этого, и ваше слово вернётся.</string>
+    <string name="rude_words">Разрешить ругательства</string>
+    <string name="rude_words_detail">Если выключено, они не предлагаются, но и не меняются, когда вы их пишете.</string>
+    <string name="learned_words">Выученные слова</string>
+    <string name="learned_words_none">Пока ни одного. Flickwort запоминает слова, которые вы вернули после исправления, и незнакомые слова, которые вы написали три раза, если они не похожи на опечатку. Они остаются на этом телефоне, если вы не сохраните их в файл и не разрешите резервное копирование в разделе «О приложении».</string>
+    <string name="learned_words_forget">Забыть «%s»</string>
+    <string name="learned_words_save">Сохранить в файл</string>
+    <string name="learned_words_forget_all">Забыть все</string>
+    <string name="learned_words_forget_all_question">Забыть все выученные слова? Это нельзя отменить.</string>
+    <string name="hidden_words">Скрытые подсказки</string>
+    <string name="hidden_words_detail">Flickwort никогда не предлагает эти слова. Чтобы скрыть ещё одно, удерживайте его над клавишами.</string>
+    <string name="hidden_words_show">Снова предлагать «%s»</string>
+    <string name="hide_word">Скрыть «%s»</string>
+    <!-- the other answer, which has little room -->
+    <string name="hide_word_not">Отмена</string>
+    <!-- what the user typed, above the keys next to its correction -->
+    <string name="typed_word">«%s»</string>
+    <string name="learned_words_not_saved">Не удалось сохранить файл</string>
+    <string name="next_words">Предлагать следующее слово</string>
+    <string name="next_words_detail">Учится на том, что вы пишете. Это остаётся на телефоне и никогда не попадает в резервные копии.</string>
+    <string name="forget_habits">Забыть, что я пишу</string>
+    <string name="forget_habits_detail">Подсказки снова начнутся с того, что пишет большинство</string>
+    <string name="forget_habits_question">Забыть, какие слова вы пишете друг за другом? Выученные слова останутся. Это нельзя отменить.</string>
+    <string name="cancel">Отмена</string>
+    <string name="back">Назад</string>
+    <string name="two_things">%1$s · %2$s</string>
+
+    <!-- appearance -->
+    <string name="appearance">Внешний вид</string>
+    <string name="brightness_system">Как в системе</string>
+    <string name="brightness_light">Светлая</string>
+    <string name="brightness_dark">Тёмная</string>
+    <string name="theme">Тема</string>
+    <string name="theme_sapling">Росток</string>
+    <string name="theme_phone">Обои</string>
+    <string name="theme_ink">Чернила</string>
+    <string name="theme_slate">Сланец</string>
+    <string name="theme_sea">Море</string>
+    <string name="theme_plum">Слива</string>
+    <string name="theme_rose">Роза</string>
+    <string name="theme_clay">Глина</string>
+    <string name="theme_honey">Мёд</string>
+    <string name="theme_retro">Ретро</string>
+    <string name="theme_dawn">Рассвет</string>
+    <string name="theme_lagoon">Лагуна</string>
+    <string name="black">Чёрный фон</string>
+    <string name="black_detail">Экономит заряд на экранах OLED.</string>
+    <string name="shape">Вид клавиш</string>
+    <string name="shape_soft">Мягкие</string>
+    <string name="shape_round">Круглые</string>
+    <string name="shape_square">Квадратные</string>
+    <string name="shape_raised">Объёмные</string>
+    <string name="shape_outlined">Контур</string>
+    <string name="shape_flat">Плоские</string>
+    <string name="keys">Клавиши</string>
+    <string name="row_height">Высота</string>
+    <string name="percent">%d %%</string>
+    <string name="shows_number_row">Всегда показывать ряд цифр</string>
+    <string name="shows_number_row_detail">Тогда на первом ряду букв вместо цифр будет больше символов.</string>
+    <string name="shows_held">Показывать цифры и символы на буквах</string>
+    <string name="shows_held_detail">Вводить их можно в любом случае: смахните букву вниз или удерживайте её.</string>
+    <string name="shows_popups">Увеличивать нажатую букву</string>
+    <string name="shows_popups_detail">Никогда в паролях.</string>
+    <string name="hides_bar">Скрыть панель под клавишами</string>
+    <string name="hides_bar_detail">Стрелка и кнопка клавиатуры от Android. Чтобы закрыть клавиатуру, вернитесь назад, а чтобы сменить её, удерживайте пробел. Только при управлении жестами.</string>
+    <string name="side">Одной рукой</string>
+    <string name="side_left">Слева</string>
+    <string name="side_both">Нет</string>
+    <string name="side_right">Справа</string>
+    <string name="side_detail">Сдвигает все клавиши так, чтобы до них доставал один большой палец. Чтобы включить или выключить это при вводе, удерживайте клавишу ввода. Только когда телефон расположен вертикально.</string>
+    <string name="reset_look">Вернуть исходный вид</string>
+
+    <!-- typing -->
+    <string name="typing">Ввод текста</string>
+    <string name="typing_words">Слова</string>
+    <string name="typing_yours">Ваши слова</string>
+    <string name="typing_sentences">Предложения</string>
+    <string name="typing_spelling">Правописание</string>
+    <string name="typing_corrects">Исправляет и предлагает слова</string>
+    <string name="typing_suggests">Предлагает слова</string>
+    <string name="capitalize">Заглавная буква в начале предложения</string>
+    <string name="capitalize_detail">В полях, которые этого требуют.</string>
+    <string name="choose_marks">Вопросительный знак клавишей точки</string>
+    <string name="choose_marks_detail">Точка после вопроса превращается в вопросительный знак. Сотрите символ сразу после этого, и точка вернётся.</string>
+    <string name="mend">Исправлять грамматику при вводе</string>
+    <string name="mend_detail">Возвращается к предыдущим словам, если остальная часть предложения показывает, что в них ошибка, например «нравиться» вместо «нравится».</string>
+    <string name="add_commas">Пропущенные запятые</string>
+    <string name="add_commas_detail">Ставит запятую там, где её точно не хватает, например перед «что». Чтобы убрать её, сотрите символ сразу после этого.</string>
+    <string name="double_space">Точка двойным пробелом</string>
+    <string name="double_space_detail">Дважды нажмите пробел после слова.</string>
+    <string name="learned_words_zero">Пока ни одного</string>
+    <plurals name="learned_words_count">
+        <item quantity="one">%d слово</item>
+        <item quantity="few">%d слова</item>
+        <item quantity="many">%d слов</item>
+        <item quantity="other">%d слова</item>
+    </plurals>
+    <string name="learned_words_detail">Flickwort никогда не исправляет эти слова. Они остаются на этом телефоне, если вы не сохраните их в файл и не разрешите резервное копирование в разделе «О приложении».</string>
+
+    <!-- shortcuts -->
+    <string name="shortcuts">Сокращения</string>
+    <string name="shortcuts_none">Несколько букв вместо длинного текста</string>
+    <plurals name="shortcuts_count">
+        <item quantity="one">%d сокращение</item>
+        <item quantity="few">%d сокращения</item>
+        <item quantity="many">%d сокращений</item>
+        <item quantity="other">%d сокращения</item>
+    </plurals>
+    <string name="shortcuts_detail">Введите несколько букв и пробел, и Flickwort напишет весь текст. Например, «снп» может превратиться в «С наилучшими пожеланиями». Сотрите символ сразу после этого, и буквы вернутся. В полях для адресов сайтов и почты нажмите на текст над клавишами.</string>
+    <string name="shortcuts_privacy">Ваши сокращения остаются на этом телефоне, если вы не разрешите резервное копирование в разделе «О приложении». Они не работают в паролях и пока телефон заблокирован.</string>
+    <string name="shortcut_add">Добавить сокращение</string>
+    <string name="shortcut_new">Новое сокращение</string>
+    <string name="shortcut_change">Изменить сокращение</string>
+    <string name="shortcut_name">Сокращение</string>
+    <string name="shortcut_name_detail">От 2 до %d букв или цифр. Лучше не слово, которое вы используете.</string>
+    <string name="shortcut_taken">Такое сокращение уже есть</string>
+    <string name="shortcut_text">Текст</string>
+    <string name="shortcut_save">Сохранить</string>
+    <string name="shortcut_delete">Удалить</string>
+
+    <!-- typing report -->
+    <string name="report">Отчёт о вводе</string>
+    <string name="report_off">Узнайте, в чём Flickwort ошибается у вас</string>
+    <plurals name="report_on">
+        <item quantity="one">Пока %,d слово</item>
+        <item quantity="few">Пока %,d слова</item>
+        <item quantity="many">Пока %,d слов</item>
+        <item quantity="other">Пока %,d слова</item>
+    </plurals>
+    <string name="report_keep">Вести отчёт</string>
+    <string name="report_keep_detail">Записывает, какие исправления вы отменяете и какие слова правите вручную.</string>
+    <string name="report_privacy">Хранятся только отдельные слова, но не предложения, числа или то, где вы их написали. Ничего из паролей, приватных вкладок и с заблокированного телефона. Отчёт остаётся на этом телефоне, никогда не попадает в резервные копии и покидает телефон, только если вы им поделитесь.</string>
+    <string name="report_empty">Пока ничего нет. Пишите как обычно и загляните сюда через несколько дней.</string>
+    <!-- followed by a date -->
+    <string name="report_since">Начало: %s</string>
+    <plurals name="report_words">
+        <item quantity="one">%,d слово</item>
+        <item quantity="few">%,d слова</item>
+        <item quantity="many">%,d слов</item>
+        <item quantity="other">%,d слова</item>
+    </plurals>
+    <string name="report_words_glided">Из них скольжением: %,d</string>
+    <plurals name="report_corrections">
+        <item quantity="one">%,d исправление от Flickwort</item>
+        <item quantity="few">%,d исправления от Flickwort</item>
+        <item quantity="many">%,d исправлений от Flickwort</item>
+        <item quantity="other">%,d исправления от Flickwort</item>
+    </plurals>
+    <string name="report_corrections_undone">Из них отменено: %,d</string>
+    <string name="report_by_hand">Исправлено вручную</string>
+    <string name="report_by_hand_detail">После скольжения: %1$,d, после нажатий: %2$,d</string>
+    <!-- titles of lists of changes -->
+    <string name="report_undone">Исправления, которые вы отменили</string>
+    <string name="report_glided">Неверно распознанные скольжения</string>
+    <string name="report_fixed">Набранные слова, которые вы исправили</string>
+    <!-- the wrong word and the right one -->
+    <string name="report_change">%1$s → %2$s</string>
+    <plurals name="report_times">
+        <item quantity="one">%d раз</item>
+        <item quantity="few">%d раза</item>
+        <item quantity="many">%d раз</item>
+        <item quantity="other">%d раза</item>
+    </plurals>
+    <!-- read aloud by screen readers. A change, as above -->
+    <string name="report_remove">Убрать %s</string>
+    <string name="report_share">Поделиться</string>
+    <string name="report_share_detail">Всё, что есть на этой странице, будет отправлено в выбранное вами приложение. Сначала уберите то, что хотите оставить при себе.</string>
+    <string name="report_shared_title">Отчёт о вводе Flickwort, версия %s</string>
+    <string name="report_delete">Удалить отчёт</string>
+    <string name="report_delete_question">Удалить всё, что есть в отчёте? Если он включён, то начнётся заново с этого момента. Это нельзя отменить.</string>
+
+    <!-- spell checker -->
+    <string name="spell_checker">Проверка правописания</string>
+    <string name="spell_checker_detail">Подчёркивает ошибки в других приложениях. Выберите Flickwort в настройках Android.</string>
+    <string name="spell_checker_on">Flickwort подчёркивает ошибки в других приложениях</string>
+
+    <string name="checks_everywhere">Считать ошибки, пока вы пишете</string>
+    <string name="checks_everywhere_detail">Показывает число над клавишами, как только вы делаете паузу. Нажмите на него, чтобы увидеть, что исправить. Никогда в паролях.</string>
+
+    <!-- the check of the whole text -->
+    <string name="show_check">Кнопка проверки текста</string>
+    <string name="show_check_detail">Проверяет орфографию, грамматику, порядок слов и пунктуацию во всём тексте. Нажмите на строчки с галочкой над клавишами.</string>
+    <string name="check">Проверка текста</string>
+    <plurals name="check_count">
+        <item quantity="one">%d исправление</item>
+        <item quantity="few">%d исправления</item>
+        <item quantity="many">%d исправлений</item>
+        <item quantity="other">%d исправления</item>
+    </plurals>
+    <string name="check_fix_all">Исправить всё</string>
+    <string name="check_running">Проверяем…</string>
+    <string name="check_done">Больше нечего исправлять.</string>
+    <string name="check_empty">Сначала напишите что-нибудь, а потом проверьте здесь.</string>
+    <string name="check_unreadable">Это приложение не даёт клавиатуре читать свой текст.</string>
+    <!-- what kind of mistake it is -->
+    <string name="check_spelling">Орфография</string>
+    <string name="check_grammar">Грамматика</string>
+    <string name="check_order">Порядок слов</string>
+    <string name="check_marks">Пунктуация и заглавные буквы</string>
+    <string name="check_unsure">%s, не точно</string>
+
+    <!-- emojis and clipboard -->
+    <string-array name="emoji_groups">
+        <item>Недавние</item>
+        <item>Смайлики</item>
+        <item>Люди</item>
+        <item>Животные и природа</item>
+        <item>Еда и напитки</item>
+        <item>Путешествия и места</item>
+        <item>Занятия</item>
+        <item>Предметы</item>
+        <item>Символы</item>
+        <item>Флаги</item>
+    </string-array>
+    <string name="emoji_search">Поиск эмодзи</string>
+    <string name="emoji_search_nothing">Эмодзи не найдены</string>
+    <string name="clipboard">Буфер обмена</string>
+    <string name="clipboard_clear">Очистить</string>
+    <string name="clipboard_secret">Скрытый текст, нажмите, чтобы вставить</string>
+    <string name="clipboard_empty">То, что вы копируете, появляется здесь на час. Закрепите то, что хотите сохранить.</string>
+    <string name="clipboard_empty_off">Последнее, что вы скопировали, появляется здесь. Закрепите то, что хотите сохранить.</string>
+    <string name="offer_clips">Предлагать только что скопированное</string>
+    <string name="offer_clips_detail">Показывает текст над клавишами в течение пяти минут или пока вы не начнёте писать. Нажмите, чтобы вставить.</string>
+    <string name="remember_clips">Запоминать, что я копирую</string>
+    <string name="remember_clips_detail">На час, а закреплённое — пока вы его не уберёте. Ничто не покидает этот телефон, а пароли, которые приложение отмечает как секретные, никогда не сохраняются.</string>
+
+    <!-- gestures -->
+    <string name="gestures">Жесты</string>
+    <string name="gestures_glide">Ввод скольжением, смахивания и сдвиги</string>
+    <string name="gestures_no_glide">Ввод скольжением выключен</string>
+    <string name="glide">Ввод скольжением</string>
+    <string name="glide_detail">Проведите линию через буквы слова. Чтобы заменить слово, нажмите внутри него и проведите новое.</string>
+    <string name="glide_on">Скольжение без отрыва (экспериментально)</string>
+    <string name="glide_on_detail">Пишите целое предложение одним движением. Ведите палец от слова к слову, а Flickwort поймёт, где каждое из них заканчивается. Слова видны над клавишами и вводятся, когда вы поднимаете палец.</string>
+    <string name="flick">Смахивание вниз для цифр и символов</string>
+    <string name="flick_detail">Вводит то, что показано в углу буквы.</string>
+    <string name="slide_space">Сдвиг по пробелу перемещает курсор</string>
+    <string name="slide_space_detail">Чем дальше вы ведёте палец, тем быстрее движется курсор. При нажатой клавише заглавных букв выделяется текст.</string>
+    <string name="slide_backspace">Сдвиг влево от клавиши удаления стирает слова</string>
+    <string name="slide_backspace_detail">Слова сначала выделяются и удаляются, когда вы отпускаете палец. Чтобы сохранить их, верните палец обратно.</string>
+    <string name="slide_symbols">Сдвиг вверх по \?123 открывает цифровую панель</string>
+    <string name="slide_symbols_detail">Достаточно короткого движения. Если удерживать клавишу, панель тоже откроется.</string>
+
+    <!-- touch -->
+    <string name="touch">Звук и вибрация</string>
+    <string name="touch_both">Вибрация и щелчки</string>
+    <string name="touch_vibrates">Вибрация</string>
+    <string name="touch_clicks">Щелчки</string>
+    <string name="touch_silent">Без звука</string>
+    <string name="vibrate">Вибрация при нажатии</string>
+    <string name="vibrate_detail">В настройках Android тоже должен быть включён отклик на касание.</string>
+    <string name="clicks">Щелчок при нажатии</string>
+    <string name="clicks_detail">Не звучит, пока на телефоне выключен звук.</string>
+    <string name="hold_time">Время удержания</string>
+    <string name="hold_time_short">Короткое</string>
+    <string name="hold_time_normal">Обычное</string>
+    <string name="hold_time_long">Долгое</string>
+    <string name="hold_time_detail">Сколько удерживать клавишу, чтобы появились её цифра, буквы вроде «ё» и другое.</string>
+
+    <!-- tips and about -->
+    <string name="tips">Советы</string>
+    <string name="tips_write">Писать</string>
+    <string name="tips_fix">Исправлять</string>
+    <string name="tips_more">Эмодзи и другое</string>
+    <!-- each gesture, and then what it does -->
+    <string-array name="tips_write">
+        <item>Ведите палец от буквы к букве</item>
+        <item>Вводит слово. Пробелы ставятся сами.</item>
+        <item>Смахните букву вниз или удерживайте её</item>
+        <item>Вводит цифру или символ из её угла.</item>
+        <item>Удерживайте букву и сдвиньте палец</item>
+        <item>Выбирает другую букву: «ё» на клавише «е» и «ъ» на клавише «ь».</item>
+        <item>Смахните \?123 вверх или удерживайте</item>
+        <item>Открывает цифровую панель. АБВ вернёт вас обратно.</item>
+        <item>Дважды нажмите клавишу заглавных букв</item>
+        <item>Вводит только заглавные, пока вы не нажмёте её снова.</item>
+        <item>Введите сокращение и пробел</item>
+        <item>Вводит длинный текст, например «С наилучшими пожеланиями» вместо «снп». Добавьте свои в разделе «Ввод текста».</item>
+    </string-array>
+    <string-array name="tips_fix">
+        <item>Нажмите на строчки с галочкой над клавишами</item>
+        <item>Проверяет весь текст и показывает, что исправить. Нажмите на строку, чтобы исправить её.</item>
+        <item>Сотрите символ сразу после исправления</item>
+        <item>Возвращает ваше слово.</item>
+        <item>Нажмите на стрелку над клавишами</item>
+        <item>Отменяет последнее слово, исправление или удаление. Удерживайте, чтобы вернуться дальше.</item>
+        <item>Сдвиньте палец влево от клавиши удаления</item>
+        <item>Удаляет целые слова. Верните палец обратно, чтобы сохранить их.</item>
+        <item>Нажмите на слово, которое написали раньше</item>
+        <item>Показывает, чем ещё оно может быть.</item>
+        <item>Проведите по пробелу</item>
+        <item>Перемещает курсор. Чтобы выделить текст, сначала нажмите клавишу заглавных букв.</item>
+        <item>Удерживайте подсказку</item>
+        <item>Позволяет скрыть её навсегда.</item>
+    </string-array>
+    <string-array name="tips_more">
+        <item>Скопируйте текст и откройте поле ввода</item>
+        <item>Показывает его над клавишами. Нажмите, чтобы вставить.</item>
+        <item>Нажмите на смайлик над клавишами</item>
+        <item>Открывает эмодзи. Удерживайте его, чтобы увидеть скопированное.</item>
+        <item>Нажмите на лупу над эмодзи</item>
+        <item>Находит эмодзи по названию. Клавиша ввода вставляет первый.</item>
+        <item>Нажмите на данные для входа над клавишами</item>
+        <item>Заполняет их. Они берутся из менеджера паролей, который вы выбрали в настройках телефона.</item>
+        <item>Удерживайте руку или человека</item>
+        <item>Позволяет выбрать цвет кожи.</item>
+        <item>Удерживайте клавишу ввода</item>
+        <item>Уменьшает клавиатуру для одной руки. Удерживайте ещё раз, чтобы вернуть.</item>
+        <item>Удерживайте клавишу с запятой</item>
+        <item>Открывает Flickwort.</item>
+        <item>Удерживайте пробел</item>
+        <item>Переключает на другую клавиатуру.</item>
+    </string-array>
+    <string name="about">О приложении</string>
+    <string name="about_version">Версия %s, свободная программа под лицензией GNU GPL 3.0</string>
+    <string name="about_privacy">У Flickwort нет доступа в интернет, поэтому то, что вы пишете, остаётся на этом телефоне.</string>
+    <string name="allow_backup">Включать в резервные копии</string>
+    <string name="allow_backup_detail">Разрешает Android копировать ваши выученные и скрытые слова, сокращения и настройки на новый телефон, а также в облако, если копия зашифрована блокировкой экрана.</string>
+    <string name="source_code">Исходный код</string>
+    <string name="license">Лицензия Flickwort</string>
+    <string name="library_licenses">Лицензии библиотек</string>
+    <string name="word_list_licenses">Лицензии слов и эмодзи</string>
+
+    <!-- read aloud by screen readers -->
+    <string name="keyboard">Клавиатура Flickwort</string>
+    <string name="keyboard_preview">Предпросмотр клавиатуры</string>
+
+    <string name="subtype_all_languages">Все языки</string>
+</resources>

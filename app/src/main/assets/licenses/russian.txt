@@ -1,0 +1,80 @@
+The Russian word list words_ru.txt was made for Flickwort by tools/build_words_es_ru.py, from these sources:
+
+
+Russian spelling dictionary by Alexander I. Lebedev, with changes by Laszlo Nemeth for LibreOffice
+
+Decides which words are in the list and how they are spelled, under the license at the end of this page. For Flickwort it
+was changed: words from other sources, the letter "е" for "ё", and how common each word is were added.
+
+
+OpenCorpora, dictionary of Russian words, as packed in pymorphy3-dicts-ru
+Copyright (C) the contributors of OpenCorpora
+https://opencorpora.org
+
+Knows more words and their forms. It is available under the Creative Commons Attribution-ShareAlike 3.0 license
+(https://creativecommons.org/licenses/by-sa/3.0/). For Flickwort only the words that people use were taken from it.
+
+
+wordfreq 3.1.1
+Copyright (C) 2022 Robyn Speer
+https://github.com/rspeer/wordfreq
+
+Says how common each word is. Its data is available under the Creative Commons Attribution-ShareAlike 4.0 license
+(https://creativecommons.org/licenses/by-sa/4.0/). For Flickwort it was changed: rare words the dictionaries do not know were
+left out, and capitals and the letter "ё" were added.
+
+wordfreq is built from Google Books Ngrams (http://books.google.com/ngrams), the Leeds Internet Corpus, Wikipedia,
+ParaCrawl (https://paracrawl.eu), OPUS OpenSubtitles 2018 (http://www.opensubtitles.org/), Twitter and the SUBTLEX word
+lists by Marc Brysbaert et al. SUBTLEX is freely available data:
+http://crr.ugent.be/programs-data/subtitle-frequencies
+
+
+Tatoeba, Russian sentences
+Copyright (C) the contributors of Tatoeba
+https://tatoeba.org
+
+Wikipedia in Russian
+Copyright (C) the authors of its articles
+https://ru.wikipedia.org
+
+YODAS, Russian captions of videos
+https://huggingface.co/datasets/espnet/yodas
+
+They show which words are written with a capital. The sentences of Tatoeba are available under the Creative Commons
+Attribution 2.0 France license (https://creativecommons.org/licenses/by/2.0/fr/), Wikipedia under the Creative Commons
+Attribution-ShareAlike 4.0 license (https://creativecommons.org/licenses/by-sa/4.0/), and
+YODAS under the Creative Commons Attribution 3.0 license (https://creativecommons.org/licenses/by/3.0/).
+For Flickwort the words in them were counted. None of the sentences is in the app. Which words follow each other was
+counted in more texts, which are named above.
+
+
+The license of the spelling dictionary:
+
+* Copyright (c) 1997-2008, Alexander I. Lebedev
+
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+* Redistributions of source code must retain the above copyright
+  notice, this list of conditions and the following disclaimer.
+* Redistributions in binary form must reproduce the above copyright
+  notice, this list of conditions and the following disclaimer in the
+  documentation and/or other materials provided with the distribution.
+* Modified versions must be clearly marked as such.
+* The name of Alexander I. Lebedev may not be used to endorse or promote
+  products derived from this software without specific prior written
+  permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.

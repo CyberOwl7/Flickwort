@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.flickwort.typing
 
+import java.lang.Character.UnicodeScript
+
 /** A language to type in. */
 enum class Language(
     /** Its ISO 639 code, which is also in the name of its word list. */
@@ -21,7 +23,24 @@ enum class Language(
         listOf("1234567890€", "@#$%&-+()/=", "*\"':;!?§"),
         "~\\|_[]<>{}€",
     ),
-    DUTCH("nl", "Nederlands", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), listOf("1234567890", "@#€%&-+()", "*\"':;!?"), "~\\|=[]<>{}");
+    DUTCH("nl", "Nederlands", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), listOf("1234567890", "@#€%&-+()", "*\"':;!?"), "~\\|=[]<>{}"),
+    SPANISH(
+        "es", "Español",
+        listOf("qwertyuiop", "asdfghjklñ", "zxcvbnm"),
+        listOf("1234567890", "@#$%&-+()/", "*\"':;!?"),
+        "~\\|=[]<>{}",
+    ),
+    RUSSIAN(
+        "ru", "Русский",
+        listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю"),
+        listOf("1234567890₽", "@#$%&-+()/=", "*\"':;!?«»"),
+        "~\\|_[]<>{}₽",
+    );
+
+    private val alphabet get() = UnicodeScript.of(rows[0][0].code)
+
+    /** Whether [other] is written with the same letters, so that its words can be typed on these keys, if need be without accents. */
+    fun sharesLettersWith(other: Language) = alphabet == other.alphabet
 
     /** What people call its keys: the first ones, and the letters with marks if other keys begin the same way. */
     val keysName: String

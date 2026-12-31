@@ -4,10 +4,10 @@ package io.github.cyberowl7.flickwort
 import android.content.res.AssetFileDescriptor
 
 /**
- * Tells questions from other sentences, in all languages at once. Only for one thread at a time.
+ * Tells questions from other sentences, in all languages that its file is for. Only for one thread at a time.
  *
- * @param data the network that does it, as in `marks.bin`. It is not copied into memory, so it must not be compressed. It can
- *   be closed as soon as this is there.
+ * @param data the network that does it, as in `marks.bin` for several languages or `marks_ru.bin` for one. It is not copied
+ *   into memory, so it must not be compressed. It can be closed as soon as this is there.
  */
 class NativeMarks(data: AssetFileDescriptor) : AutoCloseable {
     private var handle = create(data.parcelFileDescriptor.fd, data.startOffset, data.length)
