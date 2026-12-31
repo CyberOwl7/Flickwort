@@ -51,7 +51,7 @@ class ClipboardPanel(private val context: Context, host: Host, private val liste
     private val lines = HashMap<PasteChoice, StaticLayout>()
     private var emptyText = 0
     private val bounds = RectF()
-    private val rowHeight = ROW_HEIGHT * density
+    private val rowHeight get() = (ROW_HEIGHT + TEXT_ROOM * (textScale - 1)) * density
     private val buttonWidth = BUTTON_WIDTH * density
     private val margin = 6 * density
     private val clear = context.getString(R.string.clipboard_clear)
@@ -89,6 +89,25 @@ class ClipboardPanel(private val context: Context, host: Host, private val liste
         Target.ForgetAll -> listener.onForgetAll()
     }
 
+    override fun spoken(): List<Spoken> {
+        val all = if (canClear) sayAction(Target.ForgetAll, clear) else null
+        val message = if (choices.isEmpty() && emptyText != 0) sayMessage(emptyText) else null
+        val rows = choices.flatMapIndexed { index, choice ->
+            val top = index * rowHeight
+            val bottom = top + rowHeight
+            val right = width - margin
+            val text = if (choice.isSecret) context.getString(R.string.clipboard_secret) else choice.preview
+            val pinLeft = right - buttonWidth * if (choice.isSecret) 1 else 2
+            listOf(
+                say(Target.Paste(index), text, 0f, top, pinLeft, bottom),
+                if (choice.isSecret) null
+                else say(Target.Pin(index), context.getString(if (choice.isPinned) R.string.say_unpin else R.string.say_pin), pinLeft, top, right - buttonWidth, bottom),
+                say(Target.Forget(index), context.getString(R.string.say_remove), right - buttonWidth, top, width, bottom),
+            )
+        }
+        return (listOf(all, message) + rows).filterNotNull()
+    }
+
     override fun draw(canvas: Canvas, painter: KeyPainter, palette: Palette) {
         drawStrip(canvas, palette, context.getString(R.string.clipboard), clear.takeIf { canClear }, pressed == Target.ForgetAll)
         if (choices.isEmpty()) return drawMessage(canvas, palette, emptyText)
@@ -109,7 +128,7 @@ class ClipboardPanel(private val context: Context, host: Host, private val liste
         val right = width - margin
         val layout = lines.getOrPut(choice) { layOut(choice) }
         label.textAlign = Paint.Align.LEFT
-        label.textSize = TEXT_SIZE * density
+        label.textSize = TEXT_SIZE * textUnit
         label.typeface = null
         label.color = if (choice.isSecret) palette.faint else palette.text
         canvas.save()
@@ -129,7 +148,7 @@ class ClipboardPanel(private val context: Context, host: Host, private val liste
     }
 
     private fun layOut(choice: PasteChoice): StaticLayout {
-        label.textSize = TEXT_SIZE * density
+        label.textSize = TEXT_SIZE * textUnit
         label.typeface = null
         val text = if (choice.isSecret) context.getString(R.string.clipboard_secret) else choice.preview
         val space = width - 2 * margin - 14 * density - buttonWidth * (if (choice.isSecret) 1 else 2)
@@ -149,6 +168,9 @@ class ClipboardPanel(private val context: Context, host: Host, private val liste
     private companion object {
         // sizes in dp
         const val ROW_HEIGHT = 58
+
+        /** The part of it that two lines take. */
+        const val TEXT_ROOM = 40
         const val BUTTON_WIDTH = 44
         const val TEXT_SIZE = 15
     }

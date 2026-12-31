@@ -12,6 +12,7 @@ import android.view.View
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
 import kotlin.math.floor
 
 /**
@@ -57,6 +58,7 @@ class ToolStrip(private val keyboard: KeyboardView, private val listener: Listen
             if (value == field) return
             field = value
             row.reset() // what was at the finger is somewhere else now
+            reader.update()
         }
 
     /** Those that do something now. The others are dimmed. */
@@ -65,6 +67,7 @@ class ToolStrip(private val keyboard: KeyboardView, private val listener: Listen
             if (value == field) return
             field = value
             invalidate()
+            reader.update()
         }
 
     private val rowHost = object : Panel.Host {
@@ -74,6 +77,18 @@ class ToolStrip(private val keyboard: KeyboardView, private val listener: Listen
     private val row = Row()
 
     var holdMs by row::holdMs
+
+    private val reader = TouchReader(this, object : TouchReader.Source {
+        override fun spoken() = row.spoken()
+        override fun canScroll(forward: Boolean) = row.canScroll(forward)
+        override fun scroll(forward: Boolean) = row.scrollPage(forward)
+    })
+
+    init {
+        ViewCompat.setAccessibilityDelegate(this, reader)
+    }
+
+    override fun dispatchHoverEvent(event: MotionEvent) = reader.dispatchHoverEvent(event) || super.dispatchHoverEvent(event)
 
     /** The finger that is on the tools. Further ones do nothing. */
     private var finger = 0
@@ -151,6 +166,11 @@ class ToolStrip(private val keyboard: KeyboardView, private val listener: Listen
             handler.removeCallbacks(repeat)
         }
 
+        override fun spoken() = tools.mapIndexedNotNull { index, tool ->
+            // holding one goes on for as long as a finger stays, so only what happens once is offered
+            say(tool, context.getString(tool.title), index * toolWidth, 0f, (index + 1) * toolWidth, bottom, isEnabled = tool in usable, holds = !tool.repeats && tool in HOLDABLE)
+        }
+
         override fun draw(canvas: Canvas, painter: KeyPainter, palette: Palette) {
             if (width == 0f) return
             for ((index, tool) in tools.withIndex()) {
@@ -175,5 +195,8 @@ class ToolStrip(private val keyboard: KeyboardView, private val listener: Listen
         /** Slow enough to stop in time, because a step is a whole word. */
         private const val REPEAT_MS = 180L
         private const val DIMMED_ALPHA = 90
+
+        /** The tools that do something else once they are held. */
+        private val HOLDABLE = setOf(Tool.COPY, Tool.PASTE)
     }
 }

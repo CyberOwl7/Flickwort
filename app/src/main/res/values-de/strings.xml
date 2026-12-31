@@ -79,6 +79,7 @@
     <string name="theme_sapling">Setzling</string>
     <string name="theme_phone">Hintergrund</string>
     <string name="theme_ink">Tinte</string>
+    <string name="theme_contrast">Hoher Kontrast</string>
     <string name="theme_slate">Schiefer</string>
     <string name="theme_sea">Meer</string>
     <string name="theme_plum">Pflaume</string>
@@ -100,6 +101,12 @@
     <string name="keys">Tasten</string>
     <string name="row_height">Höhe</string>
     <string name="percent">%d\u00a0%%</string>
+    <string name="text_size">Größe von Buchstaben und Wörtern</string>
+    <string name="text_size_phone">Wie das Handy</string>
+    <string name="text_size_normal">Normal</string>
+    <string name="text_size_large">Groß</string>
+    <string name="text_size_largest">Sehr groß</string>
+    <string name="text_size_detail">Auf den Tasten und darüber. „Wie das Handy“ richtet sich nach der Schriftgröße in den Android-Einstellungen.</string>
     <string name="shows_number_row">Zahlenreihe immer anzeigen</string>
     <string name="shows_number_row_detail">Auf der ersten Buchstabenreihe liegen dann stattdessen weitere Zeichen.</string>
     <string name="shows_held">Zahlen und Zeichen auf Buchstaben anzeigen</string>
@@ -341,6 +348,7 @@
     <string name="hold_time_short">Kurz</string>
     <string name="hold_time_normal">Normal</string>
     <string name="hold_time_long">Lang</string>
+    <string name="hold_time_longest">Sehr lang</string>
     <string name="hold_time_detail">Wie lange du eine Taste gedrückt hältst, bis ihre Zahl, Buchstaben mit Akzent oder andere Extras kommen.</string>
 
     <!-- tips and about -->
@@ -415,6 +423,49 @@
     <!-- read aloud by screen readers -->
     <string name="keyboard">Flickwort-Tastatur</string>
     <string name="keyboard_preview">Vorschau der Tastatur</string>
+    <string name="say_letters">Buchstaben</string>
+    <string name="say_symbols">Zahlen und Zeichen</string>
+    <string name="say_more_symbols">Weitere Zeichen</string>
+    <string name="say_number_pad">Ziffernblock</string>
+    <string name="say_emojis">Emojis</string>
+    <string name="say_leave_panel">Zurück zu den Tasten</string>
+    <string name="say_shift">Umschalttaste</string>
+    <string name="say_shift_on">Umschalttaste, an</string>
+    <string name="say_shift_locked">Umschalttaste, nur Großbuchstaben</string>
+    <string name="say_shift_lock">Nur Großbuchstaben</string>
+    <string name="say_backspace">Löschtaste</string>
+    <string name="say_delete_word">Ein Wort löschen</string>
+    <string name="say_enter">Eingabetaste</string>
+    <string name="say_go">Los</string>
+    <string name="say_search">Suchen</string>
+    <string name="say_send">Senden</string>
+    <string name="say_next">Nächstes Feld</string>
+    <string name="say_previous">Vorheriges Feld</string>
+    <string name="say_done">Fertig</string>
+    <string name="say_language">Nächste Sprache</string>
+    <string name="say_space">Leerzeichen</string>
+    <string name="say_switch_keyboard">Tastatur wechseln</string>
+    <string name="say_settings">Flickwort öffnen</string>
+    <string name="say_one_hand">Einhandmodus an oder aus</string>
+    <string name="say_wide">Volle Breite</string>
+    <string name="say_to_left">Tasten nach links</string>
+    <string name="say_to_right">Tasten nach rechts</string>
+    <string name="say_undo">Rückgängig</string>
+    <string name="say_tools">Textwerkzeuge zeigen</string>
+    <string name="say_no_tools">Vorschläge zeigen</string>
+    <string name="say_join">Tasten zusammenfügen</string>
+    <string name="say_correction">%s, Korrektur</string>
+    <string name="say_typed">%s, wie getippt</string>
+    <string name="say_hide">Vorschlag ausblenden</string>
+    <string name="say_paste">Einfügen: %s</string>
+    <string name="say_close">Schließen</string>
+    <string name="say_pin">Anheften</string>
+    <string name="say_unpin">Lösen</string>
+    <string name="say_remove">Entfernen</string>
+    <string name="say_fix">%1$s statt %2$s. %3$s</string>
+    <string name="say_add">%1$s einfügen. %2$s</string>
+    <string name="say_delete">%1$s löschen. %2$s</string>
+    <string name="say_keep">So lassen</string>
 
     <string name="subtype_all_languages">Alle Sprachen</string>
 </resources>

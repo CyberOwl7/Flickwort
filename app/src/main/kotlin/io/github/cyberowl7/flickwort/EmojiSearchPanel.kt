@@ -4,6 +4,7 @@ package io.github.cyberowl7.flickwort
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import io.github.cyberowl7.flickwort.typing.Emoji
 import io.github.cyberowl7.flickwort.typing.OwnField
@@ -53,7 +54,7 @@ class EmojiSearchPanel(private val context: Context, host: Host, private val lis
     override fun onPlaced() {
         choice = null
         // half of one more shows that there are others
-        cellWidth = width / ((width / (CELL_WIDTH * density)).toInt().coerceAtLeast(1) + 0.5f)
+        cellWidth = width / ((width / (CELL_WIDTH * textUnit)).toInt().coerceAtLeast(1) + 0.5f)
     }
 
     override fun targetAt(x: Float, y: Float): Target? {
@@ -79,6 +80,20 @@ class EmojiSearchPanel(private val context: Context, host: Host, private val lis
         return choice != null
     }
 
+    override fun spoken(): List<Spoken> {
+        choice?.let { return sayTones(it, Target::Tone) }
+        val (backWidth, closeLeft) = BACK_WIDTH * density to width - CLOSE_WIDTH * density
+        val typed = Spoken("query", RectF(backWidth, 0f, closeLeft, stripHeight), query.text.ifEmpty { hint }) {}
+        val emojis = found.orEmpty().mapIndexed { index, emoji ->
+            say(Target.Found(index), emoji.inTone(tone), index * cellWidth, stripHeight, (index + 1) * cellWidth, bottom, isKey = true, holds = emoji.hasTones)
+        }
+        return listOfNotNull(
+            say(Target.Back, context.getString(R.string.back), 0f, 0f, backWidth, stripHeight, isInList = false),
+            typed,
+            say(Target.Close, context.getString(R.string.say_leave_panel), closeLeft, 0f, width, stripHeight, isInList = false),
+        ) + emojis.filterNotNull()
+    }
+
     override fun draw(canvas: Canvas, painter: KeyPainter, palette: Palette) {
         drawQuery(canvas, palette)
         drawFound(canvas, palette)
@@ -93,7 +108,7 @@ class EmojiSearchPanel(private val context: Context, host: Host, private val lis
         icons.draw(canvas, R.drawable.ic_back, backWidth / 2, stripHeight / 2, palette.faint)
         label.textAlign = Paint.Align.CENTER
         label.typeface = MEDIUM
-        label.textSize = 14 * density
+        label.textSize = 14 * textUnit
         label.color = palette.accentText
         canvas.drawCentered(backLabel, (closeLeft + width) / 2, stripHeight / 2, label)
 
@@ -103,7 +118,7 @@ class EmojiSearchPanel(private val context: Context, host: Host, private val lis
         canvas.drawRoundRect(backWidth, inset, closeLeft, stripHeight - inset, corner, corner, fillPaint)
         label.textAlign = Paint.Align.LEFT
         label.typeface = Typeface.DEFAULT
-        label.textSize = 17 * density
+        label.textSize = 17 * textUnit
         val left = backWidth + 16 * density
         val right = closeLeft - 16 * density
         val text = query.text
@@ -128,11 +143,11 @@ class EmojiSearchPanel(private val context: Context, host: Host, private val lis
         val y = (stripHeight + bottom) / 2
         if (found.isEmpty() && query.text.isNotBlank()) {
             label.textAlign = Paint.Align.CENTER
-            label.textSize = 15 * density
+            label.textSize = 15 * textUnit
             label.color = palette.faint
             canvas.drawCentered(nothing, width / 2, y, label)
         }
-        emojiPaint.textSize = 27 * density
+        emojiPaint.textSize = 27 * textUnit
         val first = (scroll / cellWidth).toInt()
         val last = ((scroll + width) / cellWidth).toInt()
         for (index in first..last.coerceAtMost(found.lastIndex)) {

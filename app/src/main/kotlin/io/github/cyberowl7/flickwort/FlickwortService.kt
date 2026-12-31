@@ -545,6 +545,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         view.hasCheck = canCheck && rules.isProse && preferences.showsCheck
         view.hasUndo = !rules.isPassword && !rules.wantsKeyPresses
         view.enterIcon = enterAction.icon
+        view.enterTitle = enterAction.title
         // an app can restart typing at any moment, which should not take the user back to the letters
         if (!restarting || !rules.takesEmojis) endSearch()
         if (!restarting || view.page.isFor(rules.page).not()) {

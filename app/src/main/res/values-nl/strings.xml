@@ -79,6 +79,7 @@
     <string name="theme_sapling">Jonge boom</string>
     <string name="theme_phone">Achtergrond</string>
     <string name="theme_ink">Inkt</string>
+    <string name="theme_contrast">Hoog contrast</string>
     <string name="theme_slate">Leisteen</string>
     <string name="theme_sea">Zee</string>
     <string name="theme_plum">Pruim</string>
@@ -100,6 +101,12 @@
     <string name="keys">Toetsen</string>
     <string name="row_height">Hoogte</string>
     <string name="percent">%d%%</string>
+    <string name="text_size">Grootte van letters en woorden</string>
+    <string name="text_size_phone">Zoals de telefoon</string>
+    <string name="text_size_normal">Normaal</string>
+    <string name="text_size_large">Groot</string>
+    <string name="text_size_largest">Grootst</string>
+    <string name="text_size_detail">Op de toetsen en erboven. ‘Zoals de telefoon’ volgt de lettergrootte in de instellingen van Android.</string>
     <string name="shows_number_row">Cijferrij altijd tonen</string>
     <string name="shows_number_row_detail">Op de eerste rij letters staan dan andere tekens.</string>
     <string name="shows_held">Cijfers en tekens op letters tonen</string>
@@ -345,6 +352,7 @@
     <string name="hold_time_short">Kort</string>
     <string name="hold_time_normal">Normaal</string>
     <string name="hold_time_long">Lang</string>
+    <string name="hold_time_longest">Heel lang</string>
     <string name="hold_time_detail">Hoelang je een toets ingedrukt houdt voor het cijfer, letters met accenten en andere extra’s.</string>
 
     <!-- tips and about -->
@@ -419,6 +427,49 @@
     <!-- read aloud by screen readers -->
     <string name="keyboard">Flickwort-toetsenbord</string>
     <string name="keyboard_preview">Voorbeeld van het toetsenbord</string>
+    <string name="say_letters">Letters</string>
+    <string name="say_symbols">Cijfers en symbolen</string>
+    <string name="say_more_symbols">Meer symbolen</string>
+    <string name="say_number_pad">Cijferblok</string>
+    <string name="say_emojis">Emoji’s</string>
+    <string name="say_leave_panel">Terug naar de toetsen</string>
+    <string name="say_shift">Shift</string>
+    <string name="say_shift_on">Shift, aan</string>
+    <string name="say_shift_locked">Shift, alleen hoofdletters</string>
+    <string name="say_shift_lock">Alleen hoofdletters</string>
+    <string name="say_backspace">Backspace</string>
+    <string name="say_delete_word">Een woord wissen</string>
+    <string name="say_enter">Enter</string>
+    <string name="say_go">Ga</string>
+    <string name="say_search">Zoeken</string>
+    <string name="say_send">Verzenden</string>
+    <string name="say_next">Volgende veld</string>
+    <string name="say_previous">Vorige veld</string>
+    <string name="say_done">Klaar</string>
+    <string name="say_language">Volgende taal</string>
+    <string name="say_space">Spatie</string>
+    <string name="say_switch_keyboard">Van toetsenbord wisselen</string>
+    <string name="say_settings">Flickwort openen</string>
+    <string name="say_one_hand">Eén hand aan of uit</string>
+    <string name="say_wide">Volle breedte</string>
+    <string name="say_to_left">Toetsen naar links</string>
+    <string name="say_to_right">Toetsen naar rechts</string>
+    <string name="say_undo">Ongedaan maken</string>
+    <string name="say_tools">Teksthulpmiddelen tonen</string>
+    <string name="say_no_tools">Suggesties tonen</string>
+    <string name="say_join">Toetsen samenvoegen</string>
+    <string name="say_correction">%s, correctie</string>
+    <string name="say_typed">%s, zoals getypt</string>
+    <string name="say_hide">Suggestie verbergen</string>
+    <string name="say_paste">Plakken: %s</string>
+    <string name="say_close">Sluiten</string>
+    <string name="say_pin">Vastzetten</string>
+    <string name="say_unpin">Losmaken</string>
+    <string name="say_remove">Verwijderen</string>
+    <string name="say_fix">%1$s in plaats van %2$s. %3$s</string>
+    <string name="say_add">%1$s toevoegen. %2$s</string>
+    <string name="say_delete">%1$s wissen. %2$s</string>
+    <string name="say_keep">Zo laten</string>
 
     <string name="subtype_all_languages">Alle talen</string>
 </resources>

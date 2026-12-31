@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -46,12 +49,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import kotlin.reflect.KMutableProperty0
@@ -103,7 +110,8 @@ fun FlickwortTheme(palette: Palette, isDark: Boolean, content: @Composable () ->
 /**
  * A screen of settings that scrolls.
  *
- * @param pinned stays visible while the rest scrolls: above it, or next to it if there is more room there
+ * @param pinned stays visible while the rest scrolls: above it, or next to it if there is more room there. On a low screen
+ *   it scrolls along
  */
 @Composable
 fun SettingsPage(
@@ -114,6 +122,7 @@ fun SettingsPage(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth > maxHeight && maxWidth >= 600.dp
+        val isLow = maxHeight < LEAST_FOR_PINNED // what stays in place would leave no room for the rest
         if (pinned != null && isWide) {
             Row {
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
@@ -125,8 +134,11 @@ fun SettingsPage(
         } else {
             Column(Modifier.widthIn(max = 640.dp)) {
                 PageTitle(title, onBack)
-                if (pinned != null) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp)) { pinned() }
-                PageContent(Modifier, content)
+                if (pinned != null && !isLow) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp)) { pinned() }
+                PageContent(Modifier) {
+                    if (pinned != null && isLow) pinned()
+                    content()
+                }
             }
         }
     }
@@ -234,17 +246,45 @@ fun SettingSwitch(@StringRes title: Int, @StringRes detail: Int, setting: KMutab
     }
 }
 
-/** One of a few [options], all visible next to each other. */
+/** One of a few [options], all visible: next to each other, or below each other if their names are too long for that. */
 @Composable
 fun <T> Segments(options: List<T>, selected: T, name: @Composable (T) -> String, onSelect: (T) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, option ->
-            SegmentedButton(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                icon = {},
-            ) { Text(name(option)) }
+    val names = options.map { name(it) }
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    BoxWithConstraints {
+        val room = with(LocalDensity.current) { (maxWidth / options.size - SEGMENT_PADDING * 2).roundToPx() }.coerceAtLeast(1)
+        val fits = remember(names, room, style) {
+            names.all { text ->
+                // no word may be cut in two
+                text.split(' ').all { measurer.measure(it, style).size.width <= room } &&
+                    measurer.measure(text, style, constraints = Constraints(maxWidth = room)).lineCount <= 2
+            }
+        }
+        if (fits) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                options.forEachIndexed { index, option ->
+                    SegmentedButton(
+                        selected = option == selected,
+                        onClick = { onSelect(option) },
+                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                        icon = {},
+                    ) { Text(names[index], textAlign = TextAlign.Center) }
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth().selectableGroup()) {
+                options.forEachIndexed { index, option ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(option == selected, role = Role.RadioButton) { onSelect(option) },
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(option == selected, onClick = null)
+                        Text(names[index], style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
         }
     }
 }
@@ -272,6 +312,11 @@ fun TryIt() {
     )
 }
 
+/** The least height of a screen on which something can stay in place while the rest scrolls. */
+private val LEAST_FOR_PINNED = 560.dp
+
+/** What Material leaves on each side of the text of a segment. */
+private val SEGMENT_PADDING = 12.dp
 private val CARD = RoundedCornerShape(20.dp)
 
 /** How much a card has of the color of the keys. The rest is the background. */
