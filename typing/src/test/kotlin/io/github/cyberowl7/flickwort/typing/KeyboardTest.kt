@@ -139,6 +139,15 @@ class KeyboardLayoutTest {
         assertTrue(KeyboardLayout(Page.NUMBER_PAD, 1000f, 580f).keys.all { it.accents.isEmpty() })
     }
 
+    @Test fun `languages share keys if none of their letters gets lost`() {
+        // "ä" can be typed as "a", and both have all other letters
+        for (language in Language.entries) assertTrue(language.fitsOn(language), "$language")
+        assertTrue(Language.GERMAN.fitsOn(Language.ENGLISH) && Language.ENGLISH.fitsOn(Language.GERMAN))
+        assertTrue(Language.ENGLISH in Language.withOwnKeys && Language.DUTCH !in Language.withOwnKeys)
+        assertEquals("QWERTY", Language.ENGLISH.keysName)
+        assertEquals("QWERTZ", Language.GERMAN.keysName)
+    }
+
     @Test fun `the key left of space can change`() {
         val layout = KeyboardLayout(Page.LETTERS, 1000f, 800f, leftOfSpace = '@')
         assertTrue(layout.keys.any { it.action == KeyAction.Type('@') })

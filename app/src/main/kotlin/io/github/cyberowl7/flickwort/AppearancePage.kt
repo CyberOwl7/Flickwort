@@ -159,7 +159,8 @@ private fun Preview(preferences: Preferences, look: Look, isDark: Boolean, onSid
             KeyboardView(context, listener).apply {
                 listener.view = this
                 contentDescription = description
-                setLanguage(preferences.language, switches = preferences.languages.size > 1)
+                val language = preferences.language
+                setLanguage(preferences.keysFor(language), switches = preferences.languages.size > 1, label = language.ownName)
                 vibrates = preferences.vibrate
                 clicks = preferences.clicks
                 holdTime = preferences.holdTime

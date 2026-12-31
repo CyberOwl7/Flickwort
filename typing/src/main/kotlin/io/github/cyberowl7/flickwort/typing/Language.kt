@@ -23,7 +23,27 @@ enum class Language(
     ),
     DUTCH("nl", "Nederlands", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), listOf("1234567890", "@#€%&-+()", "*\"':;!?"), "~\\|=[]<>{}");
 
+    /** What people call its keys: the first ones, and the letters with marks if other keys begin the same way. */
+    val keysName: String
+        get() {
+            val first = rows[0].take(FIRST_KEYS)
+            val marked = rows.joinToString("").filter { it in PLAIN }.map { it.toCapital() }.joinToString("")
+            val isShared = withOwnKeys.any { it.rows != rows && it.rows[0].startsWith(first) }
+            return first.uppercase() + if (isShared && marked.isNotEmpty()) " + $marked" else ""
+        }
+
+    /** Whether it can be typed on the keys of [other]: each of its letters is there, or at least the one without its mark. */
+    fun fitsOn(other: Language): Boolean {
+        val keys = other.rows.joinToString("")
+        return rows.all { row -> row.all { it in keys || PLAIN[it].let { plain -> plain != null && plain in keys } } }
+    }
+
     companion object {
+        private const val FIRST_KEYS = 6
+
+        /** The languages whose keys differ, each kind of keys once. */
+        val withOwnKeys = entries.distinctBy { it.rows }
+
         fun of(code: String) = entries.find { it.code == code }
     }
 }

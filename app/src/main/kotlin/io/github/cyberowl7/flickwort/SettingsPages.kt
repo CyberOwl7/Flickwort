@@ -116,6 +116,7 @@ fun LanguagesPage(
             }
         }
     }
+    KeysGroup(preferences, languages)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val context = LocalContext.current
         Group {
@@ -127,6 +128,31 @@ fun LanguagesPage(
             }
         }
     }
+}
+
+/** Lets the user keep one layout for all [languages] that fit on it. */
+@Composable
+private fun KeysGroup(preferences: Preferences, languages: List<Language>) {
+    // nothing changes for someone who only types in one language and likes its keys, but they may be used to others
+    val options = Language.withOwnKeys.filter { keys -> languages.any { it.fitsOn(keys) } }
+    if (options.size < 2) return
+    var keeps by remember { mutableStateOf(preferences.keepsKeys) }
+    var kept by remember { mutableStateOf(preferences.keptKeys) }
+    Group(stringResource(R.string.keys)) {
+        SwitchRow(stringResource(R.string.keep_keys), keeps, stringResource(R.string.keep_keys_detail)) {
+            keeps = it
+            preferences.keepsKeys = it
+        }
+        if (keeps) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                Segments(options, kept, name = { it.keysName }) {
+                    kept = it
+                    preferences.keptKeys = it
+                }
+            }
+        }
+    }
+    if (keeps) Note(stringResource(R.string.keep_keys_marks))
 }
 
 /** Lets the user turn on words that only some people write, for each of their languages. */
