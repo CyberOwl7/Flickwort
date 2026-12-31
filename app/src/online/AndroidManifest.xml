@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only for the online edition. The offline one must never ask for a permission. -->
+<!-- Only for the regular Flickwort. Flickwort (AIO) must never ask for a permission. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- to download languages and updates, see Network.kt -->

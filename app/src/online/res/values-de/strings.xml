@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only for the online edition. The first ones take the place of those in src/main. -->
+<!-- Only for the regular Flickwort, which goes online. The first ones take the place of those in src/main. -->
 <resources>
-    <string name="setup_enable_detail">Android warnt vor jeder neuen Tastatur. Diese Ausgabe geht nur ins Internet, um Sprachen und Updates zu laden. Was du schreibst, bleibt auf diesem Handy, außer du wählst einen Dienst, der es übersetzt.</string>
-    <string name="about_privacy">Das ist die Online-Ausgabe. Sie geht ins Internet, um die Sprachen zu laden, die du auswählst, und um neue Versionen zu holen. Beides kommt von GitHub, das wie jede Website deine IP-Adresse sieht. Was du schreibst, bleibt auf diesem Handy. Die einzige Ausnahme bestimmst du: Gibst du Flickwort einen Schlüssel für einen Übersetzungsdienst, schickt es die Texte dorthin, die du übersetzt. Wenn Android selbst dafür sorgen soll, nimm die Offline-Ausgabe, die gar keinen Internetzugriff hat.</string>
+    <string name="setup_enable_detail">Android warnt vor jeder neuen Tastatur. Flickwort geht nur ins Internet, um Sprachen und Updates zu laden. Was du schreibst, bleibt auf diesem Handy, außer du wählst einen Dienst, der es übersetzt.</string>
+    <string name="about_privacy">Flickwort geht ins Internet, um die Sprachen zu laden, die du auswählst, und um neue Versionen zu holen. Beides kommt von GitHub, das wie jede Website deine IP-Adresse sieht. Was du schreibst, bleibt auf diesem Handy. Die einzige Ausnahme bestimmst du: Gibst du Flickwort einen Schlüssel für einen Übersetzungsdienst, schickt es die Texte dorthin, die du übersetzt. Wenn Android selbst dafür sorgen soll, nimm Flickwort (AIO), das alle Sprachen in der App und gar keinen Internetzugriff hat.</string>
 
     <string name="language_download">%s holen</string>
     <string name="language_missing">Herunterladen, %s</string>

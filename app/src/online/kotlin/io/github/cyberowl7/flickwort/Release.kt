@@ -3,7 +3,10 @@ package io.github.cyberowl7.flickwort
 
 fun releaseTag(version: String) = "v$version"
 
-/** What the names of all files of a release begin with. */
+/** The APK of a release that is this app. That of Flickwort (AIO) ends in "-AIO.apk". */
+fun releaseApk(version: String) = "Flickwort-$version.apk"
+
+/** What the names of the languages and translations of a release begin with. */
 fun releasePrefix(version: String) = "Flickwort-$version-"
 
 /** Whether [tag] is a finished release that is newer than [version]. Betas and release candidates are only for who gets them. */

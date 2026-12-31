@@ -19,8 +19,9 @@ import io.github.cyberowl7.flickwort.typing.Language
 import java.io.InputStream
 
 /**
- * What only one of the two editions does. This is the online one: it comes with English, downloads other languages when the
- * user asks for them, updates itself, and can translate with a service that the user has a key for. Everything that uses the network goes through Network.kt.
+ * What only one of the two editions does. This is the regular Flickwort: it comes with English, downloads other languages
+ * when the user asks for them, updates itself, and can translate with a service that the user has a key for. Everything
+ * that uses the network goes through Network.kt.
  */
 object Edition {
     /** Opens a file with the data of a language, such as `net_de.bin`, or returns null if it is not on the phone. */

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only for the online edition. The first ones take the place of those in src/main. -->
+<!-- Only for the regular Flickwort, which goes online. The first ones take the place of those in src/main. -->
 <resources>
-    <string name="setup_enable_detail">Android avisa con cada teclado que añades. Esta edición solo se conecta a internet para descargar idiomas y actualizaciones. Lo que escribes se queda en este teléfono, a menos que elijas un servicio para traducirlo.</string>
-    <string name="about_privacy">Esta es la edición en línea. Se conecta a internet para descargar los idiomas que eliges y obtener versiones nuevas. Ambas vienen de GitHub, que ve tu dirección IP, como cualquier sitio web. Lo que escribes se queda en este teléfono. La única excepción depende de ti: si le das a Flickwort una clave para un servicio de traducción, envía allí los textos que traduces. Si quieres que sea Android quien lo garantice, usa la edición sin conexión, que no tiene ningún acceso a internet.</string>
+    <string name="setup_enable_detail">Android avisa con cada teclado que añades. Flickwort solo se conecta a internet para descargar idiomas y actualizaciones. Lo que escribes se queda en este teléfono, a menos que elijas un servicio para traducirlo.</string>
+    <string name="about_privacy">Flickwort se conecta a internet para descargar los idiomas que eliges y obtener versiones nuevas. Ambas vienen de GitHub, que ve tu dirección IP, como cualquier sitio web. Lo que escribes se queda en este teléfono. La única excepción depende de ti: si le das a Flickwort una clave para un servicio de traducción, envía allí los textos que traduces. Si quieres que sea Android quien lo garantice, usa Flickwort (AIO), que tiene todos los idiomas en la aplicación y ningún acceso a internet.</string>
 
     <string name="language_download">Obtener %s</string>
     <string name="language_missing">Descargar, %s</string>
