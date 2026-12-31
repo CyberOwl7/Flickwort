@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class EmojiFinderTest {
     private val assets = File("../app/src/main/assets")
     private val groups = readEmojis(File(assets, "emojis.txt").readLines().asSequence()) { true }
-    private val all = Language.entries
+    private val all = Language.entries.filter { it.speech == null }
     private val finder = EmojiFinder(groups, all.associateWith { File(assets, "emoji_words_${it.code}.txt").readLines() })
 
     private fun find(query: String, languages: List<Language> = all) = finder.find(query, languages).map { it.inTone(0) }
@@ -255,11 +255,114 @@ class EmojiFinderTest {
         eten = 🍽️ 😋
     """
 
+    private val spanish = """
+        corazón = ❤️
+        amor = ❤️ 😍 🥰
+        risa = 😂 🤣
+        jaja = 😂 🤣
+        llorar = 😭 😢
+        triste = 😢 😔 ☹️
+        enfadado = 😡 😠
+        feliz = 😊 😀 😄 😁
+        beso = 😘 💋
+        guiño = 😉
+        gracias = 🙏
+        por favor = 🙏 🥺
+        aplauso = 👏
+        pensar = 🤔
+        gafas de sol = 😎
+        fiesta = 🎉 🥳
+        cumpleaños = 🎂
+        tarta = 🎂 🍰
+        regalo = 🎁
+        fuego = 🔥
+        estrella = ⭐ 🌟
+        sol = ☀️ 🌞
+        luna = 🌙
+        lluvia = 🌧️ ☔
+        nieve = ❄️ ⛄
+        perro = 🐶 🐕
+        gato = 🐱 🐈
+        café = ☕
+        cerveza = 🍺 🍻
+        salud = 🍻 🥂
+        coche = 🚗
+        bici = 🚲
+        tren = 🚆 🚂
+        avión = ✈️
+        casa = 🏠
+        dinero = 💰 💵
+        música = 🎵 🎶
+        fútbol = ⚽
+        navidad = 🎄 🎅
+        buenas noches = 😴 🌙 💤
+        enfermo = 🤒 🤢 😷
+        caca = 💩
+        suerte = 🍀 🤞
+        españa = 🇪🇸
+        méxico = 🇲🇽
+        playa = 🏖️
+        comida = 🍽️ 😋
+    """
+
+    private val russian = """
+        сердце = ❤️
+        любовь = ❤️ 😍 🥰
+        смех = 😂 🤣
+        ахаха = 😂 🤣
+        плачу = 😭 😢
+        грустный = 😢 😔 ☹️
+        злой = 😡 😠
+        радость = 😊 😀 😄 😁 😂
+        поцелуй = 😘 💋
+        подмигивает = 😉
+        спасибо = 🙏
+        пожалуйста = 🙏 🥺
+        аплодисменты = 👏
+        думаю = 🤔
+        круто = 😎
+        праздник = 🎉 🥳
+        день рождения = 🎂 🎉
+        торт = 🎂 🍰
+        подарок = 🎁
+        огонь = 🔥
+        звезда = ⭐ 🌟
+        солнце = ☀️ 🌞
+        луна = 🌙
+        дождь = 🌧️ ☔
+        снег = ❄️ ⛄
+        собака = 🐶 🐕
+        кот = 🐱 🐈
+        кофе = ☕
+        пиво = 🍺 🍻
+        машина = 🚗
+        велосипед = 🚲
+        поезд = 🚆 🚂
+        самолёт = ✈️
+        самолет = ✈️
+        дом = 🏠
+        деньги = 💰 💵
+        музыка = 🎵 🎶
+        футбол = ⚽
+        ёлка = 🎄
+        спокойной ночи = 😴 🌙 💤
+        болею = 🤒 🤢 😷
+        какашка = 💩
+        удача = 🍀 🤞
+        россия = 🇷🇺
+        пляж = 🏖️
+        еда = 🍽️ 😋
+    """
+
     @Test fun `finds what people look for in English`() = check(listOf(Language.ENGLISH), english)
 
     @Test fun `finds what people look for in German`() = check(listOf(Language.GERMAN), german)
 
     @Test fun `finds what people look for in Dutch`() = check(listOf(Language.DUTCH), dutch)
+
+    @Test fun `finds what people look for in Spanish`() = check(listOf(Language.SPANISH), spanish)
+
+    @Test fun `finds what people look for in Russian`() = check(listOf(Language.RUSSIAN), russian)
 
     @Test fun `finds the same with several languages on`() {
         val both = listOf(Language.ENGLISH, Language.GERMAN)
@@ -267,6 +370,8 @@ class EmojiFinderTest {
         check(both, german)
         // not with German, where "mond" is the moon and not a mouth
         check(listOf(Language.ENGLISH, Language.DUTCH), dutch)
+        check(listOf(Language.ENGLISH, Language.RUSSIAN), english)
+        check(listOf(Language.ENGLISH, Language.RUSSIAN), russian)
     }
 
     @Test fun `an unfinished word is enough`() {

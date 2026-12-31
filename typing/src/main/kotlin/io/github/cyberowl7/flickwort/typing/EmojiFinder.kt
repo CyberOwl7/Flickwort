@@ -149,7 +149,8 @@ class EmojiFinder(groups: List<EmojiGroup>, words: Map<Language, List<String>>) 
         const val SHORTEST_WITH_TYPOS = 8
 
         /** What can follow a word in English or German. */
-        val ENDINGS = setOf("s", "es", "e", "n", "en", "er", "ing", "ed", "d", "y")
+        val ENDINGS = setOf("s", "es", "e", "n", "en", "er", "ing", "ed", "d", "y", "a", "o", "as", "os") +
+            setOf("а", "ы", "и", "у", "ю", "е", "я", "ом", "ои", "еи", "ов", "ам", "ах", "ами", "ки", "ка") // "ой" without its mark
 
         val MARKS = Regex("\\p{Mn}+")
         val GAPS = Regex("[^\\p{L}\\p{N}+#]+")

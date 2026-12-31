@@ -1,0 +1,37 @@
+// Words that people search emojis by and that CLDR does not have: emojis, a tab, and words with "|" between them.
+🇺🇸	EEUU|EE UU|USA|América
+🇬🇧	Inglaterra|Reino Unido|Gran Bretaña
+🇪🇸	España|bandera española
+🇲🇽	México|bandera mexicana
+🇦🇷	Argentina|bandera argentina
+🇪🇺	UE|Europa
+🍀 🤞	suerte|buena suerte|mucha suerte
+🤞	dedos cruzados|ojalá
+💩	caca|mierda|popó
+🖕	peineta|corte de manga|vete a la mierda
+🤬	joder|coño|palabrotas
+😂 🤣	jaja|risa|jajaja|lol
+🎂 🎉 🎁 🎈 🥳	feliz cumpleaños|cumpleaños|cumple|felicidades
+🎆 🎇 🥂 🍾	feliz año|año nuevo|nochevieja
+🥂 🍻	salud|chinchín|brindis
+😴 🌙 🌃 💤	buenas noches|dulces sueños|dormir
+☀️ 🌅 ☕	buenos días
+🎄 🎅	feliz navidad|navidad|felices fiestas
+👑 🐪	reyes magos|día de reyes
+🐰 🥚 🐣	pascua|felices pascuas
+💀 🌼	día de muertos
+🍽️	buen provecho|que aproveche|comer
+😋	rico|qué rico|delicioso
+🙏	gracias|por favor|porfa
+🥺	porfa|porfi|por favor
+😘	beso|besito|besos
+❤️ 😘 🥰	te quiero|te amo|amor
+👋	hola|adiós|chao
+🏖️ ✈️ 🧳 🌴	vacaciones|viaje|playa
+🧹 🧽	limpiar|limpieza
+🤷	ni idea|no sé|qué más da
+🤮	vomitar|qué asco
+💃 🕺	bailar|fiesta
+🏋️	gimnasio|gym
+👏	aplauso|aplausos|bravo
+🤒 🤢 😷 🤧	enfermo|enferma|malo

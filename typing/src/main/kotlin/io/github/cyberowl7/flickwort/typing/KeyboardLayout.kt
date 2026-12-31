@@ -15,9 +15,12 @@ enum class Page {
     EMOJIS, CLIPBOARD,
 
     /** What to fix in the text. */
-    CHECK;
+    CHECK,
 
-    val isPanel get() = this == EMOJIS || this == CLIPBOARD || this == CHECK
+    /** The text in another language. */
+    TRANSLATE;
+
+    val isPanel get() = this == EMOJIS || this == CLIPBOARD || this == CHECK || this == TRANSLATE
 
     /** Whether this has large digits instead of letters or symbols. */
     val isPad get() = this == NUMBER_PAD || this == NUMBER || this == PIN || this == PHONE || this == DATE_TIME
@@ -66,7 +69,7 @@ data class Key(
  *
  * @param hasLanguageKey whether there is a key to switch to the next language, for people who type in more than one
  * @param hasNumberRow whether there is a row of digits above the letters and symbols
- * @param panels the pages without letters that the user can switch between
+ * @param panels the pages that the user can switch between to insert something
  */
 class KeyboardLayout(
     val page: Page,
@@ -109,13 +112,18 @@ class KeyboardLayout(
         val top = bottom - if (isNumberRow) numberRowHeight else rowHeight
         return specs.map { spec ->
             val right = left + spec.columns * columnWidth
-            Key(spec.action, left, top, right, bottom, spec.held, spec.heldPage, accentsOf(spec.action)).also { left = right }
+            Key(spec.action, left, top, right, bottom, spec.held, spec.heldPage, accentsOf(spec)).also { left = right }
         }
     }
 
-    private fun accentsOf(action: KeyAction): String {
-        val letter = (action as? KeyAction.Type)?.char?.takeIf { page == Page.LETTERS } ?: return ""
-        return ACCENTS[letter].orEmpty().filter { accent -> language.rows.none { accent in it } }
+    private fun accentsOf(spec: Spec): String {
+        val char = (spec.action as? KeyAction.Type)?.char ?: return ""
+        val isSpanish = language == Language.SPANISH
+        val opening = if (isSpanish) OPENING_MARKS[if (page == Page.LETTERS) spec.held else char].orEmpty() else ""
+        if (page != Page.LETTERS) return opening
+        val accents = ACCENTS[char].orEmpty().filter { accent -> language.rows.none { accent in it } }
+        val (own, others) = accents.partition { isSpanish && it in SPANISH_ACCENTS }
+        return opening + own + others
     }
 
     private fun specs(leftOfSpace: Char, hasLanguageKey: Boolean): List<List<Spec>> {
@@ -162,11 +170,19 @@ class KeyboardLayout(
                 types("789") + Spec(KeyAction.Backspace),
                 listOf(Spec(TO_LETTERS)) + types("0,") + Spec(KeyAction.Enter),
             )
-            Page.EMOJIS, Page.CLIPBOARD, Page.CHECK -> List(ROWS - 1) { emptyList<Spec>() } + listOf(panelRow())
+            Page.EMOJIS, Page.CLIPBOARD, Page.CHECK, Page.TRANSLATE -> List(ROWS - 1) { emptyList<Spec>() } + listOf(panelRow())
         }
     }
 
+    /** A row with a wide key on each side, which fill what the others leave free. */
+    private fun between(first: KeyAction, chars: String, held: String = ""): List<Spec> {
+        val side = (columns - chars.length) / 2f
+        return listOf(Spec(first, side)) + types(chars, held) + Spec(KeyAction.Backspace, side)
+    }
+
     private fun panelRow(): List<Spec> {
+        // what to do with the text is of one kind, and what to put into it of another
+        val panels = if (page == Page.CHECK || page == Page.TRANSLATE) listOf(Page.CHECK, Page.TRANSLATE) else panels
         val others = if (panels.size > 1) panels.map { Spec(KeyAction.GoTo(it)) } else emptyList()
         return listOf(Spec(KeyAction.Back, 1.5f)) + others +
             Spec(KeyAction.Space, columns - 4.5f - others.size) +
@@ -200,8 +216,9 @@ class KeyboardLayout(
         private fun types(chars: String, held: String = "") =
             chars.mapIndexed { index, char -> Spec(KeyAction.Type(char), held = held.getOrNull(index)) }
 
-        private fun between(first: KeyAction, chars: String, held: String = "") =
-            listOf(Spec(first, 1.5f)) + types(chars, held) + Spec(KeyAction.Backspace, 1.5f)
+        /** Where Spanish questions and exclamations start, behind the marks that they end with. */
+        private val OPENING_MARKS = mapOf('?' to "¿", '!' to "¡")
+        const val SPANISH_ACCENTS = "áéíóúü"
 
         /**
          * The digits, with two narrow keys on the left of each row, and what those keys hold.

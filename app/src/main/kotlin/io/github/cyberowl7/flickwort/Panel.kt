@@ -7,6 +7,8 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
+import android.text.Layout
+import android.text.StaticLayout
 import android.text.TextPaint
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -22,7 +24,7 @@ import kotlin.math.hypot
  * @param T what can be tapped
  * @param scrollsSideways whether the list is a row instead
  */
-abstract class Panel<T : Any>(context: Context, private val host: Host, private val scrollsSideways: Boolean = false) {
+abstract class Panel<T : Any>(private val context: Context, private val host: Host, private val scrollsSideways: Boolean = false) {
     interface Host {
         fun redraw()
 
@@ -33,6 +35,7 @@ abstract class Panel<T : Any>(context: Context, private val host: Host, private 
     protected val density = context.resources.displayMetrics.density
     protected val icons = Icons(context)
     protected val label = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    protected val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     protected var width = 0f
         private set
@@ -196,6 +199,51 @@ abstract class Panel<T : Any>(context: Context, private val host: Host, private 
     private fun release() {
         handler.removeCallbacks(hold)
         pressed = null
+    }
+
+    protected fun drawPressed(canvas: Canvas, palette: Palette, left: Float, top: Float, right: Float, bottom: Float) {
+        fillPaint.color = palette.pressed
+        canvas.drawRoundRect(left, top, right, bottom, 8 * density, 8 * density, fillPaint)
+    }
+
+    /** How much of the right end of the strip belongs to what can be done there, see [drawStrip]. */
+    protected fun actionWidth(action: String): Float {
+        label.textSize = 15 * density
+        label.typeface = MEDIUM
+        return label.measureText(action) + 32 * density
+    }
+
+    /** @param action what a tap at the right end does, or null */
+    protected fun drawStrip(canvas: Canvas, palette: Palette, title: String, action: String?, isPressed: Boolean) {
+        label.textSize = 15 * density
+        label.typeface = MEDIUM
+        label.color = palette.text
+        canvas.drawCentered(title, width / 2, stripHeight / 2, label)
+        if (action == null) return
+        val actionWidth = actionWidth(action)
+        if (isPressed) drawPressed(canvas, palette, width - actionWidth, 4 * density, width - 4 * density, stripHeight - 4 * density)
+        label.color = palette.accentText
+        canvas.drawCentered(action, width - actionWidth / 2, stripHeight / 2, label)
+    }
+
+    /** Says why the list is empty, with a text of the app or 0 for nothing. */
+    protected fun drawMessage(canvas: Canvas, palette: Palette, message: Int) {
+        if (message == 0) return
+        label.textSize = 15 * density
+        label.typeface = null
+        label.color = palette.faint
+        label.textAlign = Paint.Align.LEFT // the layout does the rest
+        val text = context.getString(message)
+        val space = 32 * density
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, label, (width - 2 * space).toInt().coerceAtLeast(1))
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setLineSpacing(3 * density, 1f)
+            .build()
+        canvas.save()
+        canvas.translate(space, stripHeight + (bottom - stripHeight - layout.height) / 2)
+        layout.draw(canvas)
+        canvas.restore()
+        label.textAlign = Paint.Align.CENTER
     }
 
     protected companion object {

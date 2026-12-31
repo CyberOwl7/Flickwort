@@ -6,7 +6,7 @@ mod keyboard;
 use std::sync::LazyLock;
 
 use flickwort_engine::{Checked, Engine, Verdict, check, text};
-use keyboard::{DUTCH, ENGLISH, GERMAN, Language};
+use keyboard::{DUTCH, ENGLISH, GERMAN, Language, RUSSIAN, SPANISH};
 
 static ENGLISH_ENGINE: LazyLock<Engine> = LazyLock::new(|| ENGLISH.engine());
 static GERMAN_ENGINE: LazyLock<Engine> = LazyLock::new(|| GERMAN.engine());
@@ -115,9 +115,7 @@ fn finds_misspellings(language: &Language, engines: [&Engine; 2]) {
     }
     println!("{}: {marked} of {all} misspellings marked, {offered} with the right suggestion", language.name);
     assert!(marked * 100 >= all * 90);
-    // Dutch spells many loanwords almost like English, so that a lone "adress" or "professionel" is taken for English
-    let fewest = if language.name == "Dutch" { 85 } else { 90 };
-    assert!(offered * 100 >= marked * fewest);
+    assert!(offered * 100 >= marked * 90);
 }
 
 #[test]
@@ -133,6 +131,16 @@ fn finds_german_misspellings() {
 #[test]
 fn finds_dutch_misspellings() {
     finds_misspellings(&DUTCH, [&DUTCH.engine(), &ENGLISH_ENGINE]);
+}
+
+#[test]
+fn finds_spanish_misspellings() {
+    finds_misspellings(&SPANISH, [&SPANISH.engine(), &ENGLISH_ENGINE]);
+}
+
+#[test]
+fn finds_russian_misspellings() {
+    finds_misspellings(&RUSSIAN, [&RUSSIAN.engine(), &ENGLISH_ENGINE]);
 }
 
 #[test]

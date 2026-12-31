@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use crate::context::Before;
 use crate::correct::{Judge, Known};
+use crate::habits::{self, Habits};
 use crate::languages::Languages;
 use crate::net::Expected;
 use crate::words::Entry;
@@ -21,8 +22,8 @@ const COMPARED: usize = 200;
 
 /// What the languages expect after a text.
 pub(crate) struct Outlook<'a> {
-    languages: Languages<'a>,
-    before_text: &'a str,
+    /// What this person tends to write, and what that knows about the text.
+    habits: Option<(&'a Habits, habits::Before)>,
     views: Vec<View<'a>>,
 }
 
@@ -80,10 +81,11 @@ impl<'a> View<'a> {
 }
 
 impl<'a> Outlook<'a> {
-    pub fn new(languages: &Languages<'a>, before_text: &'a str) -> Self {
+    pub fn new(languages: &Languages<'a>, before_text: &str) -> Self {
         let leans = languages.leans(before_text);
         let views = languages.judges.iter().zip(leans).map(|(judge, lean)| View::new(*judge, before_text, lean));
-        Outlook { languages: languages.clone(), before_text, views: views.collect() }
+        let habits = languages.habits.map(|habits| (habits, habits.before(before_text)));
+        Outlook { habits, views: views.collect() }
     }
 
     /// The likeliest words for each language, best first, and the logarithm of how likely each one is there.
@@ -93,7 +95,7 @@ impl<'a> Outlook<'a> {
 
     /// The words that this person has written before after the same words.
     pub fn own(&self) -> impl Iterator<Item = &'a str> {
-        self.languages.habits.into_iter().flat_map(|habits| habits.followers(habits.before(self.before_text)))
+        self.habits.into_iter().flat_map(|(habits, before)| habits.followers(before))
     }
 
     /// How likely each of `keys` is as the next word. Each one can only be there once.
@@ -101,8 +103,8 @@ impl<'a> Outlook<'a> {
         let likely =
             |key: &&str| -> f32 { self.views.iter().filter_map(|view| Some(view.likely(view.judge.find(key)?))).sum() };
         let mut all: Vec<f32> = keys.iter().map(likely).collect();
-        if let Some(habits) = self.languages.habits {
-            habits.adapt(habits.before(self.before_text), keys.iter().copied().zip(&mut all));
+        if let Some((habits, before)) = self.habits {
+            habits.adapt(before, keys.iter().copied().zip(&mut all));
         }
         all
     }

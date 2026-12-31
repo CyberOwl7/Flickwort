@@ -7,6 +7,7 @@
 use std::ops::Range;
 
 use crate::correct::{Judge, Typed, starts_sentence};
+use crate::decode::Tap;
 use crate::revise::{Finished, Input};
 use crate::text::{self, Token};
 use crate::{Engine, Touch};
@@ -15,6 +16,8 @@ use crate::{Engine, Touch};
 const OTHER_LANGUAGE: f32 = 2.0;
 /// How much the rest of the text counts for the language of a sentence. It decides about short ones like "Super!".
 const REST_OF_TEXT: f32 = 0.2;
+/// Texts with more words than this say what language they are in.
+const FEW_WORDS: usize = 2;
 /// How many words to each side show which language a word is in, if it is in a word list of both.
 const WORDS_AROUND: usize = 4;
 
@@ -56,10 +59,16 @@ pub(crate) type Run<'a> = Vec<(usize, &'a str)>;
 /// Checks all words of `text`, with up to `limit` suggestions for each. The first one of `engines` has the language
 /// that is most likely. Words with digits and addresses are left out.
 pub fn check(engines: &[&Engine], text: &str, limit: usize) -> Vec<Checked> {
-    let judges: Vec<Judge> = engines.iter().map(|engine| engine.judge()).collect();
+    let judges: Vec<Judge> = engines.iter().map(|engine| Judge { expects_plain: false, ..engine.judge() }).collect();
     let sentences = sentences(text);
+    let words: Vec<String> = sentences.iter().flatten().flatten().map(|(_, word)| text::key(word)).collect();
+    // the letters of one or two words say little, but what they may be slips of says more
+    let is_slip = words.len() <= FEW_WORDS && words.iter().all(|key| judges.iter().all(|judge| !judge.is_listed(key)));
+    let cost_of = |judge: &Judge, runs: &[Run]| {
+        if is_slip { judge.cost_of_slips(runs) } else { judge.cost_of_sentence(runs) }
+    };
     let costs: Vec<Vec<f32>> =
-        sentences.iter().map(|runs| judges.iter().map(|judge| judge.cost_of_sentence(runs)).collect()).collect();
+        sentences.iter().map(|runs| judges.iter().map(|judge| cost_of(judge, runs)).collect()).collect();
     let mut checked = Vec::new();
     for (runs, costs_here) in sentences.iter().zip(&costs) {
         let cost = |language: usize| {
@@ -144,6 +153,7 @@ fn check_run(
         // a curly apostrophe is not a mistake, and the suggestions get one too
         let is_curly = word.contains('’');
         let as_in_text = |suggestion: String| if is_curly { suggestion.replace('\'', "’") } else { suggestion };
+        let is_in_other_letters = judge.is_in_other_letters(word);
         // "Im" is a German word, but not in "Im tired"
         let with_apostrophe = || {
             let is_here = !is_foreign || count(true) >= count(false);
@@ -154,6 +164,7 @@ fn check_run(
             .filter(|correction| text::key(correction) == *key || !is_in_other_language())
             .or_else(with_apostrophe)
             .map(as_in_text)
+            .filter(|_| !is_in_other_letters)
             .filter(|correction| correction != word);
         let before = &text[..start];
         let verdict = match &correction {
@@ -165,7 +176,7 @@ fn check_run(
             // hidden words include common mistakes, like "dont"
             Some(_) if judge.is_listed(key) && judge.find(key).is_none_or(|entry| !entry.hidden) => Verdict::WrongWord,
             Some(_) => Verdict::Misspelled,
-            None if is_known || is_foreign => Verdict::Right,
+            None if is_known || is_foreign || is_in_other_letters => Verdict::Right,
             None if is_likely_name(word) && !is_slip(index) => Verdict::Right,
             None => Verdict::Misspelled,
         };
@@ -236,6 +247,26 @@ impl Judge<'_> {
         let is_short = |key: &String| key.strip_suffix("'s").is_none_or(|start| BEFORE_IS.contains(&start));
         let entry = ends.filter(is_short).filter_map(|key| self.find(&key)).find(|entry| !entry.hidden)?;
         (own - entry.cost >= APOSTROPHE_MISSING).then(|| self.write(&self.before(""), entry).0)
+    }
+
+    /// What it costs to write these words in this language, if none of them is listed: as they are, or as a slip.
+    fn cost_of_slips(&self, runs: &[Run]) -> f32 {
+        let cost = |word: &str| {
+            let taps: Vec<Tap> = self.perfect_taps(word).iter().map(|touch| Tap::new(self.keyboard, touch)).collect();
+            let typed = Typed::of(word.to_owned());
+            let meant = self.meanings(&typed, &taps, &self.before("")).0;
+            let meant = meant.iter().filter(|meaning| meaning.entry.as_ref().is_some_and(|known| !known.hidden));
+            meant.map(|meaning| meaning.cost).fold(self.cost_of_unlisted(&typed.key), f32::min)
+        };
+        runs.iter().flatten().map(|(_, word)| cost(word)).sum()
+    }
+
+    /// Whether `word` has letters that nobody needs for this language, like an English word in a Russian text. Nothing can be
+    /// said about it.
+    pub fn is_in_other_letters(&self, word: &str) -> bool {
+        let is_cyrillic = self.keyboard.keys.iter().any(|key| text::is_cyrillic(key.0));
+        !self.keyboard.keys.is_empty()
+            && word.chars().any(|letter| letter.is_alphabetic() && text::is_cyrillic(letter) != is_cyrillic)
     }
 
     /// Whether `key` is listed or made of words that are.

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.flickwort
 
-import android.content.Intent
 import android.content.res.AssetFileDescriptor
+import android.content.res.Configuration
 import android.graphics.Paint
 import android.inputmethodservice.InputMethodService
 import android.os.Build
@@ -35,12 +35,15 @@ import io.github.cyberowl7.flickwort.typing.KeyboardLayout
 import io.github.cyberowl7.flickwort.typing.Language
 import io.github.cyberowl7.flickwort.typing.LanguageLock
 import io.github.cyberowl7.flickwort.typing.Learner
+import io.github.cyberowl7.flickwort.typing.Move
 import io.github.cyberowl7.flickwort.typing.OwnField
 import io.github.cyberowl7.flickwort.typing.Page
 import io.github.cyberowl7.flickwort.typing.PathPoint
 import io.github.cyberowl7.flickwort.typing.RecentEmojis
 import io.github.cyberowl7.flickwort.typing.Shift
 import io.github.cyberowl7.flickwort.typing.Spacing
+import io.github.cyberowl7.flickwort.typing.SpeakingEngine
+import io.github.cyberowl7.flickwort.typing.SuggestionEngine
 import io.github.cyberowl7.flickwort.typing.TextChange
 import io.github.cyberowl7.flickwort.typing.Touch
 import io.github.cyberowl7.flickwort.typing.TypingSession
@@ -49,7 +52,7 @@ import io.github.cyberowl7.flickwort.typing.toCapital
 import java.util.concurrent.Executors
 
 /** The keyboard, as Android sees it. */
-class FlickwortService : InputMethodService(), KeyboardView.Listener {
+class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.Listener {
     private val preferences by lazy { Preferences(this) }
     private val store by lazy { EngineStore.of(this) }
     private val memory by lazy { WordMemory.of(this) }
@@ -61,13 +64,13 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private var languages = listOf(Language.ENGLISH)
     private var language = Language.ENGLISH
 
-    /** What the user writes in, if Flickwort finds that out. The keys stay those of [language], which can be another one. */
+    /** What the user writes in, if Flickwort finds that out. The keys stay those for [language], which can be another one. */
     private val lock = LanguageLock()
 
     /** The only language that counts, or null while a word can be in any of them. */
     private val spoken: Language?
         get() = when (preferences.languageChoice) {
-            LanguageChoice.FOUND -> lock.language?.takeIf { it in engines }
+            LanguageChoice.FOUND -> lock.language?.takeIf { it in engines && it.sharesLettersWith(language) }
             LanguageChoice.MIXED -> null
             LanguageChoice.PICKED -> language
         }
@@ -77,6 +80,12 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private val requested = HashSet<Language>()
     private val loader = Executors.newSingleThreadExecutor()
     private val engine get() = engines[language]
+
+    /** Those that turn what is typed into something else, for the languages that have a [Language.speech]. */
+    private val speakingEngines = HashMap<Language, SpeakingEngine>()
+
+    /** The engine that types in text fields. */
+    private val typingEngine: SuggestionEngine? get() = speakingEngines[language] ?: engine
 
     /** Where the engine works while the keys go on. */
     private val thinker = Executors.newSingleThreadExecutor { work ->
@@ -100,10 +109,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     /** The text that was last searched for its language. */
     private var judged: String? = null
 
-    /** Null until it is loaded. */
-    private var marks: NativeMarks? = null
-    private var commas: NativeCommas? = null
-    private var grammar: NativeGrammar? = null
+    /** What reads whole sentences in each language. Null is for the ones that several languages share. */
+    private val networks = HashMap<Language?, SentenceNetworks>()
 
     private val clipboard by lazy { Clipboard(this, { preferences.remembersClips }, { preferences.offersClips }, ::onCopied) }
 
@@ -143,10 +150,21 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Looks for mistakes, with the current language first. */
     private val proofreader by lazy {
-        val engines = { languages.sortedByDescending { it == (spoken ?: language) }.mapNotNull(engines::get) }
+        val engines = {
+            languages.filter { it.speech == null }.sortedByDescending { it == (spoken ?: language) }.mapNotNull(engines::get)
+        }
         // where people don't write sentences, only the words count
-        Proofreader(this, engines, grammar = { grammar.takeIf { rules.isProse } })
+        Proofreader(this, engines, readsSentences = { rules.isProse }, speech = { language.speech })
     }
+
+    private val translator by lazy { TextTranslator(this, preferences, { (spoken ?: language).base }, ::showTranslation) }
+    private var hasTranslator = false
+
+    /** The text that is being translated, while that is on the screen. */
+    private var translated: TranslatedText? = null
+
+    /** What to translate, and from where to where it is in the text field. The [place] is null if it was copied. */
+    private class TranslatedText(val text: String, val place: IntRange?)
 
     /** The text that [fixes] are for, while they are on the screen. */
     private var checked: WholeText? = null
@@ -154,6 +172,13 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private var keyboard: KeyboardView? = null
     private var draftPopup: DraftPopup? = null
     private var logins: LoginStrip? = null
+    private var tools: ToolStrip? = null
+
+    /** Whether the user has opened the tools or closed them. Null while they only follow the selection. */
+    private var wantsTools: Boolean? = null
+
+    /** Whether what is selected was already selected when the text field was opened, which some apps do with all of it. */
+    private var isPreselected = false
     private var letters: KeyboardLayout? = null
 
     private var rules = FieldRules.of(InputType.TYPE_NULL)
@@ -176,18 +201,25 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         preferences.listen(showPreferences)
         applyLanguages()
         clipboard.start()
-        loader.execute(::loadMarks)
+        loader.execute { loadNetworks(null) }
         loader.execute(::loadEmojis)
         Edition.start(this)
     }
 
     /** Settings can change while the keyboard is open below them. */
     private val showPreferences: () -> Unit = {
+        val oldKeys = letters?.language
         keyboard?.let(::applyPreferences)
         useLock()
+        letters?.takeIf { it.language != oldKeys }?.let { keys ->
+            session?.moveKeys(keys)
+            search?.session?.moveKeys(keys)
+        }
         useHabits()
         clipboard.update()
         if (!preferences.offersClips) dropOffer()
+        showTools()
+        if (keyboard?.page == Page.TRANSLATE) showTranslation()
     }
 
     private val useLearnedWords = {
@@ -235,18 +267,24 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Goes on with the engine of the current language. */
     private fun switchSessions() {
-        session?.switchTo(engine, letters)
+        session?.switchTo(typingEngine, letters)
         search?.session?.switchTo(engine, letters)
     }
 
-    /** Lets only the language that is [spoken] answer, or all of them. The current one always says where the letters are. */
+    /**
+     * Lets only the language that is [spoken] answer, or all that are written with the same letters. The current one always
+     * says where the letters are.
+     */
     private fun connectEngines() {
         val spoken = spoken
+        speakingEngines.keys.retainAll(engines.keys)
         for ((language, engine) in engines) {
-            val all = listOf(engine) + (languages - language).mapNotNull(engines::get)
-            engine.speakers = if (spoken == null) all else listOf(engines[spoken] ?: engine)
-            engine.resting = all - engine.speakers.toSet()
-            engine.grammar = grammar
+            val (same, others) = (languages - language).partition { it.sharesLettersWith(language) }
+            val all = listOf(engine) + same.mapNotNull(engines::get)
+            engine.speakers = if (spoken == null || !spoken.sharesLettersWith(language)) all else listOf(engines[spoken] ?: engine)
+            engine.resting = all + others.mapNotNull(engines::get) - engine.speakers.toSet()
+            engine.networks = networks[language.base.takeIf { it !in SentenceNetworks.TOGETHER }]
+            language.speech?.let { speakingEngines.getOrPut(language) { SpeakingEngine(engine, it) } }
         }
     }
 
@@ -261,23 +299,25 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun showLanguage(view: KeyboardView) {
-        val shown = spoken?.let(::listOf) ?: languages
-        view.setLanguage(language, switches = languages.size > 1, label = shown.joinToString(" · ") { it.ownName })
+        val shown = spoken?.let(::listOf) ?: languages.filter { it.sharesLettersWith(language) }
+        view.setLanguage(preferences.keysFor(language), switches = languages.size > 1, label = shown.joinToString(" · ") { it.ownName })
     }
 
-    /** Finds out which language the user writes in, unless that is known already. */
+    /** Finds out which language the user writes in, unless that is known already. Only those that these keys can write count. */
     private fun findLanguage() {
-        if (preferences.languageChoice != LanguageChoice.FOUND || languages.size < 2) return
+        if (preferences.languageChoice != LanguageChoice.FOUND) return
+        val possible = languages.filter { it.sharesLettersWith(language) }
+        if (possible.size < 2) return
         val text = lock.text?.takeIf { it != judged } ?: return
         judged = text
-        val asked = languages.mapNotNull { language -> engines[language]?.let { language to it } }
-        if (asked.size < languages.size) return
+        val asked = possible.mapNotNull { language -> engines[language]?.let { language to it } }
+        if (asked.size < possible.size) return
         thinker.execute {
             val found = NativeEngine.settled(asked.map { it.second }, text) ?: return@execute
             val language = asked.first { it.second == found }.first
             mainThread.post {
                 // the words can have changed since, but it is still the same language unless the keyboard was closed
-                if (!isDestroyed && language in languages && lock.settle(language)) {
+                if (!isDestroyed && language in languages && language.sharesLettersWith(this.language) && lock.settle(language)) {
                     useLock()
                     refresh()
                 }
@@ -297,6 +337,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     private fun load(language: Language) = loader.execute {
         val loaded = store.borrow(language)
+        if (loaded != null && language.base !in SentenceNetworks.TOGETHER) loadNetworks(language)
         mainThread.post {
             // typing works without suggestions, and the words may still be downloaded
             if (loaded == null) requested -= language else useEngine(language, loaded)
@@ -315,10 +356,12 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         refresh()
     }
 
-    private fun loadMarks() {
-        val load = { name: String, use: (AssetFileDescriptor) -> AutoCloseable -> assets.openFd(name).use(use) }
+    /** Loads the networks that only know [language], if there are any, or the ones that several languages share. */
+    private fun loadNetworks(language: Language?) {
+        val end = if (language == null) ".bin" else "_${language.code}.bin"
+        fun <T> load(kind: String, use: (AssetFileDescriptor) -> T): T? = Edition.openData(this, kind + end)?.use(use)
         val loaded = try {
-            listOf(load("marks.bin", ::NativeMarks), load("commas.bin", ::NativeCommas), load("grammar.bin", ::NativeGrammar))
+            SentenceNetworks(load("marks", ::NativeMarks), load("commas", ::NativeCommas), load("grammar", ::NativeGrammar))
         } catch (error: Exception) {
             Log.e(TAG, "no marks and grammar", error)
             return
@@ -327,10 +370,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             return
         }
         mainThread.post {
-            if (isDestroyed) return@post loaded.forEach(AutoCloseable::close)
-            marks = loaded[0] as NativeMarks
-            commas = loaded[1] as NativeCommas
-            grammar = loaded[2] as NativeGrammar
+            if (isDestroyed || loaded.grammar == null || language in networks) return@post loaded.close()
+            networks[language] = loaded
             connectEngines()
         }
     }
@@ -345,17 +386,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         loader.shutdown()
         thinker.shutdown()
         proofreader.close()
+        if (hasTranslator) translator.close()
         clipboard.stop()
         mainThread.removeCallbacks(endOffer)
-        engines.values.forEach { it.grammar = null } // the spell checker can still use them
+        engines.values.forEach { it.networks = null } // the spell checker can still use them
         engines.keys.forEach(store::giveBack)
         engines.clear()
-        marks?.close()
-        marks = null
-        commas?.close()
-        commas = null
-        grammar?.close()
-        grammar = null
+        networks.values.forEach(SentenceNetworks::close)
+        networks.clear()
         super.onDestroy()
     }
 
@@ -377,10 +415,13 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             }
         }
         keyboard = view
+        tools = null // those of the old view
         applyPreferences(view)
         showLanguage(view)
-        val frame = KeyboardFrame(view)
+        val frame = KeyboardFrame(view, this)
         logins = frame.logins
+        tools = frame.tools
+        applyToolPreferences(view)
         return frame
     }
 
@@ -392,6 +433,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         view.clicks = preferences.clicks
         view.holdTime = preferences.holdTime
         view.gestures = preferences.gestures.let { it.copy(glides = it.glides && rules.glides) }
+        applyToolPreferences(view)
         val window = window.window ?: return
         @Suppress("DEPRECATION") // still needed before Android 15
         window.navigationBarColor = view.palette.backgroundEnd
@@ -404,6 +446,16 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = if (isDark) 0 else View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
+    }
+
+    private fun applyToolPreferences(view: KeyboardView) {
+        val tools = tools ?: return
+        tools.tools = preferences.tools
+        tools.holdMs = preferences.holdTime.ms
+        val isSideways = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val place = preferences.toolPlace.takeIf { tools.tools.isNotEmpty() } ?: ToolPlace.OFF
+        // sideways there is no room for another bar
+        view.toolPlace = if (place == ToolPlace.BAR && isSideways) ToolPlace.STRIP else place
     }
 
     /** Never cover the app with a big text box in landscape. */
@@ -432,7 +484,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         val maySeeWords = rules.isProse && !isPrivate && !isLocked
         session = TypingSession(
             target ?: keyTarget ?: return,
-            engine,
+            typingEngine,
             rules.suggests,
             corrects = { rules.corrects && preferences.corrects },
             makesPeriods = { rules.isProse && preferences.doubleSpacePeriod },
@@ -457,13 +509,12 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Whether a period behind [text] becomes a question mark. On the number pad it belongs to a number. */
     private fun isQuestion(text: String) = rules.corrects && preferences.choosesMarks &&
-        keyboard?.page != Page.NUMBER_PAD && marks?.isQuestion(text) == true && engine?.hasGrammar(text) != false
+        keyboard?.page != Page.NUMBER_PAD && engine?.isQuestion(speakingEngines[language]?.meaningOf(text) ?: text) == true
 
     /** Where commas belong in [text], if the user wants them and words may be changed here. */
     private fun missingCommas(text: String): List<Int> {
-        if (!rules.corrects || !preferences.addsCommas) return emptyList()
-        // asked last, because there are rarely any
-        return commas?.missing(text).orEmpty().takeIf { it.isEmpty() || engine?.hasGrammar(text) != false }.orEmpty()
+        if (!rules.corrects || !preferences.addsCommas || language.speech != null) return emptyList()
+        return engine?.missingCommas(text).orEmpty()
     }
 
     private fun keyTarget() = KeyTarget(
@@ -483,7 +534,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         clipboard.update()
         if (recentEmojis == null) recentEmojis = storedEmojis.read()?.let(::RecentEmojis)
         view.panels = panels()
-        view.backLabel = if (rules.page == Page.LETTERS) "ABC" else "123"
+        view.goesBackToLetters = rules.page == Page.LETTERS
         view.hidesPresses = rules.isPassword
         view.hasCheck = canCheck && rules.isProse && preferences.showsCheck
         view.hasUndo = !rules.isPassword && !rules.wantsKeyPresses
@@ -499,12 +550,16 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         // the user goes from one field of a website to another.
         if (!restarting || info.inputType != offeredType) findOffer()
         offeredType = info.inputType
+        if (!restarting) {
+            wantsTools = null
+            isPreselected = target?.hasSelection() == true
+        }
         refresh()
     }
 
     /** Whether this page can be on screen in a text field that starts with [first]. */
     private fun Page.isFor(first: Page) =
-        this == first || isPanel && this in panels() || this == Page.CHECK && canCheck || this in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS) || first == Page.LETTERS && this == Page.NUMBER_PAD
+        this == first || isPanel && this in panels() || (this == Page.CHECK || this == Page.TRANSLATE) && canCheck || this in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS) || first == Page.LETTERS && this == Page.NUMBER_PAD
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
@@ -514,6 +569,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         session?.finish()
         report.store()
         proofreader.cancel()
+        endTranslation()
     }
 
     /** The next text can be in another language. */
@@ -564,6 +620,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         val view = keyboard ?: return
         view.shift = shift.state
         showSuggestions()
+        showTools()
         view.canUndo = session?.canUndo == true
         findLanguage()
         countMistakes()
@@ -586,6 +643,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
             if (target?.wholeText()?.text != checked?.text) checkText()
             return
         }
+        if (keyboard?.page == Page.TRANSLATE) return followText() else if (translated != null) endTranslation()
         if (!checksSpelling) {
             proofreader.cancel()
             keyboard?.mistakes = 0
@@ -665,15 +723,160 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         refresh()
     }
 
+    // the translation
+
+    override fun onHoldCheck(): Boolean {
+        if (!canCheck) return false
+        openTranslation()
+        return true
+    }
+
+    private fun openTranslation() {
+        if (!canCheck) return
+        session?.finish()
+        hasTranslator = true
+        translator.from = null
+        keyboard?.show(Page.TRANSLATE)
+        translate(textToTranslate())
+        refresh()
+    }
+
+    /** What is selected, or all of the text. Null if the app doesn't say. */
+    private fun textToTranslate(): TranslatedText? {
+        val whole = target?.wholeText() ?: return null
+        val place = if (whole.selected > 0) whole.cursor - whole.selected until whole.cursor else whole.text.indices
+        return TranslatedText(whole.text.substring(place), place.first + whole.offset..place.last + whole.offset)
+    }
+
+    private fun translate(text: TranslatedText?) {
+        mainThread.removeCallbacks(translateSoon)
+        translated = text
+        if (text == null || text.text.isBlank()) {
+            translator.cancel()
+            showTranslation()
+        } else {
+            translator.translate(text.text)
+        }
+    }
+
+    private val translateSoon = Runnable { if (keyboard?.page == Page.TRANSLATE) translate(textToTranslate()) }
+
+    /** Translates again once the user pauses if the text is another one, for example because something was undone. */
+    private fun followText() {
+        val old = translated
+        val new = textToTranslate()
+        if (old?.text == new?.text && old?.place == new?.place || old != null && old.place == null && new?.text.isNullOrBlank()) return
+        translator.cancel()
+        mainThread.removeCallbacks(translateSoon)
+        mainThread.postDelayed(translateSoon, PAUSE_MS)
+    }
+
+    private fun endTranslation() {
+        translated = null
+        mainThread.removeCallbacks(translateSoon)
+        if (hasTranslator) translator.rest()
+    }
+
+    /** What was copied, if the text field is empty and it is nobody's secret. */
+    private fun copiedToTranslate() =
+        clipboard.latest()?.takeIf { translated?.text?.isBlank() == true && !it.isSecret && !isPhoneLocked(this) }
+
+    private fun showTranslation() {
+        val view = keyboard?.takeIf { it.page == Page.TRANSLATE } ?: return
+        val text = translated
+        val state = translator.state.takeIf { !text?.text.isNullOrBlank() }
+        val done = state as? TranslationState.Done
+        val service = translator.service
+        val message = when (state) {
+            null -> copiedToTranslate()?.let { getString(R.string.translate_copied, it.preview.shortened()) }
+                ?: getString(if (text == null) R.string.check_unreadable else R.string.translate_empty)
+            is TranslationState.Failed -> getString(state.problem.message, service.title)
+            else -> getString(R.string.translate_running)
+        }
+        val from = translator.source
+        // most of the time, it is known in a moment, and then one of them has to go
+        val isSearching = state == TranslationState.Running && from == null
+        view.translation.show(
+            TranslationPanel.Content(
+                from,
+                to = done?.to ?: translator.targets.firstOrNull { it != from && from != null },
+                targets = if (isSearching) emptyList() else translator.chosenTargets.filter { it != from },
+                text = done?.translation?.text,
+                message,
+                isCopied = text?.place == null,
+                translator = service.title,
+                otherTranslator = translator.otherService?.let { if (it is PhoneTranslator) getString(R.string.translate_here) else getString(R.string.translate_with, it.title) },
+            ),
+        )
+    }
+
+    private fun String.shortened() = if (length > MOST_COPIED) take(MOST_COPIED) + "…" else this
+
+    override fun onUseTranslation() {
+        val text = translated ?: return
+        val done = translator.state as? TranslationState.Done ?: return
+        val place = text.place
+        if (place == null) {
+            session?.insert(done.translation.text)
+        } else {
+            val whole = target?.wholeText() ?: return
+            // the app can have changed the text
+            val isThere = whole.text.regionMatches(place.first - whole.offset, text.text, 0, text.text.length)
+            if (!isThere) return translate(textToTranslate())
+            session?.fix(listOf(TextChange(place.first, place.last + 1, done.translation.text)), areFixes = false)
+        }
+        keyboard?.show(rules.page)
+        endTranslation()
+        lock.release() // the text is in another language now
+        judged = null
+        useLock()
+        refresh()
+    }
+
+    override fun onTranslateInto(code: String) {
+        preferences.recentTargets = listOf(code) + (preferences.recentTargets - code)
+        translate(translated)
+    }
+
+    /** Takes the next language that the user has to do with. */
+    override fun onOtherSource() {
+        val choices = translator.chosenTargets
+        translator.from = choices.getOrNull((choices.indexOf(translator.source) + 1) % choices.size.coerceAtLeast(1))
+        translate(translated)
+    }
+
+    override fun onSwitchTranslator() {
+        translator.switchService()
+        translate(translated)
+    }
+
+    override fun onTranslationMessage() {
+        val state = translator.state
+        val copied = copiedToTranslate()
+        when {
+            copied != null -> translate(TranslatedText(copied.text, place = null))
+            translated?.text.isNullOrBlank() -> translate(textToTranslate())
+            state is TranslationState.Failed && state.problem.isForSettings -> openSettings(Screen.TRANSLATION)
+            state is TranslationState.Failed -> translate(textToTranslate())
+        }
+    }
+
     private fun wantsCapital(): Boolean {
         val inputType = capitalizedType() ?: return false
-        return currentInputConnection?.getCursorCapsMode(inputType).let { it != null && it != 0 }
+        val connection = currentInputConnection ?: return false
+        if (Language.SPANISH in languages) {
+            // Android doesn't know that a sentence can start with these
+            val before = connection.getTextBeforeCursor(CAPITAL_CONTEXT, 0) ?: ""
+            if (before.endsWith('¿') || before.endsWith('¡')) return wantsCapitalAfter(before.toString())
+        }
+        return connection.getCursorCapsMode(inputType) != 0
     }
 
     /** The same for a [text] that is not in the text field yet. */
     private fun wantsCapitalAfter(text: String): Boolean {
         val inputType = capitalizedType() ?: return false
-        return TextUtils.getCapsMode(text, text.length, inputType and CAPITAL_FLAGS) != 0
+        val start = text.trimEnd('¿', '¡')
+        return TextUtils.getCapsMode(start, start.length, inputType and CAPITAL_FLAGS) != 0
     }
 
     /** The type of the text field, if capitals can come by themselves there. */
@@ -687,7 +890,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         if (layout.page != Page.LETTERS) return
         val hasMoved = letters.let { it != null && it.width != layout.width }
         letters = layout
-        engines.values.forEach { it.setKeyboard(layout.keys, layout.columnWidth, layout.rowHeight) }
+        // the others keep their own letters until they are on the screen
+        val shown = engines.filterKeys { it.sharesLettersWith(layout.language) }.values
+        shown.forEach { it.setKeyboard(layout.keys, layout.columnWidth, layout.rowHeight) }
         if (hasMoved) {
             session?.moveKeys(layout)
             search?.session?.moveKeys(layout)
@@ -833,10 +1038,10 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         refresh()
     }
 
-    private fun openSettings(): Boolean {
+    private fun openSettings(screen: Screen? = null): Boolean {
         if (isPhoneLocked(this)) return false
         requestHideSelf(0)
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        startActivity(MainActivity.open(this, screen))
         return true
     }
 
@@ -857,6 +1062,97 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     override fun onUndo() {
         session?.undo()
         refresh()
+    }
+
+    // the tools
+
+    /** Shows the tools while text is selected or the user wants them, and which ones do something now. */
+    private fun showTools() {
+        val view = keyboard ?: return
+        val isSelected = target?.hasSelection() == true
+        if (!isSelected) isPreselected = false
+        if (!isSelected && wantsTools == false) wantsTools = null // they were only in the way of the last selection
+        // in an address bar, all is selected at first, and what was copied is more useful there
+        val follows = isSelected && !isPreselected && view.toolPlace == ToolPlace.STRIP && !view.hasLogins && (rules.isProse || view.offer == null)
+        view.isShowingTools = wantsTools ?: follows
+        if (view.toolPlace == ToolPlace.BAR || view.isShowingTools) tools?.usable = Tool.entries.filterTo(mutableSetOf(), ::canUse)
+    }
+
+    private fun canUse(tool: Tool) = when (tool) {
+        // nothing may tell where the words of a password are
+        Tool.SELECT, Tool.PREVIOUS_WORD, Tool.NEXT_WORD -> target != null && !rules.isPassword
+        Tool.CUT, Tool.COPY -> target?.hasSelection() == true && !rules.isPassword
+        Tool.SELECT_ALL, Tool.START, Tool.END -> target != null
+        Tool.PASTE -> session != null && !isLocked && clipboard.hasAny
+        Tool.TRANSLATE -> canCheck
+    } && search == null
+
+    override fun onToggleTools() {
+        wantsTools = keyboard?.isShowingTools != true
+        showTools()
+    }
+
+    override fun onTool(tool: Tool) {
+        val session = session?.takeIf { canUse(tool) } ?: return
+        when (tool) {
+            Tool.SELECT -> if (!session.selectMore()) selectAll()
+            Tool.SELECT_ALL -> selectAll()
+            Tool.CUT -> cut()
+            Tool.COPY -> copy(adds = false)
+            Tool.PASTE -> paste()
+            Tool.TRANSLATE -> openTranslation()
+            Tool.PREVIOUS_WORD -> move(Move.PREVIOUS_WORD)
+            Tool.NEXT_WORD -> move(Move.NEXT_WORD)
+            Tool.START -> move(Move.START)
+            Tool.END -> move(Move.END)
+        }
+        refresh()
+    }
+
+    override fun onHoldTool(tool: Tool): Boolean {
+        when (tool) {
+            Tool.COPY -> copy(adds = true)
+            Tool.PASTE -> onOpenPanel(Page.CLIPBOARD)
+            else -> return false
+        }
+        refresh()
+        return true
+    }
+
+    /** The app does this itself, because it may have more text than it tells. */
+    private fun selectAll() {
+        session?.finish()
+        target?.useMenu(android.R.id.selectAll)
+    }
+
+    private fun cut() {
+        session?.finish()
+        val text = target?.styledSelection() ?: return target?.useMenu(android.R.id.cut) ?: Unit
+        clipboard.copy(text, adds = false)
+        session?.deleteSelection()
+    }
+
+    /** Copies what is selected, and lets go of it as the menus of apps do, so that the next key doesn't replace it. */
+    private fun copy(adds: Boolean) {
+        session?.finish()
+        val text = target?.styledSelection() ?: return target?.useMenu(android.R.id.copy) ?: Unit
+        clipboard.copy(text, adds)
+        session?.unselect()
+    }
+
+    private fun paste() {
+        if (isPhoneLocked(this)) return // since the text field was opened
+        val latest = clipboard.latest()
+        if (latest != null) return onPaste(latest)
+        // a picture, which only the app knows what to do with
+        session?.finish()
+        target?.useMenu(android.R.id.paste)
+    }
+
+    private fun move(move: Move) {
+        val selects = shift.isChosen
+        session?.move(move, selects)
+        if (selects) shift.onTyped()
     }
 
     // emojis and the clipboard
@@ -881,6 +1177,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun openPanel(page: Page) {
+        if (page == Page.CHECK) return onCheck()
+        if (page == Page.TRANSLATE) return openTranslation()
         keyboard?.show(page)
         if (page == Page.EMOJIS) showEmojis() else showClips()
         if (page == Page.EMOJIS) loadFinder()
@@ -900,7 +1198,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         loader.execute {
             mainThread.post {
                 val shown = emojis // loaded by now, because the loader does one thing after the other
-                if (!isDestroyed) loader.execute { useFinder(EmojiFinder(shown, Language.entries.associateWith(::readEmojiWords))) }
+                if (!isDestroyed) loader.execute { useFinder(EmojiFinder(shown, Language.entries.filter { it.speech == null }.associateWith(::readEmojiWords))) }
             }
         }
     }
@@ -934,7 +1232,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         val query = search.field.text
         val isNew = query != search.shown
         if (isNew) {
-            search.found = if (query.isBlank()) search.recent.map { Emoji(listOf(it)) } else emojiFinder?.find(query, languages, search.recent)
+            search.found = if (query.isBlank()) search.recent.map { Emoji(listOf(it)) } else emojiFinder?.find(query, languages.map { it.base }.distinct(), search.recent)
             search.shown = query.takeIf { search.found != null }
         }
         view.emojiSearch.show(search.field, search.found, preferences.emojiTone, isNew)
@@ -993,6 +1291,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         if (!isInputViewShown) return // it is looked for when the keyboard opens
         findOffer()
         showSuggestions()
+        showTools()
     }
 
     /** Looks for a text that was just copied. */
@@ -1019,7 +1318,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** The user goes on without the text. It comes back with the next text field. */
     private fun skipOffer() {
-        if (search == null) offer = null
+        if (search != null) return
+        offer = null
+        wantsTools = null // the user goes on writing, and needs the suggestions
     }
 
     override fun onOffer(choice: PasteChoice, closes: Boolean) {
@@ -1048,6 +1349,16 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private companion object {
         const val TAG = "Flickwort"
         const val DECIMAL_MARKS = ".,"
+
+        /** How much of the text before the cursor shows whether a sentence starts there. */
+        const val CAPITAL_CONTEXT = 100
+
+        /** How long to wait for more changes of the text before it is translated again. */
+        const val PAUSE_MS = 700L
+
+        /** How much of a copied text to show before it is translated. */
+        const val MOST_COPIED = 120
+
         const val CAPITAL_FLAGS = InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
             InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
     }

@@ -72,7 +72,7 @@ internal class Draft(
     fun read(engine: SuggestionEngine, last: Reading, path: List<PathPoint>): Reading {
         val sure = last.words.take(last.settled)
         val rest = path.subList(last.rest, path.size)
-        val start = before + sure.joinToString("") { it.text + it.separator }
+        val start = before + sure.joined()
         val found = engine.glideSentence(rest, if (sure.isEmpty() || capitals == Capitals.ALL) capitals else Capitals.NONE, start)
         val words = sure + found.words.map { Word(it.text, rest.subList(it.first, it.last + 1)) }
         // only behind words that are certain, or the path would lose a bit of its start each time
@@ -102,6 +102,9 @@ internal class Draft(
         /** Enough for the finger to have gone on a little. */
         const val FEWEST_NEW_POINTS = 6
 
-        fun textOf(words: List<Word>) = words.joinToString("") { it.text + it.separator }.trimEnd()
+        fun textOf(words: List<Word>) = words.joined().trimEnd()
     }
 }
+
+/** The words as they are written, with what is behind each one. */
+internal fun List<Draft.Word>.joined() = joinToString("") { it.text + it.separator }

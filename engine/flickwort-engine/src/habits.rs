@@ -44,7 +44,7 @@ pub struct Habits {
 }
 
 /// The words before a place, if they are known.
-type Before = [Option<u32>; 2];
+pub(crate) type Before = [Option<u32>; 2];
 
 impl Habits {
     /// Reads what [`Habits::store`] wrote. Lines that make no sense are skipped.

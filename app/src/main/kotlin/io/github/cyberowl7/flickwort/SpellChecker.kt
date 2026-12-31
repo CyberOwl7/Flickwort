@@ -65,7 +65,9 @@ class SpellChecker : SpellCheckerService() {
 
     /** Returns the engines for the user's languages, with the likeliest one first. */
     private fun enginesFor(locale: String): List<NativeEngine> {
-        val languages = preferences.languages
+        // whoever talks like a pirate has no use for marks below every word
+        if (preferences.lastLanguage?.speech != null) return emptyList()
+        val languages = preferences.languages.filter { it.speech == null }
         val isLockedNow = isPhoneLocked(this)
         synchronized(lock) {
             if (isLockedNow != isLocked) {

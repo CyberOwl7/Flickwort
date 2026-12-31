@@ -60,9 +60,13 @@ pub(crate) enum Kind {
 
 const FIRST_WORD: usize = Kind::Word as usize;
 
+/// The marks at the start of Spanish questions and exclamations.
+const OPENING: [char; 2] = ['¿', '¡'];
+
 /// Short words that end with a period inside a sentence.
 const ABBREVIATIONS: &str = " z.b d.h u.a o.ä bzw usw ca dr mr mrs ms nr vs st prof inkl evtl ggf vgl etc e.g i.e sog mio \
-     mrd tel str bspw jr approx ";
+     mrd tel str bspw jr approx sr sra srta dra ud uds av avda núm pág aprox p.ej ee.uu т.е т.к т.д т.п т.н н.э др пр гг вв г в \
+     ул руб тыс млн млрд стр см напр проф ";
 
 /// A word, a mark or a number of a text.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,7 +74,14 @@ pub(crate) struct Piece {
     pub kind: Kind,
     pub range: Range<usize>,
     /// The word as it is looked up.
-    key: String,
+    pub key: String,
+}
+
+impl Piece {
+    /// Whether this is a mark at the start of a Spanish sentence.
+    pub fn is_opening(&self) -> bool {
+        self.key.starts_with(OPENING)
+    }
 }
 
 /// What should change at one place of a sentence.
@@ -282,7 +293,9 @@ impl Grammar {
     /// The number of the row of a piece. Zero for unknown words.
     fn number(&self, piece: &Piece) -> usize {
         if piece.kind != Kind::Word {
-            return piece.kind as usize;
+            // a network that knows Spanish has rows for these
+            let own = piece.is_opening().then(|| self.find(&piece.key)).flatten();
+            return own.unwrap_or(piece.kind as usize);
         }
         let shared = || if piece.key.ends_with(SHORT_IS) { self.find(SHORT_IS) } else { None };
         self.find(&piece.key).or_else(shared).unwrap_or(0)
@@ -304,6 +317,11 @@ impl Grammar {
             &self.parts,
             count * usize::from(is_word) + if is_word { hash(&format!("{}-", &key[..start])) % count } else { 0 },
         );
+    }
+
+    /// Whether it is the one for English and German. In the others, no word of one of the two places has choices.
+    pub(crate) fn has_two_languages(&self) -> bool {
+        self.choices.iter().all(|choices| choices.words < choices.removable)
     }
 
     /// Which language a sentence is in: 0 for English and 1 for German.
@@ -474,7 +492,7 @@ fn best(scores: &[f32], usual: usize) -> Option<(usize, f32)> {
     (choice != usual).then_some((choice, share))
 }
 
-fn shares(scores: &[f32]) -> Vec<f32> {
+pub(crate) fn shares(scores: &[f32]) -> Vec<f32> {
     let most = scores.iter().copied().fold(f32::NEG_INFINITY, f32::max);
     let mut shares: Vec<f32> = scores.iter().map(|score| (score - most).exp()).collect();
     let total: f32 = shares.iter().sum();
@@ -591,7 +609,8 @@ fn piece_at(text: &str, at: usize) -> Option<Piece> {
         _ if first.is_whitespace() => return None,
         _ => (Kind::Other, one),
     };
-    let key = if kind == Kind::Word { text::key(&rest[..length]) } else { String::new() };
+    let has_key = kind == Kind::Word || OPENING.contains(&first);
+    let key = if has_key { text::key(&rest[..length]) } else { String::new() };
     Some(Piece { kind, range: at..at + length, key })
 }
 

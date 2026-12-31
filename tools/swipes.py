@@ -29,6 +29,33 @@ FAILED = 100_000  # the collection's mark for swipes that did not work
 MARKS = ".,!?;:\"“”„()…"
 
 
+def arguments():
+    """A parser for what strokes.py can be asked for in the same way."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("input")
+    parser.add_argument("output")
+    parser.add_argument("--language", choices=USUAL, default="en")
+    parser.add_argument("--layout", choices=LAYOUTS, help="the usual one of the language if left out")
+    parser.add_argument("--part", default="0/1")
+    parser.add_argument("--most", type=int, default=1_000_000)
+    parser.add_argument("--text", help="write these sentences instead of the recorded ones")
+    return parser
+
+
+def layout_of(args):
+    return args.layout or USUAL[args.language]
+
+
+def is_wanted(swipe, args):
+    """Whether a recording worked, with one finger, and is of the language, the layout and the people in `args`."""
+    if swipe.get("language", "en") != args.language or swipe.get("layout", "qwerty") != layout_of(args):
+        return False
+    if swipe.get("dual_finger") or (swipe.get("distance") or 0) >= FAILED:
+        return False
+    part, parts = map(int, args.part.split("/"))
+    return zlib.crc32(swipe["session"].encode()) % parts == part
+
+
 def written_with(recorded, text):
     """The words of each line of `text` with one of their recordings each, which may be from different people.
 
@@ -45,20 +72,12 @@ def written_with(recorded, text):
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("input")
-    parser.add_argument("output")
-    parser.add_argument("--language", choices=USUAL, default="en")
-    parser.add_argument("--layout", choices=LAYOUTS, help="the usual one of the language if left out")
-    parser.add_argument("--part", default="0/1")
-    parser.add_argument("--most", type=int, default=1_000_000)
-    parser.add_argument("--text", help="write these sentences instead of the recorded ones")
+    parser = arguments()
     parser.add_argument("--alone", action="store_true", help="leave out the text before the word")
     args = parser.parse_args()
-    layout = args.layout or USUAL[args.language]
-    part, parts = map(int, args.part.split("/"))
-    columns = max(map(len, LAYOUTS[layout]))
-    letters = set("".join(LAYOUTS[layout]))
+    rows = LAYOUTS[layout_of(args)]
+    columns = max(map(len, rows))
+    letters = set("".join(rows))
 
     count = 0
     recorded = {}
@@ -68,11 +87,7 @@ def main():
                 swipe = json.loads(line)
             except json.JSONDecodeError:
                 continue  # the end of a file that was only downloaded in part
-            if swipe.get("language", "en") != args.language or swipe.get("layout", "qwerty") != layout:
-                continue
-            if swipe.get("dual_finger") or (swipe.get("distance") or 0) >= FAILED:
-                continue
-            if zlib.crc32(swipe["session"].encode()) % parts != part:
+            if not is_wanted(swipe, args):
                 continue
             words = swipe["sentence"].split()
             index = swipe["word_idx"]

@@ -71,7 +71,8 @@ class ConnectionTarget(
         val extracted = connection()?.getExtractedText(ExtractedTextRequest(), 0) ?: return null
         val text = extracted.text?.toString() ?: return null
         if (extracted.selectionStart !in 0..text.length || extracted.selectionEnd !in 0..text.length) return null
-        return WholeText(text, extracted.startOffset, max(extracted.selectionStart, extracted.selectionEnd))
+        val cursor = max(extracted.selectionStart, extracted.selectionEnd)
+        return WholeText(text, extracted.startOffset, cursor, cursor - min(extracted.selectionStart, extracted.selectionEnd))
     }
 
     override fun expectedPosition() = cursor.position
@@ -85,6 +86,15 @@ class ConnectionTarget(
     override fun hasSelection() = selectedLength > 0
 
     override fun selectedText() = connection()?.getSelectedText(0)?.toString().orEmpty()
+
+    /** What is selected with its formatting, if the app passes that on. Null if nothing is, or the app doesn't say. */
+    fun styledSelection(): CharSequence? =
+        connection()?.takeIf { hasSelection() }?.getSelectedText(InputConnection.GET_TEXT_WITH_STYLES)?.takeIf { it.isNotEmpty() }
+
+    /** Lets the app do what its own menu does, such as [android.R.id.selectAll]. */
+    fun useMenu(item: Int) {
+        connection()?.performContextMenuAction(item)
+    }
 
     override fun deleteBefore(length: Int) {
         connection()?.deleteSurroundingText(length, 0)

@@ -99,6 +99,10 @@ def unlisted_words(listed, frequencies):
             yield word
 
 
+def read_lines(path):
+    return [line for line in path.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
+
+
 def main(source, output):
     frequencies = get_frequency_dict("en", "large")
     words = {}  # lowercase -> (level, whether it has capitals, word)
@@ -149,13 +153,11 @@ def main(source, output):
         kind = ("\thidden" if starts_with(NEVER_OFFER) or key in SLURS_OF_TWO else "\trude" if starts_with(RUDE)
                 else "\tunsure" if key in unlisted else "")
         lines.append(f"{word}\t{frequency(key, frequencies):.2f}{kind}\n")
-    groups = [line for line in CONFUSED_WORDS.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
+    groups = read_lines(CONFUSED_WORDS)
     unknown = [word for group in groups for word in group.split() if word not in words and word != ">"]
     assert not unknown, f"not in the word list: {unknown}"
-    kept = [line for line in KEPT_WORDS.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
-    apart = [line for line in APART_WORDS.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
-    rules = [f"~\t{ENDINGS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in kept),
-             *(f"/\t{line}\n" for line in apart)]
+    rules = [f"~\t{ENDINGS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in read_lines(KEPT_WORDS)),
+             *(f"/\t{line}\n" for line in read_lines(APART_WORDS))]
     Path(output).write_text("".join(lines + rules), encoding="utf-8")
     print(f"{len(lines)} words")
 
