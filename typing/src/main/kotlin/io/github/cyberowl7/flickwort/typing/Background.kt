@@ -104,7 +104,7 @@ internal class Questions(private val background: Background?) {
     }
 }
 
-/** Asks [engine] everything only once. */
+/** Asks [engine] everything only once, except for whole sentences and the next word, whose words are kept by who asks. */
 private class RememberingEngine(private val engine: SuggestionEngine) : SuggestionEngine by engine {
     private val suggestions = HashMap<Any, Suggestions>()
     private val revisions = HashMap<Any, List<String?>>()
@@ -124,10 +124,6 @@ private class RememberingEngine(private val engine: SuggestionEngine) : Suggesti
         revisions.getOrPut(Triple(words, before, ends)) { engine.revise(words, before, ends) }
 
     override fun mend(text: String, ends: Boolean) = mended.getOrPut(text to ends) { engine.mend(text, ends) }
-
-    // the words are kept by who asks
-    override fun glideSentence(path: List<PathPoint>, capitals: Capitals, before: String) =
-        engine.glideSentence(path, capitals, before)
 
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int) =
         glides.getOrPut(listOf(path, capitals, before, limit)) { engine.glide(path, capitals, before, limit) }

@@ -4,17 +4,18 @@
 //! A handle is a pointer to an [`Engine`] made by `create`. The Kotlin side makes sure that it is used by one thread
 //! at a time and never after `destroy`.
 
+use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 #[cfg(unix)]
 use std::{fs::File, mem::ManuallyDrop, os::fd::FromRawFd};
 
 use flickwort_engine::{
     Capitals, Commas, Context, Data, Engine, Finished, Fix, FixKind, Grammar, Habits, Input, Keyboard, Languages,
-    Marks, Net, Point, Touch, Verdict, Words, check, has_grammar, mend, prefer, proofread,
+    Marks, Net, Point, Reader, Touch, Translator, Verdict, Words, check, language_of, mend, prefer, proofread,
 };
 use jni::JNIEnv;
 use jni::errors::Result;
-use jni::objects::{JClass, JFloatArray, JIntArray, JLongArray, JObject, JObjectArray, JString};
+use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JObject, JObjectArray, JString};
 use jni::sys::{jboolean, jfloat, jint, jintArray, jlong, jobjectArray, jstring};
 
 /// Runs `body` without ever letting a panic reach Java. A failed call throws an exception instead.
@@ -407,21 +408,40 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_se
     })
 }
 
-/// Whether the networks for grammar, marks and commas have learned the language of the last sentence of `text`.
+/// The place in `handles`, which can't be empty, of the language that `text` is most likely in.
 ///
 /// # Safety
 /// All `handles` must come from `create`, and no other thread may be changing them.
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_hasGrammar<'a>(
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_guessed<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
     handles: JLongArray<'a>,
     text: JString<'a>,
-) -> jboolean {
+) -> jint {
     guard(&mut env, 0, |env| {
         let engines = unsafe { engines(env, &handles)? };
         let text: String = env.get_string(&text)?.into();
-        Ok(has_grammar(&engines, &text).into())
+        Ok(Languages::new(&engines).guessed(&text) as jint)
+    })
+}
+
+/// The place in `handles` of the language that the last sentence of `text` is in, or -1 if no networks for grammar, marks
+/// and commas have learned that.
+///
+/// # Safety
+/// All `handles` must come from `create`, and no other thread may be changing them.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_languageOf<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handles: JLongArray<'a>,
+    text: JString<'a>,
+) -> jint {
+    guard(&mut env, -1, |env| {
+        let engines = unsafe { engines(env, &handles)? };
+        let text: String = env.get_string(&text)?.into();
+        Ok(language_of(&engines, &text).map_or(-1, |index| index as jint))
     })
 }
 
@@ -790,25 +810,35 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_d
     drop(unsafe { Box::from_raw(handle as *mut Grammar) });
 }
 
+/// The languages that a text can be in. Each has an engine, and at the same place a grammar or zero.
+///
+/// # Safety
+/// `grammars` must come from `NativeGrammar.create` and `engines` from `NativeEngine.create`, and none of them must be
+/// destroyed as long as the result is used.
+unsafe fn readers<'e>(env: &JNIEnv, grammars: &JLongArray, engines: &JLongArray) -> Result<Vec<Reader<'e>>> {
+    let grammars = longs(env, grammars)?.into_iter().map(|handle| unsafe { (handle as *const Grammar).as_ref() });
+    let engines = unsafe { self::engines(env, engines) }?;
+    Ok(engines.into_iter().zip(grammars).map(|(engine, grammar)| Reader { engine, grammar }).collect())
+}
+
 /// Finds what to fix in the whole `text`, with several `engines`, the likeliest language first. For the result see
 /// [`fixes`].
 ///
 /// # Safety
-/// `handle` must come from `NativeGrammar.create`. `engines` must come from `NativeEngine.create`, and no other thread may
+/// `grammars` must be zero or come from `NativeGrammar.create`. `engines` must come from `NativeEngine.create`, and no other thread may
 /// be changing them.
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_proofread<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
-    handle: jlong,
+    grammars: JLongArray<'a>,
     engines: JLongArray<'a>,
     text: JString<'a>,
 ) -> jobjectArray {
-    let grammar = unsafe { &*(handle as *const Grammar) };
     guard(&mut env, std::ptr::null_mut(), |env| {
-        let engines = unsafe { self::engines(env, &engines) }?;
+        let readers = unsafe { readers(env, &grammars, &engines) }?;
         let text: String = env.get_string(&text)?.into();
-        fixes(env, &text, proofread(&engines, grammar, &text))
+        fixes(env, &text, proofread(&readers, &text))
     })
 }
 
@@ -820,16 +850,15 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_p
 pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_mend<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
-    handle: jlong,
+    grammars: JLongArray<'a>,
     engines: JLongArray<'a>,
     text: JString<'a>,
     ends: jboolean,
 ) -> jobjectArray {
-    let grammar = unsafe { &*(handle as *const Grammar) };
     guard(&mut env, std::ptr::null_mut(), |env| {
-        let engines = unsafe { self::engines(env, &engines) }?;
+        let readers = unsafe { readers(env, &grammars, &engines) }?;
         let text: String = env.get_string(&text)?.into();
-        fixes(env, &text, mend(&engines, grammar, &text, ends != 0))
+        fixes(env, &text, mend(&readers, &text, ends != 0))
     })
 }
 
@@ -841,21 +870,20 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_m
 pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_prefer<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass<'a>,
-    handle: jlong,
+    grammars: JLongArray<'a>,
     engines: JLongArray<'a>,
     before: JString<'a>,
     words: JObjectArray<'a>,
 ) -> jobjectArray {
-    let grammar = unsafe { &*(handle as *const Grammar) };
     guard(&mut env, std::ptr::null_mut(), |env| {
-        let engines = unsafe { self::engines(env, &engines) }?;
+        let readers = unsafe { readers(env, &grammars, &engines) }?;
         let before: String = env.get_string(&before)?.into();
         let mut offered: Vec<String> = Vec::new();
         for index in 0..env.get_array_length(&words)? {
             let word = JString::from(env.get_object_array_element(&words, index)?);
             offered.push(env.get_string(&word)?.into());
         }
-        prefer(&engines, grammar, &before, &mut offered);
+        prefer(&readers, &before, &mut offered);
         let result = env.new_object_array(offered.len() as i32, "java/lang/String", JObject::null())?;
         for (index, word) in offered.iter().enumerate() {
             let word = env.new_string(word)?;
@@ -908,4 +936,79 @@ fn numbers_and_strings(env: &mut JNIEnv, numbers: &[jint], strings: &[String]) -
     env.set_object_array_element(&result, 0, number_array)?;
     env.set_object_array_element(&result, 1, string_array)?;
     Ok(result.into_raw())
+}
+
+/// Reads all that is left in `stream`, an `InputStream`.
+fn read_all(env: &mut JNIEnv, stream: &JObject) -> Result<Vec<u8>> {
+    const AT_ONCE: usize = 1 << 18;
+    let buffer = env.new_byte_array(AT_ONCE as jint)?;
+    let mut bytes = Vec::new();
+    loop {
+        let count = env.call_method(stream, "read", "([B)I", &[(&buffer).into()])?.i()?;
+        if count < 0 {
+            return Ok(bytes);
+        }
+        let start = bytes.len();
+        bytes.resize(start + (count as usize).min(AT_ONCE), 0);
+        // the same bytes, which Java calls signed
+        let part = &mut bytes[start..];
+        let part = unsafe { std::slice::from_raw_parts_mut(part.as_mut_ptr().cast::<i8>(), part.len()) };
+        env.get_byte_array_region(&buffer, 0, part)?;
+    }
+}
+
+/// Returns zero if `network`, an `InputStream`, or `vocabulary` are not for this version.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_cyberowl7_flickwort_NativeTranslator_create<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    network: JObject<'a>,
+    vocabulary: JByteArray<'a>,
+) -> jlong {
+    guard(&mut env, 0, |env| {
+        let vocabulary = env.convert_byte_array(&vocabulary)?;
+        let network = read_all(env, &network)?;
+        let translator = Translator::read(network, &vocabulary);
+        Ok(translator.map_or(0, |translator| Box::into_raw(Box::new(translator)) as jlong))
+    })
+}
+
+/// # Safety
+/// `handle` must come from `NativeTranslator.create` and must not be used again.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeTranslator_destroy(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) {
+    drop(unsafe { Box::from_raw(handle as *mut Translator) });
+}
+
+/// Returns null once `cancelled`, an `AtomicBoolean`, is true.
+///
+/// # Safety
+/// `handle` must come from `NativeTranslator.create`.
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeTranslator_translate<'a>(
+    mut env: JNIEnv<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    text: JString<'a>,
+    cancelled: JObject<'a>,
+) -> jstring {
+    let translator = unsafe { &*(handle as *const Translator) };
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let text: String = env.get_string(&text)?.into();
+        let env = RefCell::new(env);
+        // stops as well if Java can't answer
+        let goes_on = || {
+            let answer = env.borrow_mut().call_method(&cancelled, "get", "()Z", &[]).and_then(|value| value.z());
+            matches!(answer, Ok(false))
+        };
+        let translation = translator.translate(&text, &goes_on);
+        match translation {
+            Some(translation) => Ok(env.into_inner().new_string(translation)?.into_raw()),
+            None => Ok(std::ptr::null_mut()),
+        }
+    })
 }

@@ -7,11 +7,15 @@ ROOT = Path(__file__).parents[2]
 # the most others for one word
 MOST = 15
 # how common a word must be at least, as a Zipf frequency
-LEAST_COMMON = {"en": 2.3, "de": 2.0}
-# How often a mistake must have been seen. There are far fewer German sentences.
-LEAST_SEEN = {"en": 40, "de": 3}
+LEAST_COMMON = {"en": 2.3, "de": 2.0, "es": 2.3, "ru": 2.5}
+# How often a mistake must have been seen. There are far fewer sentences in the other languages.
+LEAST_SEEN = {"en": 40, "de": 3, "es": 3, "ru": 5}
 # the tags of german-pos-dict for words that change their form. Participles belong to their verb.
 CHANGING = {"SUB": "SUB", "VER": "VER", "ADJ": "ADJ", "PRO": "PRO", "ART": "ART", "PA1": "PA1", "PA2": "VER"}
+# the same for what grammar/dump_forms_ru.py writes
+CHANGING_RUSSIAN = {"NOUN": "N", "ADJF": "A", "ADJS": "A", "COMP": "A", "VERB": "V", "INFN": "V", "GRND": "V", "PRTF": "P",
+                    "PRTS": "P", "NPRO": "R", "NUMR": "U"}
+ACCENTS = str.maketrans("áéíóú", "aeiou")
 
 
 def read_words(code):
@@ -22,7 +26,8 @@ def read_words(code):
         if word[:1] in "~=!/#+>-":
             continue
         try:
-            common[word.lower()] = max(float(frequency), common.get(word.lower(), 0))
+            word = word.lower().replace("ё", "е")
+            common[word] = max(float(frequency), common.get(word, 0))
         except ValueError:
             continue
     return common
@@ -32,13 +37,30 @@ def read_groups(code):
     """Returns the groups of words that are mixed up, from here and from confused_<code>.txt."""
     groups = []
     for path in (ROOT / f"tools/grammar/groups_{code}.txt", ROOT / f"tools/confused_{code}.txt"):
+        if not path.exists():
+            continue
         lines = open(path, encoding="utf-8")
         groups += [line.replace(" > ", " ").lower().split() for line in lines if not line.startswith("#")]
     return groups
 
 
+def spanish_kinds(tags):
+    """Yields what the words with these tags of spanish-pos-dict have in common with other forms of the same one: verbs have
+    more of them than a word can have choices."""
+    if tags[0] in "NADP":
+        yield tags[0]
+    elif tags[0] == "V" and ":" not in tags:
+        mood, person = tags[2:4], tags[4:6]
+        yield mood
+        if mood[0] in "GN" or tags[2:6] in ("IP3S", "IP1S", "IS3S") or tags[2:7] == "P00SM":
+            yield "short"
+        for tenses in (("IP", "SP"), ("II", "IS"), ("IF", "IC"), ("SI", "IC"), ("IP", "IS")):
+            if mood in tenses:
+                yield tenses, person
+
+
 def forms(code, common, path):
-    """Yields the sets of words that are forms of the same one. `path` is only needed for German."""
+    """Yields the sets of words that are forms of the same one. `path` is not needed for English."""
     sets = defaultdict(set)
     if code == "de":
         for line in open(path, encoding="utf-8"):
@@ -46,6 +68,19 @@ def forms(code, common, path):
             kind = CHANGING.get(tags.split(":")[0].upper())
             if kind and common.get(word, 0) >= LEAST_COMMON[code]:
                 sets[stem, kind].add(word)
+    elif code in ("es", "ru"):
+        for line in open(path, encoding="utf-8"):
+            word, stem, tags = line.rstrip("\n").split("\t")
+            word = word.lower()
+            if common.get(word, 0) >= LEAST_COMMON[code]:
+                for kind in spanish_kinds(tags) if code == "es" else [CHANGING_RUSSIAN.get(tags)]:
+                    if kind:
+                        sets[stem.lower(), kind].add(word)
+        if code == "ru":
+            # "учит" and "учится"
+            for word in common:
+                if word[-2:] in ("ся", "сь") and common[word] >= LEAST_COMMON[code] <= common.get(word[:-2], 0):
+                    sets[word, "ся"].update((word, word[:-2]))
     else:
         import lemminflect
         for word, frequency in common.items():
@@ -54,6 +89,14 @@ def forms(code, common, path):
                     for stem in stems:
                         sets[stem, kind].add(word)
     return sets.values()
+
+
+def accent_pairs(common):
+    """Yields the Spanish words that become another one without their accents, and that one."""
+    for word in common:
+        plain = word.translate(ACCENTS)
+        if plain != word and min(common[word], common.get(plain, 0)) >= LEAST_COMMON["es"]:
+            yield word, plain
 
 
 def choices(code, common, groups, changes, path):
@@ -84,6 +127,10 @@ def choices(code, common, groups, changes, path):
         if is_common(wrong) and is_common(right) and (share > 0.02 or right in scores[wrong]):
             # rare words are mostly misspelled ones, which are not for this network
             scores[wrong][right] += 30 * share + (2 if common[wrong] > 5 else 0)
+    if code == "es":
+        for word, plain in accent_pairs(common):
+            scores[word][plain] += 4
+            scores[plain][word] += 4
     for group in groups:
         words = [word for word in group if word[0] == "/" or common.get(word, 0) > 1 or "'" in word]
         for word in words:

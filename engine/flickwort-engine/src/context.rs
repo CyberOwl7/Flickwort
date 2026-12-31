@@ -12,10 +12,10 @@
 //! - the sorted words, one per line. The first is empty and stands for the start of a sentence
 
 use crate::data::Data;
+use crate::net::{Lines, Reader, search};
 use crate::text::{self, Token};
 
 const MAGIC: &[u8; 8] = b"TapCtx01";
-const LENGTHS: usize = 5;
 /// Steps per natural logarithm in the stored costs.
 const STEPS: f32 = 16.0;
 /// Bits below the word in a pair or triple.
@@ -43,23 +43,22 @@ pub struct Context {
     triple_starts: usize,
     triple_entries: usize,
     fallbacks: usize,
-    /// Where each word starts in the text, and one end.
-    word_starts: Vec<u32>,
+    lines: Lines,
 }
 
 impl Context {
     /// Reads a file made by `tools/build_context.py`. Returns `None` if it is something else.
     pub fn read(data: impl Into<Data>) -> Option<Self> {
         let data = data.into();
-        let numbers = data.strip_prefix(MAGIC)?.get(..LENGTHS * 4)?;
-        let mut lengths = numbers.as_chunks::<4>().0.iter().map(|&bytes| u32::from_le_bytes(bytes) as usize);
-        let (words, text, pairs) = (lengths.next()?, lengths.next()?, lengths.next()?);
-        let (contexts, triples) = (lengths.next()?, lengths.next()?);
-
-        let mut end = MAGIC.len() + LENGTHS * 4;
+        let mut reader = Reader::new(&data);
+        if reader.bytes(MAGIC.len())? != MAGIC {
+            return None;
+        }
+        let (words, text, pairs) = (reader.number()?, reader.number()?, reader.number()?);
+        let (contexts, triples) = (reader.number()?, reader.number()?);
         let mut array = |bytes: usize| {
-            let start = end;
-            end = end.checked_add(bytes)?;
+            let start = reader.at();
+            reader.bytes(bytes)?;
             Some(start)
         };
         let pair_starts = array((words + 1) * 4)?;
@@ -69,14 +68,8 @@ impl Context {
         let triple_entries = array(triples * 4)?;
         let fallbacks = array(words)?;
         let word_text = array(text)?;
-        if end != data.len() || words == 0 {
-            return None;
-        }
-        let mut word_starts = vec![word_text as u32];
-        word_starts.extend((word_text..end).filter(|&at| data[at] == b'\n').map(|at| at as u32 + 1));
-        word_starts.push(end as u32 + 1);
-        word_starts.shrink_to_fit();
-        (word_starts.len() == words + 1).then_some(Context {
+        let lines = Lines::read(&data, word_text, words)?;
+        (reader.is_at_end() && words > 0).then_some(Context {
             data,
             pairs,
             pair_starts,
@@ -86,7 +79,7 @@ impl Context {
             triple_starts,
             triple_entries,
             fallbacks,
-            word_starts,
+            lines,
         })
     }
 
@@ -96,35 +89,15 @@ impl Context {
         self.data.get(start..start + 4).map_or(0, |bytes| u32::from_le_bytes(bytes.try_into().unwrap()))
     }
 
-    /// The first index from `start` to `end` that `is_before` is false for.
-    fn search(start: usize, end: usize, is_before: impl Fn(usize) -> bool) -> usize {
-        let (mut low, mut high) = (start, end.max(start));
-        while low < high {
-            let middle = low + (high - low) / 2;
-            if is_before(middle) {
-                low = middle + 1;
-            } else {
-                high = middle;
-            }
-        }
-        low
-    }
-
     /// The number of a word, or `None` if it is unknown.
     pub(crate) fn find(&self, key: &str) -> Option<u32> {
-        let word = |index: usize| {
-            let range = self.word_starts[index] as usize..self.word_starts[index + 1] as usize - 1;
-            &self.data[range]
-        };
-        let count = self.word_starts.len() - 1;
-        let index = Self::search(0, count, |index| word(index) < key.as_bytes());
-        (index < count && index as u32 != SENTENCE_START && word(index) == key.as_bytes()).then_some(index as u32)
+        self.lines.find(&self.data, key).map(|index| index as u32)
     }
 
     /// Finds the entry for `word` in a sorted part of an array of pairs or triples.
     fn entry(&self, array: usize, start: u32, end: u32, word: u32) -> Option<(u32, u32)> {
         let (start, end) = (start as usize, end as usize);
-        let index = Self::search(start, end, |index| self.number(array, index) >> WORD_SHIFT < word);
+        let index = search(start, end, |index| self.number(array, index) >> WORD_SHIFT < word);
         let entry = self.number(array, index);
         (index < end && entry >> WORD_SHIFT == word).then_some((index as u32, entry))
     }
@@ -185,7 +158,7 @@ impl Context {
     /// The same for a word that was looked up already.
     pub(crate) fn cost_of_word(&self, before: &Before, word: Option<u32>, alone: f32) -> f32 {
         if let (Some(pair), Some(word)) = (before.pair, word) {
-            let index = Self::search(0, self.contexts, |index| self.number(self.context_pairs, index) < pair);
+            let index = search(0, self.contexts, |index| self.number(self.context_pairs, index) < pair);
             if index < self.contexts && self.number(self.context_pairs, index) == pair {
                 let start = self.number(self.triple_starts, index);
                 let end = self.number(self.triple_starts, index + 1);

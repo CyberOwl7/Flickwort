@@ -1,6 +1,8 @@
 import com.android.build.api.artifact.SingleArtifact
+import java.net.URI
 import java.security.MessageDigest
 import java.util.Properties
+import java.util.zip.GZIPInputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.xml.parsers.DocumentBuilderFactory
@@ -119,7 +121,7 @@ android {
         // the engine reads these right from the APK, so that they take no memory of their own
         noCompress += "bin"
         // the libraries come in many more, and Android would pick one of those over a language that Flickwort has
-        localeFilters += listOf("en", "de", "nl")
+        localeFilters += listOf("en", "de", "nl", "es", "ru")
     }
 
     lint {
@@ -208,9 +210,66 @@ abstract class PackWords @Inject constructor(private val exec: ExecOperations) :
     }
 }
 
+/** Downloads the networks that translate, unless an earlier build did, and makes sure that they are the right ones. */
+abstract class FetchTranslations : DefaultTask() {
+    /** Says for each file its SHA-256 and where it is. */
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val list: RegularFileProperty
+
+    @get:Input
+    abstract val languages: ListProperty<String>
+
+    /** Keeps them for all builds on this computer. */
+    @get:Internal
+    abstract val cache: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun fetch() {
+        val folder = output.get().asFile
+        folder.listFiles().orEmpty().forEach(File::delete)
+        val lines = list.get().asFile.readLines().filterNot { it.startsWith("#") }.map { it.split(' ') }
+        for (name in languages.get().flatMap(Files::ofTranslation)) {
+            val (_, sha256, path) = lines.find { it[0] == name } ?: error("$name is not in ${list.get()}")
+            val kept = cache.file(sha256).get().asFile
+            if (!kept.exists()) download(path, sha256, kept)
+            kept.copyTo(File(folder, name))
+        }
+    }
+
+    private fun download(path: String, sha256: String, to: File) {
+        logger.lifecycle("Downloading $path")
+        to.parentFile.mkdirs()
+        val part = File.createTempFile("translation", null, to.parentFile)
+        try {
+            GZIPInputStream(URI("$SOURCE/$path").toURL().openStream()).use { from -> part.outputStream().use(from::copyTo) }
+            check(Files.sha256(part) == sha256) { "$path is not the file that this version of Flickwort was made with" }
+            check(part.renameTo(to) || to.exists()) { "$to can't be written" }
+        } finally {
+            part.delete()
+        }
+    }
+
+    private companion object {
+        const val SOURCE = "https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data"
+    }
+}
+
+object Files {
+    /** What it takes to translate [language] to English and back. All others are translated by way of English. */
+    fun ofTranslation(language: String) =
+        listOf("translate_${language}_en", "translate_en_$language").flatMap { listOf("$it.model", "$it.pieces") }
+
+    fun sha256(file: File) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+}
+
 /**
- * Makes one download for each language that is not in the online edition, and the list that goes into the app. The app only
- * takes files that have the SHA-256 in this list, so whoever trusts the app can trust its downloads.
+ * Makes the downloads for the online edition, one for each language that is not in it and one for each that it can
+ * translate, and the list that goes into the app. The app only takes files that have the SHA-256 in this list, so whoever
+ * trusts the app can trust its downloads.
  */
 abstract class PackLanguages : DefaultTask() {
     @get:InputFiles
@@ -219,6 +278,9 @@ abstract class PackLanguages : DefaultTask() {
 
     @get:Input
     abstract val languages: ListProperty<String>
+
+    @get:Input
+    abstract val translated: ListProperty<String>
 
     /** The folder with languages.txt, which says for each download how large it is and what is in it. */
     @get:OutputDirectory
@@ -229,9 +291,13 @@ abstract class PackLanguages : DefaultTask() {
 
     @TaskAction
     fun pack() {
-        val lines = languages.get().flatMap { language ->
-            val parts = KINDS.mapNotNull { kind -> files.find { it.name == "${kind}_$language.bin" } } // not every language has all
-            val zip = downloads.file("language-$language.zip").get().asFile
+        downloads.get().asFile.listFiles().orEmpty().forEach(File::delete) // also those of languages that are gone
+        // not every language has all kinds
+        val words = languages.get().map { language -> Triple(language, "language-$language", KINDS.map { "${it}_$language.bin" }) }
+        val translations = translated.get().map { Triple("translation-$it", "translation-$it", Files.ofTranslation(it)) }
+        val lines = (words + translations).flatMap { (id, download, names) ->
+            val parts = names.mapNotNull { name -> files.find { it.name == name } }
+            val zip = downloads.file("$download.zip").get().asFile
             ZipOutputStream(zip.outputStream().buffered()).use { out ->
                 for (part in parts) {
                     out.putNextEntry(ZipEntry(part.name).apply { time = 0 })
@@ -239,16 +305,13 @@ abstract class PackLanguages : DefaultTask() {
                     out.closeEntry()
                 }
             }
-            listOf("$language ${zip.length()}") + parts.map { "${it.name} ${it.length()} ${sha256(it)}" }
+            listOf("$id ${zip.length()}") + parts.map { "${it.name} ${it.length()} ${Files.sha256(it)}" }
         }
         list.file("languages.txt").get().asFile.writeText(lines.joinToString("\n", postfix = "\n"))
     }
 
-    private fun sha256(file: File) =
-        MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
-
     companion object {
-        val KINDS = listOf("words", "context", "net")
+        val KINDS = listOf("words", "context", "net", "marks", "commas", "grammar")
     }
 }
 
@@ -280,7 +343,10 @@ abstract class CheckOffline : DefaultTask() {
 }
 
 /** The languages that the online edition downloads. English is always there, so that it works right away. */
-val downloadedLanguages = listOf("de", "nl")
+val downloadedLanguages = listOf("de", "nl", "es", "ru")
+
+/** The languages that can be translated on the phone, besides English. The networks of each add 46 MB to the offline edition. */
+val translatedLanguages = listOf("de", "nl", "es", "ru")
 
 val packWords = tasks.register<PackWords>("packWords") {
     workspace = rootProject.layout.projectDirectory.dir("engine")
@@ -295,10 +361,18 @@ val buildEngine = tasks.register<BuildEngine>("buildEngine") {
     ndk = androidComponents.sdkComponents.ndkDirectory
 }
 
+val fetchTranslations = tasks.register<FetchTranslations>("fetchTranslations") {
+    list = layout.projectDirectory.file("translations.txt")
+    languages = translatedLanguages
+    cache = gradle.gradleUserHomeDir.resolve("caches/flickwort-translations")
+}
+
 val packLanguages = tasks.register<PackLanguages>("packLanguages") {
     languages = downloadedLanguages
+    translated = translatedLanguages
     files.from(packWords.map { it.output.asFileTree })
-    files.from(fileTree("src/main/assets") { include(downloadedLanguages.flatMap { listOf("context_$it.bin", "net_$it.bin") }) })
+    files.from(fetchTranslations.map { it.output.asFileTree })
+    files.from(fileTree("src/main/assets") { include(downloadedLanguages.flatMap { language -> PackLanguages.KINDS.map { "${it}_$language.bin" } }) })
     downloads = layout.buildDirectory.dir("outputs/languages")
 }
 
@@ -308,6 +382,7 @@ androidComponents {
         val check = tasks.register<CheckOffline>("check${name}HasNoPermissions") { applicationId = variant.applicationId }
         variant.artifacts.use(check).wiredWithFiles(CheckOffline::manifest, CheckOffline::checked)
             .toTransform(SingleArtifact.MERGED_MANIFEST)
+        variant.sources.assets?.addGeneratedSourceDirectory(fetchTranslations, FetchTranslations::output)
     }
     onVariants(selector().withFlavor("edition" to "online")) { variant ->
         variant.androidResources.ignoreAssetsPatterns.addAll(
@@ -329,4 +404,5 @@ dependencies {
     implementation(libs.core.ktx)
     implementation(libs.autofill) // describes what logins from a password manager look like
     testImplementation(kotlin("test-junit"))
+    testImplementation(libs.json) // Android's own does nothing in tests
 }

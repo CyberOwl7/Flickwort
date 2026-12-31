@@ -15,4 +15,10 @@
     <subtype
         android:label="@string/subtype_dutch"
         android:subtypeLocale="nl" />
+    <subtype
+        android:label="@string/subtype_spanish"
+        android:subtypeLocale="es" />
+    <subtype
+        android:label="@string/subtype_russian"
+        android:subtypeLocale="ru" />
 </spell-checker>

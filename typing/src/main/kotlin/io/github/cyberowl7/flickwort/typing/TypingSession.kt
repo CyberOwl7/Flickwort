@@ -73,12 +73,14 @@ class TypingSession(
     private val background: Background? = null,
     private val shortcuts: (String) -> String? = { null },
     private val expands: () -> Boolean = { false },
-    private val reporter: Reporter? = null,
+    reporter: Reporter? = null,
     private val language: LanguageLock? = null,
 ) {
     private val questions = Questions(background)
     private var ownEngine = engine
     private val engine get() = if (ownEngine == null) null else questions.prepared ?: ownEngine
+    private val givenReporter = reporter
+    private val reporter get() = givenReporter?.takeIf { ownEngine?.teaches != false }
     private val target = UndoLog(field, remembersSteps)
 
     /** The words that the last [undo] brought back. If the user goes on after that, they insist on them. */
@@ -868,8 +870,10 @@ class TypingSession(
      * Makes [changes] anywhere in the text, which are in order and don't overlap. Their places are counted from the start of
      * the text field. The cursor stays where it is in the text, and one [undo] takes all of them back. Does nothing if the
      * app doesn't say where the cursor is.
+     *
+     * @param areFixes whether something was wrong before
      */
-    fun fix(changes: List<TextChange>) {
+    fun fix(changes: List<TextChange>, areFixes: Boolean = true) {
         settle()
         startKey()
         endWord()
@@ -882,7 +886,7 @@ class TypingSession(
                 target.select(change.start, change.end)
                 val old = target.selectedText()
                 target.edit(Kind.CHANGED, joins = false, follows = index > 0) { target.commit(change.text) }
-                if (isOneWord(old) && isOneWord(change.text)) reportFixed(old, change.text)
+                if (areFixes && isOneWord(old) && isOneWord(change.text)) reportFixed(old, change.text)
             }
             val position = cursor + changes.filter { it.start < cursor }.sumOf { it.text.length - (minOf(it.end, cursor) - it.start) }
             target.select(position, position)
@@ -937,7 +941,7 @@ class TypingSession(
     /** Lets the learner see what was typed. The text field may have been emptied already. */
     private fun study() {
         if (unstudied.isEmpty() && word.isEmpty()) return
-        if (offersNext()) learner?.study(latestText, unstudied + listOf(typedWord()).filter { it.isNotEmpty() })
+        if (offersNext() && ownEngine?.teaches != false) learner?.study(latestText, unstudied + listOf(typedWord()).filter { it.isNotEmpty() })
         unstudied.clear()
         next = null
     }
@@ -949,6 +953,7 @@ class TypingSession(
      */
     fun switchTo(engine: SuggestionEngine?, letters: KeyboardLayout?) {
         settle()
+        if (ownEngine?.teaches == false || engine?.teaches == false) study() // this only counts with the old one, or not at all
         ownEngine = engine
         next = null
         recent.clear() // their taps were on the old keys
@@ -1099,6 +1104,87 @@ class TypingSession(
     fun cancelSlide() {
         slide?.let { if (it.position != null) select(it, it.position) }
         slide = null
+    }
+
+    /** The text around the cursor, which begins at [offset] in the whole text, and what is [selected] in it. */
+    private class Surroundings(val text: String, val offset: Int, val selected: Span)
+
+    /** Finishes what is being typed and looks at the text. Null if the app doesn't say what is there. */
+    private fun look(): Surroundings? {
+        finish()
+        val selected = if (target.hasSelection()) target.selectedText() else ""
+        if (target.hasSelection() && selected.isEmpty()) return null
+        val position = target.cursorPosition() ?: return null
+        val before = target.textBefore(SURROUNDINGS)
+        val start = position - selected.length
+        return Surroundings(before + selected + target.textAfter(SURROUNDINGS), start - before.length, Span(before.length, before.length + selected.length))
+    }
+
+    /**
+     * Selects the word at the cursor, or more if something is selected already: its sentence, its paragraph, and then all.
+     * Returns false if there is no more, or if the app doesn't say what is in the text.
+     */
+    fun selectMore(): Boolean {
+        val around = look() ?: return false
+        val wider = Selecting.widen(around.text, around.selected) ?: return false
+        select(around.offset + wider.start, around.offset + wider.end)
+        return true
+    }
+
+    /** Selects from [start] to [end], or only puts the cursor there. Which end moves on is open until the next move. */
+    private fun select(start: Int, end: Int) {
+        target.select(start, end)
+        selection = null
+        revisit()
+        refresh()
+    }
+
+    /**
+     * Moves the cursor to the next or the previous word, or to an end of the text.
+     *
+     * If something is selected, that grows or shrinks instead. The end that lies in the direction of the first move is the
+     * one that moves from then on.
+     *
+     * @param selects whether to begin a selection if there is none
+     */
+    fun move(move: Move, selects: Boolean = false) {
+        val around = look() ?: return moveWithArrows(move)
+        val (start, end) = around.selected.let { it.start + around.offset to it.end + around.offset }
+        val movesStart = !around.selected.isEmpty && (selection?.takeIf { it.start == start && it.end == end }?.backwards ?: move.isBack)
+        val from = if (movesStart) around.selected.start else around.selected.end
+        val to = around.offset + when (move) {
+            Move.PREVIOUS_WORD -> Selecting.wordBefore(around.text, from)
+            Move.NEXT_WORD -> Selecting.wordAfter(around.text, from)
+            Move.START -> 0
+            Move.END -> around.text.length
+        }
+        if (around.selected.isEmpty && !selects) return select(to, to)
+        val anchor = if (movesStart) end else start
+        select(minOf(anchor, to), maxOf(anchor, to))
+        if (anchor != to) selection = Selection(minOf(anchor, to), maxOf(anchor, to), backwards = to < anchor)
+    }
+
+    /** For apps that don't say where the cursor is. Those also don't say how far it is to the ends of the text. */
+    private fun moveWithArrows(move: Move) {
+        if (target.hasSelection()) return
+        when (move) {
+            Move.PREVIOUS_WORD -> target.pressArrows(-lengthOfLastWords(1, target.textBefore(SLIDE_LENGTH)))
+            Move.NEXT_WORD -> target.pressArrows(target.textAfter(SLIDE_LENGTH).let { Selecting.wordAfter(it, 0) })
+            Move.START, Move.END -> Unit
+        }
+    }
+
+    /** Puts the cursor behind what is selected. */
+    fun unselect() {
+        finish()
+        val end = target.cursorPosition() ?: return
+        if (target.hasSelection()) select(end, end)
+    }
+
+    /** Deletes what is selected. [undo] brings it back. */
+    fun deleteSelection() {
+        finish()
+        if (target.hasSelection()) backspace()
     }
 
     /**
@@ -1619,9 +1705,12 @@ class TypingSession(
 
         /** How far one slide can go. */
         private const val SLIDE_LENGTH = 2000
+
+        /** How much text to look at on each side to select or pass a part of it. More takes long to come from the app. */
+        private const val SURROUNDINGS = 20_000
         private const val CLOSES_WORD = ".,!?;:)"
-        private const val FINISHES_WORD = "$CLOSES_WORD\"”"
-        private const val BEFORE_WORD = "\"“”„'‘([{¿¡*~…!?,;:—–"
+        private const val FINISHES_WORD = "$CLOSES_WORD\"”»"
+        private const val BEFORE_WORD = "\"“”„«'‘([{¿¡*~…!?,;:—–"
 
         /** Follows characters that are also shown as text otherwise, such as a heart. */
         private const val EMOJI_STYLE = '\uFE0F'
@@ -1658,7 +1747,7 @@ class TypingSession(
 
         /** Returns how [typed] is to be remembered: without capitals that say nothing about the word itself. */
         private fun plainForm(typed: String, before: String): String {
-            val sentence = before.trimEnd(' ', '"', '“', '„', '(', '\'')
+            val sentence = before.trimEnd(' ', '"', '“', '„', '«', '(', '\'', '¿', '¡')
             return when {
                 typed.length > 1 && typed.none { it.isLowerCase() } -> typed.lowercase()
                 sentence.isEmpty() || sentence.last() in ENDS_SENTENCE -> typed.replaceFirstChar { it.lowercase() }
@@ -1672,7 +1761,7 @@ class TypingSession(
             return when {
                 last == '"' -> text.count { it == '"' } % 2 == 0 // it closes a quote
                 last.isLetterOrDigit() || endsWithEmoji(text) -> true
-                else -> last in "$CLOSES_WORD”…%’"
+                else -> last in "$CLOSES_WORD”»…%’"
             }
         }
 

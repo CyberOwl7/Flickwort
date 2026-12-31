@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the online edition. The first ones take the place of those in src/main. -->
+<resources>
+    <string name="setup_enable_detail">Android предупреждает о каждой добавленной клавиатуре. Эта версия выходит в интернет только за языками и обновлениями. То, что вы пишете, остаётся на этом телефоне, если только вы не выберете сервис для перевода.</string>
+    <string name="about_privacy">Это онлайн-версия. Она выходит в интернет, чтобы скачать выбранные вами языки и получить новые версии. И то и другое берётся с GitHub, который видит ваш IP-адрес, как и любой сайт. То, что вы пишете, остаётся на этом телефоне. Единственное исключение зависит от вас: если вы дадите Flickwort ключ для сервиса перевода, он будет отправлять туда тексты, которые вы переводите. Если хотите, чтобы за этим следил сам Android, возьмите офлайн-версию: у неё совсем нет доступа в интернет.</string>
+
+    <string name="language_download">Скачать %s</string>
+    <string name="language_missing">Скачать, %s</string>
+    <string name="language_downloaded">Скачан, %s</string>
+    <string name="language_delete">Удалить %s с этого телефона</string>
+    <string name="downloading">Скачивание, %d %%</string>
+    <string name="download_failed">Не получилось. Нажмите, чтобы попробовать ещё раз.</string>
+
+    <string name="updates">Обновления</string>
+    <string name="updates_itself">Обновлять автоматически</string>
+    <string name="updates_itself_detail">Раз в день проверяет GitHub по Wi-Fi и устанавливает новую версию, пока вы не пользуетесь телефоном.</string>
+    <string name="updates_itself_detail_old">Раз в день проверяет GitHub по Wi-Fi и скачивает новую версию. Первая страница приложения потом предложит её установить.</string>
+    <string name="updates_allow">Разрешить обновления</string>
+    <string name="updates_allow_detail">Android один раз спросит, можно ли Flickwort устанавливать приложения. Он устанавливает только себя.</string>
+    <string name="update_ready">Flickwort %s готов</string>
+    <string name="update_ready_detail">Нажмите, чтобы установить</string>
+    <string name="update_look">Проверить обновления</string>
+    <string name="update_looking">Проверяем…</string>
+    <string name="update_newest">У вас последняя версия</string>
+
+    <string name="translation_privacy">На этом телефоне ваш текст никуда не отправляется. Сервис получает текст, который вы переводите, вместе с вашим ключом и IP-адресом, а что он с ним делает, сказано в его условиях. Пока вы не откроете перевод, ничего не отправляется. Ваш ключ остаётся на этом телефоне и никогда не попадает в резервные копии.</string>
+    <string name="translator">Переводчик</string>
+    <string name="translator_detail">С сервисом доступно больше языков, а переводы часто лучше. Для него нужен ваш собственный ключ.</string>
+    <string name="translate_on_phone_detail">Конфиденциально, работает без интернета</string>
+    <string name="translate_key_saved">Ваш ключ сохранён. Нажмите ещё раз, чтобы изменить его.</string>
+    <string name="translate_deepl">Нужен ключ для DeepL API</string>
+    <string name="translate_microsoft">Нужен ключ от Azure, где есть бесплатный план</string>
+    <string name="translate_google">Нужен ключ от Google Cloud, часть текста каждый месяц бесплатно</string>
+    <string name="translate_libre">Ваш собственный сервер или тот, для которого у вас есть ключ</string>
+    <string name="translate_key_detail">То, что вы переводите, теперь будет отправляться в %s, пока вы снова не выберете этот телефон.</string>
+    <string name="translate_key">Ключ</string>
+    <string name="translate_key_optional">Ключ, если он нужен серверу</string>
+    <string name="translate_get_key">Где взять ключ</string>
+    <string name="translate_forget_key">Забыть</string>
+    <string name="translate_region">Регион</string>
+    <string name="translate_region_detail">Как указано рядом с вашим ключом, например westeurope. Оставьте пустым, если он глобальный.</string>
+    <string name="translate_address">Адрес сервера</string>
+    <string name="translate_address_detail">Он должен начинаться с https://</string>
+    <string name="translate_libre_page">Что такое LibreTranslate?</string>
+    <string name="translate_downloads">Для перевода на этом телефоне</string>
+    <string name="translate_downloads_detail">Каждый переводит на английский и обратно. Если их два, можно переводить и между ними.</string>
+</resources>

@@ -122,6 +122,19 @@ impl<'a> Languages<'a> {
     /// Which language `text` is certainly in, or `None` if it is too short or too mixed to say. A few words of another
     /// language change nothing, because each word only counts up to a limit.
     pub fn settled(&self, text: &str) -> Option<usize> {
+        let costs = self.costs_of_text(text);
+        let best = likeliest(&costs);
+        let is_certain = costs.iter().enumerate().all(|(index, cost)| index == best || cost - costs[best] >= CERTAIN);
+        is_certain.then_some(best)
+    }
+
+    /// Which language `text` is most likely in, however little there is of it.
+    pub fn guessed(&self, text: &str) -> usize {
+        likeliest(&self.costs_of_text(text))
+    }
+
+    /// What it costs to take all of `text` for each language.
+    fn costs_of_text(&self, text: &str) -> Vec<f32> {
         let mut befores: Vec<Before> = self.judges.iter().map(|judge| judge.before("")).collect();
         let mut costs = self.handicaps(RANK_OF_A_TEXT);
         for token in text::tokens(text) {
@@ -146,9 +159,7 @@ impl<'a> Languages<'a> {
                 };
             }
         }
-        let best = likeliest(&costs);
-        let is_certain = costs.iter().enumerate().all(|(index, cost)| index == best || cost - costs[best] >= CERTAIN);
-        is_certain.then_some(best)
+        costs
     }
 
     /// How likely each language is for the word after `text`, as a cost.

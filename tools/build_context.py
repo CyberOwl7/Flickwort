@@ -15,6 +15,9 @@ The files in the app are made from:
   common-pile/youtube_filtered, and the chat messages that chat.py takes from common-pile/ubuntu_irc_filtered
 - German, with --gain 24: deu_sentences.tsv.bz2 and both files of the source MOSEL from coral-nlp/german-commons
 - Dutch, with --gain 6: nld_sentences.tsv.bz2, and from FBK-MT/mosel nl/ytc.tsv and the first 500 MB of nl/voxpopuli.tsv
+- Spanish, with --gain 12: spa_sentences.tsv.bz2, es/ytc.tsv from FBK-MT/mosel, and what open_texts.py makes of the
+  captions from espnet/yodas (both files) and of Wikipedia
+- Russian, with --gain 6: rus_sentences.tsv.bz2, and the same from espnet/yodas and Wikipedia
 
 net_<code>.bin, which sees more of the sentence, does most of the work now, so the files are kept small with --gain.
 
@@ -47,7 +50,7 @@ FEWEST_PAIRS, FEWEST_TRIPLES = 2, 3
 LEAST_GAIN = 6.0
 # These are in Tatoeba far more than anywhere else, mostly as an example for any name. They would be suggested far too often.
 PLACEHOLDERS = {"tom", "toms", "tom's", "maria", "marias", "maria's", "mary", "marys", "mary's", "sami", "sami's",
-                "layla", "ziri", "yanni", "elke", "johannes", "boston", "tatoeba", "esperanto"}
+                "layla", "ziri", "yanni", "elke", "johannes", "boston", "tatoeba", "esperanto", "мэри", "эсперанто", "татоэба"}
 # the ones that are ordinary words in a language, as "elke" is "each" in Dutch, where the list has them in lowercase
 ORDINARY = {"elke"}
 START = 0
@@ -70,8 +73,9 @@ def read_words(path):
                 hidden.add(sentences.key(word))
     words = {key: sum(found.values()) for key, found in spellings.items()
              if key not in PLACEHOLDERS or key in ORDINARY and key in found}
+    # whether a word is written with "ё" says nothing about its sentence
     capitals = {word: share for key, found in spellings.items() if len(found) > 1
-                for word, share in found.items() if word != key}
+                for word, share in found.items() if word != key and "ё" not in word.lower()}
     # chat often has "dont" and "im", which would teach that they fit as well as "don't" and "i'm"
     meant = {}
     for key in words:

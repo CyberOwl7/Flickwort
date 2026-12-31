@@ -10,7 +10,7 @@ use std::hash::{BuildHasherDefault, Hasher};
 
 use crate::context::Before;
 use crate::correct::{Judge, upper};
-use crate::glide::{LETTER, children, ends, ways};
+use crate::glide::{LETTER, Trail, best_after, children, cost_of, ends, ways};
 use crate::glide_net::Meant;
 use crate::languages::Languages;
 use crate::words::{Entry, ROOT, Words};
@@ -205,42 +205,14 @@ struct State {
     history: u32,
     list: u32,
     node: u32,
-    /// The place of the last letter, as [`Meant`] counts them.
-    place: usize,
-    /// What the letters cost by themselves.
-    extra: f32,
-    /// The least that this word and all before it cost, whatever the path is.
-    words: f32,
-    /// How likely the path up to here is if this letter is meant at this point, and if it was meant before.
-    now: f32,
-    before: f32,
+    /// With the least that this word and all before it cost.
+    trail: Trail,
 }
 
 impl State {
-    fn chance(&self) -> f32 {
-        self.now + self.before
-    }
-
-    fn cost(&self) -> f32 {
-        self.extra + cost_of(self.chance())
-    }
-
-    fn total(&self) -> f32 {
-        self.cost() + self.words
-    }
-
-    /// The same at the next point.
-    fn after(self, chances: &[f32]) -> Self {
-        State { now: self.now * chances[self.place + 1], before: self.chance() * chances[0], ..self }
-    }
-
     fn key(&self) -> (u32, u32, u32) {
         (self.history, self.list, self.node)
     }
-}
-
-fn cost_of(chance: f32) -> f32 {
-    -chance.max(f32::MIN_POSITIVE).ln()
 }
 
 /// A way to begin a word.
@@ -315,22 +287,22 @@ impl<'a> Search<'a> {
         reached.clear();
         endings.clear();
         // most ways lead to something that is too unlikely to look at any closer
-        let limit = states.iter().map(|state| state.after(chances).total()).fold(f32::INFINITY, f32::min) + self.worst;
+        let limit = best_after(states.iter().map(|state| state.trail), chances) + self.worst;
         endings.push(Ending { history: NO_WORDS, extra: 0.0, chance: self.nothing, here: None });
         for state in states.iter() {
             let words = histories.lists[state.list as usize].words;
-            let (node, chance) = (state.node as usize, state.chance());
-            let sentence = state.words - words.best(node);
-            children(words, meant, node, Some(state.place), state.extra, &mut |node, place, extra| {
-                let (words, now) = (sentence + words.best(node), chance * chances[place + 1]);
-                let new = State { node: node as u32, place, extra, words, now, before: 0.0, ..*state };
-                if new.total() <= limit {
-                    reached.push(new);
+            let (node, trail) = (state.node as usize, state.trail);
+            let (chance, sentence) = (trail.chance(), trail.least - words.best(node));
+            children(words, meant, node, Some(trail.place), trail.extra, &mut |node, place, extra| {
+                let (least, now) = (sentence + words.best(node), chance * chances[place + 1]);
+                let trail = Trail { place, extra, least, now, before: 0.0 };
+                if trail.total() <= limit {
+                    reached.push(State { node: node as u32, trail, ..*state });
                 }
             });
-            ends(words, meant, node, state.place, state.extra, &mut |node, extra| {
+            ends(words, meant, node, trail.place, trail.extra, &mut |node, extra| {
                 if let Some(history) = histories.after(state.history, state.list, node) {
-                    endings.push(Ending { history, extra, chance, here: Some(state.place) });
+                    endings.push(Ending { history, extra, chance, here: Some(trail.place) });
                 }
             });
         }
@@ -342,18 +314,10 @@ impl<'a> Search<'a> {
             }
             for &Beginning { list, node, place, extra, word } in &self.beginnings {
                 let mut reach = |node: usize, place: usize, extra: f32, word: f32| {
-                    let state = State {
-                        history: ending.history,
-                        list,
-                        node: node as u32,
-                        place,
-                        extra: ending.extra + extra,
-                        words: sentence + word,
-                        now: ending.chance * chances[place + 1],
-                        before: 0.0,
-                    };
-                    if state.total() <= limit {
-                        reached.push(state);
+                    let now = ending.chance * chances[place + 1];
+                    let trail = Trail { place, extra: ending.extra + extra, least: sentence + word, now, before: 0.0 };
+                    if trail.total() <= limit {
+                        reached.push(State { history: ending.history, list, node: node as u32, trail });
                     }
                 };
                 reach(node, place, extra, word);
@@ -367,7 +331,7 @@ impl<'a> Search<'a> {
             }
         }
         for state in states.iter_mut() {
-            *state = state.after(chances);
+            state.trail = state.trail.after(chances);
         }
         self.nothing *= chances[0];
         self.merge();
@@ -380,9 +344,9 @@ impl<'a> Search<'a> {
         self.slots.extend(self.states.iter().enumerate().map(|(index, state)| (state.key(), index)));
         for &new in &self.reached {
             match self.slots.get(&new.key()).map(|&slot| &mut self.states[slot]) {
-                Some(old) if old.place == new.place => old.now += new.now,
+                Some(old) if old.trail.place == new.trail.place => old.trail.now += new.trail.now,
                 // the same letter on another key: only the likelier one goes on
-                Some(old) if old.cost() <= new.cost() => {}
+                Some(old) if old.trail.cost() <= new.trail.cost() => {}
                 Some(old) => *old = new,
                 None => {
                     self.slots.insert(new.key(), self.states.len());
@@ -395,16 +359,14 @@ impl<'a> Search<'a> {
     /// Gives up the unlikely ones, and divides the chances by the greatest, or they would become too small.
     fn prune(&mut self) {
         let (states, worst) = (&mut self.states, self.worst);
-        let most = states.iter().map(State::chance).fold(self.nothing, f32::max).max(f32::MIN_POSITIVE);
+        let most = states.iter().map(|state| state.trail.chance()).fold(self.nothing, f32::max).max(f32::MIN_POSITIVE);
         self.nothing /= most;
-        for state in states.iter_mut() {
-            state.now /= most;
-            state.before /= most;
-        }
-        let best = states.iter().map(State::total).fold(f32::INFINITY, f32::min);
-        states.retain(|state| state.total() <= best + worst);
+        states.iter_mut().for_each(|state| state.trail.divide(most));
+        let total = |state: &State| state.trail.total();
+        let best = states.iter().map(total).fold(f32::INFINITY, f32::min);
+        states.retain(|state| total(state) <= best + worst);
         if states.len() > BEAM {
-            states.select_nth_unstable_by(BEAM, |a, b| a.total().total_cmp(&b.total()).then(a.key().cmp(&b.key())));
+            states.select_nth_unstable_by(BEAM, |a, b| total(a).total_cmp(&total(b)).then(a.key().cmp(&b.key())));
             states.truncate(BEAM);
         }
     }
@@ -414,7 +376,7 @@ impl<'a> Search<'a> {
         let mut found: Vec<(f32, u32)> = Vec::new();
         for state in &self.states {
             let words = self.histories.lists[state.list as usize].words;
-            ends(words, self.meant, state.node as usize, state.place, state.cost(), &mut |node, cost| {
+            ends(words, self.meant, state.node as usize, state.trail.place, state.trail.cost(), &mut |node, cost| {
                 let history = self.histories.after(state.history, state.list, node);
                 found.extend(history.map(|history| (cost, history)));
             });
@@ -426,7 +388,7 @@ impl<'a> Search<'a> {
                 // a word that is not offered is left out
                 let history = self.histories.after(state.history, state.list, node).unwrap_or(state.history);
                 if history != NO_WORDS {
-                    found.push((state.cost(), history));
+                    found.push((state.trail.cost(), history));
                 }
             }
         }
@@ -464,13 +426,13 @@ impl<'a> Search<'a> {
         let best = self.histories.steps(best);
         // how likely the partial sentences are that share this many words with it, and no more
         let mut shares = vec![0.0; best.len() + 1];
-        let least = self.states.iter().map(State::total).fold(f32::INFINITY, f32::min);
+        let least = self.states.iter().map(|state| state.trail.total()).fold(f32::INFINITY, f32::min);
         for state in &self.states {
             let mut history = state.history;
             while history != NO_WORDS && best.get(self.histories.get(history).count - 1) != Some(&history) {
                 history = self.histories.get(history).parent;
             }
-            shares[self.histories.get(history).count] += (least - state.total()).exp();
+            shares[self.histories.get(history).count] += (least - state.trail.total()).exp();
         }
         let doubt = (1.0 - SETTLED) * shares.iter().sum::<f32>();
         let mut others = 0.0;

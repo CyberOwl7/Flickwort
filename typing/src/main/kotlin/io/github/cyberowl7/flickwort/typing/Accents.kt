@@ -23,7 +23,13 @@ internal val ACCENTS = mapOf(
     'u' to "üúûùūůű",
     'y' to "ýÿ",
     'z' to "žżź",
+    // the letters that Russian keyboards have no room for
+    'е' to "ё",
+    'ь' to "ъ",
 )
+
+/** The letter without its mark, for each of [ACCENTS]. */
+internal val PLAIN = ACCENTS.flatMap { (plain, accents) -> accents.map { it to plain } }.toMap()
 
 /**
  * What a finger can pick while it holds [key]: first what the key types when it is held, then its accents. They are in a

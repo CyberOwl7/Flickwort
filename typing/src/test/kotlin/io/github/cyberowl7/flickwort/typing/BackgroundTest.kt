@@ -12,7 +12,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Changes words by simple rules, so that many of them change, also after the next one is there. */
-private class RuleEngine : SuggestionEngine {
+private class RuleEngine : FakeSuggestions() {
     private val keys = Thread.currentThread()
 
     /** How often the thread of the keys had to work. */
@@ -23,18 +23,16 @@ private class RuleEngine : SuggestionEngine {
         if (Thread.currentThread() === keys) interruptions++
     }
 
-    override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
-
     override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions {
         count()
-        val typed = touches.joinToString("") { it.typed.toString() }
+        val typed = touches.text()
         val correction = "${typed}x".takeIf { typed.length % 3 == 2 }
         return Suggestions(listOfNotNull(correction, "$typed-${before.length}", "${typed}s"), correction)
     }
 
     override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? {
         count()
-        val all = (first + second).joinToString("") { it.typed.toString() }
+        val all = (first + second).text()
         return when ((all.length + before.length) % 5) {
             0 -> all
             1 -> "${all.take(1)} ${all.drop(1)}"

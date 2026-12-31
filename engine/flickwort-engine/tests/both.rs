@@ -207,8 +207,9 @@ fn fixes_typos_in_the_language_of_the_sentence() {
             assert_eq!(result(typed, &ENGLISH), right);
         }
     }
-    // these keys have no umlauts
-    assert_eq!(result("das ist schon fur dich", &ENGLISH), "das ist schon für dich");
+    // these keys have no umlauts, so both "schon" and "schön" are typed the same way
+    assert_eq!(result("ich habe das schon fur dich gemacht", &ENGLISH), "ich habe das schon für dich gemacht");
+    assert_eq!(result("das ist schon fur dich", &ENGLISH), "das ist schön für dich");
 }
 
 #[test]

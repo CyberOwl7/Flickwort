@@ -51,6 +51,13 @@ class KeyboardLayoutTest {
         }
     }
 
+    @Test fun `the text check and the translation lead to each other`() {
+        for (page in listOf(Page.CHECK, Page.TRANSLATE)) {
+            val actions = KeyboardLayout(page, 1000f, 800f).keys.map { it.action }
+            assertEquals(listOf(KeyAction.Back, KeyAction.GoTo(Page.CHECK), KeyAction.GoTo(Page.TRANSLATE), KeyAction.Space), actions.take(4))
+        }
+    }
+
     @Test fun `panels only have the last row, and keys to switch if there is something to switch to`() {
         fun actions(vararg panels: Page) = KeyboardLayout(Page.CLIPBOARD, 1000f, 800f, panels = panels.toList()).keys.map { it.action }
         val common = listOf(KeyAction.Space, KeyAction.Backspace, KeyAction.Enter)
@@ -136,7 +143,41 @@ class KeyboardLayoutTest {
         assertTrue(accents(Language.ENGLISH, 'e').startsWith("é"))
         assertTrue('ä' in accents(Language.ENGLISH, 'a') && 'ß' in accents(Language.ENGLISH, 's'))
         assertTrue('ä' !in accents(Language.GERMAN, 'a') && 'ß' !in accents(Language.GERMAN, 's'))
+        assertTrue('ñ' in accents(Language.ENGLISH, 'n') && 'ñ' !in accents(Language.SPANISH, 'n'))
+        assertTrue(accents(Language.SPANISH, 'a').startsWith("á"))
+        assertEquals("ё", accents(Language.RUSSIAN, 'е'))
+        assertEquals("ъ", accents(Language.RUSSIAN, 'ь'))
         assertTrue(KeyboardLayout(Page.NUMBER_PAD, 1000f, 580f).keys.all { it.accents.isEmpty() })
+    }
+
+    @Test fun `languages share keys if none of their letters gets lost`() {
+        // "ä" can be typed as "a", and both have all other letters
+        for (language in Language.entries) assertTrue(language.fitsOn(language), "$language")
+        assertTrue(Language.GERMAN.fitsOn(Language.ENGLISH) && Language.ENGLISH.fitsOn(Language.GERMAN))
+        assertTrue(Language.ENGLISH in Language.withOwnKeys && Language.DUTCH !in Language.withOwnKeys)
+        assertEquals("QWERTY", Language.ENGLISH.keysName)
+        assertEquals("QWERTZ", Language.GERMAN.keysName)
+    }
+
+    @Test fun `Spanish questions can start`() {
+        for (page in listOf(Page.LETTERS, Page.SYMBOLS)) for ((mark, opening) in listOf('?' to '¿', '!' to '¡')) {
+            val key = KeyboardLayout(page, 1000f, 580f, language = Language.SPANISH).keys.single {
+                it.held == mark || it.action == KeyAction.Type(mark)
+            }
+            assertTrue(opening in key.accents, "$page $mark")
+        }
+        assertTrue(KeyboardLayout(Page.LETTERS, 1000f, 580f).keys.none { '¿' in it.accents })
+    }
+
+    @Test fun `every Russian letter can be typed`() {
+        val keys = KeyboardLayout(Page.LETTERS, 1000f, 580f, language = Language.RUSSIAN).keys.filter { it.letter != null }
+        assertEquals(('а'..'я').toSet() + 'ё', keys.flatMap { it.accents.toList() + it.letter!! }.toSet())
+        assertEquals("ЁЪЙЯ", "ёъйя".map { it.toCapital() }.joinToString(""))
+    }
+
+    @Test fun `only languages with the same letters are typed together`() {
+        assertEquals(listOf(Language.RUSSIAN), Language.entries.filter { it.sharesLettersWith(Language.RUSSIAN) })
+        assertEquals(Language.entries - setOf(Language.RUSSIAN, Language.PIRATE, Language.UWU), Language.entries.filter { it.sharesLettersWith(Language.SPANISH) })
     }
 
     @Test fun `the key left of space can change`() {

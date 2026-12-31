@@ -26,13 +26,16 @@ const LONGEST: usize = 32;
 const CERTAIN: f32 = 0.93;
 
 /// A period after these does not end the sentence, or nobody can tell.
-const ABBREVIATIONS: [&str; 34] = [
+const ABBREVIATIONS: [&str; 66] = [
     "approx", "bspw", "bzgl", "bzw", "ca", "dr", "etc", "evtl", "fr", "ggf", "hr", "hrn", "inkl", "jr", "lt", "max",
     "min", "mr", "mrs", "ms", "nr", "prof", "sog", "sr", "st", "std", "str", "tel", "usw", "uvm", "vgl", "vs", "zb",
-    "zzgl",
+    "zzgl", // Spanish
+    "aprox", "av", "avda", "dra", "ej", "núm", "pág", "sra", "srta", "ud", "uds", // Russian
+    "вв", "гг", "гл", "др", "кв", "млн", "млрд", "напр", "обл", "пр", "проф", "рис", "руб", "сек", "см", "ср", "стр",
+    "тел", "тыс", "ул", "шт",
 ];
 /// Single letters that people write for a word.
-const LETTER_WORDS: [&str; 4] = ["i", "u", "r", "y"];
+const LETTER_WORDS: [&str; 6] = ["i", "u", "r", "y", "я", "а"];
 /// With a period, a number after these is a date, like in "am 5. Januar".
 const BEFORE_DATES: [&str; 8] = ["am", "dem", "den", "der", "die", "vom", "zum", "das"];
 /// The last day of a month.

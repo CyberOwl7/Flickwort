@@ -1,0 +1,20 @@
+# The networks that translate on the phone, made by Mozilla for Firefox and unchanged. FetchTranslations in build.gradle.kts
+# downloads those of the languages in translatedLanguages and refuses files with another SHA-256 (of what is in the .gz).
+# Mozilla lists all of them at https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/db/models.json
+# where the engine can read the ones with the architecture "base-memory".
+translate_de_en.model 3e6f7c2c2425d10824797270b382bee718ff34af2cab9308841c82ca46dc6f20 models/de-en/retrain_hr2_WZOW24i4QJmIib61LeHfwg/exported/model.deen.intgemm.alphas.bin.gz
+translate_de_en.pieces 69f730becafa48e3bb2c244eab66456877c08959a02f2bd5519b5a3088b62f9c models/de-en/retrain_hr2_WZOW24i4QJmIib61LeHfwg/exported/vocab.deen.spm.gz
+translate_en_de.model 8df29d9494d19f47fd5d97c6a73474c6f657e9f81c1a607c431d02befdf3810f models/en-de/retrain_hr_fix_names_SCgGhxUPQ2WAECHLRtzrMg/exported/model.ende.intgemm.alphas.bin.gz
+translate_en_de.pieces 69f730becafa48e3bb2c244eab66456877c08959a02f2bd5519b5a3088b62f9c models/en-de/retrain_hr_fix_names_SCgGhxUPQ2WAECHLRtzrMg/exported/vocab.ende.spm.gz
+translate_nl_en.model ff987741ff15a5d94fff16cbef28f2b0a85a6e9547d982fad60ac09d16d11270 models/nl-en/retrain_hr_JbTCb42HREGvK8d6aOCjFQ/exported/model.nlen.intgemm.alphas.bin.gz
+translate_nl_en.pieces c09588ca5662b230ed65bd39a07f58d9f7dd21c3a19e4aeb1bff39bf3b297c56 models/nl-en/retrain_hr_JbTCb42HREGvK8d6aOCjFQ/exported/vocab.nlen.spm.gz
+translate_en_nl.model 7e8402da61972dc2fdcf7147c7f1e12f7916a6d9349514ee7a731288357575a9 models/en-nl/retrain_hr_fix_names_fR8XhBiBQniIbi4I_ebJ2Q/exported/model.ennl.intgemm.alphas.bin.gz
+translate_en_nl.pieces c09588ca5662b230ed65bd39a07f58d9f7dd21c3a19e4aeb1bff39bf3b297c56 models/en-nl/retrain_hr_fix_names_fR8XhBiBQniIbi4I_ebJ2Q/exported/vocab.ennl.spm.gz
+translate_es_en.model 4aed7734152ae0045d1a69ae49c86cfda18f53c61f90e95e1d1de1c7c7c3b033 models/es-en/retrain_hr_HbNjJ60BTwmVTbhfFxuduA/exported/model.esen.intgemm.alphas.bin.gz
+translate_es_en.pieces 5ae254fa9b15aa182e70fd2a6186b1333c63a29a48043a9224c6aa4fcac058ad models/es-en/retrain_hr_HbNjJ60BTwmVTbhfFxuduA/exported/vocab.esen.spm.gz
+translate_en_es.model 3b1c399511c01c84c36fae5c0524df44096288efdc8236e182b5c97d7ad2244c models/en-es/retrain_hr_fix_names_CUAEXUHoQum_cFqh-ZAryw/exported/model.enes.intgemm.alphas.bin.gz
+translate_en_es.pieces 5ae254fa9b15aa182e70fd2a6186b1333c63a29a48043a9224c6aa4fcac058ad models/en-es/retrain_hr_fix_names_CUAEXUHoQum_cFqh-ZAryw/exported/vocab.enes.spm.gz
+translate_ru_en.model aa0efa194b3dbd2da129ba0b8db8ef139126cb0914e57072f62061294746f1e2 models/ru-en/next26_RSpwfHrcSUC_rKTnhOEXzw/exported/model.ruen.intgemm.alphas.bin.gz
+translate_ru_en.pieces de8af5f87e231ee4016cec4bb482e6b584cb1ca34dcb624fc7b8398f25bb35df models/ru-en/next26_RSpwfHrcSUC_rKTnhOEXzw/exported/vocab.ruen.spm.gz
+translate_en_ru.model 184cb5cda528eeefc0f75f5d0035d787b71d74af135e3c5608d01ae02ecfb920 models/en-ru/retrain_base-memory_KJ23-iDVTcymG1ZldWY17w/exported/model.enru.intgemm.alphas.bin.gz
+translate_en_ru.pieces 56ee63e14e8cb926c394242adc3ed7cc602644c3d33058cff2ce2959d52a6258 models/en-ru/retrain_base-memory_KJ23-iDVTcymG1ZldWY17w/exported/vocab.enru.spm.gz
