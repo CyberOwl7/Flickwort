@@ -6,8 +6,8 @@
 
 use crate::context::{Before, Context};
 use crate::correct::{
-    GLIDE_SENTENCE, Judge, Meaning, SURE, SURE_OF_CAPITAL, SURE_OF_KEPT, SURE_OF_MARKS, SURE_OF_TYPED, Typed,
-    cost_of_changing_name, starts_sentence,
+    GLIDE_SENTENCE, Judge, Meaning, SURE, SURE_OF_CAPITAL, SURE_OF_KEPT, SURE_OF_LEFT_OUT, SURE_OF_MARKS,
+    SURE_OF_TYPED, Typed, cost_of_changing_name, starts_sentence,
 };
 use crate::decode::Tap;
 use crate::net::{Mix, Net, Place};
@@ -17,6 +17,9 @@ use crate::{Point, Touch, glide, text};
 const SURE_IN_HINDSIGHT: f32 = 0.95;
 /// The same for "a" and other single letters. They are changed for the grammar only.
 const SURE_OF_LETTER: f32 = 0.98;
+/// The same for another form of the word, in languages where nearly every word has many of them. A few words of a sentence
+/// say little about which one belongs there.
+const SURE_OF_FORM: f32 = 0.995;
 /// How likely the best other meaning must be among the others, to take a word that may be a name for a slip.
 const CLEAR_SLIP: f32 = 0.9;
 /// How many meanings of each word to look at, and how many ways to read the words.
@@ -247,10 +250,13 @@ impl Judge<'_> {
             SURE_OF_LETTER
         } else if !is_glide && self.lacks_marks(typed, best) {
             SURE_OF_MARKS
+        } else if !is_glide && self.leaves_out_marks(&typed.key, &best.key) {
+            SURE_OF_LEFT_OUT
         } else if !is_glide && self.words.is_kept(&typed.key) {
             SURE_OF_KEPT
         } else if !is_glide && self.is_listed(&typed.key) {
-            SURE_IN_HINDSIGHT
+            let is_form = self.words.changes_endings() && text::differ_in_ending(&typed.key, &best.key);
+            if is_form { SURE_OF_FORM } else { SURE_IN_HINDSIGHT }
         } else {
             SURE
         };

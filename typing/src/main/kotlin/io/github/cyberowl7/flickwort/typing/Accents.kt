@@ -23,6 +23,9 @@ internal val ACCENTS = mapOf(
     'u' to "üúûùūůű",
     'y' to "ýÿ",
     'z' to "žżź",
+    // the letters that Russian keyboards have no room for
+    'е' to "ё",
+    'ь' to "ъ",
 )
 
 /** The letter without its mark, for each of [ACCENTS]. */

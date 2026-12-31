@@ -23,6 +23,9 @@ data class TextChange(val start: Int, val end: Int, val text: String)
 
 /** Turns taps into words. The Rust engine is behind this. */
 interface SuggestionEngine {
+    /** Whether what is typed with this says anything about how the user writes, and how well Flickwort works. */
+    val teaches: Boolean get() = true
+
     /** Tells the engine where the letter keys are. Must be called again when the keyboard changes size. */
     fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float)
 

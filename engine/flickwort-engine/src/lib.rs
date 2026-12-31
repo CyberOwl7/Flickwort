@@ -44,7 +44,7 @@ pub use habits::Habits;
 pub use languages::Languages;
 pub use marks::Marks;
 pub use net::Net;
-pub use proofread::{Fix, FixKind, has_grammar, mend, prefer, proofread};
+pub use proofread::{Fix, FixKind, Reader, language_of, mend, prefer, proofread};
 pub use revise::{Finished, Input};
 pub use stroke::{Sentence, StrokeWord};
 pub use translate::Translator;

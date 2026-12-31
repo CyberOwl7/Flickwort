@@ -227,7 +227,7 @@ class Preferences(private val context: Context) {
 
     /** The languages that the user wants to translate into, as ISO 639 codes. Until they choose, the ones that Flickwort knows and those of the phone. */
     var translationTargets: List<String>
-        get() = stored.getString("translation_targets", null)?.split(',') ?: (Language.entries.map { it.code } + phoneLanguages()).distinct()
+        get() = stored.getString("translation_targets", null)?.split(',') ?: (Language.entries.filter { it.speech == null }.map { it.code } + phoneLanguages()).distinct()
         set(value) = stored.edit { putString("translation_targets", value.joinToString(",")) }
 
     /** The ones that they have picked, the last one first. */

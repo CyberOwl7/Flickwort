@@ -1,0 +1,162 @@
+# Words that people write for each other although they know both. Each line is a group. The sentence decides which one
+# was meant. The lines with ">" are the slips people make most: the word on the left is often written for each one on the
+# right. Used by build_words_es_ru.py.
+si sí
+el él
+tu tú
+mi mí
+te té
+se sé
+de dé
+mas más
+aun aún
+que qué
+como cómo
+cuando cuándo
+donde dónde
+quien quién
+quienes quiénes
+cual cuál
+cuales cuáles
+cuanto cuánto
+cuanta cuánta
+cuantos cuántos
+cuantas cuántas
+porque porqué
+esta está ésta
+estas estás éstas
+este esté éste
+estos éstos
+ese ése
+esa ésa
+eso ese esa
+solo sólo
+hay ahí ay
+haya halla allá aya
+hallan hayan
+allí hay
+echo hecho
+echa hecha
+echos hechos
+echas hechas
+haber ver
+a ha ah
+e he eh
+as has haz
+hasta asta
+valla vaya baya
+vallan vayan
+tubo tuvo
+hola ola
+voz vos
+ves vez
+calló cayó
+callo cayo
+rallar rayar
+cocer coser
+casa caza
+cazar casar
+siento ciento
+cien sien
+tasa taza
+bote vote
+votar botar
+revelar rebelar
+grabar gravar
+habría abría
+habrá abra
+bienes vienes
+bello vello
+cede sede
+cesión sesión
+abrazar abrasar
+oí hoy
+oh o
+rebela revela
+raya ralla
+poyo pollo
+arroyo arrollo
+hierba hierva
+maya malla
+ojear hojear
+onda honda
+hora ora
+uso huso
+errar herrar
+le les
+lo los
+la las
+un una uno
+el la los
+del de
+al a
+es son
+ha han
+he ha
+era eran
+fue fueron fui
+está están
+estoy está
+soy es
+tiene tienen
+tengo tiene
+puede pueden
+puedo puede
+quiero quiere
+voy va
+va van
+hace hacen
+hago hace
+dice dicen
+digo dice
+muy mucho
+mucho mucha muchos muchas
+bueno buen buena
+malo mal mala
+gran grande
+por para
+en con
+mas > más
+si > sí
+esta > está
+estas > estás
+el > él
+tu > tú
+mi > mí
+se > sé
+que > qué
+como > cómo
+cuando > cuándo
+donde > dónde
+quien > quién
+cual > cuál
+cuanto > cuánto
+aun > aún
+haber > ver
+echo > hecho
+hecho > echo
+hay > ahí
+ahí > hay
+halla > haya
+valla > vaya
+tubo > tuvo
+a > ha
+ha > a
+as > has
+ola > hola
+haiga > haya
+quizo > quiso
+hize > hice
+hise > hice
+wapo > guapo
+wapa > guapa
+yego > llego
+yave > llave
+pudistes > pudiste
+dijistes > dijiste
+hicistes > hiciste
+vinistes > viniste
+fuistes > fuiste
+tuvistes > tuviste
+quisistes > quisiste
+estuvistes > estuviste

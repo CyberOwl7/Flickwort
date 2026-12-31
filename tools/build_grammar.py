@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Builds app/src/main/assets/grammar.bin, a small neural network that finds mistakes in the grammar of a sentence.
+"""Builds app/src/main/assets/grammar.bin, a small neural network that finds mistakes in the grammar of a sentence, and the
+same for one more language in each grammar_<code>.bin.
 
-usage: build_grammar.py <output> <hours> <forms of German words> <mistakes_en> <mistakes_de> <code>:<share>:<millions>:<text>...
+usage: build_grammar.py <output> <hours> <codes> <forms> <mistakes>... <code>:<share>:<millions>:<text>...
+
+The codes are "en,de", "es" or "ru". There is one file with mistakes for each of them, and one with the forms of all German,
+Spanish or Russian words.
 
 Needs numpy, torch and lemminflect, and pyarrow for .parquet files. The texts are read like in build_context.py: the share
 says how much of what the network learns in a language is from that text, and the millions how many words of it are read.
@@ -11,7 +15,7 @@ The network learns from right sentences that this script puts mistakes into, see
 which mistake was counted in pairs of wrong and right sentences, see grammar/mistakes.py. Only these counts are used, none
 of the sentences.
 
-The file in the app was made in a bit more than three hours on four cores, in three runs that went on from each other, from:
+grammar.bin was made in a bit more than three hours on four cores, in three runs that went on from each other, from:
 - forms of German words: german-pos-dict 1.2.1 by LanguageTool, from Maven Central, turned into text by
   grammar/DumpForms.java
 - mistakes_en: the first 400 MB of data.zip from liweili/c4_200m on Hugging Face, which has the pairs of C4_200M
@@ -23,6 +27,14 @@ The file in the app was made in a bit more than three hours on four cores, in th
   common-pile/news_filtered (en:17:8)
 - de:42:14:deu_sentences.tsv.bz2, and from coral-nlp/german-commons German Political Speeches (de:17:10), Plenarprotokolle
   des Bundestages (de:10:8), part-0001.parquet of MOSEL (de:13:5), Wikivoyage (de:9:6) and Wikinews (de:9:6)
+
+grammar_es.bin and grammar_ru.bin took an hour and a quarter each, from:
+- forms of Spanish words: spanish-pos-dict 2.5 by Softcatalà, from Maven Central, turned into text like the German one
+- forms of Russian words: the dictionary of OpenCorpora in pymorphy3-dicts-ru, turned into text by grammar/dump_forms_ru.py
+- mistakes_es: the pairs of COWS-L2H, essays of people who learn Spanish and their corrections, one {"src", "tgt"} per line
+- mistakes_ru: the same from alexanderpl/ru_gec_v1 on Hugging Face, without the sources that are only single words
+- es:40:9:spa_sentences.tsv.bz2, and the Spanish Wikipedia (es:25:9) and captions (es:35:9) as open_texts.py writes them
+- ru:45:9:rus_sentences.tsv.bz2, and the same in Russian (ru:25:9 and ru:30:9)
 
 Sentences of Tatoeba whose number ends with 00 are left out, for tests.
 
@@ -51,7 +63,9 @@ import texts
 from pieces import FIRST_WORD, KINDS
 
 MAGIC = b"FlkGra01"
-LANGUAGES = ("en", "de")
+# how many languages a file has room for. In the first one, commas are often up to the writer, and in the second one not.
+ROOM = 2
+COMMAS_ARE_CLEAR = {"de", "ru"}
 # numbers for each word and each place in the sentence, heads, inner width, layers
 WORD, WIDTH, HEADS, INNER, LAYERS = 96, 256, 4, 640, 4
 # how far apart two words can be for their distance to matter
@@ -82,7 +96,9 @@ def make_batches(queue, vocabulary, corruptors, files, shares, seed):
         quoted[code] = np.unique(np.searchsorted(corruptor.starts, places, "right") - 1)
     waiting = {length: [] for length in LENGTHS}
     while True:
-        code = "en" if rng.random() < ENGLISH_SHARE else "de"
+        code = next(iter(corruptors))
+        if len(corruptors) > 1 and rng.random() >= ENGLISH_SHARE:
+            code = "de"
         picks_quoted = rng.random() < QUOTED and len(quoted[code])
         own = quoted[code] if picks_quoted else rng.choices(sentences[code], weights[code])[0]
         items = corruptors[code].corrupt(int(own[rng.randrange(len(own))]), rng)
@@ -103,10 +119,11 @@ def batch_of(sentences, length, vocabulary, corruptors, rng):
         count = len(items)
         words[row, :count], cases[row, :count], right[row, :count], missing[row, :count], moves[row, :count] = np.array(items).T
         is_there[row, :count] = True
-    languages = np.array([LANGUAGES.index(code) for _, code in sentences])
-    all_choices = np.stack([corruptors[code].choices for code in LANGUAGES])
-    removable = np.stack([corruptors[code].removable for code in LANGUAGES])
-    has_choice = np.stack([corruptors[code].has_choice for code in LANGUAGES])
+    codes = list(corruptors)
+    languages = np.array([codes.index(code) for _, code in sentences])
+    all_choices = np.stack([corruptor.choices for corruptor in corruptors.values()])
+    removable = np.stack([corruptor.removable for corruptor in corruptors.values()])
+    has_choice = np.stack([corruptor.has_choice for corruptor in corruptors.values()])
     known = vocabulary.row[words]
     can_change = has_choice[languages[:, None], known] & (known > 0) & is_there
     rows, places = np.nonzero(can_change & ((right != corrupt.KEEP) | (rng.random(shape) < ASKED)))
@@ -236,7 +253,13 @@ def write(path, network, vocabulary, corruptors):
     words = vocabulary.words[FIRST_WORD:known]
     assert words == sorted(words, key=str.encode)
     text = "\n".join([*vocabulary.missing, *words]).encode()
-    lists = {code: [[other for other in row[1:].tolist() if other] for row in corruptors[code].choices] for code in LANGUAGES}
+    lists = [[[other for other in row[1:].tolist() if other] for row in corruptor.choices] for corruptor in corruptors.values()]
+    removable = [corruptor.removable for corruptor in corruptors.values()]
+    if len(lists) < ROOM:
+        # nothing for the language that is not there
+        at = 0 if COMMAS_ARE_CLEAR & corruptors.keys() else 1
+        lists.insert(at, [[] for _ in range(known)])
+        removable.insert(at, np.zeros(known))
     with open(path, "wb") as file:
         numbers = lambda values: file.write(np.asarray(values, "<u4").tobytes())
         floats = lambda values: file.write(values.astype("<f4").tobytes())
@@ -249,7 +272,7 @@ def write(path, network, vocabulary, corruptors):
 
         file.write(MAGIC)
         numbers([known, WORD, WIDTH, HEADS, INNER, LAYERS, corrupt.PARTS, len(vocabulary.missing)])
-        numbers([sum(map(len, lists[code])) for code in LANGUAGES] + [len(text)])
+        numbers([sum(map(len, own)) for own in lists] + [len(text)])
         for name in ("words", "parts", "cases"):
             table(weights[f"{name}.weight"])
         floats(weights["word_bias.weight"][:, 0])
@@ -269,38 +292,43 @@ def write(path, network, vocabulary, corruptors):
         for name in ("keep", "insert", "shift"):
             table(weights[f"{name}.weight"].T)
             floats(weights[f"{name}.bias"])
-        for code in LANGUAGES:
-            numbers(np.append(0, np.cumsum([len(row) for row in lists[code]])))
-            numbers([other for row in lists[code] for other in row])
-            file.write(corruptors[code].removable.astype(np.uint8).tobytes())
+        for own, can_go in zip(lists, removable):
+            numbers(np.append(0, np.cumsum([len(row) for row in own])))
+            numbers([other for row in own for other in row])
+            file.write(can_go.astype(np.uint8).tobytes())
         # how much more likely each word is in the second language
         shares = []
-        for code in LANGUAGES:
-            counts = np.bincount(corruptors[code].numbers, minlength=known)[:known]
+        for corruptor in corruptors.values():
+            counts = np.bincount(corruptor.numbers, minlength=known)[:known]
             shares.append(counts / counts.sum() + 2e-7)
-        leaning = np.log(shares[1] / shares[0])
-        leaning[:FIRST_WORD] = 0
+        if len(shares) == ROOM:
+            leaning = np.log(shares[1] / shares[0])
+            leaning[:FIRST_WORD] = 0
+        else:
+            leaning = np.full(known, 1 if COMMAS_ARE_CLEAR & corruptors.keys() else -1)
         file.write(np.clip(np.rint(leaning * 10), -60, 60).astype(np.int8).tobytes())
         file.write(text)
 
 
 def main():
-    output, hours, german_forms, *pairs = sys.argv[1:6]
-    sources = {code: [] for code in LANGUAGES}
-    for argument in sys.argv[6:]:
+    output, hours, codes, all_forms, *rest = sys.argv[1:]
+    codes = codes.split(",")
+    pairs, rest = rest[:len(codes)], rest[len(codes):]
+    sources = {code: [] for code in codes}
+    for argument in rest:
         code, share, millions, path = argument.split(":", 3)
         sources[code].append((path, float(share), float(millions) * 1e6))
     read, found, common, groups, counted = {}, {}, {}, {}, {}
-    for code, path in zip(LANGUAGES, pairs):
+    for code, path in zip(codes, pairs):
         read[code] = texts.Texts([source[0] for source in sources[code]], [source[2] for source in sources[code]])
         counted[code] = mistakes.count(path, MOST_PAIRS)
         common[code], groups[code] = choices.read_words(code), choices.read_groups(code)
-        found[code] = choices.choices(code, common[code], groups[code], counted[code][0], german_forms)
+        found[code] = choices.choices(code, common[code], groups[code], counted[code][0], all_forms)
     vocabulary = corrupt.Vocabulary(read, found, common)
     corruptors = {code: corrupt.Corruptor(code, read[code], vocabulary, found[code], groups[code], *counted[code])
-                  for code in LANGUAGES}
-    files = {code: read[code].files for code in LANGUAGES}
-    shares = {code: [source[1] for source in sources[code]] for code in LANGUAGES}
+                  for code in codes}
+    files = {code: read[code].files for code in codes}
+    shares = {code: [source[1] for source in sources[code]] for code in codes}
     del read
 
     torch.manual_seed(0)

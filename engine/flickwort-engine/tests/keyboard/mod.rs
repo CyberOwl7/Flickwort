@@ -69,6 +69,34 @@ pub const DUTCH: Language = Language {
     confused: include_str!("../../../../tools/confused_nl.txt"),
 };
 
+pub const SPANISH: Language = Language {
+    name: "Spanish",
+    code: "es",
+    rows: [("qwertyuiop", 0.0), ("asdfghjklñ", 0.0), ("zxcvbnm", 1.5)],
+    key_width: WIDTH,
+    words: include_str!("../../../words/words_es.txt"),
+    context: include_bytes!("../../../../app/src/main/assets/context_es.bin"),
+    net: include_bytes!("../../../../app/src/main/assets/net_es.bin"),
+    messages: include_str!("../data/messages_es.txt"),
+    misspellings: include_str!("../data/misspellings_es.txt"),
+    unusual: include_str!("../data/unusual_es.txt"),
+    confused: include_str!("../../../../tools/confused_es.txt"),
+};
+
+pub const RUSSIAN: Language = Language {
+    name: "Russian",
+    code: "ru",
+    rows: [("йцукенгшщзх", 0.0), ("фывапролджэ", 0.0), ("ячсмитьбю", 1.0)],
+    key_width: WIDTH * 10.0 / 11.0,
+    words: include_str!("../../../words/words_ru.txt"),
+    context: include_bytes!("../../../../app/src/main/assets/context_ru.bin"),
+    net: include_bytes!("../../../../app/src/main/assets/net_ru.bin"),
+    messages: include_str!("../data/messages_ru.txt"),
+    misspellings: include_str!("../data/misspellings_ru.txt"),
+    unusual: include_str!("../data/unusual_ru.txt"),
+    confused: include_str!("../../../../tools/confused_ru.txt"),
+};
+
 /// German on the keys that people saw when they recorded their glides: without "ß", so that the lowest row is half a key
 /// further to the right.
 pub const RECORDED_GERMAN: Language =

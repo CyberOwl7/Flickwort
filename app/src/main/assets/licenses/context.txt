@@ -1,9 +1,10 @@
-How likely words follow each other, in context_en.bin, context_de.bin and context_nl.bin, was counted in these texts.
-The small networks in net_en.bin, net_de.bin and net_nl.bin learned from them how well a word fits the words around it,
-and the one in marks.bin learned which sentences are questions. The one in commas.bin learned where commas belong, and
-the one in grammar.bin how right sentences look. For Flickwort the counts were reduced and written in another form.
+How likely words follow each other, in the files that start with context_, was counted in these texts. The small networks in
+the files that start with net_ learned from them how well a word fits the words around it, and the ones that start with
+marks learned which sentences are questions. The ones that start with commas learned where commas belong, and the ones that
+start with grammar how right sentences look. The files with "_es" at the end are for Spanish, and those with "_ru" for
+Russian. For Flickwort the counts were reduced and written in another form.
 
-- English, German and Dutch sentences from Tatoeba (https://tatoeba.org), under CC BY 2.0 FR
+- English, German, Dutch, Spanish and Russian sentences from Tatoeba (https://tatoeba.org), under CC BY 2.0 FR
   (https://creativecommons.org/licenses/by/2.0/fr/).
 - English transcripts of videos that their makers published under CC BY 4.0
   (https://creativecommons.org/licenses/by/4.0/), from the YouTube part of the Common Pile
@@ -13,7 +14,13 @@ the one in grammar.bin how right sentences look. For Flickwort the counts were r
 - German transcripts of speech from MOSEL (https://huggingface.co/datasets/FBK-MT/mosel) under CC BY 4.0, as collected
   in German Commons (https://huggingface.co/datasets/coral-nlp/german-commons).
 - Dutch transcripts of speech from MOSEL (https://huggingface.co/datasets/FBK-MT/mosel) under CC BY 4.0. Only for
-  context_nl.bin and net_nl.bin.
+  context_nl.bin and net_nl.bin. The Spanish ones from the same place are only for context_es.bin, net_es.bin and
+  marks_es.bin.
+- Spanish and Russian captions of videos that their makers published under CC BY 3.0
+  (https://creativecommons.org/licenses/by/3.0/), from YODAS (https://huggingface.co/datasets/espnet/yodas), which has
+  the number of every video. Only for Spanish and Russian.
+- The Spanish and the Russian Wikipedia (https://es.wikipedia.org and https://ru.wikipedia.org) under CC BY-SA 4.0, as
+  collected in https://huggingface.co/datasets/wikimedia/wikipedia. Only for Spanish and Russian.
 - German Political Speeches by Adrien Barbaresi (https://zenodo.org/records/3611246) under CC BY-SA 4.0
   (https://creativecommons.org/licenses/by-sa/4.0/), and the minutes of the German Bundestag
   (https://zenodo.org/records/4542662), which are in the public domain, both from German Commons. Only for commas.bin and
@@ -26,9 +33,13 @@ the one in grammar.bin how right sentences look. For Flickwort the counts were r
 Also in grammar.bin: which words are forms of the same one, from LemmInflect by Brad Jascob
 (https://github.com/bjascob/LemmInflect) under the license below, and from german-pos-dict
 (https://github.com/languagetool-org/german-pos-dict) under CC BY-SA 4.0, which is based on the work of Morphy and
-LanguageTool. How often people mistake one word for another was counted in C4_200M by Google under CC BY 4.0, and in
-Falko-MERLIN, put together by Adriane Boyd (2018, https://github.com/adrianeboyd/boyd-wnut2018) from Falko under CC BY 3.0
-and MERLIN under CC BY-SA 4.0.
+LanguageTool. For Spanish they come from spanish-pos-dict 2.5 by Jaume Ortolà and Softcatalà
+(https://github.com/jaumeortola/spanish-dict-tools) under the GNU LGPL 2.1, and for Russian from the dictionary of OpenCorpora
+(https://opencorpora.org) under CC BY-SA 3.0. How often people mistake one word for another was counted in C4_200M by Google
+under CC BY 4.0, in Falko-MERLIN, put together by Adriane Boyd (2018, https://github.com/adrianeboyd/boyd-wnut2018) from
+Falko under CC BY 3.0 and MERLIN under CC BY-SA 4.0, for Spanish in COWS-L2H by Sam Davidson, Aaron Yamada, Paloma
+Fernández-Mira and others (https://github.com/ucdaviscl/cowsl2h) under the Apache License 2.0, and for Russian in RuGECv1 by
+alexanderpl (https://huggingface.co/datasets/alexanderpl/ru_gec_v1) under the Apache License 2.0.
 
 
 The license of LemmInflect:

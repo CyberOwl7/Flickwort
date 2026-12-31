@@ -15,6 +15,7 @@
     <!-- settings -->
     <string name="languages">Languages</string>
     <string name="languages_one">Turn on all the languages you type in.</string>
+    <string name="speech_detail">Pirate and UwU are English for fun: whatever you type is turned into that way of talking. Only the globe key switches to them. Backspace right after a word brings back what you typed.</string>
     <string name="word_packs">Word packs</string>
     <string name="word_packs_none">Gaming slang, Twitch emotes and more</string>
     <string name="word_packs_detail">Turn on the words that you and your people use. Flickwort then suggests them, fixes typos in them and no longer changes them into other words.</string>
@@ -421,4 +422,6 @@
     <string name="subtype_english" translatable="false">English</string>
     <string name="subtype_german" translatable="false">Deutsch</string>
     <string name="subtype_dutch" translatable="false">Nederlands</string>
+    <string name="subtype_spanish" translatable="false">Español</string>
+    <string name="subtype_russian" translatable="false">Русский</string>
 </resources>

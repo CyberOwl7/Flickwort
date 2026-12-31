@@ -1,0 +1,17 @@
+# Words that people write in messages and that the dictionaries don't have. Used by build_words_es_ru.py.
+ok okey okay oki ja jaja jajaja jajajaja je jeje jejeje jiji jijiji ay uy uf uff ajá ey hey hola holi holis chao chau
+finde porfa porfis porfi profe profes cole insta peli pelis cumple cumples compu celu celus selfie selfies podcast
+podcasts wasap wasaps guasap app apps link links mail mails email emails online wifi chat chats chatear chateando
+chateamos chateo postear posteo streaming stream streamer streamers influencer influencers youtuber youtubers vlog
+vlogs hashtag hashtags spoiler spoilers like likes meme memes post posts reel reels story stories update login feedback
+meeting deadline laptop laptops tablet tablets smartphone smartwatch router bluetooth gym crush random cringe
+pingüino pingüinos googlear googlea tuitear tuit tuits retuitear bloguero stalkear stalkeando
+wey güey órale ándale ahorita nomás chido chida chidos chamba neta padrísimo apapachar chévere bacán parce pana
+quilombo laburo laburar boludo boludos boluda pibe piba pibes mina minas mate mates birra birras curro currar curra
+guay mola molan molaba molar tío tía tíos tías majo maja majos majas flipar flipo flipa flipante flipando guiri
+genial súper porfaplis papi mami papis bebe cari
+coronavirus covid mascarilla teletrabajo teletrabajar cuarentena
+q xq pq tb tmb tqm tkm xd lol omg wtf
+WhatsApp YouTube Netflix Spotify Instagram TikTok Facebook Google Amazon Twitter Telegram Zoom Uber Glovo Cabify Bizum
+Wallapop Airbnb Tinder iPhone iPad eBay PayPal PlayStation Xbox Android Apple Samsung Microsoft Windows Mercadona Zara
+ChatGPT Bumble LinkedIn Pinterest Snapchat Twitch Discord Messi Shakira
