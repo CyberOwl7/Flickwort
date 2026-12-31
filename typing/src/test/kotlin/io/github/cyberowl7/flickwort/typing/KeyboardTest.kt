@@ -177,7 +177,7 @@ class KeyboardLayoutTest {
 
     @Test fun `only languages with the same letters are typed together`() {
         assertEquals(listOf(Language.RUSSIAN), Language.entries.filter { it.sharesLettersWith(Language.RUSSIAN) })
-        assertEquals(Language.entries - Language.RUSSIAN, Language.entries.filter { it.sharesLettersWith(Language.SPANISH) })
+        assertEquals(Language.entries - setOf(Language.RUSSIAN, Language.PIRATE, Language.UWU), Language.entries.filter { it.sharesLettersWith(Language.SPANISH) })
     }
 
     @Test fun `the key left of space can change`() {

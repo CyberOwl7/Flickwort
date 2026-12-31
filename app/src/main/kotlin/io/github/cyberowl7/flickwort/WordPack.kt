@@ -41,11 +41,11 @@ enum class WordPack(
     );
 
     /** The asset with its words in [language], made by tools/build_packs.py. */
-    fun file(language: Language) = "pack_${code}_${language.code}.txt"
+    fun file(language: Language) = "pack_${code}_${language.base.code}.txt"
 
     /** A few of its words in [language]. */
     fun examples(language: Language) = when (language) {
-        Language.ENGLISH -> english
+        Language.ENGLISH, Language.PIRATE, Language.UWU -> english
         Language.GERMAN -> german
         Language.DUTCH -> dutch
         Language.SPANISH -> spanish

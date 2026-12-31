@@ -5,7 +5,7 @@ import java.lang.Character.UnicodeScript
 
 /** A language to type in. */
 enum class Language(
-    /** Its ISO 639 code, which is also in the name of its word list. */
+    /** Its ISO 639 code, which is also in the name of its word list. Those that are only for fun have none and get a name. */
     val code: String,
     /** What its speakers call it. */
     val ownName: String,
@@ -15,6 +15,8 @@ enum class Language(
     internal val held: List<String>,
     /** The same for the first row while there is a row of digits above it. */
     internal val heldBelowDigits: String,
+    /** What is made of the words, or null if they stay as they are. Then all words come from [base]. */
+    val speech: Speech? = null,
 ) {
     ENGLISH("en", "English", listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), listOf("1234567890", "@#$%&-+()", "*\"':;!?"), "~\\|=[]<>{}"),
     GERMAN(
@@ -35,12 +37,21 @@ enum class Language(
         listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю"),
         listOf("1234567890₽", "@#$%&-+()/=", "*\"':;!?«»"),
         "~\\|_[]<>{}₽",
-    );
+    ),
+    PIRATE("pirate", "Pirate", ENGLISH.rows, ENGLISH.held, ENGLISH.heldBelowDigits, Speech.PIRATE),
+    UWU("uwu", "UwU", ENGLISH.rows, ENGLISH.held, ENGLISH.heldBelowDigits, Speech.UWU);
+
+    /** The language whose words and networks this one uses. */
+    val base: Language get() = if (speech == null) this else ENGLISH
 
     private val alphabet get() = UnicodeScript.of(rows[0][0].code)
 
-    /** Whether [other] is written with the same letters, so that its words can be typed on these keys, if need be without accents. */
-    fun sharesLettersWith(other: Language) = alphabet == other.alphabet
+    /**
+     * Whether words of [other] can be typed along with those of this one: it is written with the same letters, if need be
+     * without accents. A [speech] changes everything that is typed, so it never goes along with another language.
+     */
+    fun sharesLettersWith(other: Language) =
+        this == other || speech == null && other.speech == null && alphabet == other.alphabet
 
     /** What people call its keys: the first ones, and the letters with marks if other keys begin the same way. */
     val keysName: String
