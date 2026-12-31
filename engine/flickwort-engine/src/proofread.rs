@@ -54,6 +54,10 @@ struct Needed {
 /// To change it without a question, when the user wants everything fixed.
 const SHOWN: Needed =
     Needed { word: 0.7, slash: 0.75, mark: 0.9, missing: 0.75, extra: 0.9, comma: [0.9, 0.6], quote: 0.65, order: 0.8 };
+/// How much less it takes to add an accent in a language where people often leave them out, and to say where a question
+/// starts if it has an end.
+const LEFT_OUT: f32 = 0.15;
+const NO_START: f32 = 0.35;
 /// To show it, so that the user can decide.
 const UNSURE: Needed = Needed {
     word: 0.5,
@@ -69,7 +73,8 @@ const UNSURE: Needed = Needed {
 const CERTAIN: f32 = 0.92;
 /// The same as long as the sentence may go on.
 const CERTAIN_SO_FAR: f32 = 0.95;
-/// The same if only an apostrophe is missing or too much, as in "phones ringing". There are few other ways to read those.
+/// The same if only an apostrophe is missing or too much, as in "phones ringing", or the accents that Spanish texts often
+/// leave out. There are few other ways to read those.
 const CERTAIN_APOSTROPHE: f32 = 0.85;
 
 /// Words that nobody writes twice in a row on purpose.
@@ -97,7 +102,11 @@ const TOO_REGULAR: &str = "beated=beat becomed=became begined=began beginned=beg
      geschreibt=geschrieben geseht=gesehen gesprecht=gesprochen getrinkt=getrunken gewerdet=geworden \
      abrido=abierto escribido=escrito ponido=puesto rompido=roto volvido=vuelto morido=muerto hacido=hecho \
      cubrido=cubierto descubrido=descubierto devolvido=devuelto resolvido=resuelto veido=visto andé=anduve \
-     conducí=conduje traducí=traduje ихний=их ихняя=их ихние=их ихнего=их ихней=их";
+     conducí=conduje traducí=traduje";
+
+/// Names that are also other words. At the start of a sentence, nothing else shows that they are names.
+const NAMES: &str = " том вера надежда любовь роза лев роман марк слава злата лада майя рада нина гена коля света рая паша \
+     rosa pilar dolores mercedes consuelo paz luz mar sol rocío ángel ángeles marina leo clara blanca bruno victoria ";
 
 /// Marks that have no space before them.
 const CLOSES: [Kind; 8] = [
@@ -219,8 +228,12 @@ pub fn mend(readers: &[Reader], text: &str, ends: bool) -> Vec<Fix> {
             return Some(fix(pieces[edit.at - 1].range.end..piece.range.end, new, FixKind::Grammar));
         }
         let old = &text[piece.range.clone()];
-        let is_same = text::key(old).replace('\'', "") == new.replace('\'', "");
-        if is_own(&judge, old) || edit.likelihood < if is_same { CERTAIN_APOSTROPHE } else { needed } {
+        let is_same =
+            text::key(old).replace('\'', "") == new.replace('\'', "") || judge.leaves_out_marks(&piece.key, new);
+        if is_own(&judge, old)
+            || is_name(&judge, text, &pieces, edit.at)
+            || edit.likelihood < if is_same { CERTAIN_APOSTROPHE } else { needed }
+        {
             return None;
         }
         let new = replacement(&judge, old, new, &text[..piece.range.start], edit.at == 0)?;
@@ -404,12 +417,17 @@ fn choose(
     language: usize,
 ) -> Vec<Edit> {
     let comma = limits.comma[language];
+    let has = |kind: Kind| pieces.iter().any(|piece| piece.kind == kind);
+    let lacks_start = has(Kind::Question) && !pieces.iter().any(Piece::is_opening);
     edits.retain(|edit| {
         let old = pieces.get(edit.at);
         let is_word = old.is_some_and(|old| old.kind == Kind::Word);
         let needed = match &edit.change {
             Change::Replace(new) if new.starts_with('/') => limits.slash,
-            Change::Replace(_) if is_word => limits.word,
+            Change::Replace(new) if is_word => {
+                let old = old.map_or("", |old| old.key.as_str());
+                limits.word - if judge.leaves_out_marks(old, new) { LEFT_OUT } else { 0.0 }
+            }
             Change::Replace(_) => limits.mark,
             Change::Remove if is_word => limits.extra,
             Change::Remove => comma,
@@ -419,6 +437,7 @@ fn choose(
                 "," => comma,
                 // nobody has to end a message with a period, but two sentences need one between them
                 "." | "!" if edit.at == pieces.len() => return false,
+                "¿" if lacks_start => limits.missing - NO_START,
                 "¿" | "¡" => limits.missing,
                 "." | "?" | "!" | ":" | "-" => limits.mark,
                 _ => limits.missing,
@@ -426,13 +445,13 @@ fn choose(
         };
         let is_own = is_word
             && !matches!(edit.change, Change::Insert(_))
-            && old.is_some_and(|old| is_own(judge, &text[old.range.clone()]));
+            && old.is_some_and(|old| is_own(judge, &text[old.range.clone()]) || is_name(judge, text, pieces, edit.at));
         edit.likelihood >= needed && !is_own
     });
     // Spanish marks at the start need one at the end, which many people write alone
     let ends_with = |kind: Kind, mark: &str| {
         let is_added = |edit: &Edit| matches!(&edit.change, Change::Insert(new) | Change::Replace(new) if new == mark);
-        pieces.iter().any(|piece| piece.kind == kind) || edits.iter().any(is_added)
+        has(kind) || edits.iter().any(is_added)
     };
     let (asks, exclaims) = (ends_with(Kind::Question, "?"), ends_with(Kind::Exclamation, "!"));
     edits.retain(|edit| match &edit.change {
@@ -464,7 +483,13 @@ fn choose(
         {
             continue;
         }
+        // "¿" can come before a word that changes
+        let is_opening = |edit: &Edit| matches!(&edit.change, Change::Insert(new) if new == "¿" || new == "¡");
+        let is_replaced = |edit: &Edit| matches!(edit.change, Change::Replace(_));
         let is_free = |other: &Edit| {
+            if is_opening(&edit) && is_replaced(other) || is_opening(other) && is_replaced(&edit) {
+                return true;
+            }
             let other = reach(other);
             other.end <= own.start || own.end <= other.start
         };
@@ -473,8 +498,18 @@ fn choose(
         }
     }
     // the last one first, so that the places of the others stay the same
-    chosen.sort_by_key(|edit| std::cmp::Reverse(edit.at));
+    chosen.sort_by_key(|edit| (std::cmp::Reverse(edit.at), matches!(edit.change, Change::Insert(_))));
     chosen
+}
+
+/// Whether the word at `at` is a name, in a language where hardly anything else has a capital.
+fn is_name(judge: &Judge, text: &str, pieces: &[Piece], at: usize) -> bool {
+    let typed = Typed::of(text[pieces[at].range.clone()].to_owned());
+    let is_inside = at > 0 && matches!(pieces[at - 1].kind, Kind::Word | Kind::Comma);
+    judge.words.changes_endings()
+        && typed.starts_upper
+        && !typed.is_upper
+        && (is_inside || NAMES.contains(&format!(" {} ", typed.key)))
 }
 
 /// Whether the user writes `word` like that on purpose.
