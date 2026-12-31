@@ -70,7 +70,7 @@ FEEDERS = 2
 ENGLISH_SHARE = 0.7
 # how many sentences are picked because they have quotation marks, which are rare otherwise
 QUOTED = {"en": 0.08, "de": 0.04}
-# how many sentences are from the pairs, as people wrote them, and how many of these are read
+# how many sentences are from the pairs, and how many of these are read
 PAIRED, MOST_LEARNED = {"en": 0.22, "de": 0.1}, 1_000_000
 # how many of the other English sentences are picked because they have a place for a rare kind of mistake, how many are
 # looked for of each kind, up to which length, and how many a kind needs to be picked as often as the others
