@@ -269,6 +269,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private var leftOfSpace = ','
     private var language = Language.ENGLISH
     private var hasLanguageKey = false
+    private var hasOpeningMarks = false
     private var languageLabel = language.ownName
 
     private val panelHost = object : Panel.Host {
@@ -406,16 +407,23 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
      * Shows the keys of [language], and one to go to the next if the user [switches] between languages.
      *
      * @param label what the space bar says then
+     * @param opens whether to offer the marks that Spanish sentences start with, also on the keys of other languages
      */
-    fun setLanguage(language: Language, switches: Boolean, label: String = language.ownName) {
+    fun setLanguage(
+        language: Language,
+        switches: Boolean,
+        label: String = language.ownName,
+        opens: Boolean = language == Language.SPANISH,
+    ) {
         if (label != languageLabel) {
             languageLabel = label
             invalidate()
         }
-        if (language == this.language && switches == hasLanguageKey) return
+        if (language == this.language && switches == hasLanguageKey && opens == hasOpeningMarks) return
         this.language = language
         emojiSearch.backLabel = backLabel
         hasLanguageKey = switches
+        hasOpeningMarks = opens
         placeKeys()
     }
 
@@ -463,7 +471,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         cancelPresses()
         val height = height - keysTop - BOTTOM_PADDING * density - bottomInset
         if (width == 0 || height <= 0) return
-        val layout = KeyboardLayout(page, keysWidth, height, leftOfSpace, language, hasLanguageKey, panels, look.showsNumberRow)
+        val layout = KeyboardLayout(page, keysWidth, height, leftOfSpace, language, hasLanguageKey, panels, look.showsNumberRow, hasOpeningMarks)
         this.layout = layout
         listener.onLayout(layout)
         panel?.place(keysWidth, stripHeight, if (isSearching) keysTop else keysTop + layout.lastRowTop)
