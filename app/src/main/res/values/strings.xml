@@ -255,6 +255,38 @@
     <string name="remember_clips">Remember what I copy</string>
     <string name="remember_clips_detail">For an hour, or until you remove it if you pin it. Nothing leaves this phone, and passwords that an app marks as secret are never kept.</string>
 
+    <!-- tools for selecting, copying and pasting -->
+    <string name="tools">Copy and paste</string>
+    <string name="tools_strip">Tools in place of the suggestions</string>
+    <string name="tools_bar">Tools in a bar of their own</string>
+    <string name="tools_off">Tools are off</string>
+    <string name="tool_place">Tools for selecting, copying and pasting</string>
+    <string name="tool_place_strip">Suggestions</string>
+    <string name="tool_place_strip_detail">The arrow next to the suggestions swaps them for the tools. They also come by themselves while text is selected, and go when you type on.</string>
+    <string name="tool_place_bar">Own bar</string>
+    <string name="tool_place_bar_detail">Always there, in a bar above the suggestions. With the phone sideways, they are behind the arrow next to the suggestions.</string>
+    <string name="tool_place_off">Off</string>
+    <string name="tool_place_off_detail">No tools above the keys.</string>
+    <string name="tools_shown">Which tools</string>
+    <string name="tool_select">Select</string>
+    <string name="tool_select_detail">Selects the word at the cursor. Tap again for the sentence, the paragraph and everything.</string>
+    <string name="tool_select_all">Select all</string>
+    <string name="tool_select_all_detail">Selects the whole text.</string>
+    <string name="tool_cut">Cut</string>
+    <string name="tool_cut_detail">Copies what is selected and deletes it.</string>
+    <string name="tool_copy">Copy</string>
+    <string name="tool_copy_detail">Hold it to add to what you copied last.</string>
+    <string name="tool_paste">Paste</string>
+    <string name="tool_paste_detail">Hold it to see everything you copied lately.</string>
+    <string name="tool_previous_word">Word back</string>
+    <string name="tool_previous_word_detail">Moves the cursor, or makes the selection larger or smaller. Hold it to go on.</string>
+    <string name="tool_next_word">Word forward</string>
+    <string name="tool_next_word_detail">Tap shift first to select from the cursor on.</string>
+    <string name="tool_start">To the start</string>
+    <string name="tool_start_detail">Moves the cursor or the selection to the start of the text.</string>
+    <string name="tool_end">To the end</string>
+    <string name="tool_end_detail">Moves the cursor or the selection to the end of the text.</string>
+
     <!-- gestures -->
     <string name="gestures">Gestures</string>
     <string name="gestures_glide">Glide typing, flicks and slides</string>
@@ -325,6 +357,8 @@
         <item>Lets you hide it for good.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Tap the small arrow above the keys, or select text</item>
+        <item>Shows tools to select, cut, copy and paste.</item>
         <item>Copy a text, then open a text field</item>
         <item>Shows it above the keys. Tap it to paste.</item>
         <item>Tap the smiley above the keys</item>

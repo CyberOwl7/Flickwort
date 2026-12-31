@@ -45,7 +45,7 @@ def wait_for(what, condition, timeout=30):
 class Keyboard:
     """Finds keys the way KeyboardView places them."""
 
-    STRIP, ROW, PADDING, UNDO = 48, 58, 4, 48  # in dp
+    STRIP, ROW, PADDING, UNDO, TOOLS = 48, 58, 4, 48, 30  # in dp
 
     def __init__(self):
         dump = shell("dumpsys window InputMethod")
@@ -57,6 +57,7 @@ class Keyboard:
         self.strip_height = self.STRIP * density
         self.row_height = self.ROW * density
         self.undo_width = self.UNDO * density
+        self.tools_width = self.TOOLS * density
         needed = self.strip_height + 4 * self.row_height + self.PADDING * density
         print(f"keyboard: {self.left},{self.top} to {self.right},{self.bottom}, keys need {needed:.0f}")
         assert self.bottom - self.top >= needed - 2, "the keyboard is cut off"
@@ -113,8 +114,8 @@ class Keyboard:
         time.sleep(1)
 
     def middle(self):
-        """Where the best suggestion is. The strip has one button at its left end and two at its right end."""
-        return int(self.left + self.right - self.undo_width) // 2
+        """Where the best suggestion is. The strip has undo and a narrow arrow at its left end and two buttons at its right end."""
+        return int(self.left + self.right - self.undo_width + self.tools_width) // 2
 
     def pick_best_suggestion(self):
         shell(f"input tap {self.middle()} {int(self.top + self.strip_height / 2)}")
@@ -198,7 +199,7 @@ class Keyboard:
     def answer(self, hides):
         """Answers whether to hide the suggestion that was held."""
         share = 0.35 if hides else 0.8
-        x = self.left + self.undo_width + share * (self.right - self.left - 3 * self.undo_width)
+        x = self.left + self.undo_width + self.tools_width + share * (self.right - self.left - 3 * self.undo_width - self.tools_width)
         shell(f"input tap {int(x)} {int(self.top + self.strip_height / 2)}")
         time.sleep(1)
 
