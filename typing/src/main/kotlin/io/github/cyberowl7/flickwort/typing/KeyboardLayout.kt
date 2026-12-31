@@ -70,6 +70,7 @@ data class Key(
  * @param hasLanguageKey whether there is a key to switch to the next language, for people who type in more than one
  * @param hasNumberRow whether there is a row of digits above the letters and symbols
  * @param panels the pages that the user can switch between to insert something
+ * @param hasOpeningMarks whether the keys with "?" and "!" also have the marks that Spanish sentences start with
  */
 class KeyboardLayout(
     val page: Page,
@@ -80,6 +81,7 @@ class KeyboardLayout(
     hasLanguageKey: Boolean = false,
     private val panels: List<Page> = listOf(Page.EMOJIS, Page.CLIPBOARD),
     private val hasNumberRow: Boolean = false,
+    private val hasOpeningMarks: Boolean = language == Language.SPANISH,
 ) {
     /** The height of every row but the one with the digits, which is lower. */
     val rowHeight = height / if (page.isPad) ROWS.toFloat() else rows(hasNumberRow)
@@ -118,10 +120,10 @@ class KeyboardLayout(
 
     private fun accentsOf(spec: Spec): String {
         val char = (spec.action as? KeyAction.Type)?.char ?: return ""
-        val isSpanish = language == Language.SPANISH
-        val opening = if (isSpanish) OPENING_MARKS[if (page == Page.LETTERS) spec.held else char].orEmpty() else ""
+        val opening = if (hasOpeningMarks) OPENING_MARKS[if (page == Page.LETTERS) spec.held else char].orEmpty() else ""
         if (page != Page.LETTERS) return opening
         val accents = ACCENTS[char].orEmpty().filter { accent -> language.rows.none { accent in it } }
+        val isSpanish = language == Language.SPANISH
         val (own, others) = accents.partition { isSpanish && it in SPANISH_ACCENTS }
         return opening + own + others
     }

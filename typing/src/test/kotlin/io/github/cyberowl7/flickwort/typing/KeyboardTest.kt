@@ -160,11 +160,16 @@ class KeyboardLayoutTest {
     }
 
     @Test fun `Spanish questions can start`() {
-        for (page in listOf(Page.LETTERS, Page.SYMBOLS)) for ((mark, opening) in listOf('?' to '¿', '!' to '¡')) {
-            val key = KeyboardLayout(page, 1000f, 580f, language = Language.SPANISH).keys.single {
-                it.held == mark || it.action == KeyAction.Type(mark)
+        // English keys can stay for Spanish
+        fun layouts(page: Page) = listOf(
+            KeyboardLayout(page, 1000f, 580f, language = Language.SPANISH),
+            KeyboardLayout(page, 1000f, 580f, hasOpeningMarks = true),
+        )
+        for (page in listOf(Page.LETTERS, Page.SYMBOLS)) for (layout in layouts(page)) {
+            for ((mark, opening) in listOf('?' to '¿', '!' to '¡')) {
+                val key = layout.keys.single { it.held == mark || it.action == KeyAction.Type(mark) }
+                assertTrue(opening in key.accents, "$page ${layout.language} $mark")
             }
-            assertTrue(opening in key.accents, "$page $mark")
         }
         assertTrue(KeyboardLayout(Page.LETTERS, 1000f, 580f).keys.none { '¿' in it.accents })
     }
