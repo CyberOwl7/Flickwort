@@ -9,6 +9,7 @@ use std::ops::Range;
 use crate::check::{Checked, Verdict, check, sentences as sentences_of_words};
 use crate::correct::{Judge, Typed};
 use crate::grammar::{CLOSE_QUOTE, Change, Edit, Grammar, Kind, OPEN_QUOTE, Piece, sentences};
+use crate::mistakes::mistakes;
 use crate::{Engine, text};
 
 /// Changes that are less likely than this are never looked at.
@@ -216,7 +217,21 @@ pub fn mend(engines: &[&Engine], grammar: &Grammar, text: &str, ends: bool) -> V
         let new = replacement(&judge, old, new, &text[..piece.range.start], edit.at == 0)?;
         (new != old).then(|| fix(piece.range.clone(), &new, FixKind::Grammar))
     });
-    replaced.collect()
+    let mut fixes: Vec<Fix> = replaced.collect();
+    let last = pieces.iter().rfind(|piece| piece.kind == Kind::Word).map_or(0, |piece| piece.range.start);
+    for (range, right) in known_mistakes(&judge, grammar, text, &pieces) {
+        // small letters can be a choice
+        if text[range.clone()].to_lowercase() == right.to_lowercase() {
+            continue;
+        }
+        fixes.retain(|fix| are_apart(&fix.range, &range));
+        // the last word is judged when there is something behind it
+        if is_finished || range.end <= last {
+            fixes.push(fix(range, &right, FixKind::Grammar));
+        }
+    }
+    fixes.sort_by_key(|fix| fix.range.start);
+    fixes
 }
 
 fn fix(range: Range<usize>, text: &str, kind: FixKind) -> Fix {
@@ -326,6 +341,16 @@ fn objection(grammar: &Grammar, text: &str, at: usize, finished: bool) -> f32 {
     edits.iter().filter(is_near).map(|edit| edit.likelihood).fold(0.0, f32::max).min(MOST_OBJECTION)
 }
 
+/// The mistakes in a sentence of `text` that need no network to find them.
+fn known_mistakes(judge: &Judge, grammar: &Grammar, text: &str, pieces: &[Piece]) -> Vec<(Range<usize>, String)> {
+    let Some(range) = range_of(pieces) else { return Vec::new() };
+    let is_german = grammar.language(pieces) == 1;
+    let found = mistakes(&text[range.clone()], is_german, &|word| judge.is_listed(&text::key(word)));
+    let found =
+        found.into_iter().map(|known| (range.start + known.range.start..range.start + known.range.end, known.right));
+    found.filter(|(range, _)| !is_own(judge, &text[range.clone()])).collect()
+}
+
 /// What a `sentence` should be, and the same with everything that is only likely. It starts at `start` in the text that
 /// the misspelled `words` are from. Without a `judge`, only these change.
 fn improve(
@@ -340,6 +365,11 @@ fn improve(
         better.replace_range(word.range.start - start..word.range.end - start, &word.suggestions[0]);
     }
     let Some(judge) = judge else { return (better.clone(), better) };
+    for pieces in sentences(&better).into_iter().rev() {
+        for (range, right) in known_mistakes(judge, grammar, &better, &pieces).into_iter().rev() {
+            better.replace_range(range, &right);
+        }
+    }
     let read_again = |text: &str, needed: &Needed| {
         // what was one sentence can be two by now
         let mut next = text.to_owned();
