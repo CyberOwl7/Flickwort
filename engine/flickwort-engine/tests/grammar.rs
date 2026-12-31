@@ -24,21 +24,18 @@ use keyboard::{DUTCH, ENGLISH, GERMAN, RUSSIAN, SPANISH};
 static ENGLISH_ENGINE: LazyLock<Engine> = LazyLock::new(|| ENGLISH.engine());
 static GERMAN_ENGINE: LazyLock<Engine> = LazyLock::new(|| GERMAN.engine());
 static DUTCH_ENGINE: LazyLock<Engine> = LazyLock::new(|| DUTCH.engine());
-static GRAMMAR: LazyLock<Grammar> = LazyLock::new(|| {
-    let data = include_bytes!("../../../app/src/main/assets/grammar.bin");
-    Grammar::read(data.to_vec()).expect("grammar.bin fits this version")
-});
+static GRAMMAR: LazyLock<Grammar> = LazyLock::new(|| read(include_bytes!("../../../app/src/main/assets/grammar.bin")));
 
 static SPANISH_ENGINE: LazyLock<Engine> = LazyLock::new(|| SPANISH.engine());
 static RUSSIAN_ENGINE: LazyLock<Engine> = LazyLock::new(|| RUSSIAN.engine());
-static SPANISH_GRAMMAR: LazyLock<Grammar> = LazyLock::new(|| {
-    let data = include_bytes!("../../../app/src/main/assets/grammar_es.bin");
-    Grammar::read(data.to_vec()).expect("grammar_es.bin fits this version")
-});
-static RUSSIAN_GRAMMAR: LazyLock<Grammar> = LazyLock::new(|| {
-    let data = include_bytes!("../../../app/src/main/assets/grammar_ru.bin");
-    Grammar::read(data.to_vec()).expect("grammar_ru.bin fits this version")
-});
+static SPANISH_GRAMMAR: LazyLock<Grammar> =
+    LazyLock::new(|| read(include_bytes!("../../../app/src/main/assets/grammar_es.bin")));
+static RUSSIAN_GRAMMAR: LazyLock<Grammar> =
+    LazyLock::new(|| read(include_bytes!("../../../app/src/main/assets/grammar_ru.bin")));
+
+fn read(data: &[u8]) -> Grammar {
+    Grammar::read(data.to_vec()).expect("the file fits this version")
+}
 
 fn engines() -> [&'static Engine; 2] {
     [&ENGLISH_ENGINE, &GERMAN_ENGINE]
