@@ -8,8 +8,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class KeyboardLayoutTest {
+    /** The text editing draws its own. */
+    private val pagesWithKeys = Page.entries - Page.EDIT
+
     @Test fun `every key is found at its center and inside the keyboard`() {
-        for (page in Page.entries) {
+        for (page in pagesWithKeys) {
             val layout = KeyboardLayout(page, 1080f, 800f)
             for (key in layout.keys) {
                 assertEquals(key, layout.keyAt(key.centerX, key.centerY), "$page")
@@ -19,7 +22,7 @@ class KeyboardLayoutTest {
     }
 
     @Test fun `every page can delete, go on and has no key twice`() {
-        for (page in Page.entries) {
+        for (page in pagesWithKeys) {
             val actions = KeyboardLayout(page, 1080f, 800f).keys.map { it.action }
             assertTrue(KeyAction.Backspace in actions && KeyAction.Enter in actions, "$page")
             assertEquals(actions.size, actions.toSet().size, "$page")
@@ -36,7 +39,7 @@ class KeyboardLayoutTest {
     }
 
     @Test fun `every language fills the keyboard, with and without a key to switch`() {
-        for (language in Language.entries) for (page in Page.entries) for (hasLanguageKey in listOf(false, true)) {
+        for (language in Language.entries) for (page in pagesWithKeys) for (hasLanguageKey in listOf(false, true)) {
             val layout = KeyboardLayout(page, 1080f, 800f, language = language, hasLanguageKey = hasLanguageKey)
             val lastRow = layout.keys.filter { it.top == layout.rowHeight * 3 }
             assertEquals(0f, lastRow.first().left, 0.01f, "$language $page")
@@ -58,6 +61,12 @@ class KeyboardLayoutTest {
         }
     }
 
+    @Test fun `the text editing has the whole place of the keys`() {
+        val layout = KeyboardLayout(Page.EDIT, 1000f, 800f)
+        assertTrue(layout.keys.isEmpty())
+        assertEquals(800f, layout.lastRowTop)
+    }
+
     @Test fun `panels only have the last row, and keys to switch if there is something to switch to`() {
         fun actions(vararg panels: Page) = KeyboardLayout(Page.CLIPBOARD, 1000f, 800f, panels = panels.toList()).keys.map { it.action }
         val common = listOf(KeyAction.Space, KeyAction.Backspace, KeyAction.Enter)
@@ -74,7 +83,7 @@ class KeyboardLayoutTest {
     }
 
     @Test fun `a number row is above all letters and symbols, and the other keys fill the rest`() {
-        for (language in Language.entries) for (page in Page.entries) {
+        for (language in Language.entries) for (page in pagesWithKeys) {
             val layout = KeyboardLayout(page, 1080f, 960f, language = language, hasNumberRow = true)
             for (key in layout.keys) {
                 assertEquals(key, layout.keyAt(key.centerX, key.centerY), "$language $page")
@@ -93,7 +102,7 @@ class KeyboardLayoutTest {
     }
 
     @Test fun `the last row stays where it is on every page with a number row`() {
-        val tops = Page.entries.filter { it.isPanel || it in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS) }
+        val tops = pagesWithKeys.filter { it.isPanel || it in listOf(Page.LETTERS, Page.SYMBOLS, Page.MORE_SYMBOLS) }
             .map { KeyboardLayout(it, 1080f, 960f, hasNumberRow = true).lastRowTop }
         assertEquals(1, tops.toSet().size)
     }

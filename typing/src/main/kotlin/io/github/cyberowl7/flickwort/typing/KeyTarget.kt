@@ -1,20 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.flickwort.typing
 
-import kotlin.math.abs
-
 /**
  * An app that takes key presses instead of text, like a terminal. It can't show a word being typed or say what was
  * typed before, so this remembers that, and changes words by deleting them one character at a time.
  *
  * @param write types text
  * @param pressBackspace deletes one character
- * @param pressArrow moves the cursor one character, to the left or to the right
+ * @param pressArrow moves the cursor
  */
 class KeyTarget(
     private val write: (String) -> Unit,
     private val pressBackspace: () -> Unit,
-    private val pressArrow: (isLeft: Boolean) -> Unit,
+    private val pressArrow: (Arrow) -> Unit,
 ) : TextTarget {
     /** What was typed on this line, as far as it is certain to be right before the cursor. */
     private val line = StringBuilder()
@@ -62,9 +60,9 @@ class KeyTarget(
 
     override fun select(start: Int, end: Int) = Unit
 
-    override fun pressArrows(characters: Int) {
+    override fun pressArrow(arrow: Arrow) {
         forget()
-        repeat(abs(characters)) { pressArrow(characters < 0) }
+        pressArrow.invoke(arrow)
     }
 
     override fun deleteBefore(length: Int) {

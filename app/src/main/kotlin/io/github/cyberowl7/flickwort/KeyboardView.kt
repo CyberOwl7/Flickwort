@@ -41,7 +41,7 @@ import kotlin.math.min
 /** Draws the keyboard and the suggestions above it, and turns touches into key presses. */
 @SuppressLint("ViewConstructor") // only made in code
 class KeyboardView(context: Context, private val listener: Listener) : View(context) {
-    interface Listener : EmojiSearchPanel.Listener, ClipboardPanel.Listener, CheckPanel.Listener, TranslationPanel.Listener {
+    interface Listener : EmojiSearchPanel.Listener, ClipboardPanel.Listener, CheckPanel.Listener, TranslationPanel.Listener, EditPanel.Listener {
         /** [key] was tapped at [x], [y], measured from the top left of the keys. */
         fun onTap(key: Key, x: Float, y: Float, timeMs: Long)
 
@@ -89,6 +89,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         override fun onOtherSource() = Unit
         override fun onSwitchTranslator() = Unit
         override fun onTranslationMessage() = Unit
+        override fun onEdit(action: EditAction) = Unit
+        override fun onHoldEdit(action: EditAction) = false
 
         /** The copied text above the keys was tapped, or the button next to it, which only [closes] it. */
         fun onOffer(choice: PasteChoice, closes: Boolean) = Unit
@@ -240,6 +242,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             field = value
             emojis.holdMs = value.ms
             emojiSearch.holdMs = value.ms
+            edit.holdMs = value.ms
         }
     var gestures = Gestures()
 
@@ -293,6 +296,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     val clipboard = ClipboardPanel(context, panelHost, listener)
     val check = CheckPanel(context, panelHost, listener)
     val translation = TranslationPanel(context, panelHost, listener)
+    val edit = EditPanel(context, panelHost, listener)
 
     /** What is above the last row of keys now, or above all of them, if it is not other keys or the suggestions. */
     private val panel
@@ -302,8 +306,12 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             page == Page.CLIPBOARD -> clipboard
             page == Page.CHECK -> check
             page == Page.TRANSLATE -> translation
+            page == Page.EDIT -> edit
             else -> null
         }
+
+    /** Whether the undo button stays where it is above the [panel]. The emojis need its place, and the text editing has its own. */
+    private val keepsUndo get() = !isSearching && page != Page.EMOJIS && page != Page.EDIT
 
     /** The finger that is on the [panel], or null. */
     private var panelPointer: Int? = null
@@ -592,12 +600,12 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         return mapOf(Side.BOTH to middle - height..middle, other to middle..middle + height)
     }
 
-    /** Whether the [panel] handles touches at [x], [y]. The undo button stays where it is above the clipboard, what to fix and the translation. */
+    /** Whether the [panel] handles touches at [x], [y]. */
     private fun isOnPanel(x: Float, y: Float, timeMs: Long): Boolean {
         val layout = layout ?: return false
         if (isSearching) return y < keysTop && !isForLetter(layout, x, y, timeMs)
-        if (panel == null || page != Page.EMOJIS && y < stripHeight && x < undoWidth) return false
-        return y < keysTop + layout.lastRowTop
+        if (panel == null || keepsUndo && y < stripHeight && x < undoWidth) return false
+        return page == Page.EDIT || y < keysTop + layout.lastRowTop
     }
 
     private fun finishPanel() {
@@ -904,7 +912,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     }
 
     private fun drawKeys(canvas: Canvas) {
-        if (hasUndo && page != Page.EMOJIS && !isSearching) drawUndo(canvas)
+        if (hasUndo && keepsUndo) drawUndo(canvas)
         val panel = panel
         if (panel != null) {
             panel.draw(canvas, painter, palette)
@@ -966,6 +974,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         Page.EMOJIS -> R.drawable.ic_emoji
         Page.CHECK -> R.drawable.ic_check_text
         Page.TRANSLATE -> R.drawable.ic_translate
+        Page.EDIT -> R.drawable.ic_edit_text
         else -> R.drawable.ic_clipboard
     }
 

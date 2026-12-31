@@ -11,7 +11,12 @@ data class Span(val start: Int, val end: Int) {
 }
 
 /** A way to move the cursor. */
-enum class Move(val isBack: Boolean) { PREVIOUS_WORD(true), NEXT_WORD(false), START(true), END(false) }
+enum class Move(val isBack: Boolean) {
+    PREVIOUS_CHARACTER(true), NEXT_CHARACTER(false),
+    PREVIOUS_WORD(true), NEXT_WORD(false),
+    LINE_UP(true), LINE_DOWN(false),
+    START(true), END(false),
+}
 
 /** Finds words, sentences and paragraphs, to select them or to move the cursor past them. */
 object Selecting {

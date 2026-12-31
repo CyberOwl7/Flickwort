@@ -432,7 +432,7 @@ class KeyTargetTest {
     /** What a terminal shows. */
     private var shown = ""
     private var arrows = ""
-    private val target = KeyTarget({ shown += it }, { shown = shown.dropLast(1) }, { arrows += if (it) "<" else ">" })
+    private val target = KeyTarget({ shown += it }, { shown = shown.dropLast(1) }, { arrows += "<>^v[]"[it.ordinal] })
     private val engine = GlideEngine(listOf("commit", "comment"), listOf("all"))
     private val session = TypingSession(
         target, engine, suggests = false, remembersSteps = false, glides = true, spacing = Spacing.WORDS,
@@ -443,6 +443,11 @@ class KeyTargetTest {
     private fun enter(text: String) = typist.type(session, text)
 
     private fun glide() = assertTrue(session.glides())
+
+    @Test fun `arrow keys go to the app, also those for lines`() {
+        for (move in listOf(Move.PREVIOUS_CHARACTER, Move.NEXT_CHARACTER, Move.LINE_UP, Move.LINE_DOWN, Move.START, Move.END)) session.move(move)
+        assertEquals("<>^v[]", arrows)
+    }
 
     @Test fun `glides next to what was tapped`() {
         enter("git")

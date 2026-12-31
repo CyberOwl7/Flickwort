@@ -50,6 +50,15 @@ class OwnField(text: String = "", start: Int = text.length, end: Int = start) : 
     }
 
     override fun pressBackspace() = Unit
-    override fun pressArrows(characters: Int) = select(start + characters, start + characters)
+    override fun pressArrow(arrow: Arrow) {
+        val to = when (arrow) {
+            Arrow.LEFT -> start - 1
+            Arrow.RIGHT -> end + 1
+            Arrow.UP, Arrow.HOME -> 0 // it only has one line
+            Arrow.DOWN, Arrow.END -> text.length
+        }.coerceIn(0, text.length)
+        select(to, to)
+    }
+
     override fun batch(edits: () -> Unit) = edits()
 }
