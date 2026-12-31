@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Sends the newest APK in apk/ to a phone: installs it over USB when a phone with USB debugging is connected, and
 # otherwise shares it over Wi-Fi. Builds the APK first when there is none or the code changed since.
-# Takes the offline edition unless it is called with "online".
+# Takes Flickwort (AIO), the one without internet, unless it is called with "online" for the regular Flickwort.
 
 param([ValidateSet("offline", "online")][string]$Edition = "offline")
 
@@ -11,7 +11,8 @@ Set-Location -LiteralPath $Root
 $OnWindows = $env:OS -eq "Windows_NT"
 
 function Find-Apk {
-  Get-ChildItem apk -Filter "Flickwort-*-$Edition*.apk" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  Get-ChildItem apk -Filter "Flickwort-*.apk" -ErrorAction SilentlyContinue |
+    Where-Object { ($_.Name -match "-AIO[-.]") -eq ($Edition -eq "offline") } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 }
 
 function Test-Outdated($apk) {

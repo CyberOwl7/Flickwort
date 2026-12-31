@@ -9,9 +9,9 @@
 #   _build.ps1 key                             makes the key for signed releases, unless there is one
 #   _build.ps1 setup                           only checks the tools, and on Windows gets the missing ones
 #
-# There are two apps: the offline edition has all languages and no network permission, the online edition downloads languages
-# and updates itself. The language-*.zip and translation-*.zip next to them are what the online edition downloads, so a
-# release needs them too.
+# There are two apps: Flickwort downloads languages and updates itself (Gradle calls it online), and Flickwort (AIO) has all
+# languages and no network permission (offline). The language-*.zip and translation-*.zip next to them are what Flickwort
+# downloads, so a release needs them too.
 #
 # "build" and "rebuild" first get the latest commits of the checked-out branch. CI=1 skips that, and asks nothing.
 #
@@ -308,7 +308,8 @@ function Build-Apk($variant) {
   New-Item -ItemType Directory -Force (Join-Path $Root "apk") | Out-Null
   $script:Apks = @() # not returned: capturing the output would take the console away from Gradle
   foreach ($edition in "online", "offline") {
-    $apk = Join-Path $Root "apk/Flickwort-$version-$edition$ending.apk"
+    $name = "Flickwort-$version" + $(if ($edition -eq "offline") { "-AIO" }) + "$ending.apk"
+    $apk = Join-Path $Root "apk/$name"
     Copy-Item -LiteralPath (Join-Path $outputs "apk/$edition/$variant/app-$edition-$variant.apk") -Destination $apk -Force
     (Get-Item -LiteralPath $apk).LastWriteTime = Get-Date # when it was built, also if Gradle had nothing to do
     if ($variant -eq "release") { Test-Signature $apk }

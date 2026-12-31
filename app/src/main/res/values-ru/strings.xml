@@ -419,7 +419,6 @@
     </string-array>
     <string name="about">О приложении</string>
     <string name="about_version">Версия %s, свободная программа под лицензией GNU GPL 3.0</string>
-    <string name="about_privacy">У Flickwort нет доступа в интернет, поэтому то, что вы пишете, остаётся на этом телефоне.</string>
     <string name="allow_backup">Включать в резервные копии</string>
     <string name="allow_backup_detail">Разрешает Android копировать ваши выученные и скрытые слова, сокращения и настройки на новый телефон, а также в облако, если копия зашифрована блокировкой экрана.</string>
     <string name="source_code">Исходный код</string>

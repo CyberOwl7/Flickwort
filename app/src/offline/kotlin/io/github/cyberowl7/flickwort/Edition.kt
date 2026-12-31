@@ -8,7 +8,7 @@ import io.github.cyberowl7.flickwort.typing.Language
 import java.io.InputStream
 
 /**
- * What only one of the two editions does. This is the offline one: it has all languages, and as Android gives it no
+ * What only one of the two editions does. This is Flickwort (AIO): it has all languages, and as Android gives it no
  * network, there is nothing to do. The build stops if it asks for a permission, see CheckOffline in build.gradle.kts.
  */
 object Edition {

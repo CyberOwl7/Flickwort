@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # The version of a release, used by _build.ps1: suggests the next one, checks what was typed, and records it once the
 # APK is made. The version is in version.properties. Every release has a tag, such as v0.2.0, and a page on GitHub with
-# the two APKs and the languages for the online edition, which the GitHub CLI (gh) makes.
+# the two APKs and the languages for the regular Flickwort, which the GitHub CLI (gh) makes.
 
 $VersionFile = Join-Path $Root "version.properties"
 $VersionHelp = "Use a version like 1.2.0, 1.2.0-beta.1 or 1.2.0-rc.1, or one of patch, minor, major, beta, rc and release."
@@ -60,13 +60,14 @@ function Get-VersionTags($lines) {
   @($lines | ForEach-Object { "$_" -replace '^.*refs/tags/', '' } | Where-Object { $_ -match '^v\d+\.\d+\.\d+(-(beta|rc)\.\d+)?$' })
 }
 
-# What a release consists of. The online edition asks GitHub for these names: Release.kt and LanguagePack.kt have them too.
+# What a release consists of: Flickwort, Flickwort (AIO), and what the first of them downloads. It asks GitHub for these names:
+# Release.kt and LanguagePack.kt have them too.
 function Get-ReleaseFiles($name) {
   $downloads = foreach ($kind in @("downloadedLanguages", "language"), @("translatedLanguages", "translation")) {
     $list = Select-String -LiteralPath (Join-Path $Root "app/build.gradle.kts") -Pattern "^val $($kind[0]) = listOf\((.+)\)"
     $list.Matches[0].Groups[1].Value -split "," | ForEach-Object { "$($kind[1])-$($_.Trim().Trim('"')).zip" }
   }
-  @("offline.apk", "online.apk") + $downloads | ForEach-Object { Join-Path $Root "apk/Flickwort-$name-$_" }
+  @(".apk", "-AIO.apk") + @($downloads | ForEach-Object { "-$_" }) | ForEach-Object { Join-Path $Root "apk/Flickwort-$name$_" }
 }
 
 function Test-ReleaseFiles($name) { -not (Get-ReleaseFiles $name | Where-Object { -not (Test-Path $_) }) }
@@ -82,9 +83,10 @@ function Get-PageState($name) {
   $ErrorActionPreference = "Continue"
   $files = @(& gh release view "v$name" --json assets --jq ".assets[].name" 2>&1 | ForEach-Object { "$_" })
   if ($LASTEXITCODE -eq 0) { 
-    # up to 0.1.3, there was only one APK
+    # up to 0.1.3, there was only one APK, with the name that the regular Flickwort has now
     $missing = Get-ReleaseFiles $name | Where-Object { $files -notcontains (Split-Path $_ -Leaf) }
-    if ($files -contains "Flickwort-$name.apk" -or -not $missing) { return "complete" } else { return "empty" }
+    $isOld = (Get-VersionCode $name) -le (Get-VersionCode "0.1.3") -and $files -contains "Flickwort-$name.apk"
+    if ($isOld -or -not $missing) { return "complete" } else { return "empty" }
   }
   if ("$files" -match "release not found") { return "none" }
   throw "Couldn't read the releases on GitHub: $files"
@@ -167,9 +169,9 @@ function Confirm-Release {
   $tag = "v$NewVersion"
   if ($PageState -eq "complete") { return } # only makes the APK again
   Write-Host "`nFlickwort $NewVersion, step by step:"
-  Write-Host $(if ($HasFiles) { "  - takes the APKs that are in the folder apk already" } else { "  - makes the signed APKs, offline and online, and stops if that fails" })
+  Write-Host $(if ($HasFiles) { "  - takes the APKs that are in the folder apk already" } else { "  - makes the signed APKs, Flickwort and Flickwort (AIO), and stops if that fails" })
   if ($RemoteTags -notcontains $tag) { Write-Host "  - commits the version to main and pushes it to GitHub with the tag $tag" }
-  Write-Host "  - publishes them on GitHub, where everybody can download them and the online edition finds its updates"
+  Write-Host "  - publishes them on GitHub, where everybody can download them and Flickwort finds its updates"
   if ($Unpushed -and $RemoteTags -notcontains $tag -and $TagsHere -notcontains $tag) {
     Warn "These commits on this computer are not on GitHub yet, and go there too:"
     $Unpushed | ForEach-Object { Warn "  $_" }
@@ -210,10 +212,10 @@ function Publish-Release {
   $files = Get-ReleaseFiles $NewVersion
   $notes = "Download one of these on your phone and open it:
 
-- **Flickwort-$NewVersion-offline.apk** has all languages and no internet permission. To update it, download the next version here.
-- **Flickwort-$NewVersion-online.apk** is smaller, downloads the languages you pick, can translate with a service that you have a key for, and updates itself.
+- **Flickwort** (``Flickwort-$NewVersion.apk``) is small, downloads the languages you pick, can translate with a service that you have a key for, and updates itself.
+- **Flickwort (AIO)** (``Flickwort-$NewVersion-AIO.apk``) is all in one: it has all languages and no internet permission. To update it, download the next version here. It is also the update for 0.1.3 and older.
 
-They are separate apps, so words and settings stay in the one you have. The language and translation files are what the online edition downloads by itself."
+They are separate apps, so words and settings stay in the one you have. The language and translation files are what Flickwort downloads by itself."
   if ($PageState -eq "empty") { $options = @("upload", $tag) + $files + "--clobber" }
   else {
     $options = @("create", $tag) + $files + "--verify-tag", "--title", "Flickwort $NewVersion", "--generate-notes",

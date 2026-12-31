@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for Flickwort (AIO), the edition without internet. These take the place of those in src/main. -->
+<resources>
+    <string name="setup_enable">Включить Flickwort (AIO)</string>
+    <string name="setup_choose">Переключиться на Flickwort (AIO)</string>
+    <string name="spell_checker_detail">Подчёркивает ошибки в других приложениях. Выберите Flickwort (AIO) в настройках Android.</string>
+    <string name="about_privacy">Это Flickwort (AIO), сокращение от «all in one», «всё в одном»: все языки уже в приложении. У него нет доступа в интернет, поэтому то, что вы пишете, остаётся на этом телефоне.</string>
+</resources>

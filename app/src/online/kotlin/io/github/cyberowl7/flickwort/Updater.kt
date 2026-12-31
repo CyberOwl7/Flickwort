@@ -88,7 +88,7 @@ class Updater private constructor(private val context: Context) {
             val prefix = releasePrefix(version)
             val files = release.getJSONArray("assets").let { all -> List(all.length()) { all.getJSONObject(it).getString("name") } }
             // the release may still be on its way to GitHub
-            if (!isNewer(tag, BuildConfig.VERSION_NAME) || "${prefix}online.apk" !in files) {
+            if (!isNewer(tag, BuildConfig.VERSION_NAME) || releaseApk(version) !in files) {
                 show(UpdateState.Newest)
                 return false
             }
@@ -96,7 +96,7 @@ class Updater private constructor(private val context: Context) {
                 folder.deleteRecursively()
                 if (!folder.mkdirs()) throw IOException("no folder for the update")
                 val part = File(folder, "part")
-                Network.download(tag, "${prefix}online.apk", { show(UpdateState.Loading(it)) }) { from ->
+                Network.download(tag, releaseApk(version), { show(UpdateState.Loading(it)) }) { from ->
                     part.outputStream().use(from::copyTo)
                 }
                 if (!part.renameTo(apk)) throw IOException("the update can't be stored")

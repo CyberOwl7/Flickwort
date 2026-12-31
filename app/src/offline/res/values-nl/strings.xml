@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for Flickwort (AIO), the edition without internet. These take the place of those in src/main. -->
+<resources>
+    <string name="setup_enable">Flickwort (AIO) inschakelen</string>
+    <string name="setup_choose">Overschakelen naar Flickwort (AIO)</string>
+    <string name="spell_checker_detail">Onderstreept fouten in andere apps. Kies Flickwort (AIO) in de instellingen van Android.</string>
+    <string name="about_privacy">Dit is Flickwort (AIO), kort voor ‘all in one’: alle talen zitten in de app. Die heeft geen internettoegang, dus wat je typt blijft op deze telefoon.</string>
+</resources>
