@@ -30,6 +30,7 @@ import numpy as np
 
 import build_context
 import sentences
+import tables
 
 # how many words the network knows, how many numbers stand for each, and the size of the layers in between
 WORDS, WIDTH, LAYER = 40_000, 128, 384
@@ -239,18 +240,13 @@ def write(output, net, known):
     bias[0] = -30  # the start of a sentence is never the word in question
     text = "\n".join(known[index] for index in order).encode()
 
-    def table(matrix):
-        scale = np.abs(matrix).max(1) / 127
-        scale[scale == 0] = 1
-        return scale.astype("<f4").tobytes() + np.rint(matrix / scale[:, None]).astype(np.int8).tobytes()
-
     with open(output, "wb") as file:
         file.write(b"TapNet01")
         file.write(struct.pack("<6I", len(order), WIDTH, LAYER, BEFORE, BEHIND, len(text)))
         for matrix in (rows, net["W1"], net["W2"], net["W3"]):
-            file.write(table(matrix))
+            file.write(tables.rows(matrix))
         for vector in (bias, net["b1"], net["b2"]):
-            file.write(vector.astype("<f4").tobytes())
+            file.write(tables.floats(vector))
         file.write(text)
 
 

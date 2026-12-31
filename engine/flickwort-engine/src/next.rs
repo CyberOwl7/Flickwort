@@ -14,7 +14,7 @@ const POOL: usize = 200;
 impl Languages<'_> {
     /// Returns up to `limit` words that may come after the text `before_text`, best first.
     pub fn next(&self, before_text: &str, capitals: Capitals, limit: usize) -> Vec<String> {
-        let outlook = Outlook::new(self, before_text);
+        let outlook = Outlook::new(self, before_text, &self.leans(before_text));
         let keys: HashSet<&str> = outlook.likeliest(POOL).flatten().map(|(key, _)| key).chain(outlook.own()).collect();
         let keys: Vec<&str> = keys.into_iter().collect();
         let mut found: Vec<(&str, f32)> = keys.iter().copied().zip(outlook.likely(&keys)).collect();

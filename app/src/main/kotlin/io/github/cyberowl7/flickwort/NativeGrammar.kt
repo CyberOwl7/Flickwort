@@ -39,8 +39,6 @@ class NativeGrammar(data: AssetFileDescriptor) : AutoCloseable {
             System.loadLibrary("flickwort")
         }
 
-        private const val NUMBERS_PER_FIX = 5
-
         /**
          * Finds all mistakes in [text], also the ones in the spelling, in order. The first one of [engines] has the language
          * that is most likely. Takes a while for a long text.
@@ -64,12 +62,8 @@ class NativeGrammar(data: AssetFileDescriptor) : AutoCloseable {
 
         private inline fun ask(engines: List<NativeEngine>, find: (LongArray, LongArray) -> Array<Any>): List<Fix> {
             val result = reading(engines) { grammars, handles -> if (handles.isEmpty()) return emptyList() else find(grammars, handles) }
-            val numbers = (result[0] as IntArray).asList()
-            val strings = (result[1] as Array<*>).filterIsInstance<String>()
-            var next = 0
-            return numbers.chunked(NUMBERS_PER_FIX) { (start, end, kind, isCertain, count) ->
-                next += count
-                Fix(start, end, strings.subList(next - count, next), FixKind.entries[kind], isCertain != 0)
+            return NativeEngine.read(result) { start, end, kind, isCertain, choices ->
+                Fix(start, end, choices, FixKind.entries[kind], isCertain)
             }
         }
 
@@ -95,8 +89,7 @@ class NativeGrammar(data: AssetFileDescriptor) : AutoCloseable {
         private external fun destroy(handle: Long)
 
         /**
-         * Returns an [IntArray] with the start, the end, the kind, whether the first choice is certain, and the number of
-         * choices of each fix, and an array with all the choices.
+         * Returns the kind and the choices of each fix, as [NativeEngine.read] takes them.
          *
          * @param grammars the handle for each of the [engines], or zero
          */

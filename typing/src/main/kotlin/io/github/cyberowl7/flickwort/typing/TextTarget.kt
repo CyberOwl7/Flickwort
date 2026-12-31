@@ -54,3 +54,6 @@ interface TextTarget {
     /** Runs [edits] so that the app sees them as one change. */
     fun batch(edits: () -> Unit)
 }
+
+/** What is selected, or an empty string. */
+internal fun TextTarget.selection() = if (hasSelection()) selectedText() else ""

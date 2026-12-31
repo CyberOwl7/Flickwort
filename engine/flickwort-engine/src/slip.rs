@@ -4,7 +4,7 @@
 //! Someone who doesn't know how to spell a word types it the same way every time, so how often that happens says
 //! nothing. What does is whether it is only a mistake or two away from a common word.
 
-use crate::correct::{Judge, Typed, starts_sentence};
+use crate::correct::{Judge, Typed};
 use crate::decode::{self, Tap};
 use crate::languages::Languages;
 use crate::words::cost_of;
@@ -35,7 +35,7 @@ impl Languages<'_> {
 impl Judge<'_> {
     fn is_slip(&self, typed: &Typed, before: &str) -> bool {
         // a capital that the sentence does not explain makes it a name, unless the common word has one as well
-        let may_be_name = typed.is_upper || typed.starts_upper && !starts_sentence(before);
+        let may_be_name = typed.may_be_name(before);
         let taps: Vec<Tap> = self.perfect_taps(&typed.key).iter().map(|tap| Tap::new(self.keyboard, tap)).collect();
         let limits = match taps.len() {
             ..=4 => SHORT,
