@@ -434,6 +434,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         val look = preferences.look
         val isDark = look.brightness.isDark(resources.configuration)
         view.setLook(look, isDark)
+        view.wantsSplit = preferences.isSplit(WideScreen.of(resources.configuration))
         view.vibrates = preferences.vibrate
         view.clicks = preferences.clicks
         view.holdTime = preferences.holdTime
@@ -457,10 +458,10 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         val tools = tools ?: return
         tools.tools = preferences.tools
         tools.holdMs = preferences.holdTime.ms
-        val isSideways = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val isLow = WideScreen.of(resources.configuration) == WideScreen.PHONE_SIDEWAYS
         val place = preferences.toolPlace.takeIf { tools.tools.isNotEmpty() } ?: ToolPlace.OFF
-        // sideways there is no room for another bar
-        view.toolPlace = if (place == ToolPlace.BAR && isSideways) ToolPlace.STRIP else place
+        // phones have no room for another bar while they are sideways
+        view.toolPlace = if (place == ToolPlace.BAR && isLow) ToolPlace.STRIP else place
     }
 
     /** Never cover the app with a big text box in landscape. */
@@ -908,6 +909,10 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         preferences.look = preferences.look.copy(side = side)
     }
 
+    override fun onSplit(isSplit: Boolean) {
+        preferences.setSplit(WideScreen.of(resources.configuration) ?: return, isSplit)
+    }
+
     override fun onTap(key: Key, x: Float, y: Float, timeMs: Long) {
         val session = typing ?: return
         if (key.action is KeyAction.Type || key.action == KeyAction.Space || key.action == KeyAction.Enter) skipOffer()
@@ -986,8 +991,10 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
 
     /** Makes the keys narrow for one hand, or wide again. */
     private fun switchSide(): Boolean {
-        if (keyboard?.canBeNarrow != true) return false
-        onSide(if (preferences.look.side == Side.BOTH) preferences.lastSide else Side.BOTH)
+        val keyboard = keyboard?.takeIf { it.canBeNarrow } ?: return false
+        val isNarrow = preferences.look.side != Side.BOTH && !keyboard.isSplit
+        if (keyboard.isSplit) onSplit(false)
+        onSide(if (isNarrow) Side.BOTH else preferences.lastSide)
         return true
     }
 

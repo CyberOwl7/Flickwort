@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.flickwort.typing
 
+import kotlin.math.max
+import kotlin.math.min
+
 enum class Page {
     LETTERS, SYMBOLS, MORE_SYMBOLS,
 
@@ -27,6 +30,9 @@ enum class Page {
 
     /** Whether there can be a row of digits above the other keys. The remaining pages have large digits or none. */
     internal val takesNumberRow get() = this == LETTERS || this == SYMBOLS || this == MORE_SYMBOLS
+
+    /** Whether this can be in two halves. The large keys of the pads and what the panels show need the whole width. */
+    val canBeSplit get() = this == LETTERS || this == SYMBOLS || this == MORE_SYMBOLS
 }
 
 /** What a key does when it is tapped. */
@@ -64,6 +70,9 @@ data class Key(
     val letter get() = (action as? KeyAction.Type)?.char?.takeIf { it.isLetter() }
 }
 
+/** How to put the keys into two halves: with columns of up to [widestColumn], and at least [leastGap] between the halves. */
+data class Split(val widestColumn: Float, val leastGap: Float)
+
 /**
  * The rows of keys of one [page], filling [width] times [height].
  *
@@ -71,17 +80,21 @@ data class Key(
  * @param hasNumberRow whether there is a row of digits above the letters and symbols
  * @param panels the pages that the user can switch between to insert something
  * @param hasOpeningMarks whether the keys with "?" and "!" also have the marks that Spanish sentences start with
+ * @param split how to put the keys into two halves, for the thumbs of both hands on a wide screen, or null if they stay
+ * together. A letter in the middle is then on both. Whoever wants to know what the places of taps say about the letters
+ * has to use those in [joined].
  */
 class KeyboardLayout(
     val page: Page,
     val width: Float,
     val height: Float,
-    leftOfSpace: Char = ',',
+    private val leftOfSpace: Char = ',',
     val language: Language = Language.ENGLISH,
-    hasLanguageKey: Boolean = false,
+    private val hasLanguageKey: Boolean = false,
     private val panels: List<Page> = listOf(Page.EMOJIS, Page.CLIPBOARD),
     private val hasNumberRow: Boolean = false,
     private val hasOpeningMarks: Boolean = language == Language.SPANISH,
+    split: Split? = null,
 ) {
     /** The height of every row but the one with the digits, which is lower. */
     val rowHeight = height / if (page.isPad) ROWS.toFloat() else rows(hasNumberRow)
@@ -94,28 +107,87 @@ class KeyboardLayout(
         Page.LETTERS -> language.rows.maxOf { it.length }
         else -> if (page.isPad) PAD_COLUMNS else SYMBOL_COLUMNS
     }
-    val columnWidth = width / columns
+    private val split = split?.takeIf { page.canBeSplit }
+
+    /** Each half has room for half a column more than its share, for the letters that are on both. */
+    val columnWidth = if (this.split == null) width / columns else min(this.split.widestColumn, (width - this.split.leastGap) / (columns + 1))
+
+    /** How much further to the right the keys of the right half are than they would be without a gap, or 0. */
+    private val shift = if (this.split == null) 0f else width - columns * columnWidth
+    val isSplit get() = split != null
+
+    /** The width of each half, if there are two. */
+    val halfWidth get() = columnWidth * (columns + 1) / 2
     private val rowCount = if (numberRowHeight > 0) ROWS + 1 else ROWS
     private val rows: List<List<Key>> = specs(leftOfSpace, hasLanguageKey).mapIndexed(::placeRow)
     val keys: List<Key> = rows.flatten()
 
+    /** The same keys without the gap, each of them once. */
+    val joined: KeyboardLayout by lazy {
+        if (!isSplit) return@lazy this
+        KeyboardLayout(page, columns * columnWidth, height, leftOfSpace, language, hasLanguageKey, panels, hasNumberRow, hasOpeningMarks)
+    }
+
     /** Returns the key for a tap at [x], [y]. There are no gaps: every point belongs to the closest key in its row. */
     fun keyAt(x: Float, y: Float): Key {
-        val row = rows.firstOrNull { row -> row.isNotEmpty() && y < row.first().bottom } ?: rows.last()
-        return row.firstOrNull { x < it.right } ?: row.last()
+        val row = rowAt(y)
+        val index = row.indexOfFirst { x < it.right }
+        val key = row.getOrNull(index) ?: return row.last()
+        val before = row.getOrNull(index - 1) ?: return key
+        return if (x - before.right < key.left - x) before else key
     }
+
+    private fun rowAt(y: Float) = rows.firstOrNull { row -> row.isNotEmpty() && y < row.first().bottom } ?: rows.last()
+
+    /** Whether [x], [y] is between the halves, and not only a little beside one. Nothing there was meant for a key. */
+    fun isInGap(x: Float, y: Float): Boolean {
+        if (!isSplit) return false
+        val key = keyAt(x, y)
+        val slack = columnWidth / 2
+        return if (isOnRight(key)) x < key.left - slack else x > key.right + slack
+    }
+
+    /**
+     * Returns where [x] is on the [joined] keys. What is a little beside a half counts as its edge, so that it is not taken
+     * for a key of the other one.
+     */
+    fun join(x: Float, y: Float): Float {
+        if (!isSplit) return x
+        val key = keyAt(x, y)
+        return if (isOnRight(key)) x.coerceAtLeast(key.left) - shift else x.coerceAtMost(key.right)
+    }
+
+    /** Returns [key] in its place on the [joined] keys. */
+    fun join(key: Key): Key = if (isSplit) joined.keys.first { it.action == key.action } else key
+
+    /** Whether the closest key to [x], [y] is on the right half. */
+    internal fun isOnRight(x: Float, y: Float) = isOnRight(keyAt(x, y))
+
+    private fun isOnRight(key: Key) = key.centerX > width / 2
 
     /** Puts the keys next to each other, in the middle if they don't fill the row. */
     private fun placeRow(index: Int, specs: List<Spec>): List<Key> {
-        var left = (width - specs.sumOf { it.columns.toDouble() }.toFloat() * columnWidth) / 2
+        var left = (width - shift - specs.sumOf { it.columns.toDouble() }.toFloat() * columnWidth) / 2
         val isNumberRow = index == 0 && numberRowHeight > 0
         // counted from below, because a row of digits is an extra one at the top
         val bottom = height - (rowCount - 1 - index) * rowHeight
         val top = bottom - if (isNumberRow) numberRowHeight else rowHeight
-        return specs.map { spec ->
+        val keys = specs.map { spec ->
             val right = left + spec.columns * columnWidth
             Key(spec.action, left, top, right, bottom, spec.held, spec.heldPage, accentsOf(spec)).also { left = right }
         }
+        return if (isSplit) halve(keys) else keys
+    }
+
+    /** Moves the right half of a row to the right. A letter in the middle goes into both halves, and so does a part of the space bar. */
+    private fun halve(keys: List<Key>): List<Key> {
+        val middle = (width - shift) / 2
+        val overlap = columnWidth / 2
+        val slack = columnWidth / 100 // sums of widths are not exact
+        val left = keys.filter { it.left < middle - slack }.map { it.copy(right = min(it.right, middle + overlap)) }
+        val right = keys.filter { it.right > middle + slack }
+            .map { it.copy(left = max(it.left, middle - overlap) + shift, right = it.right + shift) }
+        return left + right
     }
 
     private fun accentsOf(spec: Spec): String {

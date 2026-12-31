@@ -108,6 +108,8 @@
     <string name="shows_popups_detail">Nie bei Passwörtern.</string>
     <string name="hides_bar">Leiste unter den Tasten ausblenden</string>
     <string name="hides_bar_detail">Das sind Androids Pfeil und Tastatursymbol. Mit der Zurück-Geste schließt du die Tastatur, mit langem Druck auf die Leertaste wechselst du sie. Nur bei Gestensteuerung.</string>
+    <string name="split">Geteilte Tasten</string>
+    <string name="split_detail">Teilt die Tasten in zwei Hälften, sodass beide Daumen alle erreichen. Buchstaben in der Mitte gibt es auf beiden. Der Knopf über den Tasten macht beim Schreiben dasselbe. Hoch- und Querformat haben je eine eigene Einstellung.</string>
     <string name="side">Einhandmodus</string>
     <string name="side_left">Links</string>
     <string name="side_both">Aus</string>
@@ -380,6 +382,8 @@
         <item>Damit kannst du ihn für immer ausblenden.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Tippe über den Tasten auf die zwei Hälften</item>
+        <item>Teilt die Tasten für beide Daumen, auf einem Tablet, einem aufgeklappten Handy oder im Querformat. Tippe noch einmal, um sie zusammenzusetzen.</item>
         <item>Auf den kleinen Pfeil über den Tasten tippen oder Text markieren</item>
         <item>Zeigt Werkzeuge zum Markieren, Ausschneiden, Kopieren und Einfügen.</item>
         <item>Einen Text kopieren und dann ein Textfeld öffnen</item>

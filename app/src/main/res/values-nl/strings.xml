@@ -108,6 +108,8 @@
     <string name="shows_popups_detail">Nooit bij wachtwoorden.</string>
     <string name="hides_bar">Balk onder de toetsen verbergen</string>
     <string name="hides_bar_detail">Dat zijn de pijl en de toetsenbordknop van Android. Ga terug om het toetsenbord te sluiten en houd de spatiebalk ingedrukt om te wisselen. Alleen bij navigatie met gebaren.</string>
+    <string name="split">Gesplitste toetsen</string>
+    <string name="split_detail">Verdeelt de toetsen in twee helften, zodat beide duimen overal bij kunnen. Letters in het midden staan op allebei. De knop boven de toetsen doet hetzelfde tijdens het typen. Rechtop en liggend hebben elk een eigen instelling.</string>
     <string name="side">Met één hand</string>
     <string name="side_left">Links</string>
     <string name="side_both">Uit</string>
@@ -384,6 +386,8 @@
         <item>Daarmee kun je die voorgoed verbergen.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Tik op de twee helften boven de toetsen</item>
+        <item>Splitst de toetsen voor beide duimen, op een tablet, een opengevouwen telefoon of een liggende telefoon. Tik nog eens om ze samen te voegen.</item>
         <item>Tik op het pijltje boven de toetsen of selecteer tekst</item>
         <item>Toont knoppen om te selecteren, knippen, kopiëren en plakken.</item>
         <item>Kopieer een tekst en open dan een tekstveld</item>
