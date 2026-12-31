@@ -97,11 +97,11 @@ android {
     // someone who chose the app without it.
     flavorDimensions += "edition"
     productFlavors {
-        create("offline") { // has all languages and no network permission, which CheckOffline makes sure of
+        create("offline") { // Flickwort (AIO): has all languages and no network permission, which CheckOffline makes sure of
             dimension = "edition"
             isDefault = true
         }
-        create("online") { // only has English, downloads the other languages, and updates itself
+        create("online") { // the regular Flickwort: only has English, downloads the other languages, and updates itself
             dimension = "edition"
             applicationIdSuffix = ".online"
         }

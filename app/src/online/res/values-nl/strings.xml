@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only for the online edition. The first ones take the place of those in src/main. -->
+<!-- Only for the regular Flickwort, which goes online. The first ones take the place of those in src/main. -->
 <resources>
-    <string name="setup_enable_detail">Android waarschuwt bij elk toetsenbord dat je toevoegt. Deze editie gaat alleen online om talen en updates te downloaden. Wat je typt blijft op deze telefoon, tenzij je een dienst kiest die het vertaalt.</string>
-    <string name="about_privacy">Dit is de online-editie. Die gaat online om de talen te downloaden die je kiest, en om nieuwe versies op te halen. Beide komen van GitHub, dat net als elke website je IP-adres ziet. Wat je typt blijft op deze telefoon. De enige uitzondering bepaal je zelf: geef je Flickwort een sleutel voor een vertaaldienst, dan stuurt het de teksten die je vertaalt daarheen. Wil je dat Android daar zelf voor zorgt, neem dan de offline-editie, die helemaal geen internettoegang heeft.</string>
+    <string name="setup_enable_detail">Android waarschuwt bij elk toetsenbord dat je toevoegt. Flickwort gaat alleen online om talen en updates te downloaden. Wat je typt blijft op deze telefoon, tenzij je een dienst kiest die het vertaalt.</string>
+    <string name="about_privacy">Flickwort gaat online om de talen te downloaden die je kiest, en om nieuwe versies op te halen. Beide komen van GitHub, dat net als elke website je IP-adres ziet. Wat je typt blijft op deze telefoon. De enige uitzondering bepaal je zelf: geef je Flickwort een sleutel voor een vertaaldienst, dan stuurt het de teksten die je vertaalt daarheen. Wil je dat Android daar zelf voor zorgt, neem dan Flickwort (AIO), dat alle talen in de app en helemaal geen internettoegang heeft.</string>
 
     <string name="language_download">%s ophalen</string>
     <string name="language_missing">Downloaden, %s</string>

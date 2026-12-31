@@ -412,7 +412,6 @@
     </string-array>
     <string name="about">Acerca de</string>
     <string name="about_version">Versión %s, software libre bajo la GNU GPL 3.0</string>
-    <string name="about_privacy">Flickwort no tiene acceso a internet, así que lo que escribes se queda en este teléfono.</string>
     <string name="allow_backup">Incluir en las copias de seguridad</string>
     <string name="allow_backup_detail">Permite que Android copie tus palabras aprendidas y ocultas, tus atajos y tus ajustes a un teléfono nuevo, y a su copia en la nube si está cifrada con tu bloqueo de pantalla.</string>
     <string name="source_code">Código fuente</string>

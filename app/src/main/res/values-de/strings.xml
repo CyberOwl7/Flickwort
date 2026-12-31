@@ -401,7 +401,6 @@
     </string-array>
     <string name="about">Über Flickwort</string>
     <string name="about_version">Version %s, freie Software unter der GNU GPL 3.0</string>
-    <string name="about_privacy">Flickwort hat keinen Internetzugriff. Was du schreibst, bleibt also auf diesem Handy.</string>
     <string name="allow_backup">In Backups aufnehmen</string>
     <string name="allow_backup_detail">Android darf dann deine gelernten und ausgeblendeten Wörter, deine Kürzel und deine Einstellungen auf ein neues Handy kopieren und in sein Cloud-Backup, wenn das mit deiner Displaysperre verschlüsselt ist.</string>
     <string name="source_code">Quellcode</string>

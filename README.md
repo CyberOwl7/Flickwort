@@ -5,7 +5,7 @@ A clean Android keyboard that stays out of your way, written from scratch.
 - **Four rows of keys, three suggestions, undo, a text check, a small arrow for the text tools, and one button for emojis and the clipboard.** Nothing else.
 - **Fixes typos, not you.** Flickwort weighs where your taps landed, how common a word is and what the sentence says. It changes a finished word only when one other word clearly wins. The next words can also show that an earlier one was a slip, as in "a god job". A space that landed inside a word or a letter too early is put right too, as in "ti me" and "th ecat". Backspace right after brings yours back. It learns the words that only you use, but not the slips you keep making.
 - **Checks the whole text.** Tap the lines with the check mark above the keys, and Flickwort lists what to fix in the text field: spelling, wrong forms, missing and extra words, word order, commas, quotation marks and capitals. For a misspelled word it only offers what fits the sentence. Tap a line to fix it, or fix all at once. One tap on the arrow takes all of that back. A small neural network on your phone does this for English, German, Spanish and Russian, so your text goes nowhere. In Spanish, it also puts in the "¿" and "¡" that are missing. In Dutch, it only finds misspelled words so far.
-- **Translates what you wrote.** Hold the lines with the check mark above the keys, and the text field shows up in another language, or only what is selected. Tap the translation to put it in place of your text, and tap undo to go back. In an empty field, you can translate what you copied. Your phone does it by itself, with the neural networks that Mozilla made for Firefox: English, German, Dutch, Spanish and Russian, each to the others. In the [online edition](#offline-or-online), you can also use DeepL, Microsoft, Google or your own LibreTranslate server, with a key of your own.
+- **Translates what you wrote.** Hold the lines with the check mark above the keys, and the text field shows up in another language, or only what is selected. Tap the translation to put it in place of your text, and tap undo to go back. In an empty field, you can translate what you copied. Your phone does it by itself, with the neural networks that Mozilla made for Firefox: English, German, Dutch, Spanish and Russian, each to the others. In the regular Flickwort, but not in [Flickwort (AIO)](#flickwort-or-flickwort-aio), you can also use DeepL, Microsoft, Google or your own LibreTranslate server, with a key of your own.
 - **Reads the sentence while you type.** Every new word can show that an earlier one is wrong, however far back it is: "an" becomes "a" before "feature", "Phones ringing" becomes "Phone's ringing", and "das" becomes "dass" before "er kommt". This only happens when Flickwort is certain, only to what you just typed, and backspace right after brings your word back. You can turn this off under Typing.
 - **Puts the question mark for you.** Type "how are you" and tap the period key, and it becomes "how are you?". Two quick spaces do the same. Flickwort only does it when it is certain, and backspace right after brings the period back. You can turn this off under Typing.
 - **Adds the commas you skip.** Type "ich glaube dass" and a space, and it becomes "ich glaube, dass". The comma comes with the word that needs it or a few words later, and only when Flickwort is certain. It is strongest in German and Russian, where the rules are clear, and does nothing in Dutch yet. Backspace right after removes it for good. You can turn this off under Typing.
@@ -25,7 +25,7 @@ A clean Android keyboard that stays out of your way, written from scratch.
 - **Select, cut, copy and paste without long presses.** Tap the small arrow next to the suggestions, or just select text, and tools take their place. Select picks the word at the cursor, then the sentence, the paragraph and everything with each further tap. The arrows move word by word, and make a selection larger or smaller. Hold copy to add to what you copied last, and hold paste for everything you copied lately. Undo brings back what you cut. If you use them a lot, give them a bar of their own above the suggestions, choose which ones you want, or turn them off, all under Copy and paste.
 - **Emojis and what you copied.** All emojis of your phone, with the ones you use at the front. Tap the magnifier to find one by what it is called, in any of your languages, also with typos. Next to them is what you copied in the last hour, and the texts you pinned. Hold the smiley to get there right away. Only pinned texts are stored, passwords that an app marks as secret are never remembered, and nothing shows while the phone is locked. You can turn the history off.
 - **Your logins above the keys.** In a login field, the logins from your password manager take the place of the suggestions, and one tap fills them in. This needs Android 11 or later and a password manager that is turned on in your phone's settings. Android draws the logins itself, so Flickwort never sees them.
-- **Everything runs on your phone.** What you type goes nowhere, unless you give the online edition a key for a translation service. The [offline edition](#offline-or-online) has no internet permission, so Android itself makes sure of that. Android only copies your learned and hidden words, your shortcuts and your settings into backups or to a new phone if you allow it, and never what the next words are learned from, your typing report or your keys for translation services.
+- **Everything runs on your phone.** What you type goes nowhere, unless you give Flickwort a key for a translation service. [Flickwort (AIO)](#flickwort-or-flickwort-aio) has no internet permission, so Android itself makes sure of that. Android only copies your learned and hidden words, your shortcuts and your settings into backups or to a new phone if you allow it, and never what the next words are learned from, your typing report or your keys for translation services.
 - **Knows your language.** Turn on two or all of English, German, Dutch, Spanish and Russian, and just write. After a few words Flickwort knows which one it is, and from then on it only suggests and corrects words of that language, until the keyboard closes. The space bar shows which one, and the globe key next to it changes it. If you mix languages within a sentence, choose Mix under Languages, and every word can be in any of them. Or let only the globe key decide. If you write in one of them most of the time, put it at the top of the order there, and Flickwort settles on it sooner, or prefers its words if you mix. Russian has letters of its own, so the globe key switches to its keys, and it never mixes with the others. The settings are in all five languages too.
 - **One layout for all of them.** Used to QWERTY? Turn on "Same keys in every language" under Languages, and the letters stay where they are when you write German. Just type the plain letter: "fur" becomes "für" and "strase" becomes "Straße". Where both are words, as with "schon" and "schön", the sentence decides. This works for typing and gliding.
 - **Talks like a pirate.** Just for fun, there are two more under Languages: Pirate and UwU. Type "hello my friend, are you looking for the treasure?" and get something like "ahoy me matey, be ye lookin' fer th' treasure, savvy?" or "hewwo mwy fwen, awe yuw wooking fow da tweasuwe owo?". They change every word they can, also in what you glide, and the text check turns a whole text into them. Only the globe key switches to them, so your real English stays as it is, and nothing is learned from them. Backspace right after a word brings back what you typed.
@@ -35,21 +35,21 @@ A clean Android keyboard that stays out of your way, written from scratch.
 
 Flickwort is a keyboard for English, German, Dutch, Spanish and Russian with suggestions, auto-correction and glide typing.
 
-## Offline or online
+## Flickwort or Flickwort (AIO)
 
-There are two editions of Flickwort. They type the same, and only differ in this:
+There are two editions: the regular Flickwort, and Flickwort (AIO), which is short for "all in one". They type the same, and only differ in this:
 
-| | Offline | Online |
+| | Flickwort | Flickwort (AIO) |
 | --- | --- | --- |
-| Internet permission | None. Android would refuse any connection | Yes, for the things below |
-| Languages | All in the app | English in the app, the others are downloaded when you pick them, and can be deleted |
-| Translation | On the phone, all in the app | On the phone after a download for each language, or with a service that you have a key for |
-| Updates | You download each new version yourself | Looks for a new version once a day and installs it |
-| Size of the download | About 370 MB | About 45 MB, 17 to 33 MB for each language, and 46 MB for each one to translate |
+| Internet permission | Yes, for the things below | None. Android would refuse any connection |
+| Languages | English in the app, the others are downloaded when you pick them, and can be deleted | All in the app |
+| Translation | On the phone after a download for each language, or with a service that you have a key for | On the phone, all in the app |
+| Updates | Looks for a new version once a day and installs it | You download each new version yourself |
+| Size of the download | About 45 MB, 17 to 33 MB for each language, and 46 MB for each one to translate | About 370 MB |
 
-They are separate apps with names of their own, so an update can never bring the internet permission to the offline edition. They can be installed next to each other, but do not share words and settings.
+They are separate apps, so an update can never bring the internet permission to Flickwort (AIO). They can be installed next to each other, but do not share words and settings.
 
-The online edition fetches files from this repository's releases, and sends nothing about you or your phone along. GitHub sees your IP address, as any website does.
+The regular Flickwort fetches files from this repository's releases, and sends nothing about you or your phone along. GitHub sees your IP address, as any website does.
 
 It sends what you write to nobody, with one exception that you turn on yourself. If you choose a translation service under Translation and enter your key for it, Flickwort sends it the text each time you open the translation, straight from your phone and over an encrypted connection. The keyboard shows the name of the service above the translation, and lets you switch to your phone there. The key is stored where only Flickwort can read it, and never in backups.
 
@@ -61,13 +61,13 @@ From Android 12 on, updates install by themselves while the phone is not in use,
 
 Flickwort needs Android 10 or later.
 
-1. On your phone, download `flickwort-preview-offline.apk` or `flickwort-preview-online.apk` from the [latest preview](https://github.com/CyberOwl7/Flickwort/releases/tag/preview). [What is the difference?](#offline-or-online)
+1. On your phone, download `flickwort-preview.apk`, or `flickwort-preview-AIO.apk` for Flickwort (AIO), from the [latest preview](https://github.com/CyberOwl7/Flickwort/releases/tag/preview). [What is the difference?](#flickwort-or-flickwort-aio)
 2. Open it, and allow your browser to install apps if Android asks.
 3. Open Flickwort, turn it on and switch to it.
 
 To use the spell checker too, open Typing in Flickwort's settings, tap Spell checker and choose Flickwort. If that opens another page, search your phone's settings for "spell checker". Android only asks for it while the phone's language is English, German, Dutch, Spanish or Russian.
 
-Preview builds are signed with a key that is public in this repository, so only install ones you got from here or built yourself. They install next to a later release, not over it. The online preview downloads languages, but does not update itself.
+Preview builds are signed with a key that is public in this repository, so only install ones you got from here or built yourself. They install next to a later release, not over it. The preview of the regular Flickwort downloads languages, but does not update itself.
 
 ## How it is built
 
@@ -77,7 +77,7 @@ Preview builds are signed with a key that is public in this repository, so only 
 | `typing` | What key presses do to the text. Kotlin without Android, so its tests run anywhere |
 | `engine` | Turns taps and glides into ranked words. Rust, called through a thin JNI layer |
 
-What only one edition does is in `app/src/offline` and `app/src/online`, everything else in `app/src/main`. The build stops if the offline edition asks for any permission, also if a library brings it.
+What only one edition does is in `app/src/online` for the regular Flickwort and in `app/src/offline` for Flickwort (AIO), everything else in `app/src/main`. The build stops if Flickwort (AIO) asks for any permission, also if a library brings it.
 
 The scripts in `scripts/` do the usual jobs with one click. Double-click the `.cmd` files on Windows. On Linux and macOS run the `.sh` files, which need PowerShell 7.
 
@@ -87,8 +87,8 @@ The scripts in `scripts/` do the usual jobs with one click. Double-click the `.c
 | `Test Flickwort` | Runs the tests of the word engine and the app |
 | `Rebuild Flickwort (all)` | Deletes all build outputs, builds the APK and runs the tests |
 | `Make signing key` | Makes the private key for signed releases. It never replaces one |
-| `Make signed release` | Gets the latest commits, suggests the next version and makes the APKs of both editions for others, signed with your private key, and publishes them on GitHub with the languages and translations for the online edition |
-| `Send APK to phone` | Installs the offline edition over USB or shares it over Wi-Fi, and builds it first if needed. Add `online` for the other one |
+| `Make signed release` | Gets the latest commits, suggests the next version and makes the APKs of both editions for others, signed with your private key, and publishes them on GitHub with the languages and translations that Flickwort downloads |
+| `Send APK to phone` | Installs Flickwort (AIO) over USB or shares it over Wi-Fi, and builds it first if needed. Add `online` for the regular Flickwort |
 
 They need [Rust](https://rustup.rs), JDK 21 or newer and the Android SDK. The scripts get Rust's Android targets and the NDK, and on Windows also Java and the SDK if they are missing.
 
@@ -98,9 +98,9 @@ Phones only install an update that is signed with the same key as the app they h
 
 The key is valid for 100 years. The scripts never replace a key. If you want a new one, and have not given anyone a release signed with the old one yet, rename both files and run `Make signing key` again. A phone that has a release with the old key has to uninstall it first, which deletes its words and settings.
 
-`Make signed release` suggests the next version. Press Enter to take it, or type another one, such as `0.2.0` or `0.2.0-beta.1`, or the kind of step: `patch`, `minor`, `major`, `beta`, `rc` or `release`. It refuses a version that exists or that phones would not take as an update. Once the APKs are made, it commits the version to `main`, pushes it with a tag, such as `v0.2.0`, and publishes a release on GitHub with both APKs and the languages and translations for the online edition. If the APKs can't be made, nothing changes. If the push or the upload fails, run it again and press Enter: it finishes the same version with the same files.
+`Make signed release` suggests the next version. Press Enter to take it, or type another one, such as `0.2.0` or `0.2.0-beta.1`, or the kind of step: `patch`, `minor`, `major`, `beta`, `rc` or `release`. It refuses a version that exists or that phones would not take as an update. Once the APKs are made, it commits the version to `main`, pushes it with a tag, such as `v0.2.0`, and publishes a release on GitHub with both APKs and the languages and translations that Flickwort downloads. If the APKs can't be made, nothing changes. If the push or the upload fails, run it again and press Enter: it finishes the same version with the same files.
 
-Online editions take the newest release that is not a prerelease as their update, within about a day. So whatever is published there reaches those phones by itself, and whoever has the signing key and access to the repository decides what runs on them. It needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`.
+The regular Flickwort takes the newest release that is not a prerelease as its update, within about a day. So whatever is published there reaches those phones by itself, and whoever has the signing key and access to the repository decides what runs on them. It needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`.
 
 The version is in `version.properties`, and Android's `versionCode` follows from it. Releases are made from the newest `main`. To make signed APKs without a new version, from any branch, run `Make signed release` with `current` in a console.
 

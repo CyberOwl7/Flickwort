@@ -406,7 +406,6 @@
     </string-array>
     <string name="about">About</string>
     <string name="about_version">Version %s, free software under the GNU GPL 3.0</string>
-    <string name="about_privacy">Flickwort has no internet access, so what you type stays on this phone.</string>
     <string name="allow_backup">Include in backups</string>
     <string name="allow_backup_detail">Lets Android copy your learned and hidden words, your shortcuts and your settings to a new phone, and into its cloud backup if that is encrypted with your screen lock.</string>
     <string name="source_code">Source code</string>

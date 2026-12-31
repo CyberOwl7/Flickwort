@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only for the online edition. The first ones take the place of those in src/main. -->
+<!-- Only for the regular Flickwort, which goes online. The first ones take the place of those in src/main. -->
 <resources>
-    <string name="app_name" translatable="false">Flickwort Online</string>
-    <string name="setup_enable_detail">Android warns about every keyboard you add. This edition only goes online to download languages and updates. What you type stays on this phone, unless you choose a service to translate it.</string>
-    <string name="about_privacy">This is the online edition. It goes online to download the languages you pick, and to get new versions. Both come from GitHub, which sees your IP address, as any website does. What you type stays on this phone. The one exception is up to you: if you give Flickwort a key for a translation service, it sends the texts that you translate there. If you want Android itself to make sure of that, get the offline edition, which has no internet access at all.</string>
+    <string name="setup_enable_detail">Android warns about every keyboard you add. Flickwort only goes online to download languages and updates. What you type stays on this phone, unless you choose a service to translate it.</string>
+    <string name="about_privacy">Flickwort goes online to download the languages you pick, and to get new versions. Both come from GitHub, which sees your IP address, as any website does. What you type stays on this phone. The one exception is up to you: if you give Flickwort a key for a translation service, it sends the texts that you translate there. If you want Android itself to make sure of that, get Flickwort (AIO), which has all languages in the app and no internet access at all.</string>
 
     <string name="language_download">Get %s</string>
     <string name="language_missing">Download, %s</string>

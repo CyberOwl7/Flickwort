@@ -405,7 +405,6 @@
     </string-array>
     <string name="about">Over Flickwort</string>
     <string name="about_version">Versie %s, vrije software onder de GNU GPL 3.0</string>
-    <string name="about_privacy">Flickwort heeft geen internettoegang, dus wat je typt blijft op deze telefoon.</string>
     <string name="allow_backup">Opnemen in back-ups</string>
     <string name="allow_backup_detail">Laat Android je geleerde en verborgen woorden, je afkortingen en je instellingen naar een nieuwe telefoon kopiëren, en naar de cloudback-up als die met je schermvergrendeling is versleuteld.</string>
     <string name="source_code">Broncode</string>
