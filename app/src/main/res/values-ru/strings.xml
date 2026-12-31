@@ -14,6 +14,7 @@
     <!-- settings -->
     <string name="languages">Языки</string>
     <string name="languages_one">Включите все языки, на которых вы пишете.</string>
+    <string name="speech_detail">Pirate и UwU — это английский для забавы: всё, что вы пишете, превращается в такую речь. На них переключает только клавиша с глобусом. Если сразу после слова нажать «Удалить», вернётся то, что вы набрали.</string>
     <string name="word_packs">Наборы слов</string>
     <string name="word_packs_none">Игровой сленг, эмоуты Twitch и другое</string>
     <string name="word_packs_detail">Включите слова, которыми пользуетесь вы и ваши друзья. Flickwort будет их предлагать, исправлять в них опечатки и больше не будет менять их на другие.</string>
