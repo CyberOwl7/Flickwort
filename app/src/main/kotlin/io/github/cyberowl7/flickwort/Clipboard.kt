@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.flickwort
 
+import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
@@ -59,6 +60,18 @@ class Clipboard(context: Context, private val remembers: () -> Boolean, private 
         val clips = history.clips.map { PasteChoice(it.text, it.isPinned) }
         val current = current() ?: return clips
         return listOf(clips.find { it.text == current.text && !current.isSecret } ?: current) + clips.filter { it.text != current.text }
+    }
+
+    /** Whether anything was copied, also if that is no text. */
+    val hasAny get() = system.hasPrimaryClip()
+
+    /** What a paste in any app would give, or null if that is no text. */
+    fun latest() = current()
+
+    /** Copies [text] for all apps. If it [adds], it goes into a new line below what was copied last. */
+    fun copy(text: CharSequence, adds: Boolean) {
+        val before = if (adds) current()?.takeIf { !it.isSecret } else null
+        system.setPrimaryClip(ClipData.newPlainText(null, if (before == null) text else "${before.text}\n$text"))
     }
 
     /** What was copied so lately that the user probably wants to paste it now, or null. */

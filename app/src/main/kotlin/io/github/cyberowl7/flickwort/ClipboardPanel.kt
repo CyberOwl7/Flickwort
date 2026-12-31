@@ -50,7 +50,6 @@ class ClipboardPanel(private val context: Context, host: Host, private val liste
     /** The lines of each one, made when they are first drawn. */
     private val lines = HashMap<PasteChoice, StaticLayout>()
     private var emptyText = 0
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bounds = RectF()
     private val rowHeight = ROW_HEIGHT * density
     private val buttonWidth = BUTTON_WIDTH * density
@@ -72,14 +71,8 @@ class ClipboardPanel(private val context: Context, host: Host, private val liste
 
     override fun onPlaced() = lines.clear()
 
-    private fun clearWidth(): Float {
-        label.textSize = 15 * density
-        label.typeface = MEDIUM
-        return label.measureText(clear) + 32 * density
-    }
-
     override fun targetAt(x: Float, y: Float): Target? {
-        if (y < stripHeight) return Target.ForgetAll.takeIf { canClear && x > width - clearWidth() }
+        if (y < stripHeight) return Target.ForgetAll.takeIf { canClear && x > width - actionWidth(clear) }
         val index = ((y - stripHeight + scroll) / rowHeight).toInt()
         val choice = choices.getOrNull(index) ?: return null
         return when {
@@ -97,8 +90,8 @@ class ClipboardPanel(private val context: Context, host: Host, private val liste
     }
 
     override fun draw(canvas: Canvas, painter: KeyPainter, palette: Palette) {
-        drawStrip(canvas, palette)
-        if (choices.isEmpty()) return drawEmpty(canvas, palette)
+        drawStrip(canvas, palette, context.getString(R.string.clipboard), clear.takeIf { canClear }, pressed == Target.ForgetAll)
+        if (choices.isEmpty()) return drawMessage(canvas, palette, emptyText)
         canvas.save()
         canvas.clipRect(0f, stripHeight, width, bottom)
         canvas.translate(0f, stripHeight - scroll)
@@ -108,37 +101,6 @@ class ClipboardPanel(private val context: Context, host: Host, private val liste
             drawChoice(canvas, painter, palette, index, choice, top)
         }
         canvas.restore()
-    }
-
-    private fun drawStrip(canvas: Canvas, palette: Palette) {
-        label.textSize = 15 * density
-        label.typeface = MEDIUM
-        label.color = palette.text
-        canvas.drawCentered(context.getString(R.string.clipboard), width / 2, stripHeight / 2, label)
-        if (!canClear) return
-        val clearWidth = clearWidth()
-        if (pressed == Target.ForgetAll) drawPressed(canvas, palette, width - clearWidth, 4 * density, width - 4 * density, stripHeight - 4 * density)
-        label.color = palette.accentText
-        canvas.drawCentered(clear, width - clearWidth / 2, stripHeight / 2, label)
-    }
-
-    private fun drawEmpty(canvas: Canvas, palette: Palette) {
-        if (emptyText == 0) return
-        label.textSize = 15 * density
-        label.typeface = null
-        label.color = palette.faint
-        label.textAlign = Paint.Align.LEFT // the layout does the rest
-        val text = context.getString(emptyText)
-        val space = 32 * density
-        val layout = StaticLayout.Builder.obtain(text, 0, text.length, label, (width - 2 * space).toInt().coerceAtLeast(1))
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setLineSpacing(3 * density, 1f)
-            .build()
-        canvas.save()
-        canvas.translate(space, stripHeight + (bottom - stripHeight - layout.height) / 2)
-        layout.draw(canvas)
-        canvas.restore()
-        label.textAlign = Paint.Align.CENTER
     }
 
     private fun drawChoice(canvas: Canvas, painter: KeyPainter, palette: Palette, index: Int, choice: PasteChoice, top: Float) {
@@ -180,13 +142,8 @@ class ClipboardPanel(private val context: Context, host: Host, private val liste
     }
 
     private fun drawButton(canvas: Canvas, palette: Palette, x: Float, y: Float) {
-        fill.color = palette.pressed
-        canvas.drawCircle(x, y, 18 * density, fill)
-    }
-
-    private fun drawPressed(canvas: Canvas, palette: Palette, left: Float, top: Float, right: Float, bottom: Float) {
-        fill.color = palette.pressed
-        canvas.drawRoundRect(left, top, right, bottom, 8 * density, 8 * density, fill)
+        fillPaint.color = palette.pressed
+        canvas.drawCircle(x, y, 18 * density, fillPaint)
     }
 
     private companion object {

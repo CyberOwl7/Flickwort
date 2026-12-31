@@ -23,7 +23,7 @@ sealed interface DownloadState {
     data object Failed : DownloadState
 }
 
-/** The languages that are not in the app: downloads them and keeps them. */
+/** The languages that are not in the app, and what translates them: downloads them and keeps them. */
 class LanguageStore private constructor(context: Context) {
     private val preferences = Preferences(context)
     private val mainThread = Handler(Looper.getMainLooper())
@@ -34,25 +34,29 @@ class LanguageStore private constructor(context: Context) {
     private val folder = LanguageFolder(File(context.createDeviceProtectedStorageContext().noBackupFilesDir, "languages"))
 
     /** The downloads that go on or have failed. Only for the main thread. */
-    val downloads = mutableStateMapOf<Language, DownloadState>()
+    val downloads = mutableStateMapOf<LanguagePack, DownloadState>()
 
     /** Changes with the files, so that pages that ask for them are drawn again. */
     private var changes by mutableIntStateOf(0)
 
-    private fun pack(language: Language) = packs.find { it.language == language }
+    /** What has to be downloaded for the words of [language], or null if they are in the app. */
+    fun pack(language: Language) = packs.find { it.language == language }
 
-    /** Whether [language] has to be downloaded, or was. */
-    fun isDownloaded(language: Language) = pack(language) != null
+    /** What can be downloaded to translate on the phone. */
+    val translations = packs.filter { it.translated != null }
 
-    fun has(language: Language): Boolean {
+    fun has(pack: LanguagePack): Boolean {
         changes
-        return pack(language)?.let(folder::has) ?: true
+        return folder.has(pack)
     }
 
-    fun downloadSize(language: Language) = pack(language)?.downloadSize ?: 0
+    fun has(language: Language) = pack(language)?.let(::has) ?: true
+
+    /** Where the file with this [name] is, or null if it has not been downloaded. */
+    fun find(name: String): File? = packs.firstNotNullOfOrNull { pack -> pack.files.find { it.name == name } }?.let(folder::find)
 
     fun open(name: String): AssetFileDescriptor? {
-        val file = packs.firstNotNullOfOrNull { pack -> pack.files.find { it.name == name } }?.let(folder::find) ?: return null
+        val file = find(name) ?: return null
         return try {
             AssetFileDescriptor(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY), 0, file.length())
         } catch (_: FileNotFoundException) {
@@ -60,29 +64,31 @@ class LanguageStore private constructor(context: Context) {
         }
     }
 
-    /** Downloads [language] and turns it on. */
-    fun download(language: Language) {
-        if (downloads[language] is DownloadState.Loading) return
-        downloads[language] = DownloadState.Loading(0)
+    /** Downloads [pack], and turns its language on if it has the words. */
+    fun download(pack: LanguagePack) {
+        if (downloads[pack] is DownloadState.Loading) return
+        downloads[pack] = DownloadState.Loading(0)
         worker.execute {
-            val works = fetch(pack(language) ?: return@execute, TAG, FILE_PREFIX) { percent ->
-                mainThread.post { downloads[language] = DownloadState.Loading(percent) }
+            val works = fetch(pack, TAG, FILE_PREFIX) { percent ->
+                mainThread.post { downloads[pack] = DownloadState.Loading(percent) }
             }
             mainThread.post {
                 if (works) {
-                    downloads -= language
+                    downloads -= pack
                     changes++
-                    preferences.languages = Language.entries.filter { it == language || it in preferences.languages }
+                    pack.language?.let { language ->
+                        preferences.languages = Language.entries.filter { it == language || it in preferences.languages }
+                    }
                     preferences.onLanguagesDownloaded()
                 } else {
-                    downloads[language] = DownloadState.Failed
+                    downloads[pack] = DownloadState.Failed
                 }
             }
         }
     }
 
-    fun delete(language: Language) = worker.execute {
-        synchronized(folder) { folder.keepOnly(packs.filter { it.language != language }) }
+    fun delete(pack: LanguagePack) = worker.execute {
+        synchronized(folder) { folder.keepOnly(packs - pack) }
         mainThread.post { changes++ }
     }
 
@@ -101,10 +107,10 @@ class LanguageStore private constructor(context: Context) {
         return works
     }
 
-    /** The same for the version of the app that has [list], so that all languages are there when it is installed. */
+    /** The same for the version of the app that has [list], so that everything is there when it is installed. */
     fun fetchFor(list: String, tag: String, prefix: String): Boolean {
-        val inUse = preferences.languages + packs.filter(folder::has).map { it.language }
-        return readLanguagePacks(list).filter { it.language in inUse && !folder.has(it) }.all { fetch(it, tag, prefix) }
+        val inUse = preferences.languages.map { it.code } + packs.filter(folder::has).map { it.id }
+        return readLanguagePacks(list).filter { it.id in inUse && !folder.has(it) }.all { fetch(it, tag, prefix) }
     }
 
     /** Deletes what belongs to other versions of the app. */

@@ -10,6 +10,10 @@ app is made from both languages at once, so that it also knows sentences that mi
 - the first 120 MB of youtube-commons-0000.json.gz from common-pile/youtube_filtered
 - chat that chat.py takes from ubuntu-chat-dolma-0000.json.gz of common-pile/ubuntu_irc_filtered
 - part-0001.parquet of the source MOSEL from coral-nlp/german-commons
+Spanish and Russian have files of their own, which belong to their downloads:
+- marks_es.bin: spa_sentences.tsv.bz2, captions that open_texts.py takes from espnet/yodas, and es/ytc.tsv from
+  FBK-MT/mosel
+- marks_ru.bin: rus_sentences.tsv.bz2, and captions from espnet/yodas
 
 The network reads a sentence word by word, and remembers what matters in one row of numbers (a gated recurrent unit). It
 has no word list. Each word and its last letters stand for rows in one table, by their hash, so that it can also make

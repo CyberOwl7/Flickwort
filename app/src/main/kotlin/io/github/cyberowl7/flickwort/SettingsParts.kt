@@ -199,7 +199,14 @@ fun RowIcon(@DrawableRes icon: Int) = Box(
 }
 
 @Composable
-fun SwitchRow(title: String, checked: Boolean, detail: String? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+fun SwitchRow(
+    title: String,
+    checked: Boolean,
+    detail: String? = null,
+    enabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
+    onChange: (Boolean) -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -208,6 +215,7 @@ fun SwitchRow(title: String, checked: Boolean, detail: String? = null, enabled: 
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) RowIcon(icon)
         RowText(title, detail, Modifier.weight(1f))
         Switch(checked, onCheckedChange = null, enabled = enabled)
     }

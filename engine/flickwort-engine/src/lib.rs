@@ -17,6 +17,7 @@ mod grammar;
 mod habits;
 mod joined;
 mod languages;
+mod marian;
 mod marks;
 mod mistakes;
 mod net;
@@ -33,6 +34,7 @@ mod slip;
 mod spelling;
 mod stroke;
 pub mod text;
+mod translate;
 mod words;
 
 pub use check::{Checked, Verdict, check};
@@ -45,9 +47,10 @@ pub use languages::Languages;
 pub use marks::Marks;
 pub use mistakes::{Mistake, mistakes};
 pub use net::Net;
-pub use proofread::{Fix, FixKind, has_grammar, mend, prefer, proofread};
+pub use proofread::{Fix, FixKind, Reader, language_of, mend, prefer, proofread};
 pub use revise::{Finished, Input};
 pub use stroke::{Sentence, StrokeWord};
+pub use translate::Translator;
 pub use words::Words;
 
 use std::collections::HashSet;
@@ -290,6 +293,7 @@ impl Engine {
             net: self.net.as_ref(),
             keyboard: &self.keyboard,
             rank: self.rank,
+            expects_plain: true,
         }
     }
 }

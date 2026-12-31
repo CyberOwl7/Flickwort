@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -135,18 +134,7 @@ private fun ChangeRow(change: Change, onRemove: () -> Unit) {
 
 /** A copy of the report in [memory], kept up to date. */
 @Composable
-fun reportOf(memory: ReportMemory): TypingReport? {
-    var report by remember {
-        memory.load()
-        mutableStateOf(memory.copy())
-    }
-    DisposableEffect(memory) {
-        val update = { report = memory.copy() }
-        memory.listen(update)
-        onDispose { memory.stopListening(update) }
-    }
-    return report
-}
+fun reportOf(memory: ReportMemory) = latest(memory) { it.copy() }
 
 /** Lets the user choose an app to send [text] with. */
 private fun share(text: String, context: Context) {

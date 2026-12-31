@@ -53,10 +53,14 @@ pub fn type_word(
         index += 1;
     }
     let mut touches = Vec::new();
+    let has_key = |letter: char| !letter.is_alphabetic() || language.center(letter).0 >= 0.0;
+    let forgets_marks = !letters.iter().all(|&letter| has_key(letter)) && random.chance(typist.lazy);
     for (index, letter) in letters.into_iter().enumerate() {
+        // a letter without a key is held for, or the plain one is typed
+        let letter = if !has_key(letter) && forgets_marks { plain(letter) } else { letter };
         let (mut x, mut y) = language.center(letter);
         let mut typed = letter;
-        if letter.is_alphabetic() {
+        if letter.is_alphabetic() && has_key(letter) {
             x += (aim.0 + typist.scatter * random.normal()) * WIDTH;
             y += (aim.1 + typist.scatter * random.normal()) * HEIGHT;
             y = y.clamp(0.0, 3.0 * HEIGHT - 1.0); // below is the space bar
@@ -68,4 +72,11 @@ pub fn type_word(
         touches.push(Touch { x, y, time_ms: 0, typed });
     }
     touches
+}
+
+/// What people type for a letter that has no key, if they don't care about its mark.
+fn plain(letter: char) -> char {
+    let marked = "áàäâéèëêíìïîóòöôúùüûñçъÁÉÍÓÚÑÜ";
+    let plain = "aaaaeeeeiiiioooouuuuncьAEIOUNU";
+    marked.chars().zip(plain.chars()).find(|pair| pair.0 == letter).map_or(letter, |pair| pair.1)
 }

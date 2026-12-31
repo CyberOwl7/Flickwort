@@ -18,6 +18,8 @@ pub(crate) const SURE: f32 = 0.9;
 const SURE_OF_OTHER_WORD: f32 = 0.975;
 /// The same for words that people write on purpose, like "yea".
 pub(crate) const SURE_OF_KEPT: f32 = 0.995;
+/// How sure it must be to add marks that have no keys, where people often leave them out, like "está" for "esta".
+pub(crate) const SURE_OF_LEFT_OUT: f32 = 0.95;
 /// How sure it must be to give a word a capital that is also written without one, like "essen" in German.
 pub(crate) const SURE_OF_CAPITAL: f32 = 0.9;
 /// How likely the other way to write a word must be, to offer it.
@@ -28,6 +30,9 @@ const CONFUSED: f32 = 4.0;
 const COMMON_SLIP: f32 = 1.5;
 /// The same for another form of the word, like "go" for "goes".
 const OTHER_FORM: f32 = 6.0;
+/// How sure it must be to add marks that the keyboard has no keys for, like "schön" for "schon". Whoever types on such a
+/// keyboard leaves them out all the time, so the plain word is hardly any likelier to be meant.
+pub(crate) const SURE_OF_MARKS: f32 = 0.55;
 /// How likely what was typed must be to change only its capitals, or to take back a correction.
 pub(crate) const SURE_OF_TYPED: f32 = 0.6;
 /// The cost of typing a word that is not in the list, on top of its letters: names, slang, other languages.
@@ -66,6 +71,9 @@ pub(crate) struct Judge<'a> {
     pub keyboard: &'a Keyboard,
     /// How many languages the user would rather write in.
     pub rank: u8,
+    /// Whether the words are typed right now, so that they have plain letters where the keyboard lacks others. Text that
+    /// is already there can come from anywhere.
+    pub expects_plain: bool,
 }
 
 /// What a glide can mean.
@@ -146,8 +154,9 @@ impl Typed {
             && !key.chars().filter(|&c| !text::is_apostrophe(c)).eq(self.key.chars())
     }
 
-    /// Writes `word` with the capitals that were typed.
+    /// Writes `word` with the capitals that were typed, and the dots of "ё".
     pub fn match_case(&self, word: &str) -> String {
+        let word = &text::with_dots_of(word, &self.text);
         if self.is_upper {
             upper(word)
         } else if self.starts_upper {
@@ -188,6 +197,19 @@ fn has_slipped_digits(touches: &[Touch], keyboard: &Keyboard) -> bool {
 }
 
 impl Judge<'_> {
+    /// Whether the typed word is `meaning` without marks that whoever typed it had no keys for.
+    pub fn lacks_marks(&self, typed: &Typed, meaning: &Meaning) -> bool {
+        self.expects_plain
+            && self.words.needs_marks()
+            && self.is_listed(&meaning.key)
+            && decode::lacks_marks(self.keyboard, &typed.key, &meaning.key)
+    }
+
+    /// Whether `typed` is `key` without its marks, in a language where people often write like that.
+    pub fn leaves_out_marks(&self, typed: &str, key: &str) -> bool {
+        self.words.skips_marks() && self.is_listed(key) && decode::lacks_marks(self.keyboard, typed, key)
+    }
+
     /// The cost of `entry` as the next word.
     pub fn cost(&self, before: &Before, entry: Entry) -> f32 {
         self.context.map_or(entry.cost, |context| context.cost(before, entry.key, entry.cost))
@@ -207,6 +229,8 @@ impl Judge<'_> {
         };
         // the context knows the word in lowercase, which stands for both ways, and with its capitals
         let share = match self.context {
+            // whether someone writes "ё" has nothing to do with the sentence
+            _ if text::key(&other) == text::key(&text) && other.contains(['ё', 'Ё']) => (entry.cost - cost).exp(),
             Some(context) if other != entry.key => {
                 (self.cost(before, entry) - context.cost(before, &other, cost)).exp().min(1.0)
             }
@@ -420,8 +444,9 @@ impl Judge<'_> {
                 let is_known = self.context.is_none_or(|context| context.knows_pair(&between, second.key));
                 if !is_known {
                     // two words that never follow each other are more likely one word that isn't listed
-                    let is_short =
-                        |entry: &Entry| entry.key.chars().count() < SHORTEST_NEW && !matches!(entry.key, "a" | "i");
+                    let is_short = |entry: &Entry| {
+                        entry.key.chars().count() < SHORTEST_NEW && !self.words.is_one_letter_word(entry.key)
+                    };
                     let is_one_word = split.is_missing && self.words.joins_words() && !typed.is_mixed;
                     if is_compound || is_one_word || [first, second].iter().any(is_short) {
                         continue;
@@ -492,8 +517,10 @@ pub(crate) fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], bef
     // a capital says nothing where the sentence starts, because the keyboard puts it there
     let explains_capital = starts_sentence(before);
     let may_be_name = typed.is_upper || typed.starts_upper && !explains_capital;
-    let penalty = if may_be_name { CAPITALS } else { 0.0 };
-    let cost = |meaning: &Meaning| if is_typed(meaning) { meaning.cost } else { meaning.cost + penalty };
+    let lacks_marks = |meaning: &Meaning| judges.iter().any(|judge| judge.lacks_marks(typed, meaning));
+    let penalty =
+        |meaning: &Meaning| if may_be_name { cost_of_changing_name(meaning, lacks_marks(meaning)) } else { 0.0 };
+    let cost = |meaning: &Meaning| if is_typed(meaning) { meaning.cost } else { meaning.cost + penalty(meaning) };
     let best = whole.iter().min_by(|a, b| cost(a).total_cmp(&cost(b)))?;
     let known = best.entry.as_ref()?;
     if known.hidden || may_be_name && best.key.contains(' ') || typed.is_mixed && !best.key.contains(' ') {
@@ -525,7 +552,11 @@ pub(crate) fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], bef
             return None;
         }
     }
-    let needed = if judges.iter().any(|judge| judge.words.is_kept(&typed.key)) {
+    let needed = if lacks_marks(best) {
+        SURE_OF_MARKS
+    } else if judges.iter().any(|judge| judge.leaves_out_marks(&typed.key, &best.key)) {
+        SURE_OF_LEFT_OUT
+    } else if judges.iter().any(|judge| judge.words.is_kept(&typed.key)) {
         SURE_OF_KEPT
     } else if judges.iter().any(|judge| judge.is_listed(&typed.key)) {
         SURE_OF_OTHER_WORD
@@ -533,6 +564,12 @@ pub(crate) fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], bef
         SURE
     };
     (share(whole, cost(best), cost) >= needed).then_some(text)
+}
+
+/// What it costs to change a word with a capital that the sentence does not explain into `meaning`. `lacks_marks` is
+/// whether only marks are missing. Then the capital fits a noun as well as a name.
+pub(crate) fn cost_of_changing_name(meaning: &Meaning, lacks_marks: bool) -> f32 {
+    if lacks_marks && meaning.text.starts_with(char::is_uppercase) { 0.0 } else { CAPITALS }
 }
 
 /// `word` in capitals only.
@@ -548,6 +585,6 @@ fn share(whole: &[Meaning], best: f32, cost: impl Fn(&Meaning) -> f32) -> f32 {
 
 /// Whether the next word after `text` is the first one of a sentence.
 pub(crate) fn starts_sentence(text: &str) -> bool {
-    let trimmed = text.trim_end_matches([' ', '"', '“', '(', '\'']);
+    let trimmed = text.trim_end_matches([' ', '"', '“', '„', '«', '(', '\'', '¿', '¡']);
     trimmed.is_empty() || trimmed.ends_with(['.', '!', '?', '\n', '…', ':'])
 }

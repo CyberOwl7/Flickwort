@@ -5,13 +5,12 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.text.TextPaint
 import io.github.cyberowl7.flickwort.typing.Emoji
 import io.github.cyberowl7.flickwort.typing.OwnField
 
 /** What is above the keys while the user looks for an emoji: what they typed, and below it a row of emojis for that. */
 class EmojiSearchPanel(private val context: Context, host: Host, private val listener: Listener) :
-    Panel<EmojiSearchPanel.Target>(context, host, scrollsSideways = true) {
+    EmojiListPanel<EmojiSearchPanel.Target>(context, host, listener, scrollsSideways = true) {
     interface Listener : EmojiPanel.Listener {
         /** Goes back to all emojis, or right to the text if [toText] is true. */
         fun onLeaveSearch(toText: Boolean)
@@ -33,15 +32,10 @@ class EmojiSearchPanel(private val context: Context, host: Host, private val lis
 
     /** Null as long as there is nothing to look for them with. */
     private var found: List<Emoji>? = null
-    private var tone = 0
-
-    private var choice: ToneChoice? = null
 
     /** What the key to leave the emojis says, which is also here. */
     var backLabel = "ABC"
 
-    private val emojiPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val hint = context.getString(R.string.emoji_search)
     private val nothing = context.getString(R.string.emoji_search_nothing)
     private var cellWidth = 1f
@@ -62,11 +56,6 @@ class EmojiSearchPanel(private val context: Context, host: Host, private val lis
         cellWidth = width / ((width / (CELL_WIDTH * density)).toInt().coerceAtLeast(1) + 0.5f)
     }
 
-    override fun reset() {
-        choice = null
-        super.reset()
-    }
-
     override fun targetAt(x: Float, y: Float): Target? {
         choice?.let { return it.toneAt(x, y)?.let(Target::Tone) ?: Target.Outside }
         if (y < stripHeight) return if (x < BACK_WIDTH * density) Target.Back else Target.Close.takeIf { x > width - CLOSE_WIDTH * density }
@@ -83,28 +72,11 @@ class EmojiSearchPanel(private val context: Context, host: Host, private val lis
         }
     }
 
-    private fun choose(tone: Int) {
-        val emoji = choice?.emoji ?: return
-        choice = null
-        listener.onTone(tone)
-        listener.onEmoji(emoji.inTone(tone))
-    }
-
     override fun onHold(target: Target): Boolean {
         val index = (target as? Target.Found)?.index ?: return false
         val emoji = found?.getOrNull(index) ?: return false
         choice = ToneChoice.above(emoji, (index + 0.5f) * cellWidth - scroll, stripHeight, width, density)
         return choice != null
-    }
-
-    override fun onDrag(x: Float, y: Float) {
-        choice?.onDrag(x, y)
-        scrollTo(scroll)
-    }
-
-    /** Without a slide to one of them, the skin tones stay open for a tap. */
-    override fun onRelease() {
-        choice?.tone?.let(::choose)
     }
 
     override fun draw(canvas: Canvas, painter: KeyPainter, palette: Palette) {
@@ -116,8 +88,8 @@ class EmojiSearchPanel(private val context: Context, host: Host, private val lis
     private fun drawQuery(canvas: Canvas, palette: Palette) {
         val backWidth = BACK_WIDTH * density
         val closeLeft = width - CLOSE_WIDTH * density
-        if (pressed == Target.Back) drawPressed(canvas, palette, 0f, 0f, backWidth, stripHeight)
-        if (pressed == Target.Close) drawPressed(canvas, palette, closeLeft, 0f, width, stripHeight)
+        if (pressed == Target.Back) drawInset(canvas, palette, 0f, 0f, backWidth, stripHeight)
+        if (pressed == Target.Close) drawInset(canvas, palette, closeLeft, 0f, width, stripHeight)
         icons.draw(canvas, R.drawable.ic_back, backWidth / 2, stripHeight / 2, palette.faint)
         label.textAlign = Paint.Align.CENTER
         label.typeface = MEDIUM
@@ -125,10 +97,10 @@ class EmojiSearchPanel(private val context: Context, host: Host, private val lis
         label.color = palette.accentText
         canvas.drawCentered(backLabel, (closeLeft + width) / 2, stripHeight / 2, label)
 
-        fill.color = palette.key
+        fillPaint.color = palette.key
         val inset = 6 * density
         val corner = stripHeight / 2 - inset
-        canvas.drawRoundRect(backWidth, inset, closeLeft, stripHeight - inset, corner, corner, fill)
+        canvas.drawRoundRect(backWidth, inset, closeLeft, stripHeight - inset, corner, corner, fillPaint)
         label.textAlign = Paint.Align.LEFT
         label.typeface = Typeface.DEFAULT
         label.textSize = 17 * density
@@ -141,13 +113,13 @@ class EmojiSearchPanel(private val context: Context, host: Host, private val lis
         // the cursor stays on the screen
         canvas.translate(-(cursor - right).coerceAtLeast(0f), 0f)
         if (query.hasSelection()) {
-            fill.color = palette.pressed
-            canvas.drawRect(left + label.measureText(text, 0, query.start), 11 * density, cursor, stripHeight - 11 * density, fill)
+            fillPaint.color = palette.pressed
+            canvas.drawRect(left + label.measureText(text, 0, query.start), 11 * density, cursor, stripHeight - 11 * density, fillPaint)
         }
         label.color = if (text.isEmpty()) palette.faint else palette.text
         canvas.drawCentered(text.ifEmpty { hint }, left + if (text.isEmpty()) 4 * density else 0f, stripHeight / 2, label)
-        fill.color = palette.accent
-        canvas.drawRect(cursor - density, 13 * density, cursor + density, stripHeight - 13 * density, fill)
+        fillPaint.color = palette.accent
+        canvas.drawRect(cursor - density, 13 * density, cursor + density, stripHeight - 13 * density, fillPaint)
         canvas.restore()
     }
 
@@ -165,15 +137,14 @@ class EmojiSearchPanel(private val context: Context, host: Host, private val lis
         val last = ((scroll + width) / cellWidth).toInt()
         for (index in first..last.coerceAtMost(found.lastIndex)) {
             val left = index * cellWidth - scroll
-            if (pressed == Target.Found(index)) drawPressed(canvas, palette, left, stripHeight, left + cellWidth, bottom)
+            if (pressed == Target.Found(index)) drawInset(canvas, palette, left, stripHeight, left + cellWidth, bottom)
             canvas.drawCentered(found[index].inTone(tone), left + cellWidth / 2, y, emojiPaint)
         }
     }
 
-    private fun drawPressed(canvas: Canvas, palette: Palette, left: Float, top: Float, right: Float, bottom: Float) {
-        fill.color = palette.pressed
+    private fun drawInset(canvas: Canvas, palette: Palette, left: Float, top: Float, right: Float, bottom: Float) {
         val inset = 3 * density
-        canvas.drawRoundRect(left + inset, top + inset, right - inset, bottom - inset, 8 * density, 8 * density, fill)
+        drawPressed(canvas, palette, left + inset, top + inset, right - inset, bottom - inset)
     }
 
     private companion object {

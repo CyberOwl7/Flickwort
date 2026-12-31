@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use flickwort_engine::{Engine, text};
-use keyboard::{DUTCH, ENGLISH, Field, GERMAN, Language, PACKS};
+use keyboard::{DUTCH, ENGLISH, Field, GERMAN, Language, PACKS, RUSSIAN, SPANISH};
 use random::Random;
 use typist::{CAREFUL, HASTY, NORMAL, Typist, type_word};
 
@@ -70,6 +70,12 @@ macro_rules! in_all_languages {
         }
         mod dutch {
             $(#[test] fn $test() { super::$test(&super::DUTCH) })*
+        }
+        mod spanish {
+            $(#[test] fn $test() { super::$test(&super::SPANISH) })*
+        }
+        mod russian {
+            $(#[test] fn $test() { super::$test(&super::RUSSIAN) })*
         }
     };
 }

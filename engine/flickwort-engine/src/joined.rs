@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 
-use crate::glide::{self, LETTER};
+use crate::glide::{self, LETTER, Trail};
 use crate::glide_net::Meant;
 use crate::text;
 use crate::words::{Entry, ROOT, Words};
@@ -101,40 +101,15 @@ struct First {
 struct State {
     first: First,
     node: u32,
-    /// The place of the last letter.
-    place: usize,
-    /// What the letters of the second word cost by themselves.
-    extra: f32,
-    /// The lowest cost of both words, whatever the path is.
-    words: f32,
-    /// How likely the path up to here is if this letter is meant at this point, and if it was meant before.
-    now: f32,
-    before: f32,
+    /// With the lowest cost of both words, and what the letters of only the second one cost by themselves.
+    trail: Trail,
 }
 
 impl State {
     /// Two states where this is the same are the same partial pair.
     fn id(&self) -> (u64, usize) {
         let first = u64::from(self.first.number) << 33 | u64::from(self.first.has_joint) << 32;
-        (first | u64::from(self.node), self.place)
-    }
-
-    fn chance(&self) -> f32 {
-        self.now + self.before
-    }
-
-    fn cost(&self) -> f32 {
-        self.extra - self.chance().max(f32::MIN_POSITIVE).ln()
-    }
-
-    /// The lowest cost any pair can have that starts this way.
-    fn total(&self) -> f32 {
-        self.cost() + self.words
-    }
-
-    /// The same partial pair at the next point.
-    fn after(self, chances: &[f32]) -> Self {
-        State { now: self.now * chances[self.place + 1], before: self.chance() * chances[0], ..self }
+        (first | u64::from(self.node), self.trail.place)
     }
 }
 
@@ -151,40 +126,38 @@ pub(crate) fn search<'a>(words: &'a Words, meant: &Meant, ends: &[End]) -> Vec<P
     for (index, chances) in meant.chances().iter().enumerate() {
         let mut reached: Vec<State> = Vec::new();
         // most ways lead to something that is too unlikely to look at any closer
-        let limit = states.iter().map(|state| state.after(chances).total()).fold(f32::INFINITY, f32::min) + WORST;
+        let limit = glide::best_after(states.iter().map(|state| state.trail), chances) + WORST;
         let mut go_on = |first: First, node: usize, here: usize, extra: f32, chance: f32| {
             glide::children(words, meant, node, Some(here), extra, &mut |child, place, extra| {
                 let now = chance * chances[place + 1];
-                let cost = first.cost + PARTS * words.best(child);
-                let state = State { first, node: child as u32, place, extra, words: cost, now, before: 0.0 };
-                if state.total() <= limit {
-                    reached.push(state);
+                let least = first.cost + PARTS * words.best(child);
+                let trail = Trail { place, extra, least, now, before: 0.0 };
+                if trail.total() <= limit {
+                    reached.push(State { first, node: child as u32, trail });
                 }
             });
         };
         for (first, end) in &firsts {
             go_on(*first, ROOT, end.here, 0.0, (scale - end.cost).exp());
         }
-        for state in &mut states {
-            go_on(state.first, state.node as usize, state.place, state.extra, state.chance());
-            *state = state.after(chances);
+        for State { first, node, trail } in &mut states {
+            go_on(*first, *node as usize, trail.place, trail.extra, trail.chance());
+            *trail = trail.after(chances);
         }
         // the words that have the letter anyway are listed with it, like "Verkehrs"
         for (first, end) in &firsts {
             if let Some(place) = joint.filter(|&place| place != end.here) {
                 let (first, now) = (First { has_joint: true, ..*first }, (scale - end.cost).exp() * chances[place + 1]);
-                let cost = first.cost + PARTS * words.best(ROOT);
-                reached.push(State { first, node: ROOT as u32, place, extra: -LETTER, words: cost, now, before: 0.0 });
+                let least = first.cost + PARTS * words.best(ROOT);
+                let trail = Trail { place, extra: -LETTER, least, now, before: 0.0 };
+                reached.push(State { first, node: ROOT as u32, trail });
             }
         }
         states.append(&mut reached);
         prune(&mut states);
-        let most = states.iter().map(State::chance).fold(f32::MIN_POSITIVE, f32::max);
+        let most = states.iter().map(|state| state.trail.chance()).fold(f32::MIN_POSITIVE, f32::max);
         if !states.is_empty() {
-            for state in &mut states {
-                state.now /= most;
-                state.before /= most;
-            }
+            states.iter_mut().for_each(|state| state.trail.divide(most));
             scale -= most.ln();
         }
         firsts = best_firsts(words, std::iter::from_fn(|| ends.next_if(|end| end.index == index)));
@@ -195,11 +168,11 @@ pub(crate) fn search<'a>(words: &'a Words, meant: &Meant, ends: &[End]) -> Vec<P
     }
 
     let mut pairs = Vec::new();
-    for state in states.iter().filter(|state| state.node != ROOT as u32) {
-        glide::ends(words, meant, state.node as usize, state.place, state.cost() + scale, &mut |node, taps| {
+    for State { first, node, trail } in states.iter().filter(|state| state.node != ROOT as u32) {
+        glide::ends(words, meant, *node as usize, trail.place, trail.cost() + scale, &mut |node, taps| {
             let second = words.word(node).filter(|entry| words.can_be_joined(entry));
-            let first = words.entry(state.first.number as usize);
-            pairs.extend(second.map(|second| Pair::new(words, [first, second], state.first.has_joint, taps)));
+            let first_word = words.entry(first.number as usize);
+            pairs.extend(second.map(|second| Pair::new(words, [first_word, second], first.has_joint, taps)));
         });
     }
     let total = |pair: &Pair| pair.taps + pair.cost;
@@ -227,18 +200,10 @@ fn prune(states: &mut Vec<State>) {
     states.dedup_by(|new, old| {
         let is_same = new.id() == old.id();
         if is_same {
-            old.now += new.now;
-            old.before += new.before;
+            old.trail.now += new.trail.now;
+            old.trail.before += new.trail.before;
         }
         is_same
     });
-    let mut totals: Vec<(f32, State)> = states.iter().map(|state| (state.total(), *state)).collect();
-    let best = totals.iter().map(|state| state.0).fold(f32::INFINITY, f32::min);
-    totals.retain(|state| state.0 <= best + WORST);
-    if totals.len() > BEAM {
-        totals.select_nth_unstable_by(BEAM, |a, b| a.0.total_cmp(&b.0).then(a.1.id().cmp(&b.1.id())));
-        totals.truncate(BEAM);
-    }
-    states.clear();
-    states.extend(totals.into_iter().map(|state| state.1));
+    glide::keep_best(states, WORST, BEAM, |state| state.trail.total(), State::id);
 }

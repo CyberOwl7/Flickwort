@@ -4,16 +4,10 @@ package io.github.cyberowl7.flickwort
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Context
-import android.os.UserManager
-import android.util.AtomicFile
 import android.util.Log
 import io.github.cyberowl7.flickwort.typing.HiddenWords
 import io.github.cyberowl7.flickwort.typing.LearnedWords
 import io.github.cyberowl7.flickwort.typing.Learner
-import java.io.File
-import java.io.FileNotFoundException
-import java.io.IOException
-import java.util.concurrent.Executors
 
 fun isPhoneLocked(context: Context) = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
@@ -30,16 +24,14 @@ fun unofferedWords(learned: List<String>, hidden: List<String>, isLocked: Boolea
  * They are encrypted until the phone is unlocked for the first time after it starts, unlike the settings. Until then
  * nothing is known and nothing is learned.
  */
-class WordMemory private constructor(private val context: Context) : Learner {
+class WordMemory private constructor(private val context: Context) : Memory(), Learner {
     private var learned: LearnedWords? = null
     private var unwanted = HiddenWords()
-    private val file by lazy { AtomicFile(File(context.filesDir, "learned_words.txt")) }
-    private val hiddenFile by lazy { AtomicFile(File(context.filesDir, "hidden_words.txt")) }
+    private val file = StoredText(context, "learned_words.txt")
+    private val hiddenFile = StoredText(context, "hidden_words.txt")
 
     /** Tells more about the user than single words, so backups leave it out, see data_extraction_rules.xml. */
-    private val habitsFile by lazy { AtomicFile(File(context.filesDir, "habits.txt")) }
-    private val writer = Executors.newSingleThreadExecutor()
-    private val listeners = mutableSetOf<() -> Unit>()
+    private val habitsFile = StoredText(context, "habits.txt")
 
     /** The learned words in alphabetical order. */
     val words get() = learned?.words.orEmpty()
@@ -58,32 +50,22 @@ class WordMemory private constructor(private val context: Context) : Learner {
     var hasHabits = false
         private set
 
-    /** Reads the words if that is possible by now. Returns whether they are known. */
-    fun load(): Boolean {
-        if (learned != null) return true
-        if (!context.getSystemService(UserManager::class.java).isUserUnlocked) return false
-        try {
-            unwanted = HiddenWords(read(hiddenFile))
-            learned = LearnedWords(read(file))
-        } catch (error: IOException) {
-            Log.e(TAG, "the user's words are unreadable", error)
-            return false
-        }
+    override fun load() {
+        if (learned != null) return
+        unwanted = HiddenWords(hiddenFile.read() ?: return)
+        learned = LearnedWords(file.read() ?: return)
         loadHabits()
-        listeners.forEach { it() }
-        return true
+        tellListeners()
     }
 
-    private fun loadHabits() = try {
-        val stored = read(habitsFile)
-        habits = NativeHabits(stored)
-        hasHabits = stored.isNotEmpty()
-    } catch (error: IOException) {
-        Log.e(TAG, "the habits are unreadable", error)
-        Unit
-    } catch (error: UnsatisfiedLinkError) {
-        Log.e(TAG, "no habits without the engine", error)
-        Unit
+    private fun loadHabits() {
+        val stored = habitsFile.read() ?: return
+        try {
+            habits = NativeHabits(stored)
+            hasHabits = stored.isNotEmpty()
+        } catch (error: UnsatisfiedLinkError) {
+            Log.e(TAG, "no habits without the engine", error)
+        }
     }
 
     /** Learns which of [typed] the user wrote after what in [text]. Leaves out words that no one of [engines] knows. */
@@ -97,20 +79,11 @@ class WordMemory private constructor(private val context: Context) : Learner {
     fun forgetHabits() {
         habits = habits?.let { NativeHabits() }
         hasHabits = false
-        writer.execute { habitsFile.delete() }
-        listeners.forEach { it() }
+        habitsFile.delete()
+        tellListeners()
     }
 
-    private fun storeHabits(habits: NativeHabits) = writer.execute { write(habitsFile, habits.toString()) }
-
-    /** Calls [listener] whenever [words] or [hidden] change, until [stopListening]. */
-    fun listen(listener: () -> Unit) {
-        listeners += listener
-    }
-
-    fun stopListening(listener: () -> Unit) {
-        listeners -= listener
-    }
+    private fun storeHabits(habits: NativeHabits) = habitsFile.write { habits.toString() }
 
     override fun learn(word: String) {
         val wasHidden = unwanted.show(word) // the user has changed their mind
@@ -154,13 +127,10 @@ class WordMemory private constructor(private val context: Context) : Learner {
     fun show(word: String) {
         if (!unwanted.show(word)) return
         storeHidden()
-        listeners.forEach { it() }
+        tellListeners()
     }
 
-    private fun storeHidden() {
-        val text = unwanted.toString()
-        writer.execute { write(hiddenFile, text) }
-    }
+    private fun storeHidden() = hiddenFile.write(unwanted.toString())
 
     fun forgetAll() {
         forgetElsewhere(words)
@@ -174,31 +144,8 @@ class WordMemory private constructor(private val context: Context) : Learner {
     private fun change(change: (LearnedWords) -> Boolean) {
         val learned = learned ?: return
         val isDifferent = change(learned)
-        val text = learned.toString()
-        writer.execute { write(file, text) }
-        if (isDifferent) listeners.forEach { it() }
-    }
-
-    /** Returns what is in [file], or an empty text if there is no such file yet. */
-    private fun read(file: AtomicFile) = try {
-        file.readFully().decodeToString()
-    } catch (_: FileNotFoundException) {
-        ""
-    }
-
-    private fun write(file: AtomicFile, text: String) {
-        try {
-            val stream = file.startWrite()
-            try {
-                stream.write(text.encodeToByteArray())
-                file.finishWrite(stream)
-            } catch (error: IOException) {
-                file.failWrite(stream)
-                throw error
-            }
-        } catch (error: IOException) {
-            Log.e(TAG, "${file.baseFile.name} was not stored", error)
-        }
+        file.write(learned.toString())
+        if (isDifferent) tellListeners()
     }
 
     companion object {

@@ -7,19 +7,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Corrects "teh", and "god" once "job" follows. */
-private object SlipEngine : SuggestionEngine {
-    private fun textOf(touches: List<Touch>) = touches.joinToString("") { it.typed.toString() }
-
-    override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
+private object SlipEngine : FakeSuggestions() {
     override fun suggest(touches: List<Touch>, before: String, limit: Int) =
-        if (textOf(touches) == "teh") Suggestions(listOf("the"), "the") else Suggestions(listOf("hello"))
+        if (touches.text() == "teh") Suggestions(listOf("the"), "the") else Suggestions(listOf("hello"))
 
     override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) = words.mapIndexed { index, word ->
         "good".takeIf { word.shown == "god" && words.getOrNull(index + 1)?.shown == "job" }
     }
 
     override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String) =
-        "time".takeIf { textOf(first) + textOf(second) == "time" }
+        "time".takeIf { first.text() + second.text() == "time" }
 
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int) = listOf("job", "jobs")
     override fun knows(word: String) = word != "teh"
@@ -36,14 +33,9 @@ class UndoTest {
         override fun notice(word: String) = Unit
     }
     private val session = TypingSession(field, SlipEngine, suggests = true, corrects = { true }, learner = learner)
-    private var now = 0L
+    private val typist = Typist()
 
-    private fun type(text: String, session: TypingSession = this.session) {
-        for (char in text) {
-            now += 1000
-            if (char == ' ') session.space(now) else session.type(Touch(0f, 0f, now, char))
-        }
-    }
+    private fun type(text: String, session: TypingSession = this.session) = typist.type(session, text)
 
     /** Undoes until nothing is left, and checks the text after each step. */
     private fun expectSteps(vararg texts: String) {
