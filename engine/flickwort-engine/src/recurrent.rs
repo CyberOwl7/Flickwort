@@ -4,6 +4,7 @@
 //! It knows all languages at once, also mixed, and needs no word list: every word and its last letters stand for a row of
 //! numbers each, by their hash.
 
+use crate::grammar::hash;
 use crate::net::{Reader, Table, add};
 use crate::text;
 
@@ -61,11 +62,7 @@ impl Recurrent {
         let key = text::key(word);
         let end = key.char_indices().rev().take(ENDING).last().map_or(0, |(index, _)| index);
         let ending = format!("-{}", &key[end..]);
-        [key, ending].map(|text| {
-            let hash =
-                text.bytes().fold(0x811C_9DC5_u32, |hash, byte| (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193));
-            self.first_word + (hash ^ (hash >> 15)) as usize % (self.rows.len() - self.first_word)
-        })
+        [key, ending].map(|text| self.first_word + hash(&text) % (self.rows.len() - self.first_word))
     }
 }
 
