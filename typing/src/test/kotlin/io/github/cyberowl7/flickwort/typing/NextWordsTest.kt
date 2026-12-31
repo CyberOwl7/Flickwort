@@ -7,18 +7,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Offers "next" and "words" after any text, corrects "teh", and remembers what it was asked. */
-private object NextEngine : SuggestionEngine {
+private object NextEngine : FakeSuggestions() {
     var asked = mutableListOf<String>()
 
-    override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
     override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions {
-        val typed = touches.joinToString("") { it.typed.toString() }
+        val typed = touches.text()
         return if (typed == "teh") Suggestions(listOf("the"), "the") else Suggestions(listOf("other"))
     }
 
-    override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) = words.map { null }
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int) = listOf("glided", "glide")
-    override fun knows(word: String) = true
 
     override fun next(before: String, capitals: Capitals, limit: Int): List<String> {
         asked += before
@@ -30,7 +27,7 @@ class NextWordsTest {
     private val field = CursorField("")
     private val studied = mutableListOf<Pair<String, List<String>>>()
     private var isOn = true
-    private var now = 0L
+    private val typist = Typist()
     private val session = TypingSession(
         field, NextEngine.also { it.asked.clear() }, suggests = true, corrects = { true },
         learner = object : Learner {
@@ -44,10 +41,7 @@ class NextWordsTest {
         offersNext = { isOn },
     )
 
-    private fun type(text: String) = text.forEach {
-        now += 1000
-        if (it == ' ') session.space(now) else session.type(Touch(0f, 0f, now, it))
-    }
+    private fun type(text: String) = typist.type(session, text)
 
     @Test fun `offers the next words after a space and in an empty field`() {
         session.start()

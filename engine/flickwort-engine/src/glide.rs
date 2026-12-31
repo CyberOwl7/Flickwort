@@ -46,7 +46,7 @@ const MOST_WORDS: usize = 60;
 const SHAPE_POINTS: usize = 40;
 
 /// The latest glides with their keyboards.
-type Glide = (Vec<Point>, Keyboard);
+pub(crate) type Glide = (Vec<Point>, Keyboard);
 /// What they can mean: the number of each word and what the path costs.
 pub(crate) type RecentGlides = Recent<Glide, Vec<(u32, f32)>, 8>;
 /// The same for pairs, with whether they have a joint.
@@ -82,9 +82,9 @@ fn search<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Vec<Matc
     found.dedup_by_key(|found| found.entry.number);
     found.sort_by(|a, b| (a.taps + a.entry.cost).total_cmp(&(b.taps + b.entry.cost)));
     found.truncate(MOST_WORDS);
-    let shape = Shape::new(keyboard, path);
+    let (letters, shape) = (LETTER * meant.count(), Shape::new(keyboard, path));
     for word in &mut found {
-        word.taps += LETTER * meant.count() + shape.cost_of(word.entry.key);
+        word.taps += letters + shape.cost_of(word.entry.key);
     }
     found
 }
@@ -94,45 +94,87 @@ fn search_pairs<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Point]) -> Ve
     let mut ends = Vec::new();
     follow(words, &meant, Some(&mut ends));
     let mut pairs = joined::search(words, &meant, &ends);
-    let shape = Shape::new(keyboard, path);
+    let (letters, shape) = (LETTER * meant.count(), Shape::new(keyboard, path));
     for pair in &mut pairs {
-        pair.taps += LETTER * meant.count() + shape.cost_of(&pair.key());
+        pair.taps += letters + shape.cost_of(&pair.key());
     }
     pairs
 }
 
-/// A partial word whose last letter the path has reached.
+/// What the path up to a point says about something partial whose last letter it has reached.
 #[derive(Clone, Copy)]
-struct State {
-    node: u32,
+pub(crate) struct Trail {
     /// The place of the last letter, as [`Meant`] counts them.
-    place: usize,
+    pub place: usize,
     /// What the letters cost by themselves.
-    extra: f32,
-    /// The lowest cost of a word that starts this way, whatever the path is.
-    word: f32,
+    pub extra: f32,
+    /// The lowest cost of anything that starts this way, whatever the path is.
+    pub least: f32,
     /// How likely the path up to here is if this letter is meant at this point, and if it was meant before.
-    now: f32,
-    before: f32,
+    pub now: f32,
+    pub before: f32,
 }
 
-impl State {
-    fn chance(&self) -> f32 {
+impl Trail {
+    pub fn chance(&self) -> f32 {
         self.now + self.before
     }
 
-    fn cost(&self) -> f32 {
-        self.extra - self.chance().max(f32::MIN_POSITIVE).ln()
+    pub fn cost(&self) -> f32 {
+        self.extra + cost_of(self.chance())
     }
 
-    fn total(&self) -> f32 {
-        self.cost() + self.word
+    /// The lowest cost of anything that starts this way, with the path.
+    pub fn total(&self) -> f32 {
+        self.cost() + self.least
     }
 
-    /// The same partial word at the next point.
-    fn after(self, chances: &[f32]) -> Self {
-        State { now: self.now * chances[self.place + 1], before: self.chance() * chances[0], ..self }
+    /// The same at the next point.
+    pub fn after(self, chances: &[f32]) -> Self {
+        Trail { now: self.now * chances[self.place + 1], before: self.chance() * chances[0], ..self }
     }
+
+    /// Makes the chances larger, see `scale` in [`follow`].
+    pub fn divide(&mut self, most: f32) {
+        self.now /= most;
+        self.before /= most;
+    }
+}
+
+pub(crate) fn cost_of(chance: f32) -> f32 {
+    -chance.max(f32::MIN_POSITIVE).ln()
+}
+
+/// The lowest total at the next point, before anything new is reached.
+pub(crate) fn best_after(trails: impl Iterator<Item = Trail>, chances: &[f32]) -> f32 {
+    trails.map(|trail| trail.after(chances).total()).fold(f32::INFINITY, f32::min)
+}
+
+/// Keeps up to `beam` of the states, the ones with the lowest totals, and none that costs `worst` more than the best.
+/// `id` decides between equal ones.
+pub(crate) fn keep_best<S: Copy, I: Ord>(
+    states: &mut Vec<S>,
+    worst: f32,
+    beam: usize,
+    total: impl Fn(&S) -> f32,
+    id: impl Fn(&S) -> I,
+) {
+    let mut totals: Vec<(f32, S)> = states.iter().map(|state| (total(state), *state)).collect();
+    let best = totals.iter().map(|state| state.0).fold(f32::INFINITY, f32::min);
+    totals.retain(|state| state.0 <= best + worst);
+    if totals.len() > beam {
+        totals.select_nth_unstable_by(beam, |a, b| a.0.total_cmp(&b.0).then_with(|| id(&a.1).cmp(&id(&b.1))));
+        totals.truncate(beam);
+    }
+    states.clear();
+    states.extend(totals.into_iter().map(|state| state.1));
+}
+
+/// A partial word.
+#[derive(Clone, Copy)]
+struct State {
+    node: u32,
+    trail: Trail,
 }
 
 /// Calls `visit` with the nodes behind `node` that take the finger to another place than `here`, with that place and
@@ -197,9 +239,9 @@ impl Search {
     fn reach(&mut self, new: State) {
         let slot = self.slots[new.node as usize] as usize;
         match slot.checked_sub(1).and_then(|slot| self.states.get_mut(slot)).filter(|old| old.node == new.node) {
-            Some(old) if old.place == new.place => old.now += new.now,
+            Some(old) if old.trail.place == new.trail.place => old.trail.now += new.trail.now,
             // the same letter on another key: only the likelier one goes on
-            Some(old) if old.cost() <= new.cost() => {}
+            Some(old) if old.trail.cost() <= new.trail.cost() => {}
             Some(old) => *old = new,
             None => {
                 self.states.push(new);
@@ -209,15 +251,7 @@ impl Search {
     }
 
     fn prune(&mut self) {
-        let mut states: Vec<(f32, State)> = self.states.iter().map(|state| (state.total(), *state)).collect();
-        let best = states.iter().map(|state| state.0).fold(f32::INFINITY, f32::min);
-        states.retain(|state| state.0 <= best + WORST);
-        if states.len() > BEAM {
-            states.select_nth_unstable_by(BEAM, |a, b| a.0.total_cmp(&b.0).then(a.1.node.cmp(&b.1.node)));
-            states.truncate(BEAM);
-        }
-        self.states.clear();
-        self.states.extend(states.into_iter().map(|state| state.1));
+        keep_best(&mut self.states, WORST, BEAM, |state| state.trail.total(), |state| state.node);
         for (index, state) in self.states.iter().enumerate() {
             self.slots[state.node as usize] = index as u32 + 1;
         }
@@ -235,46 +269,43 @@ fn follow<'a>(words: &'a Words, meant: &Meant, mut early: Option<&mut Vec<End>>)
     for (index, chances) in meant.chances().iter().enumerate() {
         reached.clear();
         // most ways lead to something that is too unlikely to look at any closer
-        let limit =
-            search.states.iter().map(|state| state.after(chances).total()).fold(f32::INFINITY, f32::min) + WORST;
+        let limit = best_after(search.states.iter().map(|state| state.trail), chances) + WORST;
         let mut go_on = |node: usize, here: Option<usize>, extra: f32, chance: f32| {
             children(words, meant, node, here, extra, &mut |child, place, extra| {
                 let now = chance * chances[place + 1];
-                let state = State { node: child as u32, place, extra, word: words.best(child), now, before: 0.0 };
-                if state.total() <= limit {
-                    reached.push(state);
+                let trail = Trail { place, extra, least: words.best(child), now, before: 0.0 };
+                if trail.total() <= limit {
+                    reached.push(State { node: child as u32, trail });
                 }
             });
         };
         if nothing > 0.0 {
             go_on(ROOT, None, 0.0, nothing);
         }
-        for state in &mut search.states {
-            go_on(state.node as usize, Some(state.place), state.extra, state.chance());
-            *state = state.after(chances);
+        for State { node, trail } in &mut search.states {
+            go_on(*node as usize, Some(trail.place), trail.extra, trail.chance());
+            *trail = trail.after(chances);
         }
         reached.iter().for_each(|&state| search.reach(state));
         nothing *= chances[0];
-        let most = search.states.iter().map(State::chance).fold(nothing, f32::max).max(f32::MIN_POSITIVE);
-        for state in &mut search.states {
-            state.now /= most;
-            state.before /= most;
-        }
+        let most =
+            search.states.iter().map(|state| state.trail.chance()).fold(nothing, f32::max).max(f32::MIN_POSITIVE);
+        search.states.iter_mut().for_each(|state| state.trail.divide(most));
         nothing /= most;
         scale -= most.ln();
         search.prune();
         if let Some(early) = &mut early {
-            for state in &search.states {
-                ends(words, meant, state.node as usize, state.place, state.cost() + scale, &mut |node, cost| {
-                    early.push(End { index, node: node as u32, here: state.place, cost });
+            for State { node, trail } in &search.states {
+                ends(words, meant, *node as usize, trail.place, trail.cost() + scale, &mut |node, cost| {
+                    early.push(End { index, node: node as u32, here: trail.place, cost });
                 });
             }
         }
     }
 
     let mut found = Vec::new();
-    for state in &search.states {
-        ends(words, meant, state.node as usize, state.place, state.cost() + scale, &mut |node, taps| {
+    for State { node, trail } in &search.states {
+        ends(words, meant, *node as usize, trail.place, trail.cost() + scale, &mut |node, taps| {
             found.extend(words.word(node).map(|entry| Match { entry, taps }));
         });
     }
