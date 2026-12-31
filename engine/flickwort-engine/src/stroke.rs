@@ -155,7 +155,7 @@ impl<'a> Histories<'a> {
                 parent: history,
                 list: list as usize,
                 word: entry.number,
-                before: judge.context.map(|context| context.after(&before, entry.key)).unwrap_or_default(),
+                before: judge.after(&before, entry.key),
                 cost: old.cost + cost + if stays { 0.0 } else { SWITCH },
                 count: old.count + 1,
             }

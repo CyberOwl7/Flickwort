@@ -41,7 +41,8 @@ impl Languages<'_> {
         }
         let taps: Vec<Tap> = touches.iter().map(|touch| Tap::new(self.judges[0].keyboard, touch)).collect();
         let (mut whole, mut longer) = (Vec::new(), Vec::new());
-        for (judge, lean) in self.judges.iter().zip(self.leans(before_text)) {
+        let leans = self.leans(before_text);
+        for (judge, lean) in self.judges.iter().zip(&leans) {
             let mut found = judge.meanings(&typed, &taps, &judge.before(before_text));
             judge.weigh_sentence(before_text, &mut found.0, &mut found.1);
             for (from, to) in [(found.0, &mut whole), (found.1, &mut longer)] {
@@ -54,7 +55,7 @@ impl Languages<'_> {
             meanings.sort_by(|a, b| a.cost.total_cmp(&b.cost));
             meanings.truncate(CONSIDERED);
         }
-        let outlook = Outlook::new(self, before_text);
+        let outlook = Outlook::new(self, before_text, &leans);
         if is_finished {
             longer.clear();
         } else {

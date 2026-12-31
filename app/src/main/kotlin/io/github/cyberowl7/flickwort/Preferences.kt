@@ -6,28 +6,35 @@ import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
+import androidx.annotation.StringRes
 import androidx.core.content.edit
 import io.github.cyberowl7.flickwort.typing.Gestures
 import io.github.cyberowl7.flickwort.typing.Language
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
 
 enum class Brightness { SYSTEM, LIGHT, DARK }
 
 /** How long to hold a key for what it does then. */
-enum class HoldTime(val ms: Long) { SHORT(220), NORMAL(350), LONG(550) }
+enum class HoldTime(val ms: Long, @param:StringRes val title: Int) {
+    SHORT(220, R.string.hold_time_short),
+    NORMAL(350, R.string.hold_time_normal),
+    LONG(550, R.string.hold_time_long),
+}
 
 /** Which side of the screen the keys are on. With [LEFT] and [RIGHT] they are narrower, so that one thumb reaches them all. */
 enum class Side { BOTH, LEFT, RIGHT }
 
 /** Which language to expect, for people who type in several. */
-enum class LanguageChoice {
+enum class LanguageChoice(@param:StringRes val title: Int, @param:StringRes val detail: Int) {
     /** The one that the text turns out to be in, until the keyboard closes or the user picks another one. */
-    FOUND,
+    FOUND(R.string.language_found, R.string.language_found_detail),
 
     /** All of them, for every word. */
-    MIXED,
+    MIXED(R.string.language_mixed, R.string.language_mixed_detail),
 
     /** The one that the user has picked with the language key. */
-    PICKED,
+    PICKED(R.string.language_picked, R.string.language_picked_detail),
 }
 
 /** Everything about how the keyboard looks. */
@@ -118,14 +125,10 @@ class Preferences(private val context: Context) {
     private fun rowHeight() = stored.getInt(ROW_HEIGHT, stored.getInt(OLD_ROW_HEIGHT, OLD_DEFAULT_ROW_HEIGHT))
         .takeIf { it in Look.ROW_HEIGHTS && (stored.contains(ROW_HEIGHT) || it != OLD_DEFAULT_ROW_HEIGHT) }
 
-    var vibrate: Boolean
-        get() = stored.getBoolean("vibrate", true)
-        set(value) = stored.edit { putBoolean("vibrate", value) }
+    var vibrate by Switch("vibrate", true)
 
     /** Whether key presses make a sound. */
-    var clicks: Boolean
-        get() = stored.getBoolean("clicks", false)
-        set(value) = stored.edit { putBoolean("clicks", value) }
+    var clicks by Switch("clicks", false)
 
     var holdTime: HoldTime
         get() = choice("hold_time", HoldTime.NORMAL)
@@ -151,69 +154,43 @@ class Preferences(private val context: Context) {
         }
 
     /** Whether sentences start with a capital by themselves, where the text field wants that. */
-    var capitalizes: Boolean
-        get() = stored.getBoolean("capitalizes", true)
-        set(value) = stored.edit { putBoolean("capitalizes", value) }
+    var capitalizes by Switch("capitalizes", true)
 
     /** Whether two quick spaces after a word make a period. */
-    var doubleSpacePeriod: Boolean
-        get() = stored.getBoolean("double_space_period", true)
-        set(value) = stored.edit { putBoolean("double_space_period", value) }
+    var doubleSpacePeriod by Switch("double_space_period", true)
 
     /** Whether a period behind a question becomes a question mark. */
-    var choosesMarks: Boolean
-        get() = stored.getBoolean("chooses_marks", true)
-        set(value) = stored.edit { putBoolean("chooses_marks", value) }
+    var choosesMarks by Switch("chooses_marks", true)
 
     /** Whether to add commas where they are certainly missing. */
-    var addsCommas: Boolean
-        get() = stored.getBoolean("adds_commas", true)
-        set(value) = stored.edit { putBoolean("adds_commas", value) }
+    var addsCommas by Switch("adds_commas", true)
 
     /** Whether to change words that turn out to be certainly wrong once more of the sentence is there. */
-    var mendsSentences: Boolean
-        get() = stored.getBoolean("mends_sentences", true)
-        set(value) = stored.edit { putBoolean("mends_sentences", value) }
+    var mendsSentences by Switch("mends_sentences", true)
 
     /** Whether there is a button above the keys that checks the whole text. */
-    var showsCheck: Boolean
-        get() = stored.getBoolean("shows_check", true)
-        set(value) = stored.edit { putBoolean("shows_check", value) }
+    var showsCheck by Switch("shows_check", true)
 
     /** Whether a finished word is replaced when Flickwort is certain that another one was meant. */
-    var corrects: Boolean
-        get() = stored.getBoolean("corrects", true)
-        set(value) = stored.edit { putBoolean("corrects", value) }
+    var corrects by Switch("corrects", true)
 
     /** Whether swear words and other rude ones are treated like all others. If not, they are only left alone when typed. */
-    var allowsRudeWords: Boolean
-        get() = stored.getBoolean("allows_rude_words", true)
-        set(value) = stored.edit { putBoolean("allows_rude_words", value) }
+    var allowsRudeWords by Switch("allows_rude_words", true)
 
     /** Whether to offer words before anything is typed for them, and to learn from what the user writes. */
-    var offersNext: Boolean
-        get() = stored.getBoolean("offers_next", true)
-        set(value) = stored.edit { putBoolean("offers_next", value) }
+    var offersNext by Switch("offers_next", true)
 
     /** Whether to write down which words were wrong. Off until the user wants it, because these are words that they wrote. */
-    var keepsReport: Boolean
-        get() = stored.getBoolean("keeps_report", false)
-        set(value) = stored.edit { putBoolean("keeps_report", value) }
+    var keepsReport by Switch("keeps_report", false)
 
     /** Whether the keyboard counts the mistakes while the user writes, also in apps that no spell checker works in. */
-    var checksEverywhere: Boolean
-        get() = stored.getBoolean("checks_everywhere", false)
-        set(value) = stored.edit { putBoolean("checks_everywhere", value) }
+    var checksEverywhere by Switch("checks_everywhere", false)
 
     /** Whether a text that was just copied is offered above the keys. */
-    var offersClips: Boolean
-        get() = stored.getBoolean("offers_clips", true)
-        set(value) = stored.edit { putBoolean("offers_clips", value) }
+    var offersClips by Switch("offers_clips", true)
 
     /** Whether the texts that were copied in the last hour can still be pasted, and not only the latest. */
-    var remembersClips: Boolean
-        get() = stored.getBoolean("remembers_clips", true)
-        set(value) = stored.edit { putBoolean("remembers_clips", value) }
+    var remembersClips by Switch("remembers_clips", true)
 
     /** Where the tools for selecting, copying and pasting are. */
     var toolPlace: ToolPlace
@@ -241,9 +218,7 @@ class Preferences(private val context: Context) {
         set(value) = stored.edit { putString("translation_service", value) }
 
     /** Whether that one is used now, and not the phone. */
-    var translatesOnline: Boolean
-        get() = stored.getBoolean("translates_online", true)
-        set(value) = stored.edit { putBoolean("translates_online", value) }
+    var translatesOnline by Switch("translates_online", true)
 
     /** The skin tone of all emojis that have one, from 1 to 5, or 0 for yellow. */
     var emojiTone: Int
@@ -251,9 +226,7 @@ class Preferences(private val context: Context) {
         set(value) = stored.edit { putInt("emoji_tone", value) }
 
     /** Whether Android may copy the learned words and these settings into backups and to a new phone. */
-    var allowsBackup: Boolean
-        get() = stored.getBoolean("allows_backup", false)
-        set(value) = stored.edit { putBoolean("allows_backup", value) }
+    var allowsBackup by Switch("allows_backup", false)
 
     /**
      * The languages the user types in, never empty. Until they choose, English and the languages of the phone, as far as
@@ -273,9 +246,7 @@ class Preferences(private val context: Context) {
     fun onLanguagesDownloaded() = stored.edit { putLong("languages_downloaded", System.currentTimeMillis()) }
 
     /** Whether to look for new versions. Only for the online edition. */
-    var updatesItself: Boolean
-        get() = stored.getBoolean("updates_itself", true)
-        set(value) = stored.edit { putBoolean("updates_itself", value) }
+    var updatesItself by Switch("updates_itself", true)
 
     /** The word packs that are turned on for [language]. */
     fun packs(language: Language): Set<WordPack> {
@@ -287,9 +258,7 @@ class Preferences(private val context: Context) {
         stored.edit { putString("packs_${language.code}", packs.joinToString(",") { it.name }) }
 
     /** Whether the user prefers the first ones of [ladder], so that the others need clearer signs. */
-    var ranksLanguages: Boolean
-        get() = stored.getBoolean("ranks_languages", false)
-        set(value) = stored.edit { putBoolean("ranks_languages", value) }
+    var ranksLanguages by Switch("ranks_languages", false)
 
     /** The same as [languages], in the order that the user prefers them. Until they sort them, the last one they used is first. */
     var ladder: List<Language>
@@ -315,9 +284,7 @@ class Preferences(private val context: Context) {
         get() = stored.getString("language", null)?.let(Language::of)?.takeIf { it in languages }
 
     /** Whether the keys stay the same in all languages that can be typed on them. */
-    var keepsKeys: Boolean
-        get() = stored.getBoolean("keeps_keys", false)
-        set(value) = stored.edit { putBoolean("keeps_keys", value) }
+    var keepsKeys by Switch("keeps_keys", false)
 
     /** The language whose keys stay then, one of [Language.withOwnKeys]. */
     var keptKeys: Language
@@ -326,6 +293,12 @@ class Preferences(private val context: Context) {
 
     /** The language whose keys to show for [language]. */
     fun keysFor(language: Language) = keptKeys.takeIf { keepsKeys && language.fitsOn(it) } ?: language
+
+    /** A setting that is on or off, stored under a [name]. */
+    private inner class Switch(private val name: String, private val default: Boolean) : ReadWriteProperty<Preferences, Boolean> {
+        override fun getValue(thisRef: Preferences, property: KProperty<*>) = stored.getBoolean(name, default)
+        override fun setValue(thisRef: Preferences, property: KProperty<*>, value: Boolean) = stored.edit { putBoolean(name, value) }
+    }
 
     private inline fun <reified T : Enum<T>> choice(name: String, default: T) =
         enumValues<T>().find { it.name == stored.getString(name, null) } ?: default

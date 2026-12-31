@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use flickwort_engine::{Capitals, Finished, Input, Languages, Point, text};
 use keyboard::{
     DUTCH, ENGLISH, GERMAN, HEIGHT, Language, RECORDED_GERMAN, RECORDED_QWERTY, RECORDED_QWERTZ, RUSSIAN, SPANISH,
+    read_recording,
 };
 use random::Random;
 
@@ -157,17 +158,6 @@ fn finds_most_russian_words() {
     finds_most_words(&RUSSIAN);
 }
 
-/// The word, the text before it, and the path in keys.
-fn read_swipe(line: &str) -> (&str, &str, Vec<Point>) {
-    let fields: Vec<&str> = line.split('\t').collect();
-    let &[word, before, path] = &fields[..] else { panic!("not a swipe: {line}") };
-    let point = |point: &str| {
-        let numbers: Vec<f32> = point.split(',').map(|number| number.parse().unwrap()).collect();
-        Point { x: numbers[0], y: numbers[1], time_ms: numbers[2] as i64 }
-    };
-    (word, before, path.split(' ').map(point).collect())
-}
-
 /// Glides that people made, as written by `tools/swipes.py`. Returns the share that is right, of words in the list.
 ///
 /// With `other`, that language is on as well, and it is the one to expect at first.
@@ -179,7 +169,7 @@ fn replay_real(language: &Language, other: Option<&Language>, name: &str, swipes
     let shows = std::env::var("FLICKWORT_SHOW").is_ok();
     let (mut glides, mut known, mut first, mut offered) = (0, 0, 0, 0);
     let mut times = Vec::new();
-    for (word, before, path) in swipes.lines().filter(|line| !line.starts_with('#')).map(read_swipe) {
+    for (word, before, path) in swipes.lines().filter(|line| !line.starts_with('#')).map(read_recording) {
         glides += 1;
         if !engine.knows(word) {
             continue;
@@ -361,7 +351,7 @@ fn replay_joined(language: &Language, other: Option<&Language>, name: &str, swip
     let languages = Languages::new(&engines);
     let shows = std::env::var("FLICKWORT_SHOW").is_ok();
     let (mut glides, mut first, mut offered) = (0, 0, 0);
-    for (word, before, path) in swipes.lines().filter(|line| !line.starts_with('#')).map(read_swipe) {
+    for (word, before, path) in swipes.lines().filter(|line| !line.starts_with('#')).map(read_recording) {
         let words = languages.glide(&path, Capitals::None, before, 3);
         let is_right = |found: &String| text::key(found) == text::key(word);
         glides += 1;

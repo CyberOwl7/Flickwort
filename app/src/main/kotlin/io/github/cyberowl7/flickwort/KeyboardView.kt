@@ -277,9 +277,13 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         override fun onTouched(isHold: Boolean) = giveFeedback(isHold)
     }
 
+    private fun vibrate(feedback: Int) {
+        if (vibrates) performHapticFeedback(feedback)
+    }
+
     /** Lets the user feel and hear that something other than a key was tapped or held. */
     fun giveFeedback(isHold: Boolean) {
-        if (vibrates) performHapticFeedback(if (isHold) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.KEYBOARD_TAP)
+        vibrate(if (isHold) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.KEYBOARD_TAP)
         if (clicks && !isHold) audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, SYSTEM_VOLUME)
     }
 
@@ -562,8 +566,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val press = Press(null, -1, isUndo = false, isCheck = false, isPanelButton = false, isToolButton = false, x, y - keysTop, stroke = null)
         press.side = side
         presses[pointer] = press
-        if (vibrates) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        if (clicks) audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, SYSTEM_VOLUME)
+        giveFeedback(isHold = false)
         invalidate()
     }
 
@@ -621,7 +624,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         presses[pointer] = press
         if (key != null) lastKeyMs = timeMs
         val doesSomething = key != null || press.suggestion >= 0 || isUndo || isToolButton || isCheck || isPanelButton || isAnswer || offer != null
-        if (vibrates && doesSomething) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        if (doesSomething) vibrate(HapticFeedbackConstants.KEYBOARD_TAP)
         if (clicks && doesSomething) audio.playSoundEffect(soundOf(key), SYSTEM_VOLUME)
         if (isUndo) startTimer(press, REPEAT_DELAY_MS) { repeatUndo(press) }
         if (isPanelButton) startTimer(press, holdTime.ms) { holdPanelButton(press) }
@@ -649,7 +652,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val key = press.key ?: return
         val choices = layout?.let { HeldChoices.of(it, key, isCapital = shift != Shift.State.OFF) }
         if (choices != null) press.choices = choices else if (listener.onHold(key)) press.isUsed = true else return
-        if (vibrates) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        vibrate(HapticFeedbackConstants.LONG_PRESS)
         tellPlaces()
         invalidate()
     }
@@ -657,13 +660,13 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private fun holdCheck(press: Press) {
         if (!listener.onHoldCheck()) return
         press.isUsed = true
-        if (vibrates) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        vibrate(HapticFeedbackConstants.LONG_PRESS)
     }
 
     private fun holdPanelButton(press: Press) {
         val panel = panels.getOrNull(1) ?: return
         press.isUsed = true
-        if (vibrates) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        vibrate(HapticFeedbackConstants.LONG_PRESS)
         listener.onOpenPanel(panel)
     }
 
@@ -672,7 +675,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val suggestion = suggestions.getOrNull(press.suggestion)?.takeIf(listener::canHide) ?: return
         press.isUsed = true
         hiding = suggestion
-        if (vibrates) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        vibrate(HapticFeedbackConstants.LONG_PRESS)
     }
 
     /** Whether a tap above the keys was meant for the letter below it. */
@@ -700,7 +703,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         press.isUsed = true
         if (!canUndo) return
         listener.onUndo()
-        if (vibrates) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        vibrate(HapticFeedbackConstants.KEYBOARD_TAP)
         startTimer(press, UNDO_REPEAT_MS) { repeatUndo(press) }
     }
 
@@ -711,7 +714,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             val choice = choices.indexAt(x - press.heldX)
             if (choice == press.choice) return
             press.choice = choice
-            if (vibrates) performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+            vibrate(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
             return invalidate()
         }
         press.heldX = x
@@ -746,7 +749,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         if (up < Slides.PAD_START || up * density < abs(x - press.startX)) return false
         stopTimer(press)
         press.isUsed = true
-        if (vibrates) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        vibrate(HapticFeedbackConstants.LONG_PRESS)
         listener.onHold(key)
         return true
     }
@@ -772,7 +775,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         if (change == 0) return
         press.slid = steps
         listener.onSlide(key, steps, change)
-        if (vibrates) performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+        vibrate(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
     }
 
     private fun finish(press: Press, timeMs: Long) {
@@ -914,9 +917,10 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val pressed = presses.values.filter { it.kind != Stroke.Kind.GLIDE }.mapNotNull { it.key }
         val now = AnimationUtils.currentAnimationTimeMillis()
         released.values.removeAll { now - it >= GLOW_MS }
+        val shownPage = KeyAction.GoTo(page)
         for (key in layout.keys) {
             val glow = released[key]?.let { 1 - (now - it) / GLOW_MS } ?: 0f
-            drawKey(canvas, layout, key, key in pressed || key.action == KeyAction.GoTo(page), glow)
+            drawKey(canvas, layout, key, key in pressed || key.action == shownPage, glow)
         }
         if (released.isNotEmpty()) postInvalidateOnAnimation()
         presses.values.lastOrNull { !it.isUsed && it.kind != Stroke.Kind.GLIDE }?.let { press ->
@@ -1006,13 +1010,17 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             val line = word.replace('\n', ' ') // a shortcut can stand for more than one
             val shown = if (showsCorrection && index == 1) resources.getString(R.string.typed_word, line) else line
             val space = slotWidth - 12 * density
-            // A little smaller is easier to read than a gap in the word. Letters are not exactly as wide as computed.
-            label.textSize *= (0.97f * space / label.measureText(shown)).coerceIn(smallestSuggestion, 1f)
             // what a shortcut stands for is known by its beginning
             val cut = if (' ' in line) TextUtils.TruncateAt.END else TextUtils.TruncateAt.MIDDLE
-            val text = TextUtils.ellipsize(shown, label, space, cut)
-            canvas.drawCentered(text.toString(), left + slotWidth / 2, stripHeight / 2, label)
+            canvas.drawCentered(fit(shown, space, cut), left + slotWidth / 2, stripHeight / 2, label)
         }
+    }
+
+    /** Makes the [label] a little smaller if [text] is wider than [space], and returns what of it is to be drawn. */
+    private fun fit(text: String, space: Float, cut: TextUtils.TruncateAt): String {
+        // A little smaller is easier to read than a gap in the word. Letters are not exactly as wide as computed.
+        label.textSize *= (0.97f * space / label.measureText(text)).coerceIn(smallestSuggestion, 1f)
+        return TextUtils.ellipsize(text, label, space, cut).toString()
     }
 
     /** Draws a short line between two suggestions, to show where one ends. */
@@ -1060,9 +1068,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             label.typeface = MEDIUM
             label.textSize = 17 * density
             val space = place.endInclusive - place.start - 12 * density
-            label.textSize *= (0.97f * space / label.measureText(text)).coerceIn(smallestSuggestion, 1f)
-            val shown = TextUtils.ellipsize(text, label, space, TextUtils.TruncateAt.MIDDLE)
-            canvas.drawCentered(shown.toString(), (place.start + place.endInclusive) / 2, stripHeight / 2, label)
+            canvas.drawCentered(fit(text, space, TextUtils.TruncateAt.MIDDLE), (place.start + place.endInclusive) / 2, stripHeight / 2, label)
         }
     }
 

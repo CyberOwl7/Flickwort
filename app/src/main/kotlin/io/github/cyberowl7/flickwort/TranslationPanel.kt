@@ -67,7 +67,6 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
     /** Null if it has to be made again. */
     private var placed: Placed? = null
     private val names = HashMap<String, String>()
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bounds = RectF()
     private val margin = 6 * density
     private val inset = 14 * density
@@ -97,16 +96,10 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
 
     private val useLabel get() = context.getString(if (content?.isCopied == true) R.string.translate_insert else R.string.translate_replace)
 
-    private fun useWidth(): Float {
-        label.textSize = 15 * density
-        label.typeface = MEDIUM
-        return label.measureText(useLabel) + 32 * density
-    }
-
     override fun targetAt(x: Float, y: Float): Target? {
         val content = content ?: return null
         val hasText = content.text != null
-        if (y < stripHeight) return Target.Use.takeIf { hasText && x > width - useWidth() }
+        if (y < stripHeight) return Target.Use.takeIf { hasText && x > width - actionWidth(useLabel) }
         val placed = placed() ?: return null
         val inList = y - stripHeight + scroll
         val slack = CHIP_GAP * density / 2
@@ -150,7 +143,7 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
     }
 
     private fun drawStrip(canvas: Canvas, palette: Palette, content: Content) {
-        val useWidth = useWidth()
+        val useWidth = actionWidth(useLabel)
         val left = SIDE * density
         val room = width - useWidth - left
         val title = if (content.from == null || content.to == null) context.getString(R.string.translate)
@@ -167,8 +160,7 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
         canvas.drawCentered(TextUtils.ellipsize(content.translator, label, room, TextUtils.TruncateAt.END).toString(), x, stripHeight / 2 + 10 * density, label)
         if (content.text == null) return
         if (pressed == Target.Use) {
-            fill.color = palette.pressed
-            canvas.drawRoundRect(width - useWidth, 4 * density, width - 4 * density, stripHeight - 4 * density, 8 * density, 8 * density, fill)
+            drawPressed(canvas, palette, width - useWidth, 4 * density, width - 4 * density, stripHeight - 4 * density)
         }
         label.typeface = MEDIUM
         label.textSize = 15 * density
@@ -179,9 +171,9 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
     private fun drawChip(canvas: Canvas, palette: Palette, chip: Chip) {
         val isOn = chip.isOn || pressed == chip.target
         val isTarget = chip.target is Target.Into
-        fill.color = if (isOn) palette.accent else palette.pressed
+        fillPaint.color = if (isOn) palette.accent else palette.pressed
         val radius = chip.place.height() / 2
-        canvas.drawRoundRect(chip.place, radius, radius, fill)
+        canvas.drawRoundRect(chip.place, radius, radius, fillPaint)
         label.typeface = if (isTarget) MEDIUM else null
         label.textSize = (if (isTarget) CHIP_TEXT else SMALL_SIZE) * density
         label.color = if (isOn) palette.onAccent else palette.text

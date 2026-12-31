@@ -161,7 +161,7 @@ impl Judge<'_> {
         let mut pairs = Vec::new();
         for first in left {
             let cost = first.taps + self.cost_of(before, first);
-            let between = self.context.map(|context| context.after(before, &first.key)).unwrap_or_default();
+            let between = self.after(before, &first.key);
             for second in right {
                 let cost = cost + second.taps + self.cost_of(&between, second);
                 pairs.push(Reading { text: format!("{} {}", first.text, second.text), cost });
