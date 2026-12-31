@@ -54,6 +54,9 @@ fun HomePage(
                 stringResource(if (preferences.corrects) R.string.typing_corrects else R.string.typing_suggests),
                 R.drawable.ic_typing,
             ) { onOpen(Screen.TYPING) }
+            LinkRow(stringResource(R.string.tools), stringResource(toolSummary(preferences)), R.drawable.ic_clipboard) {
+                onOpen(Screen.TOOLS)
+            }
             LinkRow(
                 stringResource(R.string.gestures),
                 stringResource(if (preferences.gestures.glides) R.string.gestures_glide else R.string.gestures_no_glide),
@@ -68,6 +71,12 @@ fun HomePage(
             LinkRow(stringResource(R.string.about), icon = R.drawable.ic_about) { onOpen(Screen.ABOUT) }
         }
     }
+}
+
+private fun toolSummary(preferences: Preferences) = when (preferences.toolPlace) {
+    ToolPlace.STRIP -> R.string.tools_strip
+    ToolPlace.BAR -> R.string.tools_bar
+    ToolPlace.OFF -> R.string.tools_off
 }
 
 private fun touchSummary(preferences: Preferences) = when {

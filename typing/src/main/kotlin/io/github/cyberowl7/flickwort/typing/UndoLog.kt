@@ -149,6 +149,7 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
     /** Forgets everything if the app has emptied the text field. */
     fun check() {
         val last = steps.lastOrNull() ?: return
+        if (app.hasSelection()) return // nothing is around it if all is selected
         if ((last.context + last.inserted).isNotEmpty() && app.textBefore(1).isEmpty() && app.textAfter(1).isEmpty()) steps.clear()
     }
 

@@ -200,11 +200,9 @@ fun TypingPage(
         var capitalizes by remember { mutableStateOf(preferences.capitalizes) }
         var makesPeriods by remember { mutableStateOf(preferences.doubleSpacePeriod) }
         var choosesMarks by remember { mutableStateOf(preferences.choosesMarks) }
-        var offersClips by remember { mutableStateOf(preferences.offersClips) }
         var mendsSentences by remember { mutableStateOf(preferences.mendsSentences) }
         var showsCheck by remember { mutableStateOf(preferences.showsCheck) }
         var addsCommas by remember { mutableStateOf(preferences.addsCommas) }
-        var remembersClips by remember { mutableStateOf(preferences.remembersClips) }
         var checksEverywhere by remember { mutableStateOf(preferences.checksEverywhere) }
         var offersNext by remember { mutableStateOf(preferences.offersNext) }
         val words = learnedWords(memory)
@@ -282,16 +280,6 @@ fun TypingPage(
                 preferences.checksEverywhere = it
             }
         }
-        Group(stringResource(R.string.clipboard)) {
-            SwitchRow(stringResource(R.string.offer_clips), offersClips, stringResource(R.string.offer_clips_detail)) {
-                offersClips = it
-                preferences.offersClips = it
-            }
-            SwitchRow(stringResource(R.string.remember_clips), remembersClips, stringResource(R.string.remember_clips_detail)) {
-                remembersClips = it
-                preferences.remembersClips = it
-            }
-        }
         TryIt()
 
         if (asksToForget) {
@@ -301,6 +289,68 @@ fun TypingPage(
             }
         }
     }
+
+/** Where the tools for selecting, copying and pasting are, which ones, and what happens to copied texts. */
+@Composable
+fun ToolsPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.tools), onBack) {
+    var place by remember { mutableStateOf(preferences.toolPlace) }
+    var tools by remember { mutableStateOf(preferences.tools) }
+    var offersClips by remember { mutableStateOf(preferences.offersClips) }
+    var remembersClips by remember { mutableStateOf(preferences.remembersClips) }
+    Group(stringResource(R.string.tool_place)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Segments(
+                ToolPlace.entries,
+                place,
+                name = {
+                    stringResource(
+                        when (it) {
+                            ToolPlace.STRIP -> R.string.tool_place_strip
+                            ToolPlace.BAR -> R.string.tool_place_bar
+                            ToolPlace.OFF -> R.string.tool_place_off
+                        },
+                    )
+                },
+            ) {
+                place = it
+                preferences.toolPlace = it
+            }
+            Text(
+                stringResource(
+                    when (place) {
+                        ToolPlace.STRIP -> R.string.tool_place_strip_detail
+                        ToolPlace.BAR -> R.string.tool_place_bar_detail
+                        ToolPlace.OFF -> R.string.tool_place_off_detail
+                    },
+                ),
+                Modifier.padding(top = 8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+    TryIt()
+    Group(stringResource(R.string.clipboard)) {
+        SwitchRow(stringResource(R.string.offer_clips), offersClips, stringResource(R.string.offer_clips_detail)) {
+            offersClips = it
+            preferences.offersClips = it
+        }
+        SwitchRow(stringResource(R.string.remember_clips), remembersClips, stringResource(R.string.remember_clips_detail)) {
+            remembersClips = it
+            preferences.remembersClips = it
+        }
+    }
+    if (place != ToolPlace.OFF) {
+        Group(stringResource(R.string.tools_shown)) {
+            for (tool in Tool.entries) {
+                SwitchRow(stringResource(tool.title), tool in tools, stringResource(tool.detail), icon = tool.icon) { shows ->
+                    tools = Tool.entries.filter { if (it == tool) shows else it in tools }
+                    preferences.tools = tools
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun GesturesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.gestures), onBack) {
