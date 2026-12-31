@@ -2,7 +2,9 @@
 //! The keyboards and the data that ship in the app, for tests that type.
 #![allow(dead_code)] // each test file uses a part of this
 
-use flickwort_engine::{Context, Data, Engine, Finished, Input, Keyboard, Languages, Net, Suggestions, Touch, Words};
+use flickwort_engine::{
+    Context, Data, Engine, Finished, Input, Keyboard, Languages, Net, Point, Suggestions, Touch, Words,
+};
 
 /// A key of the English keyboard. Others have the same total width.
 pub const WIDTH: f32 = 100.0;
@@ -344,4 +346,15 @@ fn type_words(language: &Language, engine: &impl Speller, text: &str) -> Field {
         field.finish(engine, language.taps(word));
     }
     field
+}
+
+/// A line of recorded glides: what was glided, the text before it, and the path in keys.
+pub fn read_recording(line: &str) -> (&str, &str, Vec<Point>) {
+    let fields: Vec<&str> = line.split('\t').collect();
+    let &[glided, before, path] = &fields[..] else { panic!("not a glide: {line}") };
+    let point = |point: &str| {
+        let numbers: Vec<f32> = point.split(',').map(|number| number.parse().unwrap()).collect();
+        Point { x: numbers[0], y: numbers[1], time_ms: numbers[2] as i64 }
+    };
+    (glided, before, path.split(' ').map(point).collect())
 }

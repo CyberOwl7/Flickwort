@@ -75,17 +75,20 @@ internal class UndoLog(private val app: TextTarget, private val isOn: Boolean) :
      *
      * @param follows whether [undo] takes them back together with the step before, which can be somewhere else in the text
      */
-    fun edit(kind: Kind, joins: Boolean, follows: Boolean = false, edits: () -> Unit) {
+    fun edit(kind: Kind, joins: Boolean, follows: Boolean = false, edits: () -> Unit) = edit(kind, { joins }, follows, edits)
+
+    /** The same if the text before the cursor says whether it [joins] the last step. */
+    fun edit(kind: Kind, joins: (String) -> Boolean, follows: Boolean = false, edits: () -> Unit) {
         if (isOn) {
             val before = app.textBefore(WINDOW)
-            val selected = if (app.hasSelection()) app.selectedText() else ""
+            val selected = app.selection()
             val last = steps.lastOrNull()
             val position = app.expectedPosition()
             val isBehindLast = last != null && (position == null || position == last.end)
             if (last != null && isBehindLast && !(before + selected).endsWith((last.context + last.inserted).takeLast(WINDOW))) {
                 steps.clear()
             }
-            edit = Edit(kind, joins && isBehindLast && !app.hasSelection(), follows, before, selected)
+            edit = Edit(kind, isBehindLast && !app.hasSelection() && joins(before), follows, before, selected)
             if (app.hasSelection() && selected.isEmpty()) forget()
         }
         try {

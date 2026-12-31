@@ -329,6 +329,8 @@ impl Words {
     }
 
     fn add_rules(&mut self, text: &str) {
+        let words_of =
+            |kind| text.lines().filter_map(move |line| line.strip_prefix(kind)).flat_map(str::split_whitespace);
         for group in text.lines().filter_map(|line| line.strip_prefix("=\t")) {
             let (written, meant, is_common) = match group.split_once('>') {
                 Some((written, meant)) => (written, meant, true),
@@ -340,26 +342,23 @@ impl Words {
                 self.confused.entry(word).or_default().extend(others);
             }
         }
-        let endings = text.lines().filter_map(|line| line.strip_prefix("~\t")).flat_map(str::split_whitespace);
-        self.endings = endings.map(str::to_owned).collect();
-        let kept = text.lines().filter_map(|line| line.strip_prefix("!\t")).flat_map(str::split_whitespace);
-        self.kept = kept.map(text::key).collect();
-        let apart = text.lines().filter_map(|line| line.strip_prefix("/\t")).flat_map(str::split_whitespace);
-        self.apart = apart.map(text::key).collect();
-        let traits = text.lines().filter_map(|line| line.strip_prefix("@\t")).flat_map(str::split_whitespace);
-        let traits: HashSet<&str> = traits.collect();
+        self.endings = words_of("~\t").map(str::to_owned).collect();
+        self.kept = words_of("!\t").map(text::key).collect();
+        self.apart = words_of("/\t").map(text::key).collect();
+        let traits: HashSet<&str> = words_of("@\t").collect();
         self.has_capital_nouns = !traits.contains("small-nouns");
         self.has_grammar = !traits.contains("no-grammar");
         self.needs_marks = traits.contains("needs-marks");
         self.changes_endings = traits.contains("other-endings");
         self.skips_marks = traits.contains("skips-marks");
-        if let Some(letters) = traits.iter().find_map(|line| line.strip_prefix("one-letter:")) {
+        let letters_of = |name| traits.iter().find_map(|line| line.strip_prefix(name));
+        if let Some(letters) = letters_of("one-letter:") {
             self.one_letter = letters.to_owned();
         }
-        if let Some(letters) = traits.iter().find_map(|line| line.strip_prefix("silent:")) {
+        if let Some(letters) = letters_of("silent:") {
             self.silent = letters.to_owned();
         }
-        if let Some(letters) = traits.iter().find_map(|line| line.strip_prefix("alike:")) {
+        if let Some(letters) = letters_of("alike:") {
             self.alike = letters.chars().collect();
         }
         if let Some(joints) = text.lines().find_map(|line| line.strip_prefix("+\t")) {

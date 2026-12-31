@@ -15,23 +15,13 @@ mod keyboard;
 use std::time::Instant;
 
 use flickwort_engine::{Capitals, Engine, Languages, Point, Sentence, text};
-use keyboard::{ENGLISH, Language, RECORDED_GERMAN};
+use keyboard::{ENGLISH, Language, RECORDED_GERMAN, read_recording};
 
 /// How often the app reads a stroke again while the finger draws it.
 const READ_AGAIN_MS: i64 = 500;
 
-fn read_stroke(line: &str) -> (&str, &str, Vec<Point>) {
-    let fields: Vec<&str> = line.split('\t').collect();
-    let &[words, before, path] = &fields[..] else { panic!("not a stroke: {line}") };
-    let point = |point: &str| {
-        let numbers: Vec<f32> = point.split(',').map(|number| number.parse().unwrap()).collect();
-        Point { x: numbers[0], y: numbers[1], time_ms: numbers[2] as i64 }
-    };
-    (words, before, path.split(' ').map(point).collect())
-}
-
 fn strokes(text: &str) -> impl Iterator<Item = (&str, &str, Vec<Point>)> {
-    text.lines().filter(|line| !line.starts_with('#')).map(read_stroke)
+    text.lines().filter(|line| !line.starts_with('#')).map(read_recording)
 }
 
 /// The words without capitals and apostrophes, which the recorded texts often lack.

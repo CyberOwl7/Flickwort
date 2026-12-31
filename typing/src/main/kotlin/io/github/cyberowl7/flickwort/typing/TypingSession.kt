@@ -302,7 +302,7 @@ class TypingSession(
         settle()
         val key = {
             takeBackMark(touch.typed)
-            target.edit(Kind.TYPED, joins = !startsStep(touch.typed)) { add(touch) }
+            target.edit(Kind.TYPED, joins = { !startsStep(touch.typed, it) }) { add(touch) }
         }
         when {
             touch.typed !in FINISHES_WORD -> key()
@@ -463,11 +463,11 @@ class TypingSession(
         }
     }
 
-    /** Whether [char] is the first one after a space, so that [undo] stops before it. */
-    private fun startsStep(char: Char): Boolean {
+    /** Whether [char], behind [textBefore], is the first one after a space, so that [undo] stops before it. */
+    private fun startsStep(char: Char, textBefore: String): Boolean {
         if (char.isWhitespace() || word.isNotEmpty()) return false
         if (glided != null) return char.isLetterOrDigit()
-        return addedSpace && char !in CLOSES_WORD || !addedSpace && target.textBefore(1).all { it.isWhitespace() }
+        return addedSpace && char !in CLOSES_WORD || !addedSpace && textBefore.lastOrNull()?.isWhitespace() != false
     }
 
     /**
@@ -910,7 +910,7 @@ class TypingSession(
         undone.mapTo(insisted) { it.typed.lowercase() }
         typedFrom = null
         broughtBack = undone.flatMap { it.words }
-        revisit()
+        lookAround()
         refresh()
     }
 
@@ -980,25 +980,27 @@ class TypingSession(
     /** The user put the cursor somewhere. If that is in or at a finished word, offers what else it may be. */
     fun revisit() {
         settle()
-        if (!suggests || word.isNotEmpty() || glided != null || target.hasSelection()) return
+        if (lookAround()) refresh()
+    }
+
+    /** Notices the finished word that the cursor is in or at, if there is one. Returns whether it makes sense to look. */
+    private fun lookAround(): Boolean {
+        if (!suggests || word.isNotEmpty() || glided != null || target.hasSelection()) return false
         val around = wordAtCursor()
         val (shown, before) = around.text to around.before
-        if (shown.none { it.isLetter() } || shown.any { it.isDigit() } || shown.length > LONGEST_WORD || isAttached(before)) {
-            return refresh()
-        }
+        if (shown.none { it.isLetter() } || shown.any { it.isDigit() } || shown.length > LONGEST_WORD || isAttached(before)) return true
         val past = history.find { it.shown == shown }
         val touches = past?.touches?.ifEmpty { null } ?: tapsFor(shown)
         val known = listOfNotNull(shortcuts(shown), past?.original) + past?.alternatives.orEmpty()
         revisited = Revisited(shown, around.left.length, touches, before, known)
-        refresh()
+        return true
     }
 
     /** Finds the word that the cursor is in or at. It is empty if there is none, and too long if it may go on. */
     private fun wordAtCursor(): WordAtCursor {
         val text = target.textBefore(CONTEXT_LENGTH)
-        val isPart = { char: Char -> char.isLetterOrDigit() || char == '\'' || char == '’' }
-        val left = text.takeLastWhile(isPart).trimStart('\'', '’')
-        val right = target.textAfter(LONGEST_WORD + 1).takeWhile(isPart).trimEnd('\'', '’')
+        val left = text.takeLastWhile(Mending::isInWord).trimStart('\'', '’')
+        val right = target.textAfter(LONGEST_WORD + 1).takeWhile(Mending::isInWord).trimEnd('\'', '’')
         return WordAtCursor(text.dropLast(left.length), left, right)
     }
 
@@ -1040,7 +1042,7 @@ class TypingSession(
 
     /** A slide that selects text, or goes on with what is selected already. [end] is the cursor or the end of that. */
     private fun selectingSlide(end: Int): Slide {
-        val selected = if (target.hasSelection()) target.selectedText() else ""
+        val selected = target.selection()
         val start = end - selected.length
         val (before, after) = target.textBefore(SLIDE_LENGTH) to target.textAfter(SLIDE_LENGTH)
         val goesBackwards = selection == Selection(start, end, backwards = true)
@@ -1088,7 +1090,7 @@ class TypingSession(
         val length = if (ended.deletes) lengthOfLastWords(ended.reached, ended.before) else 0
         if (length == 0) {
             study()
-            if (ended.position != null) revisit()
+            if (ended.position != null) lookAround()
             return refresh()
         }
         // selected again, because a late report from the app can say that nothing is
@@ -1112,7 +1114,7 @@ class TypingSession(
     /** Finishes what is being typed and looks at the text. Null if the app doesn't say what is there. */
     private fun look(): Surroundings? {
         finish()
-        val selected = if (target.hasSelection()) target.selectedText() else ""
+        val selected = target.selection()
         if (target.hasSelection() && selected.isEmpty()) return null
         val position = target.cursorPosition() ?: return null
         val before = target.textBefore(SURROUNDINGS)
@@ -1135,7 +1137,7 @@ class TypingSession(
     private fun select(start: Int, end: Int) {
         target.select(start, end)
         selection = null
-        revisit()
+        lookAround()
         refresh()
     }
 
@@ -1260,8 +1262,18 @@ class TypingSession(
                 finished.noticed = plain
             }
         }
+        return endWith(finished, revisions)
+    }
+
+    /**
+     * Goes over the sentence now that [last] is in the text, which has led to [revisions].
+     *
+     * @return the text before the cursor after that
+     */
+    private fun endWith(last: RecentWord, revisions: Revisions): String {
+        val separator = last.separator
         rewrite(revisions)
-        val text = addCommas(mend(revisions.before + finished.shown + separator, endsJudged(separator)))
+        val text = addCommas(mend(revisions.before + last.shown + separator, endsJudged(separator)))
         separate(separator)
         return text
     }
@@ -1342,11 +1354,7 @@ class TypingSession(
         }
         val last = words.last()
         remember(PastWord(last.shown, if (words.size == 1) old else second))
-        val revisions = add(last, start + text.dropLast(last.shown.length))
-        rewrite(revisions)
-        val result = addCommas(mend(revisions.before + last.shown + separator, endsJudged(separator)))
-        separate(separator)
-        return result
+        return endWith(last, add(last, start + text.dropLast(last.shown.length)))
     }
 
     /**
@@ -1436,7 +1444,7 @@ class TypingSession(
      */
     private fun startMending(isTyping: Boolean = false) {
         if (reporter == null || mending != null) return
-        val selected = if (target.hasSelection()) target.selectedText() else ""
+        val selected = target.selection()
         val text = target.textBefore(Mending.WINDOW)
         val rest = target.textAfter(LONGEST_WORD + 1).takeWhile(Mending::isInWord)
         val isAtWord = rest.isNotEmpty() || text.lastOrNull()?.let(Mending::isInWord) == true
@@ -1483,7 +1491,7 @@ class TypingSession(
 
     /** The user begins to type at the cursor, or in place of what is selected. */
     private fun startTyped() {
-        val start = target.expectedPosition()?.minus(if (target.hasSelection()) target.selectedText().length else 0)
+        val start = target.expectedPosition()?.minus(target.selection().length)
         typedFrom = if (start == null) null else minOf(typedFrom ?: start, start)
     }
 

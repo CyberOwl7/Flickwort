@@ -35,6 +35,7 @@ import numpy as np
 
 import build_context
 import sentences
+import tables
 
 # how many rows the table has, how many numbers a row has, and how many the network remembers
 ROWS, WIDTH, MEMORY = 1 << 15, 32, 96
@@ -219,13 +220,9 @@ def write(output, net):
         file.write(b"FlkMrk01")
         file.write(struct.pack("<3I", ROWS, WIDTH, MEMORY))
         for name in ("table", "inputs", "memory"):
-            matrix = net[name]
-            scale = np.abs(matrix).max(1) / 127
-            scale[scale == 0] = 1
-            file.write(scale.astype("<f4").tobytes())
-            file.write(np.rint(matrix / scale[:, None]).astype(np.int8).tobytes())
+            file.write(tables.rows(net[name]))
         for name in ("bias", "out", "out_bias"):
-            file.write(net[name].astype("<f4").tobytes())
+            file.write(tables.floats(net[name]))
 
 
 def main(output, *paths):

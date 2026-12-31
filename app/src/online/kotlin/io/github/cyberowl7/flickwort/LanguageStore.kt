@@ -129,9 +129,8 @@ class LanguageStore private constructor(context: Context) {
 
     companion object {
         // where the build's own downloads are, see scripts/_version.ps1 and .github/workflows/build.yml
-        private val IS_RELEASE = BuildConfig.BUILD_TYPE == "release"
-        private val TAG = if (IS_RELEASE) releaseTag(BuildConfig.VERSION_NAME) else "preview"
-        private val FILE_PREFIX = if (IS_RELEASE) releasePrefix(BuildConfig.VERSION_NAME) else "flickwort-preview-"
+        private val TAG = if (Edition.CAN_UPDATE) releaseTag(BuildConfig.VERSION_NAME) else "preview"
+        private val FILE_PREFIX = if (Edition.CAN_UPDATE) releasePrefix(BuildConfig.VERSION_NAME) else "flickwort-preview-"
 
         @SuppressLint("StaticFieldLeak") // it is the application's context
         private var store: LanguageStore? = null

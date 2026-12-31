@@ -33,13 +33,13 @@ enum class Tool(@param:DrawableRes val icon: Int, @param:StringRes val title: In
 }
 
 /** Where the [tools][Tool] are. */
-enum class ToolPlace {
+enum class ToolPlace(@param:StringRes val title: Int, @param:StringRes val detail: Int) {
     /** In place of the suggestions, after a tap on the arrow next to them or while text is selected. */
-    STRIP,
+    STRIP(R.string.tool_place_strip, R.string.tool_place_strip_detail),
 
     /** Always, in a bar of their own above the suggestions. */
-    BAR,
-    OFF,
+    BAR(R.string.tool_place_bar, R.string.tool_place_bar_detail),
+    OFF(R.string.tool_place_off, R.string.tool_place_off_detail),
 }
 
 /** The row of [tools], which scrolls sideways if there is not enough room. It looks like a part of the [keyboard]. */

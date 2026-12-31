@@ -2,6 +2,7 @@
 package io.github.cyberowl7.flickwort
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
+import kotlin.reflect.KMutableProperty0
 
 /** Gives Flickwort's own screens the colors of the keyboard. */
 @Composable
@@ -218,6 +221,16 @@ fun SwitchRow(
         if (icon != null) RowIcon(icon)
         RowText(title, detail, Modifier.weight(1f))
         Switch(checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+/** A switch for a [setting] that nothing else on the page depends on. */
+@Composable
+fun SettingSwitch(@StringRes title: Int, @StringRes detail: Int, setting: KMutableProperty0<Boolean>) {
+    var isOn by remember { mutableStateOf(setting.get()) }
+    SwitchRow(stringResource(title), isOn, stringResource(detail)) {
+        isOn = it
+        setting.set(it)
     }
 }
 

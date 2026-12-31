@@ -134,8 +134,9 @@ class NativeEngine(
     }
 
     override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions {
+        val points = Points(placesOf(touches))
         val found = withHabits { handles, habits ->
-            suggest(handles, habits, typed(touches), xs(touches), ys(touches), times(touches), before, limit)
+            suggest(handles, habits, typed(touches), points.xs, points.ys, points.times, before, limit)
         }
         val (words, correction) = found.drop(1).filterNotNull() to found[0]
         val sorted = if (correction == null && words.size > 1) NativeGrammar.prefer(speakers, before, words) else null
@@ -144,21 +145,22 @@ class NativeEngine(
 
     override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? = withSpeakers { handles ->
         val all = first + space + second
-        rejoin(handles, first.size, typed(all), xs(all), ys(all), times(all), before)
+        val points = Points(placesOf(all))
+        rejoin(handles, first.size, typed(all), points.xs, points.ys, points.times, before)
     }
 
     override fun revise(words: List<FinishedWord>, before: String, ends: Boolean): List<String?> = withSpeakers { handles ->
         val touches = words.flatMap { it.touches }
-        val points = words.flatMap { word -> word.touches.map { PathPoint(it.x, it.y, it.timeMs) } + word.path }
+        val points = Points(words.flatMap { word -> placesOf(word.touches) + word.path })
         revise(
             handles,
             Array(words.size) { words[it].shown },
             typed(touches),
             IntArray(words.size) { words[it].touches.size },
             IntArray(words.size) { words[it].path.size },
-            FloatArray(points.size) { points[it].x },
-            FloatArray(points.size) { points[it].y },
-            LongArray(points.size) { points[it].timeMs },
+            points.xs,
+            points.ys,
+            points.times,
             before,
             ends,
         ).toList()
@@ -183,17 +185,13 @@ class NativeEngine(
     override fun mend(text: String, ends: Boolean) = NativeGrammar.mend(speakers, text, ends)
 
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> = withSpeakers { handles ->
-        val xs = FloatArray(path.size) { path[it].x }
-        val ys = FloatArray(path.size) { path[it].y }
-        val times = LongArray(path.size) { path[it].timeMs }
-        glide(handles, xs, ys, times, capitals.ordinal, before, limit).toList()
+        val points = Points(path)
+        glide(handles, points.xs, points.ys, points.times, capitals.ordinal, before, limit).toList()
     }
 
     override fun glideSentence(path: List<PathPoint>, capitals: Capitals, before: String): StrokeSentence = withSpeakers { handles ->
-        val xs = FloatArray(path.size) { path[it].x }
-        val ys = FloatArray(path.size) { path[it].y }
-        val times = LongArray(path.size) { path[it].timeMs }
-        val (texts, numbers) = glideSentence(handles, xs, ys, times, capitals.ordinal, before)
+        val points = Points(path)
+        val (texts, numbers) = glideSentence(handles, points.xs, points.ys, points.times, capitals.ordinal, before)
         val places = numbers as IntArray
         val words = (texts as Array<*>).mapIndexed { index, text -> StrokeWord(text as String, places[1 + 2 * index], places[2 + 2 * index]) }
         StrokeSentence(words, settled = places[0])
@@ -220,9 +218,14 @@ class NativeEngine(
     }
 
     private fun typed(touches: List<Touch>) = touches.joinToString("") { it.typed.toString() }
-    private fun xs(touches: List<Touch>) = FloatArray(touches.size) { touches[it].x }
-    private fun ys(touches: List<Touch>) = FloatArray(touches.size) { touches[it].y }
-    private fun times(touches: List<Touch>) = LongArray(touches.size) { touches[it].timeMs }
+    private fun placesOf(touches: List<Touch>) = touches.map { PathPoint(it.x, it.y, it.timeMs) }
+
+    /** Where and when the finger was, as the engine takes it. */
+    private class Points(points: List<PathPoint>) {
+        val xs = FloatArray(points.size) { points[it].x }
+        val ys = FloatArray(points.size) { points[it].y }
+        val times = LongArray(points.size) { points[it].timeMs }
+    }
 
     override fun close() = lock.write {
         if (handle != 0L) destroy(handle)
@@ -243,15 +246,24 @@ class NativeEngine(
                 if (handles.isEmpty()) return emptyList()
                 check(handles, text.wellFormed(), limit)
             }
-            val numbers = result[0] as IntArray
-            val suggestions = result[1] as Array<*>
+            return read(result) { start, end, verdict, isCertain, suggestions ->
+                CheckedWord(start, end, Verdict.entries[verdict], isCertain, suggestions)
+            }
+        }
+
+        /**
+         * Makes something of each part of a text that the engine has judged. The [result] is an [IntArray] with the start, the
+         * end, the kind, whether the first string is certain, and the number of strings of each, and an array with all strings.
+         */
+        internal inline fun <T> read(result: Array<Any>, make: (Int, Int, Int, Boolean, List<String>) -> T): List<T> {
+            val numbers = (result[0] as IntArray).asList()
+            val strings = (result[1] as Array<*>).filterIsInstance<String>()
             var next = 0
-            return List(numbers.size / NUMBERS_PER_WORD) { word ->
-                val (start, end, verdict, isCertain, count) =
-                    numbers.asList().subList(word * NUMBERS_PER_WORD, (word + 1) * NUMBERS_PER_WORD)
-                val own = suggestions.slice(next until next + count).filterIsInstance<String>()
+            return List(numbers.size / NUMBERS_PER_PART) { index ->
+                val (start, end, kind, isCertain, count) =
+                    numbers.subList(index * NUMBERS_PER_PART, (index + 1) * NUMBERS_PER_PART)
                 next += count
-                CheckedWord(start, end, Verdict.entries[verdict], isCertain != 0, own)
+                make(start, end, kind, isCertain != 0, strings.subList(next - count, next))
             }
         }
 
@@ -283,12 +295,9 @@ class NativeEngine(
             }
         }
 
-        private const val NUMBERS_PER_WORD = 5
+        private const val NUMBERS_PER_PART = 5
 
-        /**
-         * Returns an [IntArray] with the start, the end, the verdict, whether the first suggestion is certain, and the
-         * number of suggestions of each word, and an array with all the suggestions.
-         */
+        /** Returns the verdict and the suggestions for each word, as [read] takes them. */
         @JvmStatic
         private external fun check(handles: LongArray, text: String, limit: Int): Array<Any>
 
