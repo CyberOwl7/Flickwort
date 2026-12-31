@@ -41,6 +41,8 @@ import io.github.cyberowl7.flickwort.typing.PathPoint
 import io.github.cyberowl7.flickwort.typing.RecentEmojis
 import io.github.cyberowl7.flickwort.typing.Shift
 import io.github.cyberowl7.flickwort.typing.Spacing
+import io.github.cyberowl7.flickwort.typing.SpeakingEngine
+import io.github.cyberowl7.flickwort.typing.SuggestionEngine
 import io.github.cyberowl7.flickwort.typing.TextChange
 import io.github.cyberowl7.flickwort.typing.Touch
 import io.github.cyberowl7.flickwort.typing.TypingSession
@@ -77,6 +79,12 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
     private val requested = HashSet<Language>()
     private val loader = Executors.newSingleThreadExecutor()
     private val engine get() = engines[language]
+
+    /** Those that turn what is typed into something else, for the languages that have a [Language.speech]. */
+    private val speakingEngines = HashMap<Language, SpeakingEngine>()
+
+    /** The engine that types in text fields. */
+    private val typingEngine: SuggestionEngine? get() = speakingEngines[language] ?: engine
 
     /** Where the engine works while the keys go on. */
     private val thinker = Executors.newSingleThreadExecutor { work ->
@@ -141,9 +149,11 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Looks for mistakes, with the current language first. */
     private val proofreader by lazy {
-        val engines = { languages.sortedByDescending { it == (spoken ?: language) }.mapNotNull(engines::get) }
+        val engines = {
+            languages.filter { it.speech == null }.sortedByDescending { it == (spoken ?: language) }.mapNotNull(engines::get)
+        }
         // where people don't write sentences, only the words count
-        Proofreader(this, engines, readsSentences = { rules.isProse })
+        Proofreader(this, engines, readsSentences = { rules.isProse }, speech = { language.speech })
     }
 
     /** The text that [fixes] are for, while they are on the screen. */
@@ -233,7 +243,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Goes on with the engine of the current language. */
     private fun switchSessions() {
-        session?.switchTo(engine, letters)
+        session?.switchTo(typingEngine, letters)
         search?.session?.switchTo(engine, letters)
     }
 
@@ -243,12 +253,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
      */
     private fun connectEngines() {
         val spoken = spoken
+        speakingEngines.keys.retainAll(engines.keys)
         for ((language, engine) in engines) {
             val (same, others) = (languages - language).partition { it.sharesLettersWith(language) }
             val all = listOf(engine) + same.mapNotNull(engines::get)
             engine.speakers = if (spoken == null || !spoken.sharesLettersWith(language)) all else listOf(engines[spoken] ?: engine)
             engine.resting = all + others.mapNotNull(engines::get) - engine.speakers.toSet()
-            engine.networks = networks[language.takeIf { it !in SentenceNetworks.TOGETHER }]
+            engine.networks = networks[language.base.takeIf { it !in SentenceNetworks.TOGETHER }]
+            language.speech?.let { speakingEngines.getOrPut(language) { SpeakingEngine(engine, it) } }
         }
     }
 
@@ -301,7 +313,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     private fun load(language: Language) = loader.execute {
         val loaded = store.borrow(language)
-        if (loaded != null && language !in SentenceNetworks.TOGETHER) loadNetworks(language)
+        if (loaded != null && language.base !in SentenceNetworks.TOGETHER) loadNetworks(language)
         mainThread.post {
             // typing works without suggestions, and the words may still be downloaded
             if (loaded == null) requested -= language else useEngine(language, loaded)
@@ -433,7 +445,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         val maySeeWords = rules.isProse && !isPrivate && !isLocked
         session = TypingSession(
             target ?: keyTarget ?: return,
-            engine,
+            typingEngine,
             rules.suggests,
             corrects = { rules.corrects && preferences.corrects },
             makesPeriods = { rules.isProse && preferences.doubleSpacePeriod },
@@ -458,11 +470,11 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
 
     /** Whether a period behind [text] becomes a question mark. On the number pad it belongs to a number. */
     private fun isQuestion(text: String) = rules.corrects && preferences.choosesMarks &&
-        keyboard?.page != Page.NUMBER_PAD && engine?.isQuestion(text) == true
+        keyboard?.page != Page.NUMBER_PAD && engine?.isQuestion(speakingEngines[language]?.meaningOf(text) ?: text) == true
 
     /** Where commas belong in [text], if the user wants them and words may be changed here. */
     private fun missingCommas(text: String): List<Int> {
-        if (!rules.corrects || !preferences.addsCommas) return emptyList()
+        if (!rules.corrects || !preferences.addsCommas || language.speech != null) return emptyList()
         return engine?.missingCommas(text).orEmpty()
     }
 
@@ -909,7 +921,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         loader.execute {
             mainThread.post {
                 val shown = emojis // loaded by now, because the loader does one thing after the other
-                if (!isDestroyed) loader.execute { useFinder(EmojiFinder(shown, Language.entries.associateWith(::readEmojiWords))) }
+                if (!isDestroyed) loader.execute { useFinder(EmojiFinder(shown, Language.entries.filter { it.speech == null }.associateWith(::readEmojiWords))) }
             }
         }
     }
@@ -943,7 +955,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener {
         val query = search.field.text
         val isNew = query != search.shown
         if (isNew) {
-            search.found = if (query.isBlank()) search.recent.map { Emoji(listOf(it)) } else emojiFinder?.find(query, languages, search.recent)
+            search.found = if (query.isBlank()) search.recent.map { Emoji(listOf(it)) } else emojiFinder?.find(query, languages.map { it.base }.distinct(), search.recent)
             search.shown = query.takeIf { search.found != null }
         }
         view.emojiSearch.show(search.field, search.found, preferences.emojiTone, isNew)

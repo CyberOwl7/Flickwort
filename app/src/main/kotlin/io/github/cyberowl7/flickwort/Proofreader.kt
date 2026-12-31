@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.UserDictionary
 import android.util.Log
+import io.github.cyberowl7.flickwort.typing.Speech
 import java.util.concurrent.Executors
 
 /**
@@ -21,11 +22,13 @@ data class WholeText(val text: String, val offset: Int, val cursor: Int)
  *
  * @param engines the ones of all languages, the likeliest first
  * @param readsSentences whether to look for more than misspelled words
+ * @param speech what to turn the text into instead, or null to look for mistakes
  */
 class Proofreader(
     private val context: Context,
     private val engines: () -> List<NativeEngine>,
     private val readsSentences: () -> Boolean,
+    private val speech: () -> Speech?,
 ) {
     private val mainThread = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -51,13 +54,16 @@ class Proofreader(
         val own = request
         mainThread.postDelayed({
             val whole = read() ?: return@postDelayed
-            val (engines, readsSentences) = engines() to readsSentences()
+            val (engines, readsSentences, speech) = Triple(engines(), readsSentences(), speech())
             worker.execute {
-                val fixes = find(whole, engines, readsSentences) { own != request }
+                val fixes = if (speech != null) translate(whole.text, speech) else find(whole, engines, readsSentences) { own != request }
                 mainThread.post { if (own == request) onResult(whole, fixes.filter { nameOf(it, whole.text) !in kept }) }
             }
         }, if (waits) PAUSE_MS else 0)
     }
+
+    private fun translate(text: String, speech: Speech) =
+        speech.changesIn(text).map { Fix(it.start, it.end, listOf(it.text), FixKind.SPELLING, isCertain = true) }
 
     private fun find(whole: WholeText, engines: List<NativeEngine>, readsSentences: Boolean, isCanceled: () -> Boolean): List<Fix> {
         val fixes = ArrayList<Fix>()

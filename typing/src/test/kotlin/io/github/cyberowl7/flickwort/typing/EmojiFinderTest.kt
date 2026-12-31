@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class EmojiFinderTest {
     private val assets = File("../app/src/main/assets")
     private val groups = readEmojis(File(assets, "emojis.txt").readLines().asSequence()) { true }
-    private val all = Language.entries
+    private val all = Language.entries.filter { it.speech == null }
     private val finder = EmojiFinder(groups, all.associateWith { File(assets, "emoji_words_${it.code}.txt").readLines() })
 
     private fun find(query: String, languages: List<Language> = all) = finder.find(query, languages).map { it.inTone(0) }

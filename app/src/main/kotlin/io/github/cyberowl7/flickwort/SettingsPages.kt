@@ -61,8 +61,9 @@ fun LanguagesPage(
             }
         }
     }
+    if (languages.any { it.speech != null }) Note(stringResource(R.string.speech_detail))
     Group {
-        val packs = WordPack.entries.filter { pack -> languages.any { pack in preferences.packs(it) } }
+        val packs = WordPack.entries.filter { pack -> languages.any { pack in preferences.packs(it.base) } }
         LinkRow(
             stringResource(R.string.word_packs),
             if (packs.isEmpty()) stringResource(R.string.word_packs_none) else packs.map { stringResource(it.title) }.joinToString(),
@@ -132,7 +133,7 @@ fun LanguagesPage(
 /** Lets the user turn on words that only some people write, for each of their languages. */
 @Composable
 fun WordPacksPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.word_packs), onBack) {
-    val languages = remember { preferences.languages }
+    val languages = remember { preferences.languages.map { it.base }.distinct() }
     Note(stringResource(if (languages.size > 1) R.string.word_packs_detail_each else R.string.word_packs_detail))
     for (language in languages) {
         var packs by remember { mutableStateOf(preferences.packs(language)) }

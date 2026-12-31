@@ -73,12 +73,14 @@ class TypingSession(
     private val background: Background? = null,
     private val shortcuts: (String) -> String? = { null },
     private val expands: () -> Boolean = { false },
-    private val reporter: Reporter? = null,
+    reporter: Reporter? = null,
     private val language: LanguageLock? = null,
 ) {
     private val questions = Questions(background)
     private var ownEngine = engine
     private val engine get() = if (ownEngine == null) null else questions.prepared ?: ownEngine
+    private val givenReporter = reporter
+    private val reporter get() = givenReporter?.takeIf { ownEngine?.teaches != false }
     private val target = UndoLog(field, remembersSteps)
 
     /** The words that the last [undo] brought back. If the user goes on after that, they insist on them. */
@@ -937,7 +939,7 @@ class TypingSession(
     /** Lets the learner see what was typed. The text field may have been emptied already. */
     private fun study() {
         if (unstudied.isEmpty() && word.isEmpty()) return
-        if (offersNext()) learner?.study(latestText, unstudied + listOf(typedWord()).filter { it.isNotEmpty() })
+        if (offersNext() && ownEngine?.teaches != false) learner?.study(latestText, unstudied + listOf(typedWord()).filter { it.isNotEmpty() })
         unstudied.clear()
         next = null
     }
@@ -949,6 +951,7 @@ class TypingSession(
      */
     fun switchTo(engine: SuggestionEngine?, letters: KeyboardLayout?) {
         settle()
+        if (ownEngine?.teaches == false || engine?.teaches == false) study() // this only counts with the old one, or not at all
         ownEngine = engine
         next = null
         recent.clear() // their taps were on the old keys
