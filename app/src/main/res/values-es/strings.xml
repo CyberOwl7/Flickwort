@@ -35,6 +35,9 @@
     <string name="rank_languages_found">Cuanto más arriba está un idioma, antes se decide Flickwort por él</string>
     <string name="rank_languages_mixed">Cuanto más arriba está un idioma, más fácil es que se elijan sus palabras</string>
     <string name="language_up">Subir %s</string>
+    <string name="keep_keys">Las mismas teclas en todos los idiomas</string>
+    <string name="keep_keys_detail">Las letras se quedan en su sitio cuando cambia el idioma</string>
+    <string name="keep_keys_marks">Si una letra como ä o ß no tiene tecla, escribe la sencilla: «fur» se convierte en «für» y «strase» en «Straße». Si existen las dos palabras, como «schon» y «schön», decide la frase. La otra está encima de las teclas. También puedes mantener pulsada la letra y deslizar para elegir tú.</string>
     <string name="app_language">Idioma de estos ajustes</string>
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">Español</string>
@@ -258,6 +261,63 @@
     <string name="remember_clips">Recordar lo que copio</string>
     <string name="remember_clips_detail">Durante una hora, o hasta que lo quites si lo fijas. Nada sale de este teléfono, y las contraseñas que una aplicación marca como secretas nunca se guardan.</string>
 
+    <!-- tools for selecting, copying and pasting -->
+    <string name="tools">Copiar y pegar</string>
+    <string name="tools_strip">Herramientas en lugar de las sugerencias</string>
+    <string name="tools_bar">Herramientas en su propia barra</string>
+    <string name="tools_off">Las herramientas están desactivadas</string>
+    <string name="tool_place">Herramientas para seleccionar, copiar y pegar</string>
+    <string name="tool_place_strip">Sugerencias</string>
+    <string name="tool_place_strip_detail">La flecha junto a las sugerencias las cambia por las herramientas. También aparecen solas mientras hay texto seleccionado y se van cuando sigues escribiendo.</string>
+    <string name="tool_place_bar">Barra</string>
+    <string name="tool_place_bar_detail">Siempre visibles, en una barra encima de las sugerencias. Con el teléfono en horizontal, están detrás de la flecha junto a las sugerencias.</string>
+    <string name="tool_place_off">No</string>
+    <string name="tool_place_off_detail">Sin herramientas encima de las teclas.</string>
+    <string name="tools_shown">Qué herramientas</string>
+    <string name="tool_select">Seleccionar</string>
+    <string name="tool_select_detail">Selecciona la palabra donde está el cursor. Toca otra vez para la frase, el párrafo y todo.</string>
+    <string name="tool_select_all">Seleccionar todo</string>
+    <string name="tool_select_all_detail">Selecciona todo el texto.</string>
+    <string name="tool_cut">Cortar</string>
+    <string name="tool_cut_detail">Copia lo seleccionado y lo elimina.</string>
+    <string name="tool_copy">Copiar</string>
+    <string name="tool_copy_detail">Mantenla pulsada para añadirlo a lo último que copiaste.</string>
+    <string name="tool_paste">Pegar</string>
+    <string name="tool_paste_detail">Mantenla pulsada para ver todo lo que copiaste hace poco.</string>
+    <string name="tool_previous_word">Palabra anterior</string>
+    <string name="tool_previous_word_detail">Mueve el cursor, o amplía o reduce la selección. Mantenla pulsada para seguir.</string>
+    <string name="tool_next_word">Palabra siguiente</string>
+    <string name="tool_next_word_detail">Toca antes la tecla de mayúsculas para seleccionar desde el cursor.</string>
+    <string name="tool_start">Al principio</string>
+    <string name="tool_start_detail">Lleva el cursor o la selección al principio del texto.</string>
+    <string name="tool_end">Al final</string>
+    <string name="tool_end_detail">Lleva el cursor o la selección al final del texto.</string>
+
+    <!-- translation -->
+    <string name="translation">Traducción</string>
+    <string name="translation_summary">Tu texto en otro idioma</string>
+    <string name="translation_detail">Mantén pulsadas las líneas con la marca de verificación encima de las teclas para traducir el campo de texto, o solo lo seleccionado. Si el campo está vacío, puedes traducir lo que copiaste.</string>
+    <string name="translation_targets">Idiomas para elegir</string>
+    <string name="translation_privacy">Todo se traduce en este teléfono. Tu texto no va a ninguna parte.</string>
+    <string name="translate">Traducir</string>
+    <string name="translate_tool_detail">Traduce lo seleccionado, o todo el texto.</string>
+    <string name="translate_from_to">%1$s → %2$s</string>
+    <string name="translate_replace">Reemplazar</string>
+    <string name="translate_insert">Insertar</string>
+    <string name="translate_from">De: %s</string>
+    <string name="translate_with">Usar %s</string>
+    <string name="translate_here">Usar este teléfono</string>
+    <string name="translate_on_phone">En este teléfono</string>
+    <string name="translate_running">Traduciendo…</string>
+    <string name="translate_empty">Escribe algo primero, o copia un texto, y tradúcelo aquí.</string>
+    <string name="translate_copied">Toca para traducir lo que copiaste:\n«%s»</string>
+    <string name="translate_missing">Los idiomas para esto aún no están en este teléfono. Toca aquí para obtenerlos.</string>
+    <string name="translate_key_refused">%s no acepta tu clave. Toca aquí para comprobarla.</string>
+    <string name="translate_limit">%s no acepta más texto por ahora. Puede que hayas agotado tu límite.</string>
+    <string name="translate_no_connection">Sin conexión con %s. Toca para intentarlo de nuevo.</string>
+    <string name="translate_too_long">Es demasiado de una vez. Selecciona una parte y toca aquí.</string>
+    <string name="translate_failed">No ha funcionado. Toca para intentarlo de nuevo.</string>
+
     <!-- gestures -->
     <string name="gestures">Gestos</string>
     <string name="gestures_glide">Escritura deslizando y otros gestos</string>
@@ -314,6 +374,8 @@
     <string-array name="tips_fix">
         <item>Toca las líneas con la marca de verificación encima de las teclas</item>
         <item>Revisa todo el texto y muestra qué corregir. Toca una línea para corregirla.</item>
+        <item>Mantén pulsadas las líneas con la marca de verificación</item>
+        <item>Traduce el texto, o lo seleccionado.</item>
         <item>Borra justo después de una corrección</item>
         <item>Recupera tu palabra.</item>
         <item>Toca la flecha encima de las teclas</item>
@@ -328,6 +390,8 @@
         <item>Te permite ocultarla para siempre.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Toca la flecha pequeña encima de las teclas, o selecciona texto</item>
+        <item>Muestra herramientas para seleccionar, cortar, copiar y pegar.</item>
         <item>Copia un texto y abre un campo de texto</item>
         <item>Lo muestra encima de las teclas. Tócalo para pegarlo.</item>
         <item>Toca la carita encima de las teclas</item>
