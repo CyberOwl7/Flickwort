@@ -48,7 +48,6 @@ class CheckPanel(private val context: Context, host: Host, private val listener:
     private var rows: List<Row>? = null
     private var message = 0
     private var colors: Palette? = null
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bounds = RectF()
     private val margin = 6 * density
     private val inset = 14 * density
@@ -83,14 +82,8 @@ class CheckPanel(private val context: Context, host: Host, private val listener:
         super.reset()
     }
 
-    private fun allWidth(): Float {
-        label.textSize = 15 * density
-        label.typeface = MEDIUM
-        return label.measureText(fixAll) + 32 * density
-    }
-
     override fun targetAt(x: Float, y: Float): Target? {
-        if (y < stripHeight) return Target.All.takeIf { canFixAll && x > width - allWidth() }
+        if (y < stripHeight) return Target.All.takeIf { canFixAll && x > width - actionWidth(fixAll) }
         val inList = y - stripHeight + scroll
         val index = laidOut().indexOfFirst { inList >= it.top && inList < it.bottom }
         val row = laidOut().getOrNull(index) ?: return null
@@ -110,8 +103,9 @@ class CheckPanel(private val context: Context, host: Host, private val listener:
     override fun draw(canvas: Canvas, painter: KeyPainter, palette: Palette) {
         if (palette != colors) rows = null
         colors = palette
-        drawStrip(canvas, palette)
-        if (fixes.isEmpty()) return drawMessage(canvas, palette)
+        val title = if (fixes.isEmpty()) context.getString(R.string.check) else context.resources.getQuantityString(R.plurals.check_count, fixes.size, fixes.size)
+        drawStrip(canvas, palette, title, fixAll.takeIf { canFixAll }, pressed == Target.All)
+        if (fixes.isEmpty()) return drawMessage(canvas, palette, message)
         canvas.save()
         canvas.clipRect(0f, stripHeight, width, bottom)
         canvas.translate(0f, stripHeight - scroll)
@@ -119,38 +113,6 @@ class CheckPanel(private val context: Context, host: Host, private val listener:
             if (row.top < scroll + bottom - stripHeight && row.bottom > scroll) drawRow(canvas, painter, palette, index, row)
         }
         canvas.restore()
-    }
-
-    private fun drawStrip(canvas: Canvas, palette: Palette) {
-        label.textSize = 15 * density
-        label.typeface = MEDIUM
-        label.color = palette.text
-        val title = if (fixes.isEmpty()) context.getString(R.string.check) else context.resources.getQuantityString(R.plurals.check_count, fixes.size, fixes.size)
-        canvas.drawCentered(title, width / 2, stripHeight / 2, label)
-        if (!canFixAll) return
-        val allWidth = allWidth()
-        if (pressed == Target.All) drawPressed(canvas, palette, width - allWidth, 4 * density, width - 4 * density, stripHeight - 4 * density)
-        label.color = palette.accentText
-        canvas.drawCentered(fixAll, width - allWidth / 2, stripHeight / 2, label)
-    }
-
-    private fun drawMessage(canvas: Canvas, palette: Palette) {
-        if (message == 0) return
-        label.textSize = 15 * density
-        label.typeface = null
-        label.color = palette.faint
-        label.textAlign = Paint.Align.LEFT // the layout does the rest
-        val text = context.getString(message)
-        val space = 32 * density
-        val layout = StaticLayout.Builder.obtain(text, 0, text.length, label, (width - 2 * space).toInt().coerceAtLeast(1))
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setLineSpacing(3 * density, 1f)
-            .build()
-        canvas.save()
-        canvas.translate(space, stripHeight + (bottom - stripHeight - layout.height) / 2)
-        layout.draw(canvas)
-        canvas.restore()
-        label.textAlign = Paint.Align.CENTER
     }
 
     private fun drawRow(canvas: Canvas, painter: KeyPainter, palette: Palette, index: Int, row: Row) {
@@ -175,25 +137,20 @@ class CheckPanel(private val context: Context, host: Host, private val listener:
         val keepX = width - margin - keepWidth / 2
         val keepY = (row.top + row.bottom) / 2 + down
         if (pressed == Target.Keep(index)) {
-            fill.color = palette.pressed
-            canvas.drawCircle(keepX, keepY, 18 * density, fill)
+            fillPaint.color = palette.pressed
+            canvas.drawCircle(keepX, keepY, 18 * density, fillPaint)
         }
         icons.draw(canvas, R.drawable.ic_remove, keepX, keepY, palette.faint)
     }
 
     private fun drawChip(canvas: Canvas, palette: Palette, chip: Chip, y: Float, isPressed: Boolean) {
-        fill.color = if (isPressed) palette.accent else palette.pressed
+        fillPaint.color = if (isPressed) palette.accent else palette.pressed
         val half = CHIP_HEIGHT * density / 2
-        canvas.drawRoundRect(chip.left, y - half, chip.right, y + half, half, half, fill)
+        canvas.drawRoundRect(chip.left, y - half, chip.right, y + half, half, half, fillPaint)
         label.typeface = MEDIUM
         label.textSize = CHIP_TEXT * density
         label.color = if (isPressed) palette.onAccent else palette.text
         canvas.drawCentered(chip.text, (chip.left + chip.right) / 2, y, label)
-    }
-
-    private fun drawPressed(canvas: Canvas, palette: Palette, left: Float, top: Float, right: Float, bottom: Float) {
-        fill.color = palette.pressed
-        canvas.drawRoundRect(left, top, right, bottom, 8 * density, 8 * density, fill)
     }
 
     private fun laidOut(): List<Row> {

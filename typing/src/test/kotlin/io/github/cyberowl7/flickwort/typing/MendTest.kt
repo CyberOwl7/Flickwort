@@ -5,14 +5,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** Corrects "teh", and changes "a" before "old", "is" after "they", and "and our" as soon as the word after them is there. */
-private object SentenceEngine : SuggestionEngine {
-    override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
+private object SentenceEngine : FakeSuggestions() {
     override fun suggest(touches: List<Touch>, before: String, limit: Int) =
-        if (touches.joinToString("") { it.typed.toString() } == "teh") Suggestions(listOf("the"), "the") else Suggestions()
+        if (touches.text() == "teh") Suggestions(listOf("the"), "the") else Suggestions()
 
-    override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) = words.map { null }
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int) = listOf("old", "odd")
-    override fun knows(word: String) = true
 
     override fun mend(text: String, ends: Boolean): List<TextChange> {
         val rules = listOf(Regex("\\ba(?= old\\b)") to "an", Regex("(?<=\\bthey )is(?= \\w)") to "are", Regex(" our(?= \\w)") to "/or")

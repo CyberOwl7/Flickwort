@@ -7,10 +7,9 @@ import io.github.cyberowl7.flickwort.typing.Shortcut
 import io.github.cyberowl7.flickwort.typing.Shortcuts
 
 /** Keeps the user's shortcuts on the phone, for the keyboard and the settings screen. Only for the main thread. */
-class ShortcutMemory private constructor(context: Context) {
+class ShortcutMemory private constructor(context: Context) : Memory() {
     private val stored = StoredText(context, "shortcuts.txt")
     private var shortcuts: Shortcuts? = null
-    private val listeners = mutableSetOf<() -> Unit>()
 
     /** In alphabetical order. */
     val all get() = shortcuts?.all.orEmpty()
@@ -18,11 +17,10 @@ class ShortcutMemory private constructor(context: Context) {
     /** Whether the shortcuts are known, so that they can change. */
     val isLoaded get() = shortcuts != null
 
-    /** Reads the shortcuts if that is possible by now, which it is not before the phone was unlocked once. */
-    fun load() {
+    override fun load() {
         if (shortcuts != null) return
         shortcuts = Shortcuts(stored.read() ?: return)
-        listeners.forEach { it() }
+        tellListeners()
     }
 
     fun expand(typed: String) = shortcuts?.expand(typed)
@@ -34,20 +32,11 @@ class ShortcutMemory private constructor(context: Context) {
 
     fun remove(name: String) = change { it.remove(name) }
 
-    /** Calls [listener] whenever [all] changes, until [stopListening]. */
-    fun listen(listener: () -> Unit) {
-        listeners += listener
-    }
-
-    fun stopListening(listener: () -> Unit) {
-        listeners -= listener
-    }
-
     private fun change(change: (Shortcuts) -> Unit) {
         val shortcuts = shortcuts ?: return
         change(shortcuts)
         stored.write(shortcuts.toString())
-        listeners.forEach { it() }
+        tellListeners()
     }
 
     companion object {

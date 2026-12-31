@@ -11,7 +11,9 @@ class SearchTypingTest {
         field, GlideEngine(listOf("blaues"), listOf("Herz")), suggests = false, glides = true, remembersSteps = false, spacing = Spacing.WORDS,
     )
 
-    private fun type(text: String) = text.forEach { if (it == ' ') session.space(0) else session.type(Touch(0f, 0f, 0, it)) }
+    private val typist = Typist()
+
+    private fun type(text: String) = typist.type(session, text)
 
     @Test fun `types and deletes letters`() {
         type("red hart")

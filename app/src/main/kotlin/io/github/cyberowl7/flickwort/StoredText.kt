@@ -30,11 +30,14 @@ class StoredText(private val context: Context, private val name: String) {
         }
     }
 
-    fun write(text: String) = writer.execute {
+    fun write(text: String) = write { text }
+
+    /** The same for a text that takes long to make, which [text] does on the thread that writes. */
+    fun write(text: () -> String) = writer.execute {
         try {
             val stream = file.startWrite()
             try {
-                stream.write(text.encodeToByteArray())
+                stream.write(text().encodeToByteArray())
                 file.finishWrite(stream)
             } catch (error: IOException) {
                 file.failWrite(stream)
@@ -44,6 +47,8 @@ class StoredText(private val context: Context, private val name: String) {
             Log.e(TAG, "$name was not stored", error)
         }
     }
+
+    fun delete() = writer.execute { file.delete() }
 
     private companion object {
         const val TAG = "Flickwort"

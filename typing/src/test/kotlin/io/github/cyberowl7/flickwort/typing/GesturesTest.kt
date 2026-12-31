@@ -95,10 +95,9 @@ internal class GlideEngine(
     private val found: Suggestions = Suggestions(),
     private val revised: Map<String, String> = emptyMap(),
     private val unlisted: Set<String> = emptySet(),
-) : SuggestionEngine {
+) : FakeSuggestions() {
     val calls = mutableListOf<Pair<String, Capitals>>()
 
-    override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
     override fun suggest(touches: List<Touch>, before: String, limit: Int) = found
     override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) =
         words.dropLast(1).map { word -> revised[word.shown].takeIf { word.path.isNotEmpty() } } + null
@@ -113,16 +112,13 @@ internal class GlideEngine(
 class GlidingTest {
     private val field = CursorField("")
     private val engine = GlideEngine(listOf("hello", "hells"), listOf("there", "three"))
-    private var now = 0L
+    private val typist = Typist()
 
     private fun session(engine: SuggestionEngine = this.engine, corrects: Boolean = false) = TypingSession(
         field, engine, suggests = true, corrects = { corrects }, wantsCapital = { it.endsWith(". ") },
     )
 
-    private fun TypingSession.enter(text: String) = text.forEach {
-        now += 1000
-        if (it == ' ') space(now) else type(Touch(0f, 0f, now, it))
-    }
+    private fun TypingSession.enter(text: String) = typist.type(this, text)
 
     private fun TypingSession.glide() = glides()
 
@@ -442,7 +438,9 @@ class KeyTargetTest {
         target, engine, suggests = false, remembersSteps = false, glides = true, spacing = Spacing.WORDS,
     )
 
-    private fun enter(text: String) = text.forEach { if (it == ' ') session.space(0) else session.type(Touch(0f, 0f, 0, it)) }
+    private val typist = Typist()
+
+    private fun enter(text: String) = typist.type(session, text)
 
     private fun glide() = assertTrue(session.glides())
 
@@ -654,9 +652,9 @@ class SlidingTest {
 class RevisitingTest {
     private val field = CursorField("")
 
-    private fun TypingSession.enter(text: String) = text.forEach {
-        if (it == ' ') space(0) else type(Touch(0f, 0f, 0, it))
-    }
+    private val typist = Typist()
+
+    private fun TypingSession.enter(text: String) = typist.type(this, text)
 
     private fun TypingSession.tapAt(position: Int) {
         finish()

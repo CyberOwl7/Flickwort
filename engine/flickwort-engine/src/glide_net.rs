@@ -11,8 +11,10 @@
 
 use std::sync::LazyLock;
 
+use crate::glide::Glide;
 use crate::net::{Reader, add};
 use crate::recent::Recent;
+use crate::recurrent::sigmoid;
 use crate::{Keyboard, Point};
 
 /// They are so small, and the same for all languages, that they are a part of the engine.
@@ -51,9 +53,6 @@ const FEATURES: usize = 5 + PLACES.len() * PLACES.len();
 const FAR: f32 = -4.0;
 /// The lowest chance that is counted, so that no word is impossible.
 const LEAST: f32 = 1e-6;
-
-/// A path with its keyboard.
-type Glide = (Vec<Point>, Keyboard);
 
 /// Weights with one row for each input, and what to add to each output.
 struct Layer {
@@ -174,15 +173,11 @@ impl GlideNet {
     }
 }
 
-fn sigmoid(value: f32) -> f32 {
-    1.0 / (1.0 + (-value).exp())
-}
-
 /// What the network says about one path.
 #[derive(Clone)]
 pub(crate) struct Meant {
-    /// The letters with the number of their place.
-    letters: Vec<(char, usize)>,
+    /// The letter of each place.
+    letters: Vec<char>,
     /// How likely nothing is meant at each point, and then how likely each place is.
     chances: Vec<Vec<f32>>,
     /// Which point of the path each of them is at or right before.
@@ -205,7 +200,7 @@ impl Meant {
         let mut places: Vec<(f32, f32)> = Vec::new();
         let mut letters = Vec::new();
         for &(letter, x, y) in keyboard.keys.iter().filter(|key| key.0.is_alphabetic()) {
-            letters.push((letter, places.len()));
+            letters.push(letter);
             places.push((x / width, y / height));
         }
         let path = path.iter().map(|point| (point.x / width, point.y / height, point.time_ms));
@@ -216,7 +211,7 @@ impl Meant {
     }
 
     pub fn place(&self, letter: char) -> Option<usize> {
-        self.letters.iter().find(|other| other.0 == letter).map(|other| other.1)
+        self.letters.iter().position(|&other| other == letter)
     }
 
     pub fn chances(&self) -> &[Vec<f32>] {
