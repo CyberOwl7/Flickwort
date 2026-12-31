@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.flickwort
 
+import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
 import android.graphics.Color
@@ -22,6 +23,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +46,8 @@ enum class Screen(val parent: Screen?) {
     LEARNED_WORDS(TYPING),
     SHORTCUTS(TYPING),
     REPORT(TYPING),
+    TOOLS(HOME),
+    TRANSLATION(HOME),
     GESTURES(HOME),
     TOUCH(HOME),
     TIPS(HOME),
@@ -59,6 +63,9 @@ enum class Screen(val parent: Screen?) {
 class MainActivity : ComponentActivity() {
     private var setup by mutableStateOf(Setup.ENABLE)
     private var checksSpelling by mutableStateOf<Boolean?>(null)
+
+    /** The screen that the keyboard wants to show. */
+    private var asked by mutableStateOf<Screen?>(null)
     private val inputMethods by lazy { getSystemService(InputMethodManager::class.java) }
 
     /** The keyboard picker can close a moment before the choice is stored. */
@@ -76,9 +83,14 @@ class MainActivity : ComponentActivity() {
         val memory = WordMemory.of(this)
         val shortcuts = ShortcutMemory.of(this)
         val report = ReportMemory.of(this)
+        if (savedInstanceState == null) asked = askedScreen(intent)
         setContent {
             var look by remember { mutableStateOf(preferences.look) }
             var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+            LaunchedEffect(asked) {
+                asked?.let { screen = it }
+                asked = null
+            }
             val isDark = look.brightness.isDark(LocalConfiguration.current)
             DisposableEffect(isDark) {
                 // the icons of the system bars have to follow Flickwort's brightness, not the phone's
@@ -121,6 +133,8 @@ class MainActivity : ComponentActivity() {
                                 Screen.LEARNED_WORDS -> LearnedWordsPage(memory, back)
                                 Screen.SHORTCUTS -> ShortcutsPage(shortcuts, back)
                                 Screen.REPORT -> ReportPage(preferences, report, back)
+                                Screen.TOOLS -> ToolsPage(preferences, back)
+                                Screen.TRANSLATION -> TranslationPage(preferences, back)
                                 Screen.GESTURES -> GesturesPage(preferences, back)
                                 Screen.TOUCH -> TouchPage(preferences, back)
                                 Screen.TIPS -> TipsPage(back)
@@ -129,7 +143,7 @@ class MainActivity : ComponentActivity() {
                                 Screen.LIBRARY_LICENSES -> LicensesPage(R.string.library_licenses, listOf("libraries", "apache"), back)
                                 Screen.WORD_LICENSES -> LicensesPage(
                                     R.string.word_list_licenses,
-                                    listOf("scowl", "frequencies", "packs", "context", "german", "dutch", "glides", "emojis"),
+                                    listOf("scowl", "frequencies", "packs", "context", "german", "dutch", "spanish", "russian", "glides", "emojis", "translation"),
                                     back,
                                 )
                             }
@@ -139,6 +153,13 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        asked = askedScreen(intent)
+    }
+
+    private fun askedScreen(intent: Intent) = Screen.entries.find { it.name == intent.getStringExtra(SCREEN) }
 
     override fun onStart() {
         super.onStart()
@@ -170,5 +191,14 @@ class MainActivity : ComponentActivity() {
             current?.substringBefore('/') != packageName -> Setup.CHOOSE
             else -> Setup.DONE
         }
+    }
+
+    companion object {
+        private const val SCREEN = "screen"
+
+        /** Shows [screen], or the last one if that is null. */
+        fun open(context: Context, screen: Screen?): Intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(SCREEN, screen?.name)
     }
 }

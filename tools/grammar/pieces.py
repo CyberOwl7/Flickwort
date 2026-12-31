@@ -3,7 +3,9 @@
 import re
 
 ABBREVIATIONS = set(
-    "z.b d.h u.a o.ä bzw usw ca dr mr mrs ms nr vs st prof inkl evtl ggf vgl etc e.g i.e sog mio mrd tel str bspw jr approx".split()
+    "z.b d.h u.a o.ä bzw usw ca dr mr mrs ms nr vs st prof inkl evtl ggf vgl etc e.g i.e sog mio mrd tel str bspw jr approx "
+    "sr sra srta dra ud uds av avda núm pág aprox p.ej ee.uu "
+    "т.е т.к т.д т.п т.н н.э др пр гг вв г в ул руб тыс млн млрд стр см напр проф".split()
 )
 AFTER_SLASH = r"/(?:or|oder)(?!\w)"
 PART = r"[^\W_]+(?:['’ʼ][^\W\d_]+)*"
@@ -13,6 +15,8 @@ WORD = re.compile(r"/?[^\W\d_]+(?:'[^\W\d_]+)*")
 # The first rows of the table, in the order of `Kind` in grammar.rs. The first one is for unknown words.
 KINDS = ["", "<number>", "<other>", ",", ";", ":", ".", "?", "!", "…", "-", "–", "(", ")", "<open>", "<close>", "<end>", "<more>"]
 FIRST_WORD = len(KINDS)
+# Spanish sentences also have marks where they start. They count as words, so that they have rows of their own.
+OPENING = "¿¡"
 # how a word is written
 LOWER, STARTS_UPPER, UPPER = 0, 1, 2
 
@@ -31,8 +35,8 @@ def pieces(text):
         elif first.isalnum() or first == "/" and len(piece) > 1:
             word = piece.replace("’", "'").replace("ʼ", "'")
             if WORD.fullmatch(word):
-                kind = word.lower()
-                if word != kind:
+                kind = word.lower().replace("ё", "е")
+                if word != word.lower():
                     case = UPPER if len(word) > 1 and word == word.upper() else STARTS_UPPER
             else:
                 kind = "<number>" if first.isdigit() else "<other>"
@@ -43,7 +47,7 @@ def pieces(text):
             kind = "." if len(piece) == 1 else "…"
         elif first in "!?":
             kind = "?" if "?" in piece else "!"
-        elif first in ",;:()…":
+        elif first in ",;:()…" or first in OPENING:
             kind = first
         elif first == "-":
             kind = "–" if spaced_before and spaced_after else "-"

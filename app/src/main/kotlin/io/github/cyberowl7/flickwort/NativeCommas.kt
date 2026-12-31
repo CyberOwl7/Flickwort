@@ -4,11 +4,11 @@ package io.github.cyberowl7.flickwort
 import android.content.res.AssetFileDescriptor
 
 /**
- * Finds missing commas, in all languages at once. Only for one thread at a time. While a sentence is typed, only the
- * latest words are read, so that takes next to no time.
+ * Finds missing commas, in all languages that its file is for. Only for one thread at a time. While a sentence is typed,
+ * only the latest words are read, so that takes next to no time.
  *
- * @param data the network that does it, as in `commas.bin`. It is not copied into memory, so it must not be compressed. It
- *   can be closed as soon as this is there.
+ * @param data the network that does it, as in `commas.bin` for several languages or `commas_ru.bin` for one. It is not
+ *   copied into memory, so it must not be compressed. It can be closed as soon as this is there.
  */
 class NativeCommas(data: AssetFileDescriptor) : AutoCloseable {
     private var handle = create(data.parcelFileDescriptor.fd, data.startOffset, data.length)

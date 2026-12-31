@@ -8,6 +8,8 @@
 //! `FLICKWORT_MISSPELLED` does the same for sentences with one word that does not exist, and counts how often the right
 //! one is offered first, or at all.
 //!
+//! The language of a file is at the end of its name, as in "pairs_es.tsv". Without one, it is English or German.
+//!
 //! ```text
 //! FLICKWORT_GRAMMAR=pairs.tsv cargo test --release --test grammar -- --nocapture
 //! ```
@@ -16,8 +18,8 @@ mod keyboard;
 
 use std::sync::LazyLock;
 
-use flickwort_engine::{Engine, Fix, FixKind, Grammar, Languages, mend, prefer, proofread};
-use keyboard::{DUTCH, ENGLISH, GERMAN};
+use flickwort_engine::{Engine, Fix, FixKind, Grammar, Languages, Reader, mend, prefer, proofread};
+use keyboard::{DUTCH, ENGLISH, GERMAN, RUSSIAN, SPANISH};
 
 static ENGLISH_ENGINE: LazyLock<Engine> = LazyLock::new(|| ENGLISH.engine());
 static GERMAN_ENGINE: LazyLock<Engine> = LazyLock::new(|| GERMAN.engine());
@@ -27,12 +29,37 @@ static GRAMMAR: LazyLock<Grammar> = LazyLock::new(|| {
     Grammar::read(data.to_vec()).expect("grammar.bin fits this version")
 });
 
+static SPANISH_ENGINE: LazyLock<Engine> = LazyLock::new(|| SPANISH.engine());
+static RUSSIAN_ENGINE: LazyLock<Engine> = LazyLock::new(|| RUSSIAN.engine());
+static SPANISH_GRAMMAR: LazyLock<Grammar> = LazyLock::new(|| {
+    let data = include_bytes!("../../../app/src/main/assets/grammar_es.bin");
+    Grammar::read(data.to_vec()).expect("grammar_es.bin fits this version")
+});
+static RUSSIAN_GRAMMAR: LazyLock<Grammar> = LazyLock::new(|| {
+    let data = include_bytes!("../../../app/src/main/assets/grammar_ru.bin");
+    Grammar::read(data.to_vec()).expect("grammar_ru.bin fits this version")
+});
+
 fn engines() -> [&'static Engine; 2] {
     [&ENGLISH_ENGINE, &GERMAN_ENGINE]
 }
 
+fn readers() -> [Reader<'static>; 2] {
+    engines().map(|engine| Reader { engine, grammar: Some(&GRAMMAR) })
+}
+
+fn spanish() -> [Reader<'static>; 2] {
+    let [english, _] = readers();
+    [Reader { engine: &SPANISH_ENGINE, grammar: Some(&SPANISH_GRAMMAR) }, english]
+}
+
+fn russian() -> [Reader<'static>; 2] {
+    let [english, _] = readers();
+    [Reader { engine: &RUSSIAN_ENGINE, grammar: Some(&RUSSIAN_GRAMMAR) }, english]
+}
+
 fn fixes(text: &str) -> Vec<Fix> {
-    proofread(&engines(), &GRAMMAR, text)
+    proofread(&readers(), text)
 }
 
 fn with<'a>(text: &str, fixes: impl DoubleEndedIterator<Item = &'a Fix>) -> String {
@@ -43,15 +70,23 @@ fn with<'a>(text: &str, fixes: impl DoubleEndedIterator<Item = &'a Fix>) -> Stri
 
 /// `text` with all fixes that are certain.
 fn fixed(text: &str) -> String {
-    with(text, fixes(text).iter().filter(|fix| fix.is_certain))
+    fixed_by(&readers(), text)
+}
+
+fn fixed_by(readers: &[Reader], text: &str) -> String {
+    with(text, proofread(readers, text).iter().filter(|fix| fix.is_certain))
 }
 
 /// Types `text` word by word, and changes what is certainly wrong after each of them.
 fn typed(text: &str) -> String {
+    typed_by(&readers(), text)
+}
+
+fn typed_by(readers: &[Reader], text: &str) -> String {
     let mut typed = String::new();
     for word in text.split_inclusive(' ') {
         typed.push_str(word);
-        typed = with(&typed, mend(&engines(), &GRAMMAR, &typed, false).iter());
+        typed = with(&typed, mend(readers, &typed, false).iter());
     }
     typed
 }
@@ -101,6 +136,77 @@ fn typical_english_mistakes_are_fixed() {
     {
         assert_eq!(fixed(text), text);
         assert_eq!(typed(text), text);
+    }
+}
+
+#[test]
+fn right_spanish_sentences_stay_as_they_are() {
+    for text in [
+        "Creo que deberíamos ir al cine mañana.",
+        "¿Sabes dónde ha puesto las llaves?",
+        "Dijo que me llamaría, pero nunca lo hizo.",
+        "El agua está fría.",
+        "Me gustan mucho las películas de miedo.",
+        "¡Qué bonito!",
+        "Si tuviera más tiempo, leería más.",
+        "😀 www.example.com",
+    ] {
+        assert_eq!(fixed_by(&spanish(), text), text);
+        assert_eq!(typed_by(&spanish(), text), text);
+    }
+}
+
+#[test]
+fn right_russian_sentences_stay_as_they_are() {
+    for text in [
+        "Я думаю, что завтра нам стоит пойти в кино.",
+        "Ты знаешь, куда она положила ключи?",
+        "Он сказал, что позвонит, но так и не позвонил.",
+        "Мне очень нравятся старые фильмы.",
+        "Она живёт в маленьком городе у моря.",
+        "Том сказал, что Вера уже ушла.",
+        "Как дела?",
+        "Мы давно не виделись, поэтому долго разговаривали.",
+        "😀 www.example.com",
+    ] {
+        assert_eq!(fixed_by(&russian(), text), text);
+        assert_eq!(typed_by(&russian(), text), text);
+    }
+}
+
+#[test]
+fn finds_mistakes_in_spanish() {
+    for (wrong, right) in [
+        ("Que hora es?", "¿Qué hora es?"),
+        ("hola como estas?", "Hola ¿cómo estás?"),
+        ("cuando vienes?", "¿Cuándo vienes?"),
+        ("Las casa son muy grandes.", "Las casas son muy grandes."),
+        ("Me gusta las películas de miedo.", "Me gustan las películas de miedo."),
+        ("No sé lo qué estás buscando.", "No sé lo que estás buscando."),
+        ("Ha escribido una carta.", "Ha escrito una carta."),
+        ("La problema es muy grande.", "El problema es muy grande."),
+    ] {
+        assert_eq!(fixed_by(&spanish(), wrong), right);
+    }
+}
+
+#[test]
+fn accents_come_back_when_the_sentence_ends() {
+    assert_eq!(typed_by(&spanish(), "cuando vienes? "), "cuándo vienes? ");
+    assert_eq!(typed_by(&russian(), "мне нравиться этот фильм. "), "мне нравится этот фильм. ");
+}
+
+#[test]
+fn finds_mistakes_in_russian() {
+    for (wrong, right) in [
+        ("Я думаю что он придёт.", "Я думаю, что он придёт."),
+        ("Она живёт в маленький город.", "Она живёт в маленьком городе."),
+        ("Она уже купил хлеб.", "Она уже купила хлеб."),
+        ("Он хочет учится дома.", "Он хочет учиться дома."),
+        ("Я живу в большой доме.", "Я живу в большом доме."),
+        ("У меня нет время.", "У меня нет времени."),
+    ] {
+        assert_eq!(fixed_by(&russian(), wrong), right);
     }
 }
 
@@ -213,7 +319,7 @@ fn finds_slips_in_words_with_a_capital() {
 fn offers_the_form_that_fits_while_typing() {
     for (before, right) in [("I ", "like"), ("Looked interesting as a game. I ", "like"), ("She ", "likes")] {
         let mut words = Languages::new(&engines()).suggest(&ENGLISH.taps("ikes"), before, 3).words;
-        prefer(&engines(), &GRAMMAR, before, &mut words);
+        prefer(&readers(), before, &mut words);
         assert_eq!(words[0], right, "{before}");
     }
 }
@@ -229,20 +335,20 @@ struct Counts {
     wrong: [usize; 2],
 }
 
-fn count(pairs: &[(&str, &str)], prints: bool) -> Counts {
+fn count(readers: &[Reader], pairs: &[(&str, &str)], prints: bool) -> Counts {
     let mut counts = Counts::default();
     for (wrong, right) in pairs {
         let old = distance(wrong, right);
         // 0 for less, 1 for the same and 2 for more
         let judge = |new: &str| (distance(new, right).cmp(&old) as i8 + 1) as usize;
-        for fix in fixes(wrong).iter().filter(|fix| fix.is_certain) {
+        for fix in proofread(readers, wrong).iter().filter(|fix| fix.is_certain) {
             let verdict = judge(&with(wrong, std::iter::once(fix)));
             counts.fixes[KINDS.iter().position(|kind| *kind == fix.kind).unwrap()][verdict] += 1;
             if prints && verdict == 2 {
                 println!("  {:?} {:?} -> {:?}: {wrong}", fix.kind, &wrong[fix.range.clone()], fix.text);
             }
         }
-        let new = typed(wrong);
+        let new = typed_by(readers, wrong);
         if new != *wrong {
             counts.fixes[KINDS.len()][judge(&new)] += 1;
             if prints && judge(&new) == 2 {
@@ -250,7 +356,7 @@ fn count(pairs: &[(&str, &str)], prints: bool) -> Counts {
             }
         }
         counts.wrong[0] += old;
-        counts.wrong[1] += distance(&fixed(wrong), right);
+        counts.wrong[1] += distance(&fixed_by(readers, wrong), right);
     }
     counts
 }
@@ -262,9 +368,14 @@ fn measures_pairs() {
     for path in paths.split(':') {
         let file = std::fs::read_to_string(path).expect("the file is readable");
         let pairs: Vec<(&str, &str)> = file.lines().filter_map(|line| line.split_once('\t')).collect();
+        let readers = match path {
+            path if path.contains("_es") => spanish(),
+            path if path.contains("_ru") => russian(),
+            _ => readers(),
+        };
         let parts: Vec<Counts> = std::thread::scope(|scope| {
             let parts = pairs.chunks(pairs.len().div_ceil(4).max(1));
-            let parts: Vec<_> = parts.map(|part| scope.spawn(move || count(part, prints))).collect();
+            let parts: Vec<_> = parts.map(|part| scope.spawn(move || count(&readers, part, prints))).collect();
             parts.into_iter().map(|part| part.join().unwrap()).collect()
         });
         let [before, after] = [0, 1].map(|at| parts.iter().map(|part| part.wrong[at]).sum::<usize>());
@@ -279,10 +390,10 @@ fn measures_pairs() {
 
 /// What is offered for the misspelled word of each pair: whether the first choice is certain, the place of the right one,
 /// and how many there are.
-fn offers(engines: &[&Engine], pairs: &[(&str, &str)], prints: bool) -> Vec<(bool, Option<usize>, usize)> {
+fn offers(readers: &[Reader], pairs: &[(&str, &str)], prints: bool) -> Vec<(bool, Option<usize>, usize)> {
     let offer = |&(wrong, right): &(&str, &str)| {
         let at = wrong.bytes().zip(right.bytes()).take_while(|(a, b)| a == b).count();
-        let all = proofread(engines, &GRAMMAR, wrong);
+        let all = proofread(readers, wrong);
         let word = wrong[..wrong.floor_char_boundary(at)].rfind(' ').map_or(0, |space| space + 1);
         let fix =
             all.iter().find(|fix| word <= fix.range.start && fix.range.start <= at && fix.range.end > at.min(word));
@@ -315,11 +426,16 @@ fn measures_misspelled_words() {
     for path in paths.split(':') {
         let file = std::fs::read_to_string(path).expect("the file is readable");
         let pairs: Vec<(&str, &str)> = file.lines().filter_map(|line| line.split_once('\t')).collect();
-        let engines: [&Engine; 2] =
-            if path.contains("_nl") { [&DUTCH_ENGINE, &ENGLISH_ENGINE] } else { [&ENGLISH_ENGINE, &GERMAN_ENGINE] };
+        let readers = match path {
+            path if path.contains("_nl") => [&DUTCH_ENGINE, &ENGLISH_ENGINE]
+                .map(|engine: &LazyLock<Engine>| Reader { engine, grammar: Some(&GRAMMAR) }),
+            path if path.contains("_es") => spanish(),
+            path if path.contains("_ru") => russian(),
+            _ => readers(),
+        };
         let offers: Vec<_> = std::thread::scope(|scope| {
             let parts = pairs.chunks(pairs.len().div_ceil(4).max(1));
-            let parts: Vec<_> = parts.map(|part| scope.spawn(move || offers(&engines, part, prints))).collect();
+            let parts: Vec<_> = parts.map(|part| scope.spawn(move || offers(&readers, part, prints))).collect();
             parts.into_iter().flat_map(|part| part.join().unwrap()).collect()
         });
         let count =

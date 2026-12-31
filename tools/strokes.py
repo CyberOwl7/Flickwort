@@ -10,11 +10,9 @@ The way from the end of a word to the start of the next one is straight, at the 
 corners are smoothed. Words of a single key are not recorded, so the finger only passes that key. Where another word is
 missing, a new stroke begins. --text is explained in swipes.py.
 """
-import argparse
 import json
 import math
 import random
-import zlib
 
 import swipes
 
@@ -54,18 +52,10 @@ def join(parts, speed):
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("input")
-    parser.add_argument("output")
-    parser.add_argument("--language", choices=swipes.USUAL, default="en")
-    parser.add_argument("--layout", choices=swipes.LAYOUTS, help="the usual one of the language if left out")
-    parser.add_argument("--part", default="0/1")
+    parser = swipes.arguments()
     parser.add_argument("--words", type=int, default=100, help="the most words in a stroke")
-    parser.add_argument("--most", type=int, default=1_000_000)
-    parser.add_argument("--text", help="write these sentences instead of the recorded ones")
     args = parser.parse_args()
-    layout = args.layout or swipes.USUAL[args.language]
-    part, parts = map(int, args.part.split("/"))
+    layout = swipes.layout_of(args)
     rows = swipes.LAYOUTS[layout]
     columns = max(map(len, rows))
     indents = {"german": [0, 0, 2]}.get(layout, [0, 0.5, 1.5])
@@ -76,11 +66,7 @@ def main():
     with open(args.input, encoding="utf-8") as source:
         for line in source:
             swipe = json.loads(line)
-            if swipe.get("language", "en") != args.language or swipe.get("layout", "qwerty") != layout:
-                continue
-            if swipe.get("dual_finger") or (swipe.get("distance") or 0) >= swipes.FAILED or len(swipe["data"]) < 2:
-                continue
-            if zlib.crc32(swipe["session"].encode()) % parts == part:
+            if swipes.is_wanted(swipe, args) and len(swipe["data"]) >= 2:
                 sentences.setdefault((swipe["session"], swipe["sentence"]), {})[swipe["word_idx"]] = swipe
 
     if args.text:

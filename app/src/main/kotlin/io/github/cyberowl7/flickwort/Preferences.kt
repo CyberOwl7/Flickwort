@@ -215,6 +215,36 @@ class Preferences(private val context: Context) {
         get() = stored.getBoolean("remembers_clips", true)
         set(value) = stored.edit { putBoolean("remembers_clips", value) }
 
+    /** Where the tools for selecting, copying and pasting are. */
+    var toolPlace: ToolPlace
+        get() = choice("tool_place", ToolPlace.STRIP)
+        set(value) = stored.edit { putString("tool_place", value.name) }
+
+    /** The tools that the user wants to see. The others are stored, so that new ones show up. */
+    var tools: List<Tool>
+        get() = stored.getString("hidden_tools", null)?.split(',').orEmpty().let { hidden -> Tool.entries.filter { it.name !in hidden } }
+        set(value) = stored.edit { putString("hidden_tools", (Tool.entries - value.toSet()).joinToString(",") { it.name }) }
+
+    /** The languages that the user wants to translate into, as ISO 639 codes. Until they choose, the ones that Flickwort knows and those of the phone. */
+    var translationTargets: List<String>
+        get() = stored.getString("translation_targets", null)?.split(',') ?: (Language.entries.filter { it.speech == null }.map { it.code } + phoneLanguages()).distinct()
+        set(value) = stored.edit { putString("translation_targets", value.joinToString(",")) }
+
+    /** The ones that they have picked, the last one first. */
+    var recentTargets: List<String>
+        get() = stored.getString("recent_targets", null)?.split(',').orEmpty()
+        set(value) = stored.edit { putString("recent_targets", value.take(MOST_RECENT).joinToString(",")) }
+
+    /** The service that translates over the network, if the user has set up one. Only for the online edition. */
+    var translationService: String?
+        get() = stored.getString("translation_service", null)
+        set(value) = stored.edit { putString("translation_service", value) }
+
+    /** Whether that one is used now, and not the phone. */
+    var translatesOnline: Boolean
+        get() = stored.getBoolean("translates_online", true)
+        set(value) = stored.edit { putBoolean("translates_online", value) }
+
     /** The skin tone of all emojis that have one, from 1 to 5, or 0 for yellow. */
     var emojiTone: Int
         get() = stored.getInt("emoji_tone", 0)
@@ -284,6 +314,19 @@ class Preferences(private val context: Context) {
     val lastLanguage: Language?
         get() = stored.getString("language", null)?.let(Language::of)?.takeIf { it in languages }
 
+    /** Whether the keys stay the same in all languages that can be typed on them. */
+    var keepsKeys: Boolean
+        get() = stored.getBoolean("keeps_keys", false)
+        set(value) = stored.edit { putBoolean("keeps_keys", value) }
+
+    /** The language whose keys stay then, one of [Language.withOwnKeys]. */
+    var keptKeys: Language
+        get() = stored.getString("kept_keys", null)?.let(Language::of)?.takeIf { it in Language.withOwnKeys } ?: Language.ENGLISH
+        set(value) = stored.edit { putString("kept_keys", value.code) }
+
+    /** The language whose keys to show for [language]. */
+    fun keysFor(language: Language) = keptKeys.takeIf { keepsKeys && language.fitsOn(it) } ?: language
+
     private inline fun <reified T : Enum<T>> choice(name: String, default: T) =
         enumValues<T>().find { it.name == stored.getString(name, null) } ?: default
 
@@ -295,6 +338,7 @@ class Preferences(private val context: Context) {
         const val ROW_HEIGHT = "chosen_row_height"
         const val OLD_ROW_HEIGHT = "row_height"
         const val OLD_DEFAULT_ROW_HEIGHT = 54
+        const val MOST_RECENT = 5
     }
 }
 

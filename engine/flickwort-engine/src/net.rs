@@ -67,8 +67,7 @@ pub struct Net {
     layers: [Table; 3],
     bias: Vec<f32>,
     layer_biases: [Vec<f32>; 2],
-    /// Where each word starts in the file, and one end.
-    word_starts: Vec<u32>,
+    lines: Lines,
     /// The latest places, by the text before and behind them and whether the sentence ends there. While a word is typed,
     /// it stays in the same place.
     places: Recent<(String, String, bool), Place, 4>,
@@ -142,6 +141,51 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// The sorted words of a file, one per line. They are the last thing in it.
+pub(crate) struct Lines {
+    /// Where each word starts, and one end.
+    starts: Vec<u32>,
+}
+
+impl Lines {
+    /// Reads `count` words from `start` to the end. `None` if there are more or fewer.
+    pub fn read(data: &[u8], start: usize, count: usize) -> Option<Self> {
+        let mut starts = vec![start as u32];
+        starts.extend((start..data.len()).filter(|&at| data[at] == b'\n').map(|at| at as u32 + 1));
+        starts.push(data.len() as u32 + 1);
+        starts.shrink_to_fit();
+        (starts.len() == count + 1).then_some(Lines { starts })
+    }
+
+    fn len(&self) -> usize {
+        self.starts.len() - 1
+    }
+
+    fn get<'a>(&self, data: &'a [u8], index: usize) -> &'a [u8] {
+        &data[self.starts[index] as usize..self.starts[index + 1] as usize - 1]
+    }
+
+    /// The number of a word. The first line is not a word.
+    pub fn find(&self, data: &[u8], key: &str) -> Option<usize> {
+        let index = search(1, self.len(), |index| self.get(data, index) < key.as_bytes());
+        (index < self.len() && self.get(data, index) == key.as_bytes()).then_some(index)
+    }
+}
+
+/// The first number from `start` to `end` that `is_before` is false for.
+pub(crate) fn search(start: usize, end: usize, is_before: impl Fn(usize) -> bool) -> usize {
+    let (mut low, mut high) = (start, end.max(start));
+    while low < high {
+        let middle = low + (high - low) / 2;
+        if is_before(middle) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    low
+}
+
 impl Net {
     /// Reads a file made by `tools/build_net.py`. Returns `None` if it is something else.
     pub fn read(data: impl Into<Data>) -> Option<Self> {
@@ -162,11 +206,9 @@ impl Net {
         let bias = reader.floats(words)?;
         let layer_biases = [reader.floats(layer)?, reader.floats(layer)?];
         let start = reader.at;
-        let is_whole = reader.bytes(text)?.len() == text && reader.is_at_end();
-        let mut word_starts = vec![start as u32];
-        word_starts.extend((start..data.len()).filter(|&at| data[at] == b'\n').map(|at| at as u32 + 1));
-        word_starts.push(data.len() as u32 + 1);
-        (is_whole && word_starts.len() == words + 1).then_some(Net {
+        reader.bytes(text)?;
+        let lines = Lines::read(&data, start, words)?;
+        reader.is_at_end().then_some(Net {
             words,
             left,
             right,
@@ -174,29 +216,20 @@ impl Net {
             layers,
             bias,
             layer_biases,
-            word_starts,
+            lines,
             places: Recent::default(),
             expected: Recent::default(),
             data,
         })
     }
 
-    fn word(&self, index: usize) -> &[u8] {
-        &self.data[self.word_starts[index] as usize..self.word_starts[index + 1] as usize - 1]
-    }
-
     /// The word with the number `index`, as it is looked up.
     pub(crate) fn key(&self, index: usize) -> &str {
-        str::from_utf8(self.word(index)).unwrap_or_default()
+        str::from_utf8(self.lines.get(&self.data, index)).unwrap_or_default()
     }
 
     pub(crate) fn find(&self, key: &str) -> Option<usize> {
-        let (mut low, mut high) = (1, self.words);
-        while low < high {
-            let middle = low + (high - low) / 2;
-            if self.word(middle) < key.as_bytes() { low = middle + 1 } else { high = middle }
-        }
-        (low < self.words && self.word(low) == key.as_bytes()).then_some(low)
+        self.lines.find(&self.data, key)
     }
 
     /// Looks at the place between the text `before` and the text `behind`. If the sentence `ends` after that, that says

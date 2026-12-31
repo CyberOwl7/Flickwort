@@ -2,8 +2,8 @@
 <!-- Only for the online edition. The first ones take the place of those in src/main. -->
 <resources>
     <string name="app_name" translatable="false">Flickwort Online</string>
-    <string name="setup_enable_detail">Android warns about every keyboard you add. This edition only goes online to download languages and updates. What you type stays on this phone.</string>
-    <string name="about_privacy">This is the online edition. It goes online for two things: to download the languages you pick, and to get new versions. Both come from GitHub, which sees your IP address, as any website does. What you type stays on this phone. If you want Android itself to make sure of that, get the offline edition, which has no internet access at all.</string>
+    <string name="setup_enable_detail">Android warns about every keyboard you add. This edition only goes online to download languages and updates. What you type stays on this phone, unless you choose a service to translate it.</string>
+    <string name="about_privacy">This is the online edition. It goes online to download the languages you pick, and to get new versions. Both come from GitHub, which sees your IP address, as any website does. What you type stays on this phone. The one exception is up to you: if you give Flickwort a key for a translation service, it sends the texts that you translate there. If you want Android itself to make sure of that, get the offline edition, which has no internet access at all.</string>
 
     <string name="language_download">Get %s</string>
     <string name="language_missing">Download, %s</string>
@@ -23,4 +23,26 @@
     <string name="update_look">Look for an update</string>
     <string name="update_looking">Looking…</string>
     <string name="update_newest">You have the newest version</string>
+
+    <string name="translation_privacy">On this phone, your text goes nowhere. A service gets the text that you translate, together with your key and your IP address, and its own terms say what it does with it. Nothing is sent before you open the translation. Your key stays on this phone and is never in backups.</string>
+    <string name="translator">Translator</string>
+    <string name="translator_detail">With a service there are more languages, and often better translations. You need a key of your own for it.</string>
+    <string name="translate_on_phone_detail">Private, works without internet</string>
+    <string name="translate_key_saved">Your key is saved. Tap again to change it.</string>
+    <string name="translate_deepl">Needs a key for the DeepL API</string>
+    <string name="translate_microsoft">Needs a key from Azure, which has a free plan</string>
+    <string name="translate_google">Needs a key from Google Cloud, with some text free each month</string>
+    <string name="translate_libre">Your own server, or one that you have a key for</string>
+    <string name="translate_key_detail">What you translate will be sent to %s from now on, until you choose this phone again.</string>
+    <string name="translate_key">Key</string>
+    <string name="translate_key_optional">Key, if the server needs one</string>
+    <string name="translate_get_key">Where to get a key</string>
+    <string name="translate_forget_key">Forget it</string>
+    <string name="translate_region">Region</string>
+    <string name="translate_region_detail">As it says next to your key, such as westeurope. Leave it empty if it is global.</string>
+    <string name="translate_address">Address of the server</string>
+    <string name="translate_address_detail">It has to begin with https://</string>
+    <string name="translate_libre_page">What is LibreTranslate?</string>
+    <string name="translate_downloads">To translate on this phone</string>
+    <string name="translate_downloads_detail">Each one translates to English and back. With two of them, you can also translate between those.</string>
 </resources>

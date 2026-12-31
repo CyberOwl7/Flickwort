@@ -7,14 +7,14 @@
 
 use crate::Touch;
 use crate::context::Before;
-use crate::correct::{Judge, Typed};
+use crate::correct::{Judge, SURE, Typed};
 use crate::decode::{self, Tap};
 use crate::languages::{Languages, SWITCH};
 
-/// How sure it must be that the space was a slip.
+/// How sure it must be that the space was a slip, if both words can be right. If one is no word, [`SURE`] is enough.
 const SURE_OF_SLIP: f32 = 0.95;
 /// Hitting the space bar one letter too early or too late.
-const SHIFTED_SPACE: f32 = 7.0;
+const SHIFTED_SPACE: f32 = 6.5;
 /// How many meanings of each word to look at.
 const MOST_MEANINGS: usize = 12;
 
@@ -108,7 +108,9 @@ impl Languages<'_> {
         let costs: Vec<f32> = merged.iter().map(|(_, sum)| sum.cost()).collect();
         let (best, cost) = costs.iter().enumerate().min_by(|a, b| a.1.total_cmp(b.1))?;
         let all = costs.iter().copied().chain([apart.cost()]).map(|other| (cost - other).exp()).sum::<f32>();
-        (1.0 / all >= SURE_OF_SLIP).then(|| merged.swap_remove(best).0)
+        let are_words = typed.iter().all(|typed| self.judges.iter().any(|judge| judge.is_listed(&typed.key)));
+        let needed = if are_words { SURE_OF_SLIP } else { SURE };
+        (1.0 / all >= needed).then(|| merged.swap_remove(best).0)
     }
 }
 

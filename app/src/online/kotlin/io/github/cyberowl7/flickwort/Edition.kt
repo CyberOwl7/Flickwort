@@ -16,10 +16,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.cyberowl7.flickwort.typing.Language
+import java.io.InputStream
 
 /**
  * What only one of the two editions does. This is the online one: it comes with English, downloads other languages when the
- * user asks for them, and updates itself. Everything that uses the network goes through Network.kt.
+ * user asks for them, updates itself, and can translate with a service that the user has a key for. Everything that uses the network goes through Network.kt.
  */
 object Edition {
     /** Opens a file with the data of a language, such as `net_de.bin`, or returns null if it is not on the phone. */
@@ -35,11 +36,11 @@ object Edition {
     @Composable
     fun News(preferences: Preferences) {
         val store = LanguageStore.of(LocalContext.current)
-        val missing = preferences.wantedLanguages.filterNot(store::has)
+        val missing = preferences.wantedLanguages.filterNot(store::has).mapNotNull(store::pack)
         val isUpdateReady = CAN_UPDATE && Updater.of(LocalContext.current).state is UpdateState.Ready
         if (missing.isNotEmpty() || isUpdateReady) {
             Group {
-                missing.forEach { DownloadRow(store, it) }
+                missing.forEach { DownloadRow(store, it, it.language?.ownName.orEmpty()) }
                 if (isUpdateReady) UpdateRow()
             }
         }
@@ -48,14 +49,48 @@ object Edition {
     @Composable
     fun LanguageRow(language: Language, isOn: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
         val store = LanguageStore.of(LocalContext.current)
+        val pack = store.pack(language)
         when {
-            !store.isDownloaded(language) -> SwitchRow(language.ownName, isOn, enabled = enabled, onChange = onChange)
-            !store.has(language) -> DownloadRow(store, language)
+            pack == null -> SwitchRow(language.ownName, isOn, enabled = enabled, onChange = onChange)
+            !store.has(pack) -> DownloadRow(store, pack, language.ownName)
             else -> {
-                SwitchRow(language.ownName, isOn, stringResource(R.string.language_downloaded, sizeOf(store, language)), enabled, onChange)
-                if (!isOn) LinkRow(stringResource(R.string.language_delete, language.ownName)) { store.delete(language) }
+                SwitchRow(language.ownName, isOn, stringResource(R.string.language_downloaded, sizeOf(pack)), enabled, onChange = onChange)
+                if (!isOn) LinkRow(stringResource(R.string.language_delete, language.ownName)) { store.delete(pack) }
             }
         }
+    }
+
+    /** Opens a file for translating, such as `translate_de_en.model`, or returns null if it is not on the phone. */
+    fun openTranslation(context: Context, name: String): InputStream? = LanguageStore.of(context).find(name)?.inputStream()
+
+    /** The languages that the phone can translate, besides English. */
+    fun translated(context: Context): List<String> =
+        LanguageStore.of(context).let { store -> store.translations.filter(store::has).mapNotNull { it.translated } }
+
+    /** The user's service that translates over the network, or null if they have none. */
+    fun translationService(context: Context, preferences: Preferences): TranslationService? {
+        val service = OnlineService.entries.find { it.name == preferences.translationService } ?: return null
+        return TranslationKeys.of(context)[service]?.let { OnlineTranslator(service, it) }
+    }
+
+    /** Who translates, and what the phone needs for that. */
+    @Composable
+    fun TranslatorSettings(preferences: Preferences) {
+        TranslationServices(preferences)
+        val store = LanguageStore.of(LocalContext.current)
+        Group(stringResource(R.string.translate_downloads)) {
+            for (pack in store.translations) {
+                val name = languageName(LocalContext.current, pack.translated.orEmpty())
+                if (store.has(pack)) {
+                    LinkRow(stringResource(R.string.language_delete, name), stringResource(R.string.language_downloaded, sizeOf(pack))) {
+                        store.delete(pack)
+                    }
+                } else {
+                    DownloadRow(store, pack, name)
+                }
+            }
+        }
+        Note(stringResource(R.string.translate_downloads_detail))
     }
 
     /** The settings for updates. */
@@ -104,18 +139,17 @@ object Edition {
     }
 
     @Composable
-    private fun DownloadRow(store: LanguageStore, language: Language) {
-        val detail = when (val state = store.downloads[language]) {
-            null -> stringResource(R.string.language_missing, sizeOf(store, language))
+    private fun DownloadRow(store: LanguageStore, pack: LanguagePack, name: String) {
+        val detail = when (val state = store.downloads[pack]) {
+            null -> stringResource(R.string.language_missing, sizeOf(pack))
             is DownloadState.Loading -> stringResource(R.string.downloading, state.percent)
             DownloadState.Failed -> stringResource(R.string.download_failed)
         }
-        LinkRow(stringResource(R.string.language_download, language.ownName), detail) { store.download(language) }
+        LinkRow(stringResource(R.string.language_download, name), detail) { store.download(pack) }
     }
 
     @Composable
-    private fun sizeOf(store: LanguageStore, language: Language) =
-        Formatter.formatShortFileSize(LocalContext.current, store.downloadSize(language))
+    private fun sizeOf(pack: LanguagePack) = Formatter.formatShortFileSize(LocalContext.current, pack.downloadSize)
 
     /** Previews have no version numbers that count up. */
     val CAN_UPDATE = BuildConfig.BUILD_TYPE == "release"

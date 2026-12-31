@@ -11,13 +11,22 @@ use std::collections::HashSet;
 
 use flickwort_engine::Commas;
 
-/// How many percent of the commas in the German messages must be found. Most others are between two sentences, which is up
-/// to the writer.
+/// How many percent of the commas in the German and Russian messages must be found, where the rules are clear. Most
+/// others are between two sentences, which is up to the writer.
 const FEWEST_FOUND: usize = 50;
 
+/// The network for a language. English and German share one.
+fn commas_for(language: &str) -> Commas {
+    let data: &[u8] = match language {
+        "Spanish" => include_bytes!("../../../app/src/main/assets/commas_es.bin"),
+        "Russian" => include_bytes!("../../../app/src/main/assets/commas_ru.bin"),
+        _ => include_bytes!("../../../app/src/main/assets/commas.bin"),
+    };
+    Commas::read(data.to_vec()).expect("the file fits this version")
+}
+
 fn commas() -> Commas {
-    let data = include_bytes!("../../../app/src/main/assets/commas.bin");
-    Commas::read(data.to_vec()).expect("commas.bin fits this version")
+    commas_for("English")
 }
 
 /// Types `sentence` word by word, and puts in the commas that are found after each word.
@@ -63,7 +72,6 @@ fn measure<'a>(commas: &Commas, name: &str, sentences: impl Iterator<Item = &'a 
 
 #[test]
 fn finds_the_missing_commas_in_messages() {
-    let commas = commas();
     let with_commas = include_str!("data/commas.txt");
     let known: HashSet<String> = with_commas.lines().map(|line| line.replace(',', "")).collect();
     let mut found = [0; 3];
@@ -71,13 +79,18 @@ fn finds_the_missing_commas_in_messages() {
         ("English", include_str!("data/messages_en.txt")),
         ("German", include_str!("data/messages_de.txt")),
         ("mixed", include_str!("data/messages_mixed.txt")),
+        ("Spanish", include_str!("data/messages_es.txt")),
+        ("Russian", include_str!("data/messages_ru.txt")),
     ] {
         let right = messages.lines().filter(|line| !known.contains(*line));
         let all = right.chain(with_commas.lines().filter(|line| messages.lines().any(|m| m == line.replace(',', ""))));
-        let counts = measure(&commas, name, all, true);
+        let counts = measure(&commas_for(name), name, all, true);
         (0..3).for_each(|index| found[index] += counts[index]);
         let [right, all, _] = counts;
-        assert!(name != "German" || right * 100 >= all * FEWEST_FOUND, "only {right} of {all} found");
+        assert!(
+            !["German", "Russian"].contains(&name) || right * 100 >= all * FEWEST_FOUND,
+            "only {right} of {all} found"
+        );
     }
     assert_eq!(found[1], with_commas.matches(',').count(), "all commas are in the messages");
     assert_eq!(found[2], 0, "{} added where none belongs", found[2]);
@@ -86,8 +99,9 @@ fn finds_the_missing_commas_in_messages() {
 #[test]
 fn finds_the_missing_commas_in_other_texts() {
     let Ok(files) = std::env::var("FLICKWORT_COMMAS") else { return };
-    let commas = commas();
     for file in files.split(':') {
+        let language = [("_es", "Spanish"), ("_ru", "Russian")].into_iter().find(|(end, _)| file.contains(end));
+        let commas = commas_for(language.map_or("English", |language| language.1));
         let text = std::fs::read_to_string(file).expect("the file is readable");
         measure(&commas, file, text.lines(), text.lines().count() < 1000);
     }

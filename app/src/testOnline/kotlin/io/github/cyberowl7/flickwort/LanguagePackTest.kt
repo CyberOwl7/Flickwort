@@ -48,7 +48,17 @@ class LanguagePackTest {
     @Test
     fun `reads the list, without languages that are unknown`() {
         val packs = readLanguagePacks("de 10\nwords_de.bin 3 ab\nnet_de.bin 4 cd\nxx 20\nwords_xx.bin 5 ef\n")
-        assertEquals(listOf(LanguagePack(Language.GERMAN, 10, listOf(LanguageFile("words_de.bin", 3, "ab"), LanguageFile("net_de.bin", 4, "cd")))), packs)
+        assertEquals(listOf(LanguagePack("de", 10, listOf(LanguageFile("words_de.bin", 3, "ab"), LanguageFile("net_de.bin", 4, "cd")))), packs)
+        assertEquals(Language.GERMAN, packs.single().language)
+        assertEquals("language-de.zip", packs.single().fileName)
+    }
+
+    @Test
+    fun `knows what translates`() {
+        val pack = readLanguagePacks("translation-de 10\ntranslate_de_en.model 3 ab\n").single()
+        assertEquals("de", pack.translated)
+        assertNull(pack.language)
+        assertEquals("translation-de.zip", pack.fileName)
     }
 
     @Test

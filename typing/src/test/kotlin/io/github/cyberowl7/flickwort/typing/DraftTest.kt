@@ -7,18 +7,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Reads a word for every ten points, and is sure of all but the last two. */
-private class CountingEngine : SuggestionEngine {
+private class CountingEngine : FakeSuggestions() {
     val asked = ArrayList<Pair<Int, String>>()
 
     /** How many points the finger moves before the first letter. */
     var late = 0
 
-    override fun setKeyboard(keys: List<Key>, keyWidth: Float, keyHeight: Float) = Unit
-    override fun suggest(touches: List<Touch>, before: String, limit: Int) = Suggestions()
-    override fun revise(words: List<FinishedWord>, before: String, ends: Boolean) = words.map { null }
     override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int) =
         listOf(name(path.first(), capitals), "other")
-    override fun knows(word: String) = true
 
     override fun glideSentence(path: List<PathPoint>, capitals: Capitals, before: String): StrokeSentence {
         asked += path.size to before
