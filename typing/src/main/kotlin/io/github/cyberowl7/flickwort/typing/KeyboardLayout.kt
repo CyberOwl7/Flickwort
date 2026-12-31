@@ -21,9 +21,12 @@ enum class Page {
     CHECK,
 
     /** The text in another language. */
-    TRANSLATE;
+    TRANSLATE,
 
-    val isPanel get() = this == EMOJIS || this == CLIPBOARD || this == CHECK || this == TRANSLATE
+    /** Large keys to move the cursor, select, copy and paste. This has no other keys at all. */
+    EDIT;
+
+    val isPanel get() = this == EMOJIS || this == CLIPBOARD || this == CHECK || this == TRANSLATE || this == EDIT
 
     /** Whether this has large digits instead of letters or symbols. */
     val isPad get() = this == NUMBER_PAD || this == NUMBER || this == PIN || this == PHONE || this == DATE_TIME
@@ -100,7 +103,7 @@ class KeyboardLayout(
     val rowHeight = height / if (page.isPad) ROWS.toFloat() else rows(hasNumberRow)
 
     /** Where the last row begins, and what is above it on the pages without other keys ends. */
-    val lastRowTop = height - rowHeight
+    val lastRowTop = if (page == Page.EDIT) height else height - rowHeight
     private val numberRowHeight = if (hasNumberRow && page.takesNumberRow) rowHeight * NUMBER_ROW else 0f
     private val columns = when (page) {
         Page.PIN -> PIN_COLUMNS
@@ -128,7 +131,7 @@ class KeyboardLayout(
         KeyboardLayout(page, columns * columnWidth, height, leftOfSpace, language, hasLanguageKey, panels, hasNumberRow, hasOpeningMarks)
     }
 
-    /** Returns the key for a tap at [x], [y]. There are no gaps: every point belongs to the closest key in its row. */
+    /** Returns the key for a tap at [x], [y], if this page has keys. There are no gaps: every point belongs to the closest key in its row. */
     fun keyAt(x: Float, y: Float): Key {
         val row = rowAt(y)
         val index = row.indexOfFirst { x < it.right }
@@ -245,6 +248,7 @@ class KeyboardLayout(
                 listOf(Spec(TO_LETTERS)) + types("0,") + Spec(KeyAction.Enter),
             )
             Page.EMOJIS, Page.CLIPBOARD, Page.CHECK, Page.TRANSLATE -> List(ROWS - 1) { emptyList<Spec>() } + listOf(panelRow())
+            Page.EDIT -> emptyList()
         }
     }
 

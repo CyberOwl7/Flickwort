@@ -294,6 +294,10 @@
     <string name="tool_copy_detail">Mantenla pulsada para añadirlo a lo último que copiaste.</string>
     <string name="tool_paste">Pegar</string>
     <string name="tool_paste_detail">Mantenla pulsada para ver todo lo que copiaste hace poco.</string>
+    <string name="edit">Editar texto</string>
+    <string name="edit_detail">Abre teclas grandes para mover el cursor, seleccionar, copiar y pegar. La flecha de arriba te lleva de vuelta.</string>
+    <string name="edit_select_word">Seleccionar palabra</string>
+    <string name="edit_select_more">Seleccionar más</string>
     <string name="tool_previous_word">Palabra anterior</string>
     <string name="tool_previous_word_detail">Mueve el cursor, o amplía o reduce la selección. Mantenla pulsada para seguir.</string>
     <string name="tool_next_word">Palabra siguiente</string>
@@ -405,6 +409,8 @@
         <item>Divide las teclas para los dos pulgares en una tableta, un teléfono desplegado o un teléfono en horizontal. Toca otra vez para juntarlas.</item>
         <item>Toca la flecha pequeña encima de las teclas, o selecciona texto</item>
         <item>Muestra herramientas para seleccionar, cortar, copiar y pegar.</item>
+        <item>Toca el cursor de texto entre esas herramientas</item>
+        <item>Abre teclas grandes para mover el cursor y seleccionar texto. Mantén pulsada una flecha para seguir.</item>
         <item>Copia un texto y abre un campo de texto</item>
         <item>Lo muestra encima de las teclas. Tócalo para pegarlo.</item>
         <item>Toca la carita encima de las teclas</item>
@@ -462,6 +468,10 @@
     <string name="say_to_left">Mover las teclas a la izquierda</string>
     <string name="say_to_right">Mover las teclas a la derecha</string>
     <string name="say_undo">Deshacer</string>
+    <string name="say_left">Izquierda</string>
+    <string name="say_right">Derecha</string>
+    <string name="say_up">Arriba</string>
+    <string name="say_down">Abajo</string>
     <string name="say_tools">Mostrar las herramientas de texto</string>
     <string name="say_no_tools">Mostrar las sugerencias</string>
     <string name="say_join">Juntar las teclas</string>

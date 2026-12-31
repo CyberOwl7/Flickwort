@@ -283,6 +283,10 @@
     <string name="tool_copy_detail">Gedrückt halten fügt es zu dem hinzu, was du zuletzt kopiert hast.</string>
     <string name="tool_paste">Einfügen</string>
     <string name="tool_paste_detail">Gedrückt halten zeigt alles, was du in letzter Zeit kopiert hast.</string>
+    <string name="edit">Text bearbeiten</string>
+    <string name="edit_detail">Öffnet große Tasten, um den Cursor zu bewegen, zu markieren, zu kopieren und einzufügen. Mit dem Pfeil oben geht es zurück.</string>
+    <string name="edit_select_word">Wort markieren</string>
+    <string name="edit_select_more">Mehr markieren</string>
     <string name="tool_previous_word">Ein Wort zurück</string>
     <string name="tool_previous_word_detail">Bewegt den Cursor oder macht die Markierung größer oder kleiner. Gedrückt halten geht weiter.</string>
     <string name="tool_next_word">Ein Wort vor</string>
@@ -394,6 +398,8 @@
         <item>Teilt die Tasten für beide Daumen, auf einem Tablet, einem aufgeklappten Handy oder im Querformat. Tippe noch einmal, um sie zusammenzusetzen.</item>
         <item>Auf den kleinen Pfeil über den Tasten tippen oder Text markieren</item>
         <item>Zeigt Werkzeuge zum Markieren, Ausschneiden, Kopieren und Einfügen.</item>
+        <item>Bei diesen Werkzeugen auf den Textcursor tippen</item>
+        <item>Öffnet große Tasten, um den Cursor zu bewegen und Text zu markieren. Einen Pfeil gedrückt halten geht weiter.</item>
         <item>Einen Text kopieren und dann ein Textfeld öffnen</item>
         <item>Zeigt ihn über den Tasten. Tippe darauf, um ihn einzufügen.</item>
         <item>Auf den Smiley über den Tasten tippen</item>
@@ -451,6 +457,10 @@
     <string name="say_to_left">Tasten nach links</string>
     <string name="say_to_right">Tasten nach rechts</string>
     <string name="say_undo">Rückgängig</string>
+    <string name="say_left">Nach links</string>
+    <string name="say_right">Nach rechts</string>
+    <string name="say_up">Nach oben</string>
+    <string name="say_down">Nach unten</string>
     <string name="say_tools">Textwerkzeuge zeigen</string>
     <string name="say_no_tools">Vorschläge zeigen</string>
     <string name="say_join">Tasten zusammenfügen</string>

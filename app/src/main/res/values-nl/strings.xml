@@ -287,6 +287,10 @@
     <string name="tool_copy_detail">Houd ingedrukt om het toe te voegen aan wat je het laatst kopieerde.</string>
     <string name="tool_paste">Plakken</string>
     <string name="tool_paste_detail">Houd ingedrukt om alles te zien wat je onlangs hebt gekopieerd.</string>
+    <string name="edit">Tekst bewerken</string>
+    <string name="edit_detail">Opent grote toetsen om de cursor te verplaatsen, te selecteren, te kopiëren en te plakken. Met de pijl bovenaan ga je terug.</string>
+    <string name="edit_select_word">Woord selecteren</string>
+    <string name="edit_select_more">Meer selecteren</string>
     <string name="tool_previous_word">Woord terug</string>
     <string name="tool_previous_word_detail">Verplaatst de cursor, of maakt de selectie groter of kleiner. Houd ingedrukt om door te gaan.</string>
     <string name="tool_next_word">Woord vooruit</string>
@@ -398,6 +402,8 @@
         <item>Splitst de toetsen voor beide duimen, op een tablet, een opengevouwen telefoon of een liggende telefoon. Tik nog eens om ze samen te voegen.</item>
         <item>Tik op het pijltje boven de toetsen of selecteer tekst</item>
         <item>Toont knoppen om te selecteren, knippen, kopiëren en plakken.</item>
+        <item>Tik bij die knoppen op de tekstcursor</item>
+        <item>Opent grote toetsen om de cursor te verplaatsen en tekst te selecteren. Houd een pijl ingedrukt om door te gaan.</item>
         <item>Kopieer een tekst en open dan een tekstveld</item>
         <item>Toont hem boven de toetsen. Tik erop om te plakken.</item>
         <item>Tik op de smiley boven de toetsen</item>
@@ -455,6 +461,10 @@
     <string name="say_to_left">Toetsen naar links</string>
     <string name="say_to_right">Toetsen naar rechts</string>
     <string name="say_undo">Ongedaan maken</string>
+    <string name="say_left">Naar links</string>
+    <string name="say_right">Naar rechts</string>
+    <string name="say_up">Omhoog</string>
+    <string name="say_down">Omlaag</string>
     <string name="say_tools">Teksthulpmiddelen tonen</string>
     <string name="say_no_tools">Suggesties tonen</string>
     <string name="say_join">Toetsen samenvoegen</string>

@@ -5,8 +5,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.os.Handler
-import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import androidx.annotation.DrawableRes
@@ -21,6 +19,7 @@ import kotlin.math.floor
  * @param repeats whether holding it does the same again and again
  */
 enum class Tool(@param:DrawableRes val icon: Int, @param:StringRes val title: Int, @param:StringRes val detail: Int, val repeats: Boolean = false) {
+    EDIT(R.drawable.ic_edit_text, R.string.edit, R.string.edit_detail),
     SELECT(R.drawable.ic_select, R.string.tool_select, R.string.tool_select_detail),
     SELECT_ALL(R.drawable.ic_select_all, R.string.tool_select_all, R.string.tool_select_all_detail),
     CUT(R.drawable.ic_cut, R.string.tool_cut, R.string.tool_cut_detail),
@@ -123,17 +122,6 @@ class ToolStrip(private val keyboard: KeyboardView, private val listener: Listen
 
     private inner class Row : Panel<Tool>(context, rowHost, scrollsSideways = true) {
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val handler = Handler(Looper.getMainLooper())
-
-        /** The tool that goes on for as long as it is held. */
-        private var repeated: Tool? = null
-        private val repeat = object : Runnable {
-            override fun run() {
-                val tool = repeated?.takeIf { it in usable } ?: return
-                listener.onTool(tool)
-                handler.postDelayed(this, REPEAT_MS)
-            }
-        }
 
         /** All next to each other if there is room. If not, half of one shows at the end, so that nobody misses the others. */
         private val toolWidth: Float
@@ -149,21 +137,8 @@ class ToolStrip(private val keyboard: KeyboardView, private val listener: Listen
 
         override fun onHold(target: Tool): Boolean {
             if (!target.repeats) return listener.onHoldTool(target)
-            repeated = target
-            repeat.run()
+            repeat(REPEAT_MS) { (target in usable).also { if (it) listener.onTool(target) } }
             return true
-        }
-
-        override fun onRelease() = stopRepeating()
-
-        override fun cancel() {
-            stopRepeating()
-            super.cancel()
-        }
-
-        private fun stopRepeating() {
-            repeated = null
-            handler.removeCallbacks(repeat)
         }
 
         override fun spoken() = tools.mapIndexedNotNull { index, tool ->
@@ -176,7 +151,7 @@ class ToolStrip(private val keyboard: KeyboardView, private val listener: Listen
             for ((index, tool) in tools.withIndex()) {
                 val left = index * toolWidth - scroll
                 if (left > width || left + toolWidth < 0) continue
-                if (tool == pressed || tool == repeated) {
+                if (tool == pressed || tool == held) {
                     fill.color = palette.pressed
                     val gap = 4 * density
                     canvas.drawRoundRect(left + gap / 2, gap, left + toolWidth - gap / 2, bottom - gap, 2 * gap, 2 * gap, fill)
