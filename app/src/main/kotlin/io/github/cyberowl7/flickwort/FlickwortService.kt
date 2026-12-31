@@ -300,7 +300,12 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
 
     private fun showLanguage(view: KeyboardView) {
         val shown = spoken?.let(::listOf) ?: languages.filter { it.sharesLettersWith(language) }
-        view.setLanguage(preferences.keysFor(language), switches = languages.size > 1, label = shown.joinToString(" · ") { it.ownName })
+        view.setLanguage(
+            preferences.keysFor(language),
+            switches = languages.size > 1,
+            label = shown.joinToString(" · ") { it.ownName },
+            opens = Language.SPANISH in languages && language.sharesLettersWith(Language.SPANISH),
+        )
     }
 
     /** Finds out which language the user writes in, unless that is known already. Only those that these keys can write count. */
