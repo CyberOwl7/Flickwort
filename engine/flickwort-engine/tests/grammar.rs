@@ -110,6 +110,36 @@ fn right_sentences_stay_as_they_are() {
 }
 
 #[test]
+fn typical_english_mistakes_are_fixed() {
+    for (wrong, right) in [
+        ("I look forward to meet you.", "I look forward to meeting you."),
+        ("Me and him goes to the park every day.", "He and I go to the park every day."),
+        ("Thank you for invite me.", "Thank you for inviting me."),
+        ("I decided going home early.", "I decided to go home early."),
+        ("The window was broke by the kids.", "The window was broken by the kids."),
+        ("I have been here since three days.", "I have been here for three days."),
+        ("We arrived to the airport late.", "We arrived at the airport late."),
+        ("She is more tall than me.", "She is taller than me."),
+        ("That's the worse day of my life.", "That's the worst day of my life."),
+        ("He doesn't have no friends.", "He doesn't have any friends."),
+        ("Why you didn't call me?", "Why didn't you call me?"),
+        ("She sings beautiful.", "She sings beautifully."),
+        ("How much people are coming?", "How many people are coming?"),
+        ("If you need help let me know.", "If you need help, let me know."),
+        ("I'm tired I want to sleep.", "I'm tired. I want to sleep."),
+        ("I need more informations.", "I need more information."),
+    ] {
+        assert_eq!(fixed(wrong), right);
+        assert_eq!(fixed(right), right);
+    }
+    for text in ["Good, see you at home.", "What happened to yours?", "We'd been driving for hours.", "Sending it now."]
+    {
+        assert_eq!(fixed(text), text);
+        assert_eq!(typed(text), text);
+    }
+}
+
+#[test]
 fn right_spanish_sentences_stay_as_they_are() {
     for text in [
         "Creo que deberíamos ir al cine mañana.",

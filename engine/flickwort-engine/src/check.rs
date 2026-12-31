@@ -25,6 +25,10 @@ const WORDS_AROUND: usize = 4;
 const WORTH_A_LOOK: f32 = 0.01;
 /// How likely an unknown word with a capital must be a slip and not a name.
 const SURE_OF_SLIP: f32 = 0.99;
+/// How much more a word like "cant" must cost than the same with an apostrophe to be a mistake.
+const APOSTROPHE_MISSING: f32 = 5.0;
+/// The words that people write together with "is" or "us" and no apostrophe.
+const BEFORE_IS: [&str; 11] = ["it", "he", "she", "that", "there", "here", "what", "who", "where", "how", "let"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
@@ -144,21 +148,24 @@ fn check_run(
         let is_foreign = judges.iter().enumerate().any(|(other, judge)| other != language && judge.is_listed(key));
         let around = (index.saturating_sub(WORDS_AROUND)..(index + WORDS_AROUND + 1).min(words.len()))
             .filter(|&other| other != index);
-        let is_in_other_language = || {
-            is_foreign
-                && (!is_known
-                    || around.clone().filter(|&other| is_only_in(other, false)).count()
-                        > around.clone().filter(|&other| is_only_in(other, true)).count())
-        };
+        let count = |is_here| around.clone().filter(|&other| is_only_in(other, is_here)).count();
+        let is_in_other_language = || is_foreign && (!is_known || count(false) > count(true));
         // a curly apostrophe is not a mistake, and the suggestions get one too
         let is_curly = word.contains('’');
         let as_in_text = |suggestion: String| if is_curly { suggestion.replace('\'', "’") } else { suggestion };
         let is_in_other_letters = judge.is_in_other_letters(word);
+        // "Im" is a German word, but not in "Im tired"
+        let with_apostrophe = || {
+            let is_here = !is_foreign || count(true) >= count(false);
+            judge.with_apostrophe(key).filter(|_| is_here).map(|entry| Typed::of(word.to_owned()).match_case(&entry))
+        };
         let correction = corrections[index]
             .take()
+            .filter(|correction| text::key(correction) == *key || !is_in_other_language())
+            .or_else(with_apostrophe)
             .map(as_in_text)
             .filter(|_| !is_in_other_letters)
-            .filter(|correction| correction != word && (text::key(correction) == *key || !is_in_other_language()));
+            .filter(|correction| correction != word);
         let before = &text[..start];
         let verdict = match &correction {
             // "haus" is always wrong, but "essen" and "Essen" both exist
@@ -227,6 +234,19 @@ impl Judge<'_> {
             }
         }
         cost
+    }
+
+    /// The word that `key` is without its apostrophe, like "I'm" for "im", if it is hardly ever anything else.
+    fn with_apostrophe(&self, key: &str) -> Option<String> {
+        if self.is_wanted(key) || !key.is_ascii() {
+            return None;
+        }
+        let own = self.find(key).filter(|entry| !entry.hidden).map_or(f32::INFINITY, |entry| entry.cost);
+        let ends = (1..key.len()).rev().take(2).map(|at| format!("{}'{}", &key[..at], &key[at..]));
+        // "tvs" are more than one
+        let is_short = |key: &String| key.strip_suffix("'s").is_none_or(|start| BEFORE_IS.contains(&start));
+        let entry = ends.filter(is_short).filter_map(|key| self.find(&key)).find(|entry| !entry.hidden)?;
+        (own - entry.cost >= APOSTROPHE_MISSING).then(|| self.write(&self.before(""), entry).0)
     }
 
     /// What it costs to write these words in this language, if none of them is listed: as they are, or as a slip.
