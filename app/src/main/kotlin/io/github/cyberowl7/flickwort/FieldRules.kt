@@ -3,6 +3,7 @@ package io.github.cyberowl7.flickwort
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import androidx.annotation.StringRes
 import io.github.cyberowl7.flickwort.typing.Page
 import io.github.cyberowl7.flickwort.typing.Spacing
 
@@ -92,15 +93,15 @@ data class FieldRules(
 }
 
 /** What the enter key does in a text field. */
-enum class EnterAction(val icon: Int, val editorAction: Int? = null) {
-    NEW_LINE(R.drawable.ic_enter),
-    KEY_PRESS(R.drawable.ic_enter),
-    GO(R.drawable.ic_next, EditorInfo.IME_ACTION_GO),
-    SEARCH(R.drawable.ic_search, EditorInfo.IME_ACTION_SEARCH),
-    SEND(R.drawable.ic_send, EditorInfo.IME_ACTION_SEND),
-    NEXT(R.drawable.ic_next, EditorInfo.IME_ACTION_NEXT),
-    PREVIOUS(R.drawable.ic_previous, EditorInfo.IME_ACTION_PREVIOUS),
-    DONE(R.drawable.ic_done, EditorInfo.IME_ACTION_DONE);
+enum class EnterAction(val icon: Int, @param:StringRes val title: Int, val editorAction: Int? = null) {
+    NEW_LINE(R.drawable.ic_enter, R.string.say_enter),
+    KEY_PRESS(R.drawable.ic_enter, R.string.say_enter),
+    GO(R.drawable.ic_next, R.string.say_go, EditorInfo.IME_ACTION_GO),
+    SEARCH(R.drawable.ic_search, R.string.say_search, EditorInfo.IME_ACTION_SEARCH),
+    SEND(R.drawable.ic_send, R.string.say_send, EditorInfo.IME_ACTION_SEND),
+    NEXT(R.drawable.ic_next, R.string.say_next, EditorInfo.IME_ACTION_NEXT),
+    PREVIOUS(R.drawable.ic_previous, R.string.say_previous, EditorInfo.IME_ACTION_PREVIOUS),
+    DONE(R.drawable.ic_done, R.string.say_done, EditorInfo.IME_ACTION_DONE);
 
     companion object {
         /** Reads the action from [EditorInfo.imeOptions]. */

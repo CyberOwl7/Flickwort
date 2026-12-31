@@ -79,6 +79,7 @@
     <string name="theme_sapling">Brote</string>
     <string name="theme_phone">Fondo</string>
     <string name="theme_ink">Tinta</string>
+    <string name="theme_contrast">Alto contraste</string>
     <string name="theme_slate">Pizarra</string>
     <string name="theme_sea">Mar</string>
     <string name="theme_plum">Ciruela</string>
@@ -100,6 +101,12 @@
     <string name="keys">Teclas</string>
     <string name="row_height">Altura</string>
     <string name="percent">%d %%</string>
+    <string name="text_size">Tamaño de letras y palabras</string>
+    <string name="text_size_phone">Como el teléfono</string>
+    <string name="text_size_normal">Normal</string>
+    <string name="text_size_large">Grande</string>
+    <string name="text_size_largest">Muy grande</string>
+    <string name="text_size_detail">En las teclas y encima de ellas. «Como el teléfono» sigue el tamaño de letra de los ajustes de Android.</string>
     <string name="shows_number_row">Mostrar siempre la fila de números</string>
     <string name="shows_number_row_detail">La primera fila de letras tiene entonces más símbolos en su lugar.</string>
     <string name="shows_held">Mostrar números y símbolos en las letras</string>
@@ -108,6 +115,8 @@
     <string name="shows_popups_detail">Nunca en contraseñas.</string>
     <string name="hides_bar">Ocultar la barra bajo las teclas</string>
     <string name="hides_bar_detail">La flecha y el botón de teclado de Android. Ve atrás para cerrar el teclado y mantén pulsada la barra espaciadora para cambiar. Solo con navegación por gestos.</string>
+    <string name="split">Teclas divididas</string>
+    <string name="split_detail">Divide las teclas en dos mitades para que los dos pulgares lleguen a todas. Las letras del centro están en ambas. El botón encima de las teclas hace lo mismo mientras escribes. En vertical y en horizontal se recuerda por separado.</string>
     <string name="side">Una mano</string>
     <string name="side_left">Izquierda</string>
     <string name="side_both">No</string>
@@ -285,6 +294,10 @@
     <string name="tool_copy_detail">Mantenla pulsada para añadirlo a lo último que copiaste.</string>
     <string name="tool_paste">Pegar</string>
     <string name="tool_paste_detail">Mantenla pulsada para ver todo lo que copiaste hace poco.</string>
+    <string name="edit">Editar texto</string>
+    <string name="edit_detail">Abre teclas grandes para mover el cursor, seleccionar, copiar y pegar. La flecha de arriba te lleva de vuelta.</string>
+    <string name="edit_select_word">Seleccionar palabra</string>
+    <string name="edit_select_more">Seleccionar más</string>
     <string name="tool_previous_word">Palabra anterior</string>
     <string name="tool_previous_word_detail">Mueve el cursor, o amplía o reduce la selección. Mantenla pulsada para seguir.</string>
     <string name="tool_next_word">Palabra siguiente</string>
@@ -350,6 +363,7 @@
     <string name="hold_time_short">Corto</string>
     <string name="hold_time_normal">Normal</string>
     <string name="hold_time_long">Largo</string>
+    <string name="hold_time_longest">Muy largo</string>
     <string name="hold_time_detail">Cuánto hay que mantener pulsada una tecla para su número, sus letras con acento y otros extras.</string>
 
     <!-- tips and about -->
@@ -391,8 +405,12 @@
         <item>Te permite ocultarla para siempre.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Toca las dos mitades encima de las teclas</item>
+        <item>Divide las teclas para los dos pulgares en una tableta, un teléfono desplegado o un teléfono en horizontal. Toca otra vez para juntarlas.</item>
         <item>Toca la flecha pequeña encima de las teclas, o selecciona texto</item>
         <item>Muestra herramientas para seleccionar, cortar, copiar y pegar.</item>
+        <item>Toca el cursor de texto entre esas herramientas</item>
+        <item>Abre teclas grandes para mover el cursor y seleccionar texto. Mantén pulsada una flecha para seguir.</item>
         <item>Copia un texto y abre un campo de texto</item>
         <item>Lo muestra encima de las teclas. Tócalo para pegarlo.</item>
         <item>Toca la carita encima de las teclas</item>
@@ -422,6 +440,53 @@
     <!-- read aloud by screen readers -->
     <string name="keyboard">Teclado Flickwort</string>
     <string name="keyboard_preview">Vista previa del teclado</string>
+    <string name="say_letters">Letras</string>
+    <string name="say_symbols">Números y símbolos</string>
+    <string name="say_more_symbols">Más símbolos</string>
+    <string name="say_number_pad">Teclado numérico</string>
+    <string name="say_emojis">Emojis</string>
+    <string name="say_leave_panel">Volver a las teclas</string>
+    <string name="say_shift">Mayúsculas</string>
+    <string name="say_shift_on">Mayúsculas, activado</string>
+    <string name="say_shift_locked">Mayúsculas, bloqueado</string>
+    <string name="say_shift_lock">Bloquear mayúsculas</string>
+    <string name="say_backspace">Borrar</string>
+    <string name="say_delete_word">Borrar una palabra</string>
+    <string name="say_enter">Intro</string>
+    <string name="say_go">Ir</string>
+    <string name="say_search">Buscar</string>
+    <string name="say_send">Enviar</string>
+    <string name="say_next">Campo siguiente</string>
+    <string name="say_previous">Campo anterior</string>
+    <string name="say_done">Listo</string>
+    <string name="say_language">Idioma siguiente</string>
+    <string name="say_space">Espacio</string>
+    <string name="say_switch_keyboard">Cambiar de teclado</string>
+    <string name="say_settings">Abrir Flickwort</string>
+    <string name="say_one_hand">Una mano, activar o desactivar</string>
+    <string name="say_wide">Ancho completo</string>
+    <string name="say_to_left">Mover las teclas a la izquierda</string>
+    <string name="say_to_right">Mover las teclas a la derecha</string>
+    <string name="say_undo">Deshacer</string>
+    <string name="say_left">Izquierda</string>
+    <string name="say_right">Derecha</string>
+    <string name="say_up">Arriba</string>
+    <string name="say_down">Abajo</string>
+    <string name="say_tools">Mostrar las herramientas de texto</string>
+    <string name="say_no_tools">Mostrar las sugerencias</string>
+    <string name="say_join">Juntar las teclas</string>
+    <string name="say_correction">%s, corrección</string>
+    <string name="say_typed">%s, tal como está</string>
+    <string name="say_hide">Ocultar esta sugerencia</string>
+    <string name="say_paste">Pegar: %s</string>
+    <string name="say_close">Cerrar</string>
+    <string name="say_pin">Fijar</string>
+    <string name="say_unpin">Dejar de fijar</string>
+    <string name="say_remove">Quitar</string>
+    <string name="say_fix">%1$s en lugar de %2$s. %3$s</string>
+    <string name="say_add">Añadir %1$s. %2$s</string>
+    <string name="say_delete">Borrar %1$s. %2$s</string>
+    <string name="say_keep">Dejarlo así</string>
 
     <string name="subtype_all_languages">Todos los idiomas</string>
 </resources>

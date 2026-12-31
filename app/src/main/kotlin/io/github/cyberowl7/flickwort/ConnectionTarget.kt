@@ -5,11 +5,21 @@ import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
+import io.github.cyberowl7.flickwort.typing.Arrow
 import io.github.cyberowl7.flickwort.typing.CursorTracker
 import io.github.cyberowl7.flickwort.typing.TextTarget
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+
+val Arrow.keyCode
+    get() = when (this) {
+        Arrow.LEFT -> KeyEvent.KEYCODE_DPAD_LEFT
+        Arrow.RIGHT -> KeyEvent.KEYCODE_DPAD_RIGHT
+        Arrow.UP -> KeyEvent.KEYCODE_DPAD_UP
+        Arrow.DOWN -> KeyEvent.KEYCODE_DPAD_DOWN
+        Arrow.HOME -> KeyEvent.KEYCODE_MOVE_HOME
+        Arrow.END -> KeyEvent.KEYCODE_MOVE_END
+    }
 
 /** The text field of another app, reached through Android's [InputConnection]. */
 class ConnectionTarget(
@@ -107,9 +117,7 @@ class ConnectionTarget(
 
     override fun pressBackspace() = pressKey(KeyEvent.KEYCODE_DEL)
 
-    override fun pressArrows(characters: Int) {
-        repeat(abs(characters)) { pressKey(if (characters < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) }
-    }
+    override fun pressArrow(arrow: Arrow) = pressKey(arrow.keyCode)
 
     override fun batch(edits: () -> Unit) {
         val connection = connection()

@@ -11,6 +11,7 @@ import androidx.core.graphics.ColorUtils
 import io.github.cyberowl7.flickwort.typing.Emoji
 import io.github.cyberowl7.flickwort.typing.EmojiGroup
 import kotlin.math.ceil
+import kotlin.math.min
 
 /** All emojis, with a button for the search and a tab for each group in the strip. Holding one shows its skin tones. */
 class EmojiPanel(private val context: Context, host: Host, private val listener: Listener) :
@@ -57,7 +58,7 @@ class EmojiPanel(private val context: Context, host: Host, private val listener:
 
     private var columns = 1
     private var cellWidth = 0f
-    private val cellHeight = CELL_HEIGHT * density
+    private val cellHeight get() = CELL_HEIGHT * textUnit
     private val headerHeight = HEADER_HEIGHT * density
 
     override var listLength = 0f
@@ -74,7 +75,7 @@ class EmojiPanel(private val context: Context, host: Host, private val listener:
 
     override fun onPlaced() {
         choice = null
-        columns = (width / (CELL_WIDTH * density)).toInt().coerceAtLeast(1)
+        columns = (width / (CELL_WIDTH * textUnit)).toInt().coerceAtLeast(1)
         cellWidth = width / columns
         val names = context.resources.getStringArray(R.array.emoji_groups)
         var top = 0f
@@ -126,6 +127,29 @@ class EmojiPanel(private val context: Context, host: Host, private val listener:
         return choice != null
     }
 
+    override fun spoken(): List<Spoken> {
+        choice?.let { return sayTones(it, Target::Tone) }
+        if (sections.isEmpty()) return emptyList()
+        val search = say(Target.Search, context.getString(R.string.emoji_search), 0f, 0f, tabWidth, stripHeight, isInList = false)
+        val current = currentSection()
+        val tabs = sections.mapIndexed { index, section ->
+            val left = (index + 1) * tabWidth
+            say(Target.Tab(index), section.title, left, 0f, left + tabWidth, stripHeight, isInList = false, isSelected = index == current)
+        }
+        val cells = sections.withIndex().flatMap { (number, section) ->
+            val cells = section.top + headerHeight
+            val first = ((scroll - cells) / cellHeight).toInt().coerceAtLeast(0) * columns
+            val last = (((scroll + bottom - stripHeight - cells) / cellHeight).toInt() + 1) * columns
+            (first until last.coerceAtMost(section.emojis.size)).map { index ->
+                val left = index % columns * cellWidth
+                val top = cells + index / columns * cellHeight
+                val emoji = section.emojis[index]
+                say(Target.Cell(number, index), emoji.inTone(tone), left, top, left + cellWidth, top + cellHeight, isKey = true, holds = emoji.hasTones)
+            }
+        }
+        return (listOf(search) + tabs + cells).filterNotNull()
+    }
+
     override fun draw(canvas: Canvas, painter: KeyPainter, palette: Palette) {
         if (sections.isEmpty()) return
         drawTabs(canvas, palette)
@@ -133,11 +157,11 @@ class EmojiPanel(private val context: Context, host: Host, private val listener:
         canvas.clipRect(0f, stripHeight, width, bottom)
         canvas.translate(0f, stripHeight - scroll)
         val visible = scroll..scroll + bottom - stripHeight
-        label.textSize = 13 * density
+        label.textSize = 13 * textUnit
         label.typeface = MEDIUM
         label.color = palette.faint
         label.textAlign = Paint.Align.LEFT
-        emojiPaint.textSize = 27 * density
+        emojiPaint.textSize = 27 * textUnit
         val cell = pressed as? Target.Cell
         for ((number, section) in sections.withIndex()) {
             if (section.top > visible.endInclusive) break
@@ -158,7 +182,7 @@ class EmojiPanel(private val context: Context, host: Host, private val listener:
 
     private fun drawTabs(canvas: Canvas, palette: Palette) {
         val current = currentSection()
-        tabPaint.textSize = 19 * density
+        tabPaint.textSize = min(19 * textUnit, tabWidth * 0.7f)
         val isDark = ColorUtils.calculateLuminance(palette.background) < 0.5
         val dimmed = if (isDark) lightGray else gray
         val dimmedAlpha = if (isDark) LIGHT_GRAY_ALPHA else GRAY_ALPHA

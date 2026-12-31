@@ -4,6 +4,7 @@ package io.github.cyberowl7.flickwort
 import android.content.Context
 import android.graphics.Paint
 import android.text.TextPaint
+import io.github.cyberowl7.flickwort.typing.Emoji
 
 /** A list of emojis that shows the skin tones of the one that is held. */
 abstract class EmojiListPanel<T : Any>(
@@ -25,6 +26,11 @@ abstract class EmojiListPanel<T : Any>(
         choice = null
         listener.onTone(tone)
         listener.onEmoji(emoji.inTone(tone))
+    }
+
+    protected fun sayTones(choice: ToneChoice, target: (Int) -> T) = (0..Emoji.TONES).mapNotNull {
+        val place = choice.placeOf(it)
+        say(target(it), choice.emoji.inTone(it), place.left, place.top, place.right, place.bottom, isInList = false, isKey = true)
     }
 
     override fun reset() {

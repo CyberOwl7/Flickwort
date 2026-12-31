@@ -80,6 +80,7 @@
     <string name="theme_sapling">Sapling</string>
     <string name="theme_phone">Wallpaper</string>
     <string name="theme_ink">Ink</string>
+    <string name="theme_contrast">High contrast</string>
     <string name="theme_slate">Slate</string>
     <string name="theme_sea">Sea</string>
     <string name="theme_plum">Plum</string>
@@ -101,6 +102,12 @@
     <string name="keys">Keys</string>
     <string name="row_height">Height</string>
     <string name="percent">%d%%</string>
+    <string name="text_size">Size of letters and words</string>
+    <string name="text_size_phone">Like the phone</string>
+    <string name="text_size_normal">Normal</string>
+    <string name="text_size_large">Large</string>
+    <string name="text_size_largest">Largest</string>
+    <string name="text_size_detail">On the keys and above them. “Like the phone” follows the font size in Android\'s settings.</string>
     <string name="shows_number_row">Always show the number row</string>
     <string name="shows_number_row_detail">The first row of letters then holds more symbols instead.</string>
     <string name="shows_held">Show numbers and symbols on letters</string>
@@ -109,6 +116,8 @@
     <string name="shows_popups_detail">Never in passwords.</string>
     <string name="hides_bar">Hide the bar below the keys</string>
     <string name="hides_bar_detail">Android\'s arrow and keyboard button. Go back to close the keyboard, and hold the space bar to switch. Only with gesture navigation.</string>
+    <string name="split">Split keys</string>
+    <string name="split_detail">Puts the keys into two halves, so that both thumbs reach all of them. Letters in the middle are on both. The button above the keys does the same while you type. Each way to hold this device has its own setting.</string>
     <string name="side">One-handed</string>
     <string name="side_left">Left</string>
     <string name="side_both">Off</string>
@@ -279,6 +288,10 @@
     <string name="tool_copy_detail">Hold it to add to what you copied last.</string>
     <string name="tool_paste">Paste</string>
     <string name="tool_paste_detail">Hold it to see everything you copied lately.</string>
+    <string name="edit">Text editing</string>
+    <string name="edit_detail">Opens large keys to move the cursor, select, copy and paste. The arrow at the top takes you back.</string>
+    <string name="edit_select_word">Select word</string>
+    <string name="edit_select_more">Select more</string>
     <string name="tool_previous_word">Word back</string>
     <string name="tool_previous_word_detail">Moves the cursor, or makes the selection larger or smaller. Hold it to go on.</string>
     <string name="tool_next_word">Word forward</string>
@@ -344,6 +357,7 @@
     <string name="hold_time_short">Short</string>
     <string name="hold_time_normal">Normal</string>
     <string name="hold_time_long">Long</string>
+    <string name="hold_time_longest">Very long</string>
     <string name="hold_time_detail">How long to hold a key for its number, accented letters and other extras.</string>
 
     <!-- tips and about -->
@@ -385,8 +399,12 @@
         <item>Lets you hide it for good.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Tap the two halves above the keys</item>
+        <item>Splits the keys for both thumbs on a tablet, an unfolded phone or a phone held sideways. Tap again to put them together.</item>
         <item>Tap the small arrow above the keys, or select text</item>
         <item>Shows tools to select, cut, copy and paste.</item>
+        <item>Tap the text cursor among those tools</item>
+        <item>Opens large keys to move the cursor and select text. Hold an arrow to go on.</item>
         <item>Copy a text, then open a text field</item>
         <item>Shows it above the keys. Tap it to paste.</item>
         <item>Tap the smiley above the keys</item>
@@ -416,6 +434,53 @@
     <!-- read aloud by screen readers -->
     <string name="keyboard">Flickwort keyboard</string>
     <string name="keyboard_preview">Preview of the keyboard</string>
+    <string name="say_letters">Letters</string>
+    <string name="say_symbols">Numbers and symbols</string>
+    <string name="say_more_symbols">More symbols</string>
+    <string name="say_number_pad">Number pad</string>
+    <string name="say_emojis">Emojis</string>
+    <string name="say_leave_panel">Back to the keys</string>
+    <string name="say_shift">Shift</string>
+    <string name="say_shift_on">Shift, on</string>
+    <string name="say_shift_locked">Shift, only capitals</string>
+    <string name="say_shift_lock">Only capitals</string>
+    <string name="say_backspace">Backspace</string>
+    <string name="say_delete_word">Delete a word</string>
+    <string name="say_enter">Enter</string>
+    <string name="say_go">Go</string>
+    <string name="say_search">Search</string>
+    <string name="say_send">Send</string>
+    <string name="say_next">Next field</string>
+    <string name="say_previous">Previous field</string>
+    <string name="say_done">Done</string>
+    <string name="say_language">Next language</string>
+    <string name="say_space">Space</string>
+    <string name="say_switch_keyboard">Switch keyboard</string>
+    <string name="say_settings">Open Flickwort</string>
+    <string name="say_one_hand">One-handed on or off</string>
+    <string name="say_wide">Full width</string>
+    <string name="say_to_left">Move the keys to the left</string>
+    <string name="say_to_right">Move the keys to the right</string>
+    <string name="say_undo">Undo</string>
+    <string name="say_left">Left</string>
+    <string name="say_right">Right</string>
+    <string name="say_up">Up</string>
+    <string name="say_down">Down</string>
+    <string name="say_tools">Show the text tools</string>
+    <string name="say_no_tools">Show the suggestions</string>
+    <string name="say_join">Put the keys together</string>
+    <string name="say_correction">%s, correction</string>
+    <string name="say_typed">%s, as typed</string>
+    <string name="say_hide">Hide this suggestion</string>
+    <string name="say_paste">Paste: %s</string>
+    <string name="say_close">Close</string>
+    <string name="say_pin">Pin</string>
+    <string name="say_unpin">Unpin</string>
+    <string name="say_remove">Remove</string>
+    <string name="say_fix">%1$s instead of %2$s. %3$s</string>
+    <string name="say_add">Add %1$s. %2$s</string>
+    <string name="say_delete">Delete %1$s. %2$s</string>
+    <string name="say_keep">Leave it as it is</string>
 
     <string name="subtype_all_languages">All languages</string>
     <string name="subtype_english" translatable="false">English</string>

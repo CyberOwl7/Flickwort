@@ -31,13 +31,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -60,7 +63,19 @@ import kotlin.math.roundToInt
 /** How the keyboard looks, with the keyboard itself above to see every change right away. */
 @Composable
 fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChange: (Look) -> Unit, onBack: () -> Unit) {
-    SettingsPage(stringResource(R.string.appearance), onBack, pinned = { Preview(preferences, look, isDark) { onChange(look.copy(side = it)) } }) {
+    val screen = WideScreen.of(LocalConfiguration.current)
+    var isSplit by remember(screen) { mutableStateOf(preferences.isSplit(screen)) }
+    fun split(value: Boolean) {
+        preferences.setSplit(screen ?: return, value)
+        isSplit = value
+    }
+    fun moveTo(side: Side) {
+        if (side != Side.BOTH) split(false) // it would not show otherwise
+        onChange(look.copy(side = side))
+    }
+    SettingsPage(stringResource(R.string.appearance), onBack, pinned = {
+        Preview(preferences, look, isDark, isSplit, onSide = ::moveTo, onSplit = ::split)
+    }) {
         Segments(
             Brightness.entries,
             look.brightness,
@@ -101,6 +116,10 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
         ) { ShapePicture(look.copy(shape = it), isDark) }
         Group(stringResource(R.string.keys)) {
             RowHeightSlider(look.rowHeight) { onChange(look.copy(rowHeight = it)) }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RowText(stringResource(R.string.text_size), stringResource(R.string.text_size_detail))
+                Segments(TextSize.entries, look.textSize, name = { stringResource(it.title) }) { onChange(look.copy(textSize = it)) }
+            }
             SwitchRow(stringResource(R.string.shows_number_row), look.showsNumberRow, stringResource(R.string.shows_number_row_detail)) {
                 onChange(look.copy(showsNumberRow = it))
             }
@@ -114,6 +133,11 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
                 SwitchRow(stringResource(R.string.hides_bar), look.hidesBar, stringResource(R.string.hides_bar_detail)) {
                     onChange(look.copy(hidesBar = it))
                 }
+            }
+        }
+        if (screen != null) {
+            Group {
+                SwitchRow(stringResource(R.string.split), isSplit, stringResource(R.string.split_detail), onChange = ::split)
             }
         }
         Group(stringResource(R.string.side)) {
@@ -130,7 +154,7 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
                             },
                         )
                     },
-                    onSelect = { onChange(look.copy(side = it)) },
+                    onSelect = ::moveTo,
                 )
                 Text(
                     stringResource(R.string.side_detail),
@@ -148,15 +172,23 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
     }
 }
 
-/** The real keyboard. Its keys react, but type nothing. [onSide] is called by the buttons next to narrow keys. */
+/** The real keyboard. Its keys react, but type nothing. [onSide] is called by the buttons next to narrow keys, [onSplit] by the one above wide ones. */
 @Composable
-private fun Preview(preferences: Preferences, look: Look, isDark: Boolean, onSide: (Side) -> Unit) {
+private fun Preview(
+    preferences: Preferences,
+    look: Look,
+    isDark: Boolean,
+    isSplit: Boolean,
+    onSide: (Side) -> Unit,
+    onSplit: (Boolean) -> Unit,
+) {
     val currentOnSide by rememberUpdatedState(onSide)
+    val currentOnSplit by rememberUpdatedState(onSplit)
     val description = stringResource(R.string.keyboard_preview)
     AndroidView(
         factory = { context ->
-            val listener = PreviewListener { currentOnSide(it) }
-            KeyboardView(context, listener).apply {
+            val listener = PreviewListener({ currentOnSide(it) }, { currentOnSplit(it) })
+            KeyboardView(context, listener, isPicture = true).apply {
                 listener.view = this
                 contentDescription = description
                 val language = preferences.language
@@ -170,12 +202,15 @@ private fun Preview(preferences: Preferences, look: Look, isDark: Boolean, onSid
                 canUndo = true
             }
         },
-        update = { it.setLook(look, isDark) },
+        update = {
+            it.setLook(look, isDark)
+            it.wantsSplit = isSplit
+        },
         modifier = Modifier.fillMaxWidth().clip(PICTURE).border(1.dp, MaterialTheme.colorScheme.outlineVariant, PICTURE),
     )
 }
 
-private class PreviewListener(private val moveTo: (Side) -> Unit) : KeyboardView.Listener {
+private class PreviewListener(private val moveTo: (Side) -> Unit, private val split: (Boolean) -> Unit) : KeyboardView.Listener {
     lateinit var view: KeyboardView
 
     override fun onTap(key: Key, x: Float, y: Float, timeMs: Long) {
@@ -193,6 +228,7 @@ private class PreviewListener(private val moveTo: (Side) -> Unit) : KeyboardView
     override fun onPick(suggestion: String) = Unit
     override fun onUndo() = Unit
     override fun onSide(side: Side) = moveTo(side)
+    override fun onSplit(isSplit: Boolean) = split(isSplit)
     override fun onLayout(layout: KeyboardLayout) = Unit
 }
 
@@ -210,7 +246,7 @@ private fun <T> Tiles(
     BoxWithConstraints {
         val columns = options.chunked(rows)
         // half of one more shows that there are others, unless all fit
-        val shown = ((maxWidth - TILES_PADDING * 2) / 100.dp).toInt().coerceAtLeast(2) + 0.5f
+        val shown = ((maxWidth - TILES_PADDING * 2) / (100.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f))).toInt().coerceAtLeast(1) + 0.5f
         val width = if (columns.size <= shown) (maxWidth - TILES_PADDING * 2) / columns.size else (maxWidth - TILES_PADDING) / shown
         val scroll = rememberScrollState()
         val density = LocalDensity.current

@@ -79,6 +79,7 @@
     <string name="theme_sapling">Росток</string>
     <string name="theme_phone">Обои</string>
     <string name="theme_ink">Чернила</string>
+    <string name="theme_contrast">Контраст</string>
     <string name="theme_slate">Сланец</string>
     <string name="theme_sea">Море</string>
     <string name="theme_plum">Слива</string>
@@ -100,6 +101,12 @@
     <string name="keys">Клавиши</string>
     <string name="row_height">Высота</string>
     <string name="percent">%d %%</string>
+    <string name="text_size">Размер букв и слов</string>
+    <string name="text_size_phone">Как в телефоне</string>
+    <string name="text_size_normal">Обычный</string>
+    <string name="text_size_large">Крупный</string>
+    <string name="text_size_largest">Самый крупный</string>
+    <string name="text_size_detail">На клавишах и над ними. «Как в телефоне» — это размер шрифта из настроек Android.</string>
     <string name="shows_number_row">Всегда показывать ряд цифр</string>
     <string name="shows_number_row_detail">Тогда на первом ряду букв вместо цифр будет больше символов.</string>
     <string name="shows_held">Показывать цифры и символы на буквах</string>
@@ -108,6 +115,8 @@
     <string name="shows_popups_detail">Никогда в паролях.</string>
     <string name="hides_bar">Скрыть панель под клавишами</string>
     <string name="hides_bar_detail">Стрелка и кнопка клавиатуры от Android. Чтобы закрыть клавиатуру, вернитесь назад, а чтобы сменить её, удерживайте пробел. Только при управлении жестами.</string>
+    <string name="split">Раздельные клавиши</string>
+    <string name="split_detail">Делит клавиши на две половины, чтобы большие пальцы доставали до всех. Буквы из середины есть на обеих. Кнопка над клавишами делает то же самое при вводе. Для вертикального и горизонтального положения настройка своя.</string>
     <string name="side">Одной рукой</string>
     <string name="side_left">Слева</string>
     <string name="side_both">Нет</string>
@@ -292,6 +301,10 @@
     <string name="tool_copy_detail">Удерживайте, чтобы добавить к тому, что скопировали последним.</string>
     <string name="tool_paste">Вставить</string>
     <string name="tool_paste_detail">Удерживайте, чтобы увидеть всё, что вы недавно скопировали.</string>
+    <string name="edit">Правка текста</string>
+    <string name="edit_detail">Открывает большие клавиши, чтобы перемещать курсор, выделять, копировать и вставлять. Стрелка вверху вернёт вас обратно.</string>
+    <string name="edit_select_word">Выделить слово</string>
+    <string name="edit_select_more">Выделить больше</string>
     <string name="tool_previous_word">На слово назад</string>
     <string name="tool_previous_word_detail">Перемещает курсор либо увеличивает или уменьшает выделение. Удерживайте, чтобы двигаться дальше.</string>
     <string name="tool_next_word">На слово вперёд</string>
@@ -357,6 +370,7 @@
     <string name="hold_time_short">Короткое</string>
     <string name="hold_time_normal">Обычное</string>
     <string name="hold_time_long">Долгое</string>
+    <string name="hold_time_longest">Очень долгое</string>
     <string name="hold_time_detail">Сколько удерживать клавишу, чтобы появились её цифра, буквы вроде «ё» и другое.</string>
 
     <!-- tips and about -->
@@ -398,8 +412,12 @@
         <item>Позволяет скрыть её навсегда.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Нажмите на две половины над клавишами</item>
+        <item>Делит клавиши для двух больших пальцев на планшете, раскрытом телефоне или телефоне в горизонтальном положении. Нажмите ещё раз, чтобы соединить их.</item>
         <item>Нажмите на маленькую стрелку над клавишами или выделите текст</item>
         <item>Показывает инструменты, чтобы выделять, вырезать, копировать и вставлять.</item>
+        <item>Нажмите на текстовый курсор среди этих инструментов</item>
+        <item>Открывает большие клавиши, чтобы перемещать курсор и выделять текст. Удерживайте стрелку, чтобы двигаться дальше.</item>
         <item>Скопируйте текст и откройте поле ввода</item>
         <item>Показывает его над клавишами. Нажмите, чтобы вставить.</item>
         <item>Нажмите на смайлик над клавишами</item>
@@ -429,6 +447,53 @@
     <!-- read aloud by screen readers -->
     <string name="keyboard">Клавиатура Flickwort</string>
     <string name="keyboard_preview">Предпросмотр клавиатуры</string>
+    <string name="say_letters">Буквы</string>
+    <string name="say_symbols">Цифры и символы</string>
+    <string name="say_more_symbols">Ещё символы</string>
+    <string name="say_number_pad">Цифровой блок</string>
+    <string name="say_emojis">Эмодзи</string>
+    <string name="say_leave_panel">Назад к клавишам</string>
+    <string name="say_shift">Shift</string>
+    <string name="say_shift_on">Shift, включён</string>
+    <string name="say_shift_locked">Shift, только заглавные</string>
+    <string name="say_shift_lock">Только заглавные</string>
+    <string name="say_backspace">Удалить</string>
+    <string name="say_delete_word">Удалить слово</string>
+    <string name="say_enter">Ввод</string>
+    <string name="say_go">Перейти</string>
+    <string name="say_search">Искать</string>
+    <string name="say_send">Отправить</string>
+    <string name="say_next">Следующее поле</string>
+    <string name="say_previous">Предыдущее поле</string>
+    <string name="say_done">Готово</string>
+    <string name="say_language">Следующий язык</string>
+    <string name="say_space">Пробел</string>
+    <string name="say_switch_keyboard">Сменить клавиатуру</string>
+    <string name="say_settings">Открыть Flickwort</string>
+    <string name="say_one_hand">Режим одной руки</string>
+    <string name="say_wide">Во всю ширину</string>
+    <string name="say_to_left">Клавиши влево</string>
+    <string name="say_to_right">Клавиши вправо</string>
+    <string name="say_undo">Отменить</string>
+    <string name="say_left">Влево</string>
+    <string name="say_right">Вправо</string>
+    <string name="say_up">Вверх</string>
+    <string name="say_down">Вниз</string>
+    <string name="say_tools">Показать инструменты</string>
+    <string name="say_no_tools">Показать подсказки</string>
+    <string name="say_join">Соединить клавиши</string>
+    <string name="say_correction">%s, исправление</string>
+    <string name="say_typed">%s, как введено</string>
+    <string name="say_hide">Скрыть подсказку</string>
+    <string name="say_paste">Вставить: %s</string>
+    <string name="say_close">Закрыть</string>
+    <string name="say_pin">Закрепить</string>
+    <string name="say_unpin">Открепить</string>
+    <string name="say_remove">Убрать</string>
+    <string name="say_fix">%1$s вместо %2$s. %3$s</string>
+    <string name="say_add">Добавить %1$s. %2$s</string>
+    <string name="say_delete">Удалить %1$s. %2$s</string>
+    <string name="say_keep">Оставить как есть</string>
 
     <string name="subtype_all_languages">Все языки</string>
 </resources>

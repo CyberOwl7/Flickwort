@@ -10,6 +10,7 @@ import androidx.annotation.StringRes
 import androidx.core.content.edit
 import io.github.cyberowl7.flickwort.typing.Gestures
 import io.github.cyberowl7.flickwort.typing.Language
+import java.util.Locale
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
@@ -20,10 +21,48 @@ enum class HoldTime(val ms: Long, @param:StringRes val title: Int) {
     SHORT(220, R.string.hold_time_short),
     NORMAL(350, R.string.hold_time_normal),
     LONG(550, R.string.hold_time_long),
+
+    /** For people whose fingers need a while to leave a key. */
+    LONGEST(1000, R.string.hold_time_longest),
+}
+
+/** How large the letters on the keys and the words above them are, as [scale] times the usual size. */
+enum class TextSize(private val scale: Float?, @param:StringRes val title: Int) {
+    PHONE(null, R.string.text_size_phone),
+    NORMAL(1f, R.string.text_size_normal),
+    LARGE(1.25f, R.string.text_size_large),
+    LARGEST(1.5f, R.string.text_size_largest);
+
+    /** @param phoneScale the size of text in all apps that the user chose in Android's settings */
+    fun scale(phoneScale: Float) = scale ?: phoneScale.coerceIn(1f, 1.5f)
 }
 
 /** Which side of the screen the keys are on. With [LEFT] and [RIGHT] they are narrower, so that one thumb reaches them all. */
 enum class Side { BOTH, LEFT, RIGHT }
+
+/** The screens that are wide enough for keys in two halves. Whether to split them is remembered for each. */
+enum class WideScreen {
+    PHONE_SIDEWAYS,
+
+    // tablets and unfolded phones
+    LARGE_UPRIGHT,
+    LARGE_SIDEWAYS;
+
+    companion object {
+        /** The least width of the keyboard for two halves, in dp. */
+        const val LEAST_WIDTH = 560
+
+        /** The current screen, or null if it is a phone that is upright or folded. */
+        fun of(configuration: Configuration): WideScreen? {
+            val isSideways = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            return when {
+                configuration.smallestScreenWidthDp >= LEAST_WIDTH -> if (isSideways) LARGE_SIDEWAYS else LARGE_UPRIGHT
+                isSideways -> PHONE_SIDEWAYS
+                else -> null
+            }
+        }
+    }
+}
 
 /** Which language to expect, for people who type in several. */
 enum class LanguageChoice(@param:StringRes val title: Int, @param:StringRes val detail: Int) {
@@ -46,6 +85,7 @@ data class Look(
     val isBlack: Boolean = true,
     /** The height of a row of keys in dp, while the phone is upright. One of [ROW_HEIGHTS]. */
     val rowHeight: Int = 58,
+    val textSize: TextSize = TextSize.PHONE,
     /** Whether the keys show what they type when they are held. */
     val showsHeld: Boolean = true,
     /** Whether a large copy of the pressed letter is shown. */
@@ -63,7 +103,17 @@ data class Look(
         /** Before Android 15, keyboards can't hide it. */
         val CAN_HIDE_BAR = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
 
-        val ROW_HEIGHTS = 46..70 step 4
+        val ROW_HEIGHTS = 46..82 step 4
+
+        /** The most of the height of the screen that the keyboard takes, so that people see what they write. */
+        private const val MOST_OF_SCREEN = 0.65f
+
+        /**
+         * Returns the height of a row that is [wanted], or less if [rows] of them and the [rest] of the keyboard are too much
+         * for a low [screen]. All are in the same unit.
+         */
+        fun fittingRow(wanted: Float, rows: Float, rest: Float, screen: Float) =
+            minOf(wanted, (screen * MOST_OF_SCREEN - rest).coerceAtLeast(0f) / rows)
     }
 }
 
@@ -94,6 +144,7 @@ class Preferences(private val context: Context) {
                 shape = choice("shape", default.shape),
                 isBlack = stored.getBoolean("black_background", default.isBlack),
                 rowHeight = rowHeight() ?: default.rowHeight,
+                textSize = choice("text_size", default.textSize),
                 showsHeld = stored.getBoolean("shows_held", default.showsHeld),
                 showsPopups = stored.getBoolean("shows_popups", default.showsPopups),
                 showsNumberRow = stored.getBoolean("shows_number_row", default.showsNumberRow),
@@ -109,6 +160,7 @@ class Preferences(private val context: Context) {
             // the default is not stored, so that it can change
             remove(OLD_ROW_HEIGHT)
             if (value.rowHeight == Look().rowHeight) remove(ROW_HEIGHT) else putInt(ROW_HEIGHT, value.rowHeight)
+            putString("text_size", value.textSize.name)
             putBoolean("shows_held", value.showsHeld)
             putBoolean("shows_popups", value.showsPopups)
             putBoolean("shows_number_row", value.showsNumberRow)
@@ -116,6 +168,13 @@ class Preferences(private val context: Context) {
             putString("side", value.side.name)
             if (value.side != Side.BOTH) putString("last_side", value.side.name)
         }
+
+    /** Whether the keys are in two halves on [screen]. */
+    fun isSplit(screen: WideScreen?) = screen != null && stored.getBoolean(splitName(screen), false)
+
+    fun setSplit(screen: WideScreen, isSplit: Boolean) = stored.edit { putBoolean(splitName(screen), isSplit) }
+
+    private fun splitName(screen: WideScreen) = "split_" + screen.name.lowercase(Locale.ROOT)
 
     /** The side where the keys were last while they were only on one. */
     val lastSide: Side
