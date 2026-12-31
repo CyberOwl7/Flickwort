@@ -10,6 +10,7 @@ import androidx.annotation.StringRes
 import androidx.core.content.edit
 import io.github.cyberowl7.flickwort.typing.Gestures
 import io.github.cyberowl7.flickwort.typing.Language
+import java.util.Locale
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
@@ -24,6 +25,30 @@ enum class HoldTime(val ms: Long, @param:StringRes val title: Int) {
 
 /** Which side of the screen the keys are on. With [LEFT] and [RIGHT] they are narrower, so that one thumb reaches them all. */
 enum class Side { BOTH, LEFT, RIGHT }
+
+/** The screens that are wide enough for keys in two halves. Whether to split them is remembered for each. */
+enum class WideScreen {
+    PHONE_SIDEWAYS,
+
+    // tablets and unfolded phones
+    LARGE_UPRIGHT,
+    LARGE_SIDEWAYS;
+
+    companion object {
+        /** The least width of the keyboard for two halves, in dp. */
+        const val LEAST_WIDTH = 560
+
+        /** The current screen, or null if it is a phone that is upright or folded. */
+        fun of(configuration: Configuration): WideScreen? {
+            val isSideways = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            return when {
+                configuration.smallestScreenWidthDp >= LEAST_WIDTH -> if (isSideways) LARGE_SIDEWAYS else LARGE_UPRIGHT
+                isSideways -> PHONE_SIDEWAYS
+                else -> null
+            }
+        }
+    }
+}
 
 /** Which language to expect, for people who type in several. */
 enum class LanguageChoice(@param:StringRes val title: Int, @param:StringRes val detail: Int) {
@@ -116,6 +141,13 @@ class Preferences(private val context: Context) {
             putString("side", value.side.name)
             if (value.side != Side.BOTH) putString("last_side", value.side.name)
         }
+
+    /** Whether the keys are in two halves on [screen]. */
+    fun isSplit(screen: WideScreen?) = screen != null && stored.getBoolean(splitName(screen), false)
+
+    fun setSplit(screen: WideScreen, isSplit: Boolean) = stored.edit { putBoolean(splitName(screen), isSplit) }
+
+    private fun splitName(screen: WideScreen) = "split_" + screen.name.lowercase(Locale.ROOT)
 
     /** The side where the keys were last while they were only on one. */
     val lastSide: Side

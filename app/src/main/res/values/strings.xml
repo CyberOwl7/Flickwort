@@ -109,6 +109,8 @@
     <string name="shows_popups_detail">Never in passwords.</string>
     <string name="hides_bar">Hide the bar below the keys</string>
     <string name="hides_bar_detail">Android\'s arrow and keyboard button. Go back to close the keyboard, and hold the space bar to switch. Only with gesture navigation.</string>
+    <string name="split">Split keys</string>
+    <string name="split_detail">Puts the keys into two halves, so that both thumbs reach all of them. Letters in the middle are on both. The button above the keys does the same while you type. Each way to hold this device has its own setting.</string>
     <string name="side">One-handed</string>
     <string name="side_left">Left</string>
     <string name="side_both">Off</string>
@@ -385,6 +387,8 @@
         <item>Lets you hide it for good.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Tap the two halves above the keys</item>
+        <item>Splits the keys for both thumbs on a tablet, an unfolded phone or a phone held sideways. Tap again to put them together.</item>
         <item>Tap the small arrow above the keys, or select text</item>
         <item>Shows tools to select, cut, copy and paste.</item>
         <item>Copy a text, then open a text field</item>
