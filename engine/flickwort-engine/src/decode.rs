@@ -9,7 +9,7 @@ use std::collections::BinaryHeap;
 
 use crate::recent::Recent;
 use crate::words::{COST_PER_MISSING_LETTER, Entry, ROOT, Words};
-use crate::{Keyboard, Touch};
+use crate::{Keyboard, Touch, text};
 
 /// How far taps land from the center of the key they were meant for, as a share of the key's size. With this, about
 /// 1 in 25 taps hits another key, as measured for Gboard in https://arxiv.org/abs/2410.02264.
@@ -21,6 +21,8 @@ const REACH: f32 = 1.6;
 const WRONG_LETTER: f32 = 9.5;
 /// Mixing up letters that often sound the same.
 const SIMILAR_LETTER: f32 = 8.5;
+/// The same for letters that always sound the same in the language, like "b" and "v" in Spanish.
+const ALIKE_LETTER: f32 = 6.0;
 /// Typing the plain letter for one with a mark, like "a" for "ä".
 const PLAIN_LETTER: f32 = 1.0;
 /// The same on a keyboard that has the letter with the mark.
@@ -32,6 +34,8 @@ const PICKED_MARK: f32 = 20.0;
 /// Typing "ss" for "ß" or the other way around, as in Switzerland or before 1996.
 const SHARP_S: f32 = 1.0;
 const MISSING_LETTER: f32 = 5.0;
+/// Leaving out a letter that nobody hears, like "h" in Spanish.
+const SILENT_LETTER: f32 = 3.0;
 /// Typing only one of two equal letters.
 const MISSING_DOUBLE: f32 = 4.5;
 /// Leaving out an apostrophe, as in "dont".
@@ -166,7 +170,7 @@ pub(crate) struct Tap {
 
 impl Tap {
     pub fn new(keyboard: &Keyboard, touch: &Touch) -> Self {
-        let typed = touch.typed.to_lowercase().next().unwrap_or(touch.typed);
+        let typed = text::without_dots(touch.typed.to_lowercase().next().unwrap_or(touch.typed));
         let marked = keyboard.keys.iter().map(|key| key.0).filter(|&letter| plain(letter) != letter).collect();
         let mut tap = Tap { typed, cost: 0.0, near: Vec::new(), space: None, marked, is_picked: false };
         let Some(&(_, own_x, own_y)) = keyboard.keys.iter().find(|key| key.0 == typed) else {
@@ -274,6 +278,7 @@ pub(crate) fn plain(letter: char) -> char {
         'ü' | 'ú' | 'ù' | 'û' | 'ū' | 'ů' | 'ű' => 'u',
         'ý' | 'ÿ' => 'y',
         'ž' | 'ź' | 'ż' => 'z',
+        'ъ' => 'ь',
         _ => letter,
     }
 }
@@ -387,6 +392,8 @@ fn prune(mut states: Vec<State>, words: &Words, index: usize, beam: usize) -> Ve
         for (child, letter) in words.children(state.node) {
             let cost = if letter == '\'' {
                 MISSING_APOSTROPHE
+            } else if words.is_silent(letter) {
+                SILENT_LETTER
             } else if state.node != ROOT && words.letter(state.node) == letter {
                 MISSING_DOUBLE
             } else if index == state.start {
@@ -408,7 +415,8 @@ fn advance(words: &Words, state: &State, index: usize, taps: &[Tap], layers: &mu
     let tap = &taps[index];
     let first = if index == state.start { FIRST_LETTER } else { 0.0 };
     for (child, letter) in words.children(state.node) {
-        let cost = tap.cost_of(letter);
+        let sounds_alike = !tap.is_picked && words.are_alike(letter, tap.typed);
+        let cost = tap.cost_of(letter).min(if sounds_alike { ALIKE_LETTER } else { f32::INFINITY });
         let cost = if letter == tap.typed { cost } else { cost + first };
         let taps_cost = state.taps + cost;
         layers[0].push(State { total: taps_cost + words.best(child), taps: taps_cost, node: child, ..*state });
@@ -492,8 +500,8 @@ pub(crate) struct Split<'a> {
 }
 
 /// Whether `entry` can be next to a missing space. Single letters are too often a part of something else.
-fn can_split(entry: &Entry) -> bool {
-    !entry.hidden && (entry.key.chars().nth(1).is_some() || matches!(entry.key, "a" | "i"))
+fn can_split(words: &Words, entry: &Entry) -> bool {
+    !entry.hidden && (entry.key.chars().nth(1).is_some() || words.is_one_letter_word(entry.key))
 }
 
 /// Whether none of `found` is close to what was typed, so that it is worth looking for two words with other mistakes.
@@ -512,7 +520,7 @@ pub(crate) fn split<'a>(words: &'a Words, taps: &[Tap], is_exact: bool) -> Vec<S
 fn split_exactly<'a>(words: &'a Words, taps: &[Tap]) -> Vec<Split<'a>> {
     let find = |taps: &[Tap]| {
         let key: String = taps.iter().map(|tap| tap.typed).collect();
-        words.find(&key).filter(can_split)
+        words.find(&key).filter(|entry| can_split(words, entry))
     };
     let cost = |taps: &[Tap]| taps.iter().map(|tap| tap.cost).sum::<f32>();
     let mut splits = Vec::new();
@@ -541,7 +549,7 @@ fn split_loosely<'a>(words: &'a Words, taps: &[Tap]) -> Vec<Split<'a>> {
     let mut firsts: Vec<Vec<(Match, bool)>> = vec![Vec::new(); taps.len()];
     let lefts = search(words, taps, vec![State::root(0, 0.0)], SPLIT_BEAM);
     for (end, states) in lefts.iter().enumerate().take(taps.len()).skip(1) {
-        let before = whole(words, states).into_iter().filter(|found| can_split(&found.entry));
+        let before = whole(words, states).into_iter().filter(|found| can_split(words, &found.entry));
         for found in before.take(MOST_FIRST) {
             firsts[end].push((Match { taps: found.taps + MISSING_SPACE, ..found }, true));
             if let Some(space) = taps[end].space
@@ -561,7 +569,7 @@ fn split_loosely<'a>(words: &'a Words, taps: &[Tap]) -> Vec<Split<'a>> {
     let layers = search(words, taps, starts, SPLIT_BEAM);
     let mut splits = Vec::new();
     for state in layers.last().into_iter().flatten() {
-        let Some(second) = words.word(state.node).filter(can_split) else { continue };
+        let Some(second) = words.word(state.node).filter(|entry| can_split(words, entry)) else { continue };
         let firsts = &firsts[state.start];
         // the search has added what the best first word costs
         let taps = state.taps - firsts.first().map_or(0.0, total);

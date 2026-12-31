@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the online edition. The first ones take the place of those in src/main. -->
+<resources>
+    <string name="setup_enable_detail">Android предупреждает о каждой добавленной клавиатуре. Эта версия выходит в интернет только за языками и обновлениями. То, что вы пишете, остаётся на этом телефоне.</string>
+    <string name="about_privacy">Это онлайн-версия. Она выходит в интернет для двух вещей: чтобы скачать выбранные вами языки и получить новые версии. И то и другое берётся с GitHub, который видит ваш IP-адрес, как и любой сайт. То, что вы пишете, остаётся на этом телефоне. Если хотите, чтобы за этим следил сам Android, возьмите офлайн-версию: у неё совсем нет доступа в интернет.</string>
+
+    <string name="language_download">Скачать %s</string>
+    <string name="language_missing">Скачать, %s</string>
+    <string name="language_downloaded">Скачан, %s</string>
+    <string name="language_delete">Удалить %s с этого телефона</string>
+    <string name="downloading">Скачивание, %d %%</string>
+    <string name="download_failed">Не получилось. Нажмите, чтобы попробовать ещё раз.</string>
+
+    <string name="updates">Обновления</string>
+    <string name="updates_itself">Обновлять автоматически</string>
+    <string name="updates_itself_detail">Раз в день проверяет GitHub по Wi-Fi и устанавливает новую версию, пока вы не пользуетесь телефоном.</string>
+    <string name="updates_itself_detail_old">Раз в день проверяет GitHub по Wi-Fi и скачивает новую версию. Первая страница приложения потом предложит её установить.</string>
+    <string name="updates_allow">Разрешить обновления</string>
+    <string name="updates_allow_detail">Android один раз спросит, можно ли Flickwort устанавливать приложения. Он устанавливает только себя.</string>
+    <string name="update_ready">Flickwort %s готов</string>
+    <string name="update_ready_detail">Нажмите, чтобы установить</string>
+    <string name="update_look">Проверить обновления</string>
+    <string name="update_looking">Проверяем…</string>
+    <string name="update_newest">У вас последняя версия</string>
+</resources>

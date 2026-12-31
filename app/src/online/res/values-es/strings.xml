@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the online edition. The first ones take the place of those in src/main. -->
+<resources>
+    <string name="setup_enable_detail">Android avisa con cada teclado que añades. Esta edición solo se conecta a internet para descargar idiomas y actualizaciones. Lo que escribes se queda en este teléfono.</string>
+    <string name="about_privacy">Esta es la edición en línea. Se conecta a internet para dos cosas: descargar los idiomas que eliges y obtener versiones nuevas. Ambas vienen de GitHub, que ve tu dirección IP, como cualquier sitio web. Lo que escribes se queda en este teléfono. Si quieres que sea Android quien lo garantice, usa la edición sin conexión, que no tiene ningún acceso a internet.</string>
+
+    <string name="language_download">Obtener %s</string>
+    <string name="language_missing">Descargar, %s</string>
+    <string name="language_downloaded">Descargado, %s</string>
+    <string name="language_delete">Eliminar %s de este teléfono</string>
+    <string name="downloading">Descargando, %d %%</string>
+    <string name="download_failed">No ha funcionado. Toca para intentarlo de nuevo.</string>
+
+    <string name="updates">Actualizaciones</string>
+    <string name="updates_itself">Actualizar automáticamente</string>
+    <string name="updates_itself_detail">Busca en GitHub una vez al día, por wifi, e instala la versión nueva cuando no usas el teléfono.</string>
+    <string name="updates_itself_detail_old">Busca en GitHub una vez al día, por wifi, y descarga la versión nueva. La primera página de esta aplicación ofrece entonces instalarla.</string>
+    <string name="updates_allow">Permitir actualizaciones</string>
+    <string name="updates_allow_detail">Android pregunta una vez si Flickwort puede instalar aplicaciones. Solo se instala a sí mismo.</string>
+    <string name="update_ready">Flickwort %s está listo</string>
+    <string name="update_ready_detail">Toca para instalarlo</string>
+    <string name="update_look">Buscar una actualización</string>
+    <string name="update_looking">Buscando…</string>
+    <string name="update_newest">Tienes la versión más reciente</string>
+</resources>

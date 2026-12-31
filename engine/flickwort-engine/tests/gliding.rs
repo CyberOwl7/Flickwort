@@ -14,7 +14,9 @@ mod random;
 use std::time::{Duration, Instant};
 
 use flickwort_engine::{Capitals, Finished, Input, Languages, Point, text};
-use keyboard::{DUTCH, ENGLISH, GERMAN, HEIGHT, Language, RECORDED_GERMAN, RECORDED_QWERTY, RECORDED_QWERTZ};
+use keyboard::{
+    DUTCH, ENGLISH, GERMAN, HEIGHT, Language, RECORDED_GERMAN, RECORDED_QWERTY, RECORDED_QWERTZ, RUSSIAN, SPANISH,
+};
 use random::Random;
 
 /// How someone glides. All lengths are in key widths or heights.
@@ -143,6 +145,16 @@ fn finds_most_german_words() {
 #[test]
 fn finds_most_dutch_words() {
     finds_most_words(&DUTCH);
+}
+
+#[test]
+fn finds_most_spanish_words() {
+    finds_most_words(&SPANISH);
+}
+
+#[test]
+fn finds_most_russian_words() {
+    finds_most_words(&RUSSIAN);
 }
 
 /// The word, the text before it, and the path in keys.

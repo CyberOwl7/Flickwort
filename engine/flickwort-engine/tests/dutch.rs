@@ -5,7 +5,7 @@ mod keyboard;
 
 use std::sync::LazyLock;
 
-use flickwort_engine::{Engine, Grammar, Languages, Verdict, check, has_grammar, mend, proofread};
+use flickwort_engine::{Engine, Grammar, Languages, Reader, Verdict, check, language_of, mend, proofread};
 use keyboard::{DUTCH, ENGLISH, GERMAN};
 
 static ENGINE: LazyLock<Engine> = LazyLock::new(|| DUTCH.engine());
@@ -119,23 +119,24 @@ fn finds_the_language_among_three() {
 fn the_grammar_of_other_languages_changes_nothing() {
     let grammar = Grammar::read(include_bytes!("../../../app/src/main/assets/grammar.bin").to_vec()).unwrap();
     let (english, german) = (ENGLISH.engine(), GERMAN.engine_on(&ENGLISH));
-    for engines in [vec![&*ENGINE], vec![&*ENGINE, &english, &german]] {
+    let reader = |engine| Reader { engine, grammar: Some(&grammar) };
+    for readers in [vec![reader(&*ENGINE)], [&*ENGINE, &english, &german].map(reader).to_vec()] {
         let mut changed = Vec::new();
         for message in DUTCH.messages.lines() {
-            changed.extend(mend(&engines, &grammar, message, true).into_iter().map(|fix| (message, fix)));
+            changed.extend(mend(&readers, message, true).into_iter().map(|fix| (message, fix)));
             // what is left are words that look misspelled
-            changed.extend(proofread(&engines, &grammar, message).into_iter().map(|fix| (message, fix)));
+            changed.extend(proofread(&readers, message).into_iter().map(|fix| (message, fix)));
         }
         assert!(changed.len() <= 2, "{changed:?}");
     }
     for language in [&ENGLISH, &GERMAN, &DUTCH] {
         let engines = [&english, &german, &*ENGINE];
         let messages: Vec<&str> = language.messages.lines().filter(|line| line.split(' ').count() > 3).collect();
-        let known = messages.iter().filter(|line| has_grammar(&engines, line)).count();
+        let known = messages.iter().filter(|line| language_of(&engines, line).is_some()).count();
         println!("{}: grammar for {known} of {} messages", language.name, messages.len());
         let right = if language.name == "Dutch" { messages.len() - known } else { known };
         assert!(right * 100 >= messages.len() * 97, "{}", language.name);
     }
-    let fixes = proofread(&[&*ENGINE], &grammar, "ik kom mischien morgen");
+    let fixes = proofread(&[reader(&ENGINE)], "ik kom mischien morgen");
     assert_eq!(fixes.iter().map(|fix| fix.text.as_str()).collect::<Vec<_>>(), ["misschien"]);
 }
