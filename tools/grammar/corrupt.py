@@ -5,7 +5,7 @@ from bisect import bisect
 
 import numpy as np
 
-from pieces import FIRST_WORD, KINDS
+from pieces import FIRST_WORD, KINDS, STARTS_UPPER
 
 # what each word can become: itself, up to 14 others, or nothing
 CHOICES = 16
@@ -20,6 +20,8 @@ WORDS = {
     "de": "ein eine einen einem einer der die das den dem des zu es ist sind war hat habe haben wird werden wurde kann ich du "
     "wir sie er man sich mich mir dich uns dass und in im an auf für mit von um so auch als nicht aber wenn am zum",
 }
+# more words that can be too much, whatever was counted
+REMOVABLE = {"en": "more most than too very about with from no not into me him you it the"}
 # "phone's" and all other words like it that have no row of their own share this one, which is also what a plural can
 # become, and the second one is the way back
 SHORT_IS, PLURAL = "'s", "-'s"
@@ -36,10 +38,19 @@ COUNTED = {"en": 1.0, "de": 0.5}
 WRONG_MARKS = {".?": 0.25, ".!": 0.03, "?.": 0.004, "!.": 0.004, ",.": 0.004, ".,": 0.004}
 # "or" becomes "and/or" in some sentences, because people rarely write that. It is often written as one of the last two.
 SLASHES = {"en": ("or", "and", "/or", "or", "our"), "de": ("oder", "und", "/oder", "oder", "oder")}
-SLASHED, WRONG_SLASHES = 0.02, 0.85
+SLASHED, WRONG_SLASHES = {"en": 0.08, "de": 0.02}, 0.85
 # how often each of these is in a wrong sentence: another word, a missing word, a word too much, a comma too much. The
 # rest are words in the wrong place.
 OTHER, MISSING, EXTRA, EXTRA_COMMA = 0.66, 0.81, 0.89, 0.91
+# how often two sentences have nothing between them, and how often the second one starts with a small letter then. "I" is
+# less often written small.
+JOINED, LOWER_AFTER, KEPT_LOWER = {"en": 0.09, "de": 0.05}, {"en": 0.85, "de": 0.5}, 0.3
+# what people leave out at the start of messages, and how often
+LEFT_UNSAID = {"i am", "are you", "do you", "it is", "that is", "did you", "i will", "i have", "that was", "it was", "i'm", "i",
+               "it's", "i'll", "that's", "you", "i've", "we", "we're", "they're"}
+UNSAID = 0.12
+# how often a sentence gets a mistake from typical.py, and how often a second one
+TYPICAL, SECOND_TYPICAL = 0.5, 0.12
 DISTANCES = [1, 1, 1, 1, 2, 2, 3, 3, 4, 5, 6, -2, -2, -3, -4]
 
 
@@ -140,6 +151,7 @@ class Corruptor:
         extra = Counter({word: count for (word, right), count in changes.items()
                          if right == "" and len(word) > 1 and word[0].isalpha() and is_known(word)})
         removable = {*own, *(number[word] for word, _ in extra.most_common(90))}
+        removable |= {number[word] for word in REMOVABLE.get(code, "").split()}
         self.removable = np.zeros(known, bool)
         self.removable[[*removable, self.comma]] = True
         self.has_choice = (self.choices[:, 1] > 0) | self.removable
@@ -180,21 +192,23 @@ class Corruptor:
         top = sorted(counts, key=lambda word: -counts[word])[:400]
         self.is_common[[number[word] for word in top if word[:1].isalpha()]] = True
 
-    def corrupt(self, sentence, rng):
+    def corrupt(self, sentence, rng, typical=None, kind=None):
         """Returns what is written in place of the sentence with this number: for each word and mark its number, its case,
-        what it should be ([KEEP], [REMOVE] or a number), what is missing before it, and how far it has to move."""
+        what it should be ([KEEP], [REMOVE] or a number), what is missing before it, and how far it has to move.
+        `typical` makes some of the mistakes, and always one of this `kind` if there is one."""
         missing, chance = self.vocabulary.missing_number, rng.random
         start, end = self.starts[sentence], self.starts[sentence + 1]
         numbers, cases = self.numbers[start:end].tolist(), self.cases[start:end].tolist()
+        is_short = self.code == "en" and kind is None and chance() < UNSAID and self.leave_unsaid(numbers, cases, rng)
         after = int(self.starts[sentence + 2]) if sentence + 2 < len(self.starts) else 0
         joint = None
-        if after and chance() < 0.05 and numbers[-1] == self.period and after - start < 44 and self.open not in numbers:
+        if after and not is_short and chance() < JOINED[self.code] and numbers[-1] == self.period and after - start < 44 and self.open not in numbers:
             # two sentences with nothing between them
             if self.numbers[end] >= FIRST_WORD:
                 joint = len(numbers) - 1
                 numbers[-1:] = self.numbers[end:after].tolist()
                 cases[-1:] = self.cases[end:after].tolist()
-                if self.code == "en" or chance() < 0.5:
+                if chance() < (KEPT_LOWER if self.is_i(numbers[joint]) else LOWER_AFTER[self.code]):
                     cases[joint] = 0
         short = self.shorten(numbers, cases, rng) if joint is None else None
         slash = self.add_slash(numbers, cases, rng) if joint is None else None
@@ -205,7 +219,10 @@ class Corruptor:
             items[joint][3] = missing[self.period]
         self.mix_up_plurals(items, short, rng)
         self.drop_marks(items, rng)
-        if chance() > 0.38:
+        is_typical = typical is not None and (kind or chance() < TYPICAL) and typical.change(items, rng, kind)
+        if is_typical and chance() < SECOND_TYPICAL:
+            typical.change(items, rng)
+        if chance() > (0.75 if is_typical else 0.38):
             few = chance()
             count = 1 if few < 0.55 else 2 if few < 0.82 else 3
             if len(items) > 25:
@@ -232,6 +249,20 @@ class Corruptor:
             if item[0] >= FIRST_WORD and item[2] == KEEP:
                 item[0] = rng.randrange(self.vocabulary.known, len(self.vocabulary.words))
         return items
+
+    def leave_unsaid(self, numbers, cases, rng):
+        """Turns "I am sending it now" into "Sending it now", which is no mistake in a chat."""
+        words = [self.vocabulary.words[number] for number in numbers[:3]]
+        count = 2 if " ".join(words[:2]) in LEFT_UNSAID else int(words[0] in LEFT_UNSAID)
+        if len(numbers) < 5 or not count or numbers[count] < FIRST_WORD or count == 1 and words[1] in ("is", "was", "am", "are"):
+            return False
+        del numbers[:count], cases[:count]
+        if rng.random() < 0.6:
+            cases[0] = STARTS_UPPER
+        return True
+
+    def is_i(self, number):
+        return self.vocabulary.words[number].split("'")[0] == "i"
 
     def shorten(self, numbers, cases, rng):
         """Turns "the phone is ringing" into "the phone's ringing" now and then, and returns the number of that word."""
@@ -267,7 +298,7 @@ class Corruptor:
     def add_slash(self, numbers, cases, rng):
         """Turns "or" into "and/or" now and then, and returns where that is."""
         one, *both = self.slashes[:3]
-        if one not in numbers or rng.random() >= SLASHED:
+        if one not in numbers or rng.random() >= SLASHED[self.code]:
             return None
         at = numbers.index(one)
         if not 0 < at < len(numbers) - 1 or min(numbers[at - 1], numbers[at + 1]) < FIRST_WORD:
@@ -292,8 +323,16 @@ class Corruptor:
                 quotes = [rng.choice(quotes)]
             for at in reversed(quotes):
                 if items[at][3] == items[at + 1][3] == 0:
+                    is_open = items[at][0] == self.open
                     items[at + 1][3] = missing[items[at][0]]
                     del items[at]
+                    if not is_open or self.code != "en" or at == 0:
+                        continue
+                    # he said I love you, she asked are you okay
+                    if items[at][1] == STARTS_UPPER and chance() < 0.6 and not self.is_i(items[at][0]):
+                        items[at][1] = 0
+                    if items[at - 1][0] == self.comma and items[at - 1][3] == 0 and chance() < 0.4:
+                        del items[at - 1]
         if len(items) > 2 and items[-2][0] in (self.period, self.question, self.exclamation) and items[-1][3] == items[-2][3] == 0:
             few, mark = chance(), items[-2][0]
             if few < 0.22:
