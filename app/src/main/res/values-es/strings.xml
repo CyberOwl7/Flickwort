@@ -79,6 +79,7 @@
     <string name="theme_sapling">Brote</string>
     <string name="theme_phone">Fondo</string>
     <string name="theme_ink">Tinta</string>
+    <string name="theme_contrast">Alto contraste</string>
     <string name="theme_slate">Pizarra</string>
     <string name="theme_sea">Mar</string>
     <string name="theme_plum">Ciruela</string>
@@ -100,6 +101,12 @@
     <string name="keys">Teclas</string>
     <string name="row_height">Altura</string>
     <string name="percent">%d %%</string>
+    <string name="text_size">Tamaño de letras y palabras</string>
+    <string name="text_size_phone">Como el teléfono</string>
+    <string name="text_size_normal">Normal</string>
+    <string name="text_size_large">Grande</string>
+    <string name="text_size_largest">Muy grande</string>
+    <string name="text_size_detail">En las teclas y encima de ellas. «Como el teléfono» sigue el tamaño de letra de los ajustes de Android.</string>
     <string name="shows_number_row">Mostrar siempre la fila de números</string>
     <string name="shows_number_row_detail">La primera fila de letras tiene entonces más símbolos en su lugar.</string>
     <string name="shows_held">Mostrar números y símbolos en las letras</string>
@@ -352,6 +359,7 @@
     <string name="hold_time_short">Corto</string>
     <string name="hold_time_normal">Normal</string>
     <string name="hold_time_long">Largo</string>
+    <string name="hold_time_longest">Muy largo</string>
     <string name="hold_time_detail">Cuánto hay que mantener pulsada una tecla para su número, sus letras con acento y otros extras.</string>
 
     <!-- tips and about -->
@@ -426,6 +434,49 @@
     <!-- read aloud by screen readers -->
     <string name="keyboard">Teclado Flickwort</string>
     <string name="keyboard_preview">Vista previa del teclado</string>
+    <string name="say_letters">Letras</string>
+    <string name="say_symbols">Números y símbolos</string>
+    <string name="say_more_symbols">Más símbolos</string>
+    <string name="say_number_pad">Teclado numérico</string>
+    <string name="say_emojis">Emojis</string>
+    <string name="say_leave_panel">Volver a las teclas</string>
+    <string name="say_shift">Mayúsculas</string>
+    <string name="say_shift_on">Mayúsculas, activado</string>
+    <string name="say_shift_locked">Mayúsculas, bloqueado</string>
+    <string name="say_shift_lock">Bloquear mayúsculas</string>
+    <string name="say_backspace">Borrar</string>
+    <string name="say_delete_word">Borrar una palabra</string>
+    <string name="say_enter">Intro</string>
+    <string name="say_go">Ir</string>
+    <string name="say_search">Buscar</string>
+    <string name="say_send">Enviar</string>
+    <string name="say_next">Campo siguiente</string>
+    <string name="say_previous">Campo anterior</string>
+    <string name="say_done">Listo</string>
+    <string name="say_language">Idioma siguiente</string>
+    <string name="say_space">Espacio</string>
+    <string name="say_switch_keyboard">Cambiar de teclado</string>
+    <string name="say_settings">Abrir Flickwort</string>
+    <string name="say_one_hand">Una mano, activar o desactivar</string>
+    <string name="say_wide">Ancho completo</string>
+    <string name="say_to_left">Mover las teclas a la izquierda</string>
+    <string name="say_to_right">Mover las teclas a la derecha</string>
+    <string name="say_undo">Deshacer</string>
+    <string name="say_tools">Mostrar las herramientas de texto</string>
+    <string name="say_no_tools">Mostrar las sugerencias</string>
+    <string name="say_join">Juntar las teclas</string>
+    <string name="say_correction">%s, corrección</string>
+    <string name="say_typed">%s, tal como está</string>
+    <string name="say_hide">Ocultar esta sugerencia</string>
+    <string name="say_paste">Pegar: %s</string>
+    <string name="say_close">Cerrar</string>
+    <string name="say_pin">Fijar</string>
+    <string name="say_unpin">Dejar de fijar</string>
+    <string name="say_remove">Quitar</string>
+    <string name="say_fix">%1$s en lugar de %2$s. %3$s</string>
+    <string name="say_add">Añadir %1$s. %2$s</string>
+    <string name="say_delete">Borrar %1$s. %2$s</string>
+    <string name="say_keep">Dejarlo así</string>
 
     <string name="subtype_all_languages">Todos los idiomas</string>
 </resources>

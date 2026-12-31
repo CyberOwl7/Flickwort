@@ -116,6 +116,10 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
         ) { ShapePicture(look.copy(shape = it), isDark) }
         Group(stringResource(R.string.keys)) {
             RowHeightSlider(look.rowHeight) { onChange(look.copy(rowHeight = it)) }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RowText(stringResource(R.string.text_size), stringResource(R.string.text_size_detail))
+                Segments(TextSize.entries, look.textSize, name = { stringResource(it.title) }) { onChange(look.copy(textSize = it)) }
+            }
             SwitchRow(stringResource(R.string.shows_number_row), look.showsNumberRow, stringResource(R.string.shows_number_row_detail)) {
                 onChange(look.copy(showsNumberRow = it))
             }
@@ -184,7 +188,7 @@ private fun Preview(
     AndroidView(
         factory = { context ->
             val listener = PreviewListener({ currentOnSide(it) }, { currentOnSplit(it) })
-            KeyboardView(context, listener).apply {
+            KeyboardView(context, listener, isPicture = true).apply {
                 listener.view = this
                 contentDescription = description
                 val language = preferences.language
@@ -242,7 +246,7 @@ private fun <T> Tiles(
     BoxWithConstraints {
         val columns = options.chunked(rows)
         // half of one more shows that there are others, unless all fit
-        val shown = ((maxWidth - TILES_PADDING * 2) / 100.dp).toInt().coerceAtLeast(2) + 0.5f
+        val shown = ((maxWidth - TILES_PADDING * 2) / (100.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f))).toInt().coerceAtLeast(1) + 0.5f
         val width = if (columns.size <= shown) (maxWidth - TILES_PADDING * 2) / columns.size else (maxWidth - TILES_PADDING) / shown
         val scroll = rememberScrollState()
         val density = LocalDensity.current

@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextUtils
+import kotlin.math.min
 
 /** The text of the text field in another language, to put it in its place. */
 class TranslationPanel(private val context: Context, host: Host, private val listener: Listener) :
@@ -116,6 +117,15 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
         Target.Message -> listener.onTranslationMessage()
     }
 
+    override fun spoken(): List<Spoken> {
+        val content = content ?: return emptyList()
+        val placed = placed() ?: return emptyList()
+        val chips = placed.chips.map { say(it.target, it.name, it.place.left, it.place.top, it.place.right, it.place.bottom, isSelected = it.isOn) }
+        // the button above does the same
+        val (target, text) = if (content.text == null) Target.Message to content.message else Target.Use to "$useLabel: ${content.text}"
+        return (chips + placed.card.let { say(target, text, it.left, it.top, it.right, it.bottom) }).filterNotNull()
+    }
+
     override fun draw(canvas: Canvas, painter: KeyPainter, palette: Palette) {
         val content = content ?: return
         drawStrip(canvas, palette, content)
@@ -130,7 +140,7 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
             bounds.set(placed.card)
             y += painter.drawKey(canvas, bounds, KeyKind.LETTER, pressed == Target.Use, density)
         }
-        label.textSize = TEXT_SIZE * density
+        label.textSize = TEXT_SIZE * textUnit
         label.typeface = null
         label.color = if (isText) palette.text else palette.faint
         label.textAlign = Paint.Align.LEFT // the layout does the rest
@@ -143,6 +153,7 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
     }
 
     private fun drawStrip(canvas: Canvas, palette: Palette, content: Content) {
+        val unit = min(textUnit, MOST_IN_STRIP * density) // two lines have to fit
         val useWidth = actionWidth(useLabel)
         val left = SIDE * density
         val room = width - useWidth - left
@@ -150,20 +161,20 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
         else context.getString(R.string.translate_from_to, nameOf(content.from), nameOf(content.to))
         val x = left + room / 2
         label.typeface = MEDIUM
-        label.textSize = 15 * density
+        label.textSize = 15 * unit
         label.color = palette.text
-        canvas.drawCentered(TextUtils.ellipsize(title, label, room, TextUtils.TruncateAt.END).toString(), x, stripHeight / 2 - 7 * density, label)
+        canvas.drawCentered(TextUtils.ellipsize(title, label, room, TextUtils.TruncateAt.END).toString(), x, stripHeight / 2 - 7 * unit, label)
         // it always says where the text goes
         label.typeface = null
-        label.textSize = SMALL_SIZE * density
+        label.textSize = SMALL_SIZE * unit
         label.color = palette.faint
-        canvas.drawCentered(TextUtils.ellipsize(content.translator, label, room, TextUtils.TruncateAt.END).toString(), x, stripHeight / 2 + 10 * density, label)
+        canvas.drawCentered(TextUtils.ellipsize(content.translator, label, room, TextUtils.TruncateAt.END).toString(), x, stripHeight / 2 + 10 * unit, label)
         if (content.text == null) return
         if (pressed == Target.Use) {
             drawPressed(canvas, palette, width - useWidth, 4 * density, width - 4 * density, stripHeight - 4 * density)
         }
         label.typeface = MEDIUM
-        label.textSize = 15 * density
+        label.textSize = 15 * textUnit
         label.color = palette.accentText
         canvas.drawCentered(useLabel, width - useWidth / 2, stripHeight / 2, label)
     }
@@ -175,7 +186,7 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
         val radius = chip.place.height() / 2
         canvas.drawRoundRect(chip.place, radius, radius, fillPaint)
         label.typeface = if (isTarget) MEDIUM else null
-        label.textSize = (if (isTarget) CHIP_TEXT else SMALL_SIZE) * density
+        label.textSize = (if (isTarget) CHIP_TEXT else SMALL_SIZE) * textUnit
         label.color = if (isOn) palette.onAccent else palette.text
         canvas.drawCentered(chip.name, chip.place.centerX(), chip.place.centerY(), label)
     }
@@ -186,10 +197,10 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
         placed?.let { return it }
         val chips = ArrayList<Chip>()
         label.typeface = MEDIUM
-        label.textSize = CHIP_TEXT * density
+        label.textSize = CHIP_TEXT * textUnit
         var top = placeChips(chips, content.targets.map { Target.Into(it) to nameOf(it) }, margin, CHIP_HEIGHT, isOn = content.to)
         label.typeface = null
-        label.textSize = TEXT_SIZE * density
+        label.textSize = TEXT_SIZE * textUnit
         val shown = content.text?.trim() ?: content.message
         val line = StaticLayout.Builder.obtain(shown, 0, shown.length, label, (width - 2 * margin - 2 * inset).toInt().coerceAtLeast(1))
             .setAlignment(if (content.text == null) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
@@ -198,7 +209,7 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
             .build()
         val card = RectF(margin, top, width - margin, top + line.height + 2 * inset)
         top = card.bottom + margin
-        label.textSize = SMALL_SIZE * density
+        label.textSize = SMALL_SIZE * textUnit
         val others = listOfNotNull(
             content.from?.let { Target.Source to context.getString(R.string.translate_from, nameOf(it)) },
             content.otherTranslator?.let { Target.Translator to it },
@@ -233,6 +244,9 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
         const val CHIP_HEIGHT = 34
         const val SMALL_CHIP_HEIGHT = 30
         const val CHIP_GAP = 8
+
+        /** How much larger than usual the lines in the strip can be. */
+        const val MOST_IN_STRIP = 1.25f
 
         /** What the undo button takes at the left end of the strip. */
         const val SIDE = 48

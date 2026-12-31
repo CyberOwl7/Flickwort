@@ -41,14 +41,20 @@ val KeyAction.kind get() = when (this) {
 fun Canvas.drawCentered(text: String, x: Float, y: Float, paint: Paint) =
     drawText(text, x, y - (paint.ascent() + paint.descent()) / 2, paint)
 
+/** Returns how much larger icons are if text is [textScale] times as large. They are easier to tell apart, and have less room. */
+fun iconScale(textScale: Float) = 1 + (textScale - 1) / 2
+
 /** Draws icons in any color. */
 class Icons(private val context: Context) {
     private val density = context.resources.displayMetrics.density
     private val loaded = HashMap<Int, Drawable>()
 
+    /** How much larger than usual they are, see [iconScale]. */
+    var scale = 1f
+
     fun draw(canvas: Canvas, id: Int, x: Float, y: Float, color: Int) {
         val icon = loaded.getOrPut(id) { context.getDrawable(id)!!.mutate() }
-        val half = (SIZE * density / 2).toInt()
+        val half = (SIZE * scale * density / 2).toInt()
         icon.setTint(color)
         icon.setBounds(x.toInt() - half, y.toInt() - half, x.toInt() + half, y.toInt() + half)
         icon.draw(canvas)

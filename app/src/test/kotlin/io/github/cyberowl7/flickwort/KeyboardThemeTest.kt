@@ -23,6 +23,10 @@ class KeyboardThemeTest {
         )
     }
 
+    @Test fun `with high contrast even faint text is easy to read`() = check(9.0, listOf(KeyboardTheme.CONTRAST)) {
+        listOf(text to key, text to functionKey, text to background, faint to key, faint to background, onAccent to accent)
+    }
+
     @Test fun `each brightness has a light or a dark background`() {
         for (theme in KeyboardTheme.entries) {
             assertTrue(luminance(theme.light.background) > 0.5, "$theme light")
@@ -41,8 +45,8 @@ class KeyboardThemeTest {
         assertEquals(4.54, contrast(0xFF767676.toInt(), 0xFFFFFFFF.toInt()), 0.01)
     }
 
-    private fun check(needed: Double, pairs: Palette.() -> List<Pair<Int, Int>>) {
-        val failures = KeyboardTheme.entries.flatMap { theme ->
+    private fun check(needed: Double, themes: List<KeyboardTheme> = KeyboardTheme.entries, pairs: Palette.() -> List<Pair<Int, Int>>) {
+        val failures = themes.flatMap { theme ->
             listOf("light" to theme.light, "dark" to theme.dark, "black" to theme.dark.onBlack()).flatMap { (side, palette) ->
                 palette.pairs().mapIndexedNotNull { index, (front, back) ->
                     contrast(front, back).takeIf { it < needed }?.let { "$theme $side, pair $index: %.2f".format(it) }

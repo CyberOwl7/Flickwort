@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -110,7 +111,7 @@ private fun SetupSteps(setup: Setup, onEnable: () -> Unit, onChoose: () -> Unit)
 private fun Step(number: Int, title: String, detail: String, isCurrent: Boolean, isDone: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        val circle = Modifier.size(32.dp).clip(CircleShape)
+        val circle = Modifier.size(32.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).clip(CircleShape)
         Box(
             if (isCurrent || isDone) circle.background(colors.primary) else circle.border(1.dp, colors.outline, CircleShape),
             contentAlignment = Alignment.Center,

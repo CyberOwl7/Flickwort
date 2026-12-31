@@ -403,6 +403,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
     implementation(libs.autofill) // describes what logins from a password manager look like
+    implementation(libs.customview) // tells screen readers what is on the keys
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.json) // Android's own does nothing in tests
 }
