@@ -244,6 +244,26 @@ fn finds_what_a_look_at_the_sentence_shows() {
 }
 
 #[test]
+fn knows_mistakes_word_by_word() {
+    for (wrong, right) in [
+        ("Please bare with me.", "Please bear with me."),
+        ("I live here since five years.", "I have lived here for five years."),
+        ("She looked threw a phone book.", "She looked through a phone book."),
+        ("Wegen dem schlechten Wetter blieben wir zu Hause.", "Wegen des schlechten Wetters blieben wir zu Hause."),
+        (
+            "Er war für den Notfall gewappnet und hat sie viel leicht gesehen.",
+            "Er war für den Notfall gewappnet und hat sie vielleicht gesehen.",
+        ),
+    ] {
+        assert_eq!(fixed(wrong), right);
+    }
+    assert_eq!(typed("please bare with me for a moment "), "please bear with me for a moment ");
+    // it may go on in another way, and small letters can be a choice
+    assert_eq!(typed("er hat sie viel leicht"), "er hat sie viel leicht");
+    assert_eq!(typed("das haben wir auf lager "), "das haben wir auf lager ");
+}
+
+#[test]
 fn fixes_are_in_order_and_in_the_text() {
     let text = "😀 yesterday i go to the the store .  Ich weis das er kommt ,oder nicht “ so ”  (they is) \n\n and our";
     let mut end = 0;
