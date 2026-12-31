@@ -319,6 +319,11 @@ impl Grammar {
         );
     }
 
+    /// Whether it is the one for English and German. In the others, no word of one of the two places has choices.
+    pub(crate) fn has_two_languages(&self) -> bool {
+        self.choices.iter().all(|choices| choices.words < choices.removable)
+    }
+
     /// Which language a sentence is in: 0 for English and 1 for German.
     pub(crate) fn language(&self, pieces: &[Piece]) -> usize {
         self.language_of(&pieces.iter().map(|piece| self.number(piece)).collect::<Vec<usize>>())
