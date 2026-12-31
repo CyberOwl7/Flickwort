@@ -77,12 +77,7 @@ impl<'a> Languages<'a> {
         if let [judge] = &self.judges[..] {
             return judge.revise(words, before_text, ends);
         }
-        let texts = words.iter().scan(before_text.to_owned(), |text, word| {
-            *text += word.shown;
-            text.push(' ');
-            Some(text.clone())
-        });
-        let text = texts.last().unwrap_or_default();
+        let text = words.iter().fold(before_text.to_owned(), |text, word| text + word.shown + " ");
         let reading = self.read(&text);
         let language = likeliest(&reading.leans);
         let judge = &self.judges[language];
@@ -135,31 +130,39 @@ impl<'a> Languages<'a> {
 
     /// What it costs to take all of `text` for each language.
     fn costs_of_text(&self, text: &str) -> Vec<f32> {
-        let mut befores: Vec<Before> = self.judges.iter().map(|judge| judge.before("")).collect();
+        let mut befores = self.starts();
         let mut costs = self.handicaps(RANK_OF_A_TEXT);
         for token in text::tokens(text) {
             let key = match token {
                 Token::Word(word) => Some(text::key(word)),
                 Token::Other => None,
                 Token::Break => {
-                    befores = self.judges.iter().map(|judge| judge.before("")).collect();
+                    befores = self.starts();
                     continue;
                 }
             };
             if let Some(key) = &key {
-                let word: Vec<f32> =
-                    self.judges.iter().zip(&befores).map(|(judge, before)| cost_of(judge, before, key)).collect();
-                let least = word.iter().copied().fold(f32::INFINITY, f32::min);
+                let (word, least) = self.costs_of_word(&befores, key);
                 costs.iter_mut().zip(word).for_each(|(sum, cost)| *sum += (cost - least).min(MOST_OF_A_WORD));
             }
             for (judge, before) in self.judges.iter().zip(&mut befores) {
-                *before = match (judge.context, &key) {
-                    (Some(context), Some(key)) => context.after(before, key),
-                    _ => Before::default(),
-                };
+                *before = key.as_ref().map(|key| judge.after(before, key)).unwrap_or_default();
             }
         }
         costs
+    }
+
+    /// What each language knows where a sentence starts, as the engines see it.
+    fn starts(&self) -> Vec<Before> {
+        self.judges.iter().map(|judge| judge.before("")).collect()
+    }
+
+    /// What the word `key` costs in each language after `befores`, and the least of that.
+    fn costs_of_word(&self, befores: &[Before], key: &str) -> (Vec<f32>, f32) {
+        let costs: Vec<f32> =
+            self.judges.iter().zip(befores).map(|(judge, before)| cost_of(judge, before, key)).collect();
+        let least = costs.iter().copied().fold(f32::INFINITY, f32::min);
+        (costs, least)
     }
 
     /// How likely each language is for the word after `text`, as a cost.
@@ -193,9 +196,7 @@ impl<'a> Languages<'a> {
     fn read(&self, text: &str) -> Reading {
         let count = self.judges.len();
         let mut shares = self.first_shares();
-        // The sentence starts anew with each `before`, as the engines see it.
-        let start = |judge: &Judge| judge.before("");
-        let mut befores: Vec<Before> = self.judges.iter().map(start).collect();
+        let mut befores = self.starts();
         // the cheapest way to read everything up to here that ends in each language, and where each step came from
         let mut ways: Vec<f32> = shares.iter().map(|share| -share.ln()).collect();
         let mut steps: Vec<Vec<usize>> = Vec::new();
@@ -205,7 +206,7 @@ impl<'a> Languages<'a> {
                 Token::Word(word) => Some(text::key(word)),
                 Token::Other => None,
                 Token::Break => {
-                    befores = self.judges.iter().map(start).collect();
+                    befores = self.starts();
                     switch = SWITCH_BETWEEN_SENTENCES;
                     continue;
                 }
@@ -220,9 +221,7 @@ impl<'a> Languages<'a> {
             };
             let mut next: Vec<(f32, usize)> = (0..count).map(step).collect();
             if let Some(key) = &key {
-                let costs: Vec<f32> =
-                    self.judges.iter().zip(&befores).map(|(judge, before)| cost_of(judge, before, key)).collect();
-                let least = costs.iter().copied().fold(f32::INFINITY, f32::min);
+                let (costs, least) = self.costs_of_word(&befores, key);
                 for ((share, way), cost) in shares.iter_mut().zip(&mut next).zip(&costs) {
                     *share *= (least - cost).exp();
                     way.0 += cost;
@@ -231,10 +230,7 @@ impl<'a> Languages<'a> {
                 shares.iter_mut().for_each(|share| *share /= sum);
             }
             for (judge, before) in self.judges.iter().zip(&mut befores) {
-                *before = match (judge.context, &key) {
-                    (Some(context), Some(key)) => context.after(before, key),
-                    _ => Before::default(),
-                };
+                *before = key.as_ref().map(|key| judge.after(before, key)).unwrap_or_default();
             }
             steps.push(next.iter().map(|way| way.1).collect());
             ways = next.into_iter().map(|way| way.0).collect();

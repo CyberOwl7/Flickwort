@@ -7,7 +7,7 @@
 use crate::context::{Before, Context};
 use crate::correct::{
     GLIDE_SENTENCE, Judge, Meaning, SURE, SURE_OF_CAPITAL, SURE_OF_KEPT, SURE_OF_LEFT_OUT, SURE_OF_MARKS,
-    SURE_OF_TYPED, Typed, cost_of_changing_name, starts_sentence,
+    SURE_OF_TYPED, Typed, cost_of_changing_name,
 };
 use crate::decode::Tap;
 use crate::net::{Mix, Net, Place};
@@ -166,7 +166,7 @@ impl Judge<'_> {
             _ => Vec::new(),
         };
         // a capital that the sentence does not explain may be there because it is a name
-        let is_name = typed.is_upper || typed.starts_upper && !starts_sentence(before_text);
+        let is_name = typed.may_be_name(before_text);
         let penalty = |meaning: &Meaning| {
             if is_name && meaning.key != typed.key {
                 cost_of_changing_name(meaning, self.lacks_marks(&typed, meaning))
@@ -238,7 +238,7 @@ impl Judge<'_> {
         if best.entry.as_ref().is_none_or(|known| known.hidden) {
             return None;
         }
-        let is_name = typed.is_upper || typed.starts_upper && !starts_sentence(before_text);
+        let is_name = typed.may_be_name(before_text);
         if is_name && best.key.contains(' ') || !is_shouted && !is_glide && typed.may_abbreviate(&best.key) {
             return None;
         }

@@ -146,6 +146,12 @@ impl Typed {
         }
     }
 
+    /// Whether it may be a name after `before`: a capital where the sentence starts says nothing, because the keyboard puts
+    /// it there.
+    pub fn may_be_name(&self, before: &str) -> bool {
+        self.is_upper || self.starts_upper && !starts_sentence(before)
+    }
+
     /// Whether this may be an abbreviation, if nothing around it is in capitals, and the word `key` is not just the same
     /// with an apostrophe.
     pub fn may_abbreviate(&self, key: &str) -> bool {
@@ -281,13 +287,9 @@ impl Judge<'_> {
         self.context.map(|context| context.before(text)).unwrap_or_default()
     }
 
-    /// The words that a glide can mean, best first. There is no literal text to keep, so the best one always wins.
-    pub fn glide(&self, path: &[Point], capitals: Capitals, before_text: &str, limit: usize) -> Vec<String> {
-        let before = self.before(before_text);
-        let mut found = self.glided_words(path, self.closest(path), &before, before_text);
-        found.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let written = found.into_iter().map(|(_, word)| self.write_glided(&before, word));
-        offer_glided(written, capitals, limit)
+    /// What is known after the word `key`, which came after `before`.
+    pub fn after(&self, before: &Before, key: &str) -> Before {
+        self.context.map(|context| context.after(before, key)).unwrap_or_default()
     }
 
     /// What the path costs for the word that is closest to it.
@@ -325,7 +327,7 @@ impl Judge<'_> {
                 continue;
             }
             let [first, second] = pair.words;
-            let between = self.context.map(|context| context.after(before, first.key)).unwrap_or_default();
+            let between = self.after(before, first.key);
             let follows = self.cost(&between, second) - second.cost;
             if !pair.has_joint && self.context.is_some_and(|context| context.knows_pair(&between, second.key)) {
                 let cost = APART + self.cost(before, first) + second.cost + follows;
@@ -354,7 +356,7 @@ impl Judge<'_> {
             Glided::Word(entry) => return self.write(before, entry),
             Glided::Joined(pair) => pair.text(),
             Glided::Apart(Pair { words: [first, second], .. }) => {
-                let between = self.context.map(|context| context.after(before, first.key)).unwrap_or_default();
+                let between = self.after(before, first.key);
                 format!("{} {}", self.write(before, first).0, self.write(&between, second).0)
             }
         };
@@ -514,9 +516,7 @@ pub(crate) fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], bef
         return (typed.text == "i" && whole.iter().any(is_pronoun)).then(|| "I".to_owned());
     }
     let is_typed = |meaning: &Meaning| meaning.key == typed.key;
-    // a capital says nothing where the sentence starts, because the keyboard puts it there
-    let explains_capital = starts_sentence(before);
-    let may_be_name = typed.is_upper || typed.starts_upper && !explains_capital;
+    let may_be_name = typed.may_be_name(before);
     let lacks_marks = |meaning: &Meaning| judges.iter().any(|judge| judge.lacks_marks(typed, meaning));
     let penalty =
         |meaning: &Meaning| if may_be_name { cost_of_changing_name(meaning, lacks_marks(meaning)) } else { 0.0 };

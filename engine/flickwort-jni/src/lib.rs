@@ -51,7 +51,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_cr
         let Some(words) = file(0).and_then(Words::read) else { return Ok(0) };
         // without a context, or with one from another version, words are judged on their own
         let (context, net) = (file(1).and_then(Context::read), file(2).and_then(Net::read));
-        Ok(Box::into_raw(Box::new(Engine::new(words, context, net))) as jlong)
+        Ok(handle_of(Engine::new(words, context, net)))
     })
 }
 
@@ -81,7 +81,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_se
 ) {
     let engine = unsafe { &mut *(handle as *mut Engine) };
     guard(&mut env, (), |env| {
-        let letters: String = env.get_string(&letters)?.into();
+        let letters = string(env, &letters)?;
         let (xs, ys) = (floats(env, &xs)?, floats(env, &ys)?);
         let keys = letters.chars().zip(xs).zip(ys).map(|((letter, x), y)| (letter, x, y)).collect();
         engine.set_keyboard(Keyboard { keys, key_width, key_height });
@@ -102,7 +102,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_se
 ) {
     let engine = unsafe { &mut *(handle as *mut Engine) };
     guard(&mut env, (), |env| {
-        let words: String = env.get_string(&words)?.into();
+        let words = string(env, &words)?;
         engine.set_learned(words.lines());
         Ok(())
     })
@@ -121,7 +121,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_se
 ) {
     let engine = unsafe { &mut *(handle as *mut Engine) };
     guard(&mut env, (), |env| {
-        let words: String = env.get_string(&words)?.into();
+        let words = string(env, &words)?;
         engine.set_packs(&words);
         Ok(())
     })
@@ -140,7 +140,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_se
 ) {
     let engine = unsafe { &mut *(handle as *mut Engine) };
     guard(&mut env, (), |env| {
-        let words: String = env.get_string(&words)?.into();
+        let words = string(env, &words)?;
         engine.set_hidden(words.lines());
         Ok(())
     })
@@ -197,19 +197,10 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_su
         let engines = unsafe { engines(env, &handles)? };
         let languages = unsafe { languages(&engines, habits) };
         let touches = touches(env, &typed, &xs, &ys, &times)?;
-        let before: String = env.get_string(&before)?.into();
+        let before = string(env, &before)?;
         let suggestions = languages.suggest(&touches, &before, limit.max(0) as usize);
-        let length = suggestions.words.len() as i32 + 1;
-        let result: JObjectArray = env.new_object_array(length, "java/lang/String", JObject::null())?;
-        if let Some(correction) = &suggestions.correction {
-            let word = env.new_string(correction)?;
-            env.set_object_array_element(&result, 0, word)?;
-        }
-        for (index, word) in suggestions.words.iter().enumerate() {
-            let word = env.new_string(word)?;
-            env.set_object_array_element(&result, index as i32 + 1, word)?;
-        }
-        Ok(result.into_raw())
+        let words = std::iter::once(suggestions.correction.as_ref()).chain(suggestions.words.iter().map(Some));
+        Ok(strings(env, words)?.into_raw())
     })
 }
 
@@ -234,7 +225,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_re
         let engines = unsafe { engines(env, &handles)? };
         let languages = Languages::new(&engines);
         let touches = touches(env, &typed, &xs, &ys, &times)?;
-        let before: String = env.get_string(&before)?.into();
+        let before = string(env, &before)?;
         let Some((first, rest)) = touches.split_at_checked(first_length.max(0) as usize) else {
             return Ok(std::ptr::null_mut());
         };
@@ -267,14 +258,13 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_re
     guard(&mut env, std::ptr::null_mut(), |env| {
         let engines = unsafe { engines(env, &handles)? };
         let languages = Languages::new(&engines);
-        let typed: String = env.get_string(&typed)?.into();
+        let typed = string(env, &typed)?;
         let (tap_counts, path_counts) = (counts(env, &tap_counts)?, counts(env, &path_counts)?);
         let mut typed = typed.chars();
         let mut points = points(env, &xs, &ys, &times)?.into_iter();
         let mut inputs = Vec::new();
         for (index, (taps, path)) in tap_counts.into_iter().zip(path_counts).enumerate() {
-            let word = JString::from(env.get_object_array_element(&shown, index as i32)?);
-            let word: String = env.get_string(&word)?.into();
+            let word = string_at(env, &shown, index as i32)?;
             let touch = |(Point { x, y, time_ms }, typed)| Touch { x, y, time_ms, typed };
             let touches: Vec<Touch> = points.by_ref().take(taps).zip(typed.by_ref()).map(touch).collect();
             inputs.push((word, touches, points.by_ref().take(path).collect::<Vec<Point>>()));
@@ -290,16 +280,9 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_re
                 Finished { input, shown }
             })
             .collect();
-        let before: String = env.get_string(&before)?.into();
+        let before = string(env, &before)?;
         let changes = languages.revise(&words, &before, ends != 0);
-        let result: JObjectArray = env.new_object_array(changes.len() as i32, "java/lang/String", JObject::null())?;
-        for (index, change) in changes.iter().enumerate() {
-            if let Some(change) = change {
-                let change = env.new_string(change)?;
-                env.set_object_array_element(&result, index as i32, change)?;
-            }
-        }
-        Ok(result.into_raw())
+        Ok(strings(env, changes.iter().map(Option::as_ref))?.into_raw())
     })
 }
 
@@ -323,14 +306,9 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_gl
         let engines = unsafe { engines(env, &handles)? };
         let languages = Languages::new(&engines);
         let path = points(env, &xs, &ys, &times)?;
-        let before: String = env.get_string(&before)?.into();
+        let before = string(env, &before)?;
         let words = languages.glide(&path, capitals_of(capitals), &before, limit.max(0) as usize);
-        let result: JObjectArray = env.new_object_array(words.len() as i32, "java/lang/String", JObject::null())?;
-        for (index, word) in words.iter().enumerate() {
-            let word = env.new_string(word)?;
-            env.set_object_array_element(&result, index as i32, word)?;
-        }
-        Ok(result.into_raw())
+        Ok(strings(env, words.iter().map(Some))?.into_raw())
     })
 }
 
@@ -354,22 +332,13 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_gl
         let engines = unsafe { engines(env, &handles)? };
         let languages = Languages::new(&engines);
         let path = points(env, &xs, &ys, &times)?;
-        let before: String = env.get_string(&before)?.into();
+        let before = string(env, &before)?;
         let sentence = languages.glide_sentence(&path, capitals_of(capitals), &before);
-        let words: JObjectArray =
-            env.new_object_array(sentence.words.len() as i32, "java/lang/String", JObject::null())?;
-        let mut numbers = vec![sentence.settled as jint];
-        for (index, word) in sentence.words.iter().enumerate() {
-            let text = env.new_string(&word.text)?;
-            env.set_object_array_element(&words, index as i32, text)?;
-            numbers.extend([word.first as jint, word.last as jint]);
-        }
-        let places = env.new_int_array(numbers.len() as i32)?;
-        env.set_int_array_region(&places, 0, &numbers)?;
-        let result: JObjectArray = env.new_object_array(2, "java/lang/Object", JObject::null())?;
-        env.set_object_array_element(&result, 0, words)?;
-        env.set_object_array_element(&result, 1, places)?;
-        Ok(result.into_raw())
+        let places = sentence.words.iter().flat_map(|word| [word.first as jint, word.last as jint]);
+        let numbers: Vec<jint> = std::iter::once(sentence.settled as jint).chain(places).collect();
+        let words = strings(env, sentence.words.iter().map(|word| Some(&word.text)))?;
+        let numbers = ints(env, &numbers)?;
+        pair(env, words.into(), numbers.into())
     })
 }
 
@@ -385,7 +354,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_kn
     guard(&mut env, 0, |env| {
         let engines = unsafe { engines(env, &handles)? };
         let languages = Languages::new(&engines);
-        let word: String = env.get_string(&word)?.into();
+        let word = string(env, &word)?;
         Ok(languages.knows(&word).into())
     })
 }
@@ -403,7 +372,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_se
 ) -> jint {
     guard(&mut env, -1, |env| {
         let engines = unsafe { engines(env, &handles)? };
-        let text: String = env.get_string(&text)?.into();
+        let text = string(env, &text)?;
         Ok(Languages::new(&engines).settled(&text).map_or(-1, |index| index as jint))
     })
 }
@@ -421,7 +390,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_gu
 ) -> jint {
     guard(&mut env, 0, |env| {
         let engines = unsafe { engines(env, &handles)? };
-        let text: String = env.get_string(&text)?.into();
+        let text = string(env, &text)?;
         Ok(Languages::new(&engines).guessed(&text) as jint)
     })
 }
@@ -440,7 +409,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_la
 ) -> jint {
     guard(&mut env, -1, |env| {
         let engines = unsafe { engines(env, &handles)? };
-        let text: String = env.get_string(&text)?.into();
+        let text = string(env, &text)?;
         Ok(language_of(&engines, &text).map_or(-1, |index| index as jint))
     })
 }
@@ -459,7 +428,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_is
 ) -> jboolean {
     guard(&mut env, 0, |env| {
         let engines = unsafe { engines(env, &handles)? };
-        let (word, before): (String, String) = (env.get_string(&word)?.into(), env.get_string(&before)?.into());
+        let (word, before) = (string(env, &word)?, string(env, &before)?);
         Ok(Languages::new(&engines).is_slip(&word, &before).into())
     })
 }
@@ -481,14 +450,9 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_ne
     guard(&mut env, std::ptr::null_mut(), |env| {
         let engines = unsafe { engines(env, &handles)? };
         let languages = unsafe { languages(&engines, habits) };
-        let before: String = env.get_string(&before)?.into();
+        let before = string(env, &before)?;
         let words = languages.next(&before, capitals_of(capitals), limit.max(0) as usize);
-        let result: JObjectArray = env.new_object_array(words.len() as i32, "java/lang/String", JObject::null())?;
-        for (index, word) in words.iter().enumerate() {
-            let word = env.new_string(word)?;
-            env.set_object_array_element(&result, index as i32, word)?;
-        }
-        Ok(result.into_raw())
+        Ok(strings(env, words.iter().map(Some))?.into_raw())
     })
 }
 
@@ -500,8 +464,8 @@ pub extern "system" fn Java_io_github_cyberowl7_flickwort_NativeHabits_read<'a>(
     stored: JString<'a>,
 ) -> jlong {
     guard(&mut env, 0, |env| {
-        let stored: String = env.get_string(&stored)?.into();
-        Ok(Box::into_raw(Box::new(Habits::read(&stored))) as jlong)
+        let stored = string(env, &stored)?;
+        Ok(handle_of(Habits::read(&stored)))
     })
 }
 
@@ -534,7 +498,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeHabits_st
     let habits = unsafe { &mut *(handle as *mut Habits) };
     guard(&mut env, (), |env| {
         let engines = unsafe { engines(env, &handles)? };
-        let (text, typed): (String, String) = (env.get_string(&text)?.into(), env.get_string(&typed)?.into());
+        let (text, typed) = (string(env, &text)?, string(env, &typed)?);
         let typed: Vec<&str> = typed.lines().collect();
         habits.study(&text, &typed, |word| engines.iter().any(|engine| engine.knows(word)));
         Ok(())
@@ -554,7 +518,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeHabits_fo
 ) {
     let habits = unsafe { &mut *(handle as *mut Habits) };
     guard(&mut env, (), |env| {
-        let words: String = env.get_string(&words)?.into();
+        let words = string(env, &words)?;
         habits.forget(words.lines());
         Ok(())
     })
@@ -574,7 +538,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeMarks_cre
 ) -> jlong {
     guard(&mut env, 0, |_| {
         let marks = unsafe { map(file, start, length) }.and_then(Marks::read);
-        Ok(marks.map_or(0, |marks| Box::into_raw(Box::new(marks)) as jlong))
+        Ok(marks.map_or(0, handle_of))
     })
 }
 
@@ -602,7 +566,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeMarks_isQ
 ) -> jboolean {
     let marks = unsafe { &*(handle as *const Marks) };
     guard(&mut env, 0, |env| {
-        let text: String = env.get_string(&text)?.into();
+        let text = string(env, &text)?;
         Ok(marks.is_question(&text).into())
     })
 }
@@ -675,7 +639,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeEngine_ch
 ) -> jobjectArray {
     guard(&mut env, std::ptr::null_mut(), |env| {
         let engines = unsafe { engines(env, &handles) }?;
-        let text: String = env.get_string(&text)?.into();
+        let text = string(env, &text)?;
         let (mut numbers, mut suggestions): (Vec<jint>, Vec<String>) = (Vec::new(), Vec::new());
         let mut position = utf16_positions(&text);
         for word in check(&engines, &text, limit.max(0) as usize) {
@@ -700,7 +664,7 @@ fn touches(
     ys: &JFloatArray,
     times: &JLongArray,
 ) -> Result<Vec<Touch>> {
-    let typed: String = env.get_string(typed)?.into();
+    let typed = string(env, typed)?;
     let (xs, ys) = (floats(env, xs)?, floats(env, ys)?);
     let taps = typed.chars().zip(xs).zip(ys).zip(longs(env, times)?);
     Ok(taps.map(|(((typed, x), y), time_ms)| Touch { x, y, time_ms, typed }).collect())
@@ -743,7 +707,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeCommas_cr
 ) -> jlong {
     guard(&mut env, 0, |_| {
         let commas = unsafe { map(file, start, length) }.and_then(Commas::read);
-        Ok(commas.map_or(0, |commas| Box::into_raw(Box::new(commas)) as jlong))
+        Ok(commas.map_or(0, handle_of))
     })
 }
 
@@ -772,12 +736,9 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeCommas_mi
 ) -> jintArray {
     let commas = unsafe { &*(handle as *const Commas) };
     guard(&mut env, std::ptr::null_mut(), |env| {
-        let text: String = env.get_string(&text)?.into();
-        let places: Vec<jint> =
-            commas.missing(&text).into_iter().map(|at| text[..at].encode_utf16().count() as jint).collect();
-        let result = env.new_int_array(places.len() as jint)?;
-        env.set_int_array_region(&result, 0, &places)?;
-        Ok(result.into_raw())
+        let text = string(env, &text)?;
+        let places: Vec<jint> = commas.missing(&text).into_iter().map(utf16_positions(&text)).collect();
+        Ok(ints(env, &places)?.into_raw())
     })
 }
 
@@ -795,7 +756,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_c
 ) -> jlong {
     guard(&mut env, 0, |_| {
         let grammar = unsafe { map(file, start, length) }.and_then(Grammar::read);
-        Ok(grammar.map_or(0, |grammar| Box::into_raw(Box::new(grammar)) as jlong))
+        Ok(grammar.map_or(0, handle_of))
     })
 }
 
@@ -837,7 +798,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_p
 ) -> jobjectArray {
     guard(&mut env, std::ptr::null_mut(), |env| {
         let readers = unsafe { readers(env, &grammars, &engines) }?;
-        let text: String = env.get_string(&text)?.into();
+        let text = string(env, &text)?;
         fixes(env, &text, proofread(&readers, &text))
     })
 }
@@ -857,7 +818,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_m
 ) -> jobjectArray {
     guard(&mut env, std::ptr::null_mut(), |env| {
         let readers = unsafe { readers(env, &grammars, &engines) }?;
-        let text: String = env.get_string(&text)?.into();
+        let text = string(env, &text)?;
         fixes(env, &text, mend(&readers, &text, ends != 0))
     })
 }
@@ -877,19 +838,11 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeGrammar_p
 ) -> jobjectArray {
     guard(&mut env, std::ptr::null_mut(), |env| {
         let readers = unsafe { readers(env, &grammars, &engines) }?;
-        let before: String = env.get_string(&before)?.into();
-        let mut offered: Vec<String> = Vec::new();
-        for index in 0..env.get_array_length(&words)? {
-            let word = JString::from(env.get_object_array_element(&words, index)?);
-            offered.push(env.get_string(&word)?.into());
-        }
+        let before = string(env, &before)?;
+        let count = env.get_array_length(&words)?;
+        let mut offered = (0..count).map(|index| string_at(env, &words, index)).collect::<Result<Vec<String>>>()?;
         prefer(&readers, &before, &mut offered);
-        let result = env.new_object_array(offered.len() as i32, "java/lang/String", JObject::null())?;
-        for (index, word) in offered.iter().enumerate() {
-            let word = env.new_string(word)?;
-            env.set_object_array_element(&result, index as i32, word)?;
-        }
-        Ok(result.into_raw())
+        Ok(strings(env, offered.iter().map(Some))?.into_raw())
     })
 }
 
@@ -923,19 +876,55 @@ fn utf16_positions(text: &str) -> impl FnMut(usize) -> jint {
     }
 }
 
-fn numbers_and_strings(env: &mut JNIEnv, numbers: &[jint], strings: &[String]) -> Result<jobjectArray> {
-    let number_array = env.new_int_array(numbers.len() as i32)?;
-    env.set_int_array_region(&number_array, 0, numbers)?;
-    let string_array: JObjectArray = env.new_object_array(strings.len() as i32, "java/lang/String", JObject::null())?;
-    for (index, string) in strings.iter().enumerate() {
-        let string = env.new_string(string)?;
-        env.set_object_array_element(&string_array, index as i32, &string)?;
-        env.delete_local_ref(string)?; // a long text has more of them than there is room for
-    }
-    let result: JObjectArray = env.new_object_array(2, "java/lang/Object", JObject::null())?;
-    env.set_object_array_element(&result, 0, number_array)?;
-    env.set_object_array_element(&result, 1, string_array)?;
+fn numbers_and_strings(env: &mut JNIEnv, numbers: &[jint], words: &[String]) -> Result<jobjectArray> {
+    let numbers = ints(env, numbers)?;
+    let words = strings(env, words.iter().map(Some))?;
+    pair(env, numbers.into(), words.into())
+}
+
+/// Returns two arrays in one.
+fn pair(env: &mut JNIEnv, first: JObject, second: JObject) -> Result<jobjectArray> {
+    let result = env.new_object_array(2, "java/lang/Object", JObject::null())?;
+    env.set_object_array_element(&result, 0, first)?;
+    env.set_object_array_element(&result, 1, second)?;
     Ok(result.into_raw())
+}
+
+/// A pointer for Java to something that lives until it is destroyed there.
+fn handle_of<T>(value: T) -> jlong {
+    Box::into_raw(Box::new(value)) as jlong
+}
+
+fn string(env: &mut JNIEnv, string: &JString) -> Result<String> {
+    Ok(env.get_string(string)?.into())
+}
+
+fn string_at(env: &mut JNIEnv, array: &JObjectArray, index: i32) -> Result<String> {
+    let element = JString::from(env.get_object_array_element(array, index)?);
+    string(env, &element)
+}
+
+/// An array of strings for Java, with null for each `None`.
+fn strings<'a, 's>(
+    env: &mut JNIEnv<'a>,
+    strings: impl Iterator<Item = Option<&'s String>>,
+) -> Result<JObjectArray<'a>> {
+    let strings: Vec<Option<&String>> = strings.collect();
+    let array = env.new_object_array(strings.len() as i32, "java/lang/String", JObject::null())?;
+    for (index, string) in strings.into_iter().enumerate() {
+        if let Some(string) = string {
+            let string = env.new_string(string)?;
+            env.set_object_array_element(&array, index as i32, &string)?;
+            env.delete_local_ref(string)?; // a long text has more of them than there is room for
+        }
+    }
+    Ok(array)
+}
+
+fn ints<'a>(env: &JNIEnv<'a>, numbers: &[jint]) -> Result<JIntArray<'a>> {
+    let array = env.new_int_array(numbers.len() as i32)?;
+    env.set_int_array_region(&array, 0, numbers)?;
+    Ok(array)
 }
 
 /// Reads all that is left in `stream`, an `InputStream`.
@@ -969,7 +958,7 @@ pub extern "system" fn Java_io_github_cyberowl7_flickwort_NativeTranslator_creat
         let vocabulary = env.convert_byte_array(&vocabulary)?;
         let network = read_all(env, &network)?;
         let translator = Translator::read(network, &vocabulary);
-        Ok(translator.map_or(0, |translator| Box::into_raw(Box::new(translator)) as jlong))
+        Ok(translator.map_or(0, handle_of))
     })
 }
 
@@ -998,7 +987,7 @@ pub unsafe extern "system" fn Java_io_github_cyberowl7_flickwort_NativeTranslato
 ) -> jstring {
     let translator = unsafe { &*(handle as *const Translator) };
     guard(&mut env, std::ptr::null_mut(), |env| {
-        let text: String = env.get_string(&text)?.into();
+        let text = string(env, &text)?;
         let env = RefCell::new(env);
         // stops as well if Java can't answer
         let goes_on = || {

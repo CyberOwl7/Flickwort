@@ -32,6 +32,7 @@ import numpy as np
 import build_context
 import build_marks
 import sentences
+import tables
 
 ROWS, WIDTH, MEMORY = 1 << 16, 32, 160
 # how many of the last words it may put a comma before
@@ -227,14 +228,7 @@ def write(output, net):
         file.write(b"FlkCom01")
         file.write(struct.pack("<4I", ROWS, WIDTH, MEMORY, LOOKS))
         for name in ("table", "inputs", "memory", "bias", "out", "out_bias"):
-            matrix = net[name]
-            if matrix.ndim == 1:
-                file.write(matrix.astype("<f4").tobytes())
-                continue
-            scale = np.abs(matrix).max(1) / 127
-            scale[scale == 0] = 1
-            file.write(scale.astype("<f4").tobytes())
-            file.write(np.rint(matrix / scale[:, None]).astype(np.int8).tobytes())
+            file.write(tables.floats(net[name]) if net[name].ndim == 1 else tables.rows(net[name]))
 
 
 def main(output, *texts):

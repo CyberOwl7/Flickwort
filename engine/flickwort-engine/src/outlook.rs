@@ -81,9 +81,9 @@ impl<'a> View<'a> {
 }
 
 impl<'a> Outlook<'a> {
-    pub fn new(languages: &Languages<'a>, before_text: &str) -> Self {
-        let leans = languages.leans(before_text);
-        let views = languages.judges.iter().zip(leans).map(|(judge, lean)| View::new(*judge, before_text, lean));
+    /// `leans` is what [`Languages::leans`] says about the same text.
+    pub fn new(languages: &Languages<'a>, before_text: &str, leans: &[f32]) -> Self {
+        let views = languages.judges.iter().zip(leans).map(|(judge, lean)| View::new(*judge, before_text, *lean));
         let habits = languages.habits.map(|habits| (habits, habits.before(before_text)));
         Outlook { habits, views: views.collect() }
     }

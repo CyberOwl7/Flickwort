@@ -273,7 +273,7 @@ impl Engine {
 
     /// Returns up to `limit` words that gliding along `path` can mean, best first.
     pub fn glide(&self, path: &[Point], capitals: Capitals, before: &str, limit: usize) -> Vec<String> {
-        self.judge().glide(path, capitals, before, limit)
+        Languages::new(&[self]).glide(path, capitals, before, limit)
     }
 
     /// Whether `word` is in the word list or one of the user's own.
