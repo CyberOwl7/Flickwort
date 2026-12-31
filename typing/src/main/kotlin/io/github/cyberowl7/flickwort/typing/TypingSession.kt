@@ -1142,7 +1142,7 @@ class TypingSession(
     }
 
     /**
-     * Moves the cursor to the next or the previous word, or to an end of the text.
+     * Moves the cursor by a character, a word or a line, or to an end of the text.
      *
      * If something is selected, that grows or shrinks instead. The end that lies in the direction of the first move is the
      * one that moves from then on.
@@ -1155,6 +1155,14 @@ class TypingSession(
         val movesStart = !around.selected.isEmpty && (selection?.takeIf { it.start == start && it.end == end }?.backwards ?: move.isBack)
         val from = if (movesStart) around.selected.start else around.selected.end
         val to = around.offset + when (move) {
+            Move.PREVIOUS_CHARACTER -> from - lengthOfLast(1, around.text.substring(0, from).takeLast(LONGEST_CHARACTER))
+            Move.NEXT_CHARACTER -> from + lengthOfFirst(1, around.text.drop(from).take(LONGEST_CHARACTER))
+            Move.LINE_UP, Move.LINE_DOWN -> {
+                // at an end of the text, an arrow key could lead out of the text field
+                if (from == if (move.isBack) 0 else around.text.length) return
+                if (around.selected.isEmpty && !selects) return target.pressArrow(move.arrow)
+                otherLine(from + around.offset, move.arrow) - around.offset
+            }
             Move.PREVIOUS_WORD -> Selecting.wordBefore(around.text, from)
             Move.NEXT_WORD -> Selecting.wordAfter(around.text, from)
             Move.START -> 0
@@ -1166,13 +1174,34 @@ class TypingSession(
         if (anchor != to) selection = Selection(minOf(anchor, to), maxOf(anchor, to), backwards = to < anchor)
     }
 
+    /**
+     * Returns where [arrow] leads from the place [from]. Only the app knows where its lines end, so this puts the cursor
+     * there and presses the key.
+     */
+    private fun otherLine(from: Int, arrow: Arrow): Int {
+        target.select(from, from)
+        target.pressArrow(arrow)
+        // the app can get to the first question before it gets to the key
+        return target.cursorPosition()?.takeIf { it != from } ?: target.cursorPosition() ?: from
+    }
+
+    private val Move.arrow
+        get() = when (this) {
+            Move.PREVIOUS_CHARACTER, Move.PREVIOUS_WORD -> Arrow.LEFT
+            Move.NEXT_CHARACTER, Move.NEXT_WORD -> Arrow.RIGHT
+            Move.LINE_UP -> Arrow.UP
+            Move.LINE_DOWN -> Arrow.DOWN
+            Move.START -> Arrow.HOME
+            Move.END -> Arrow.END
+        }
+
     /** For apps that don't say where the cursor is. Those also don't say how far it is to the ends of the text. */
     private fun moveWithArrows(move: Move) {
         if (target.hasSelection()) return
         when (move) {
             Move.PREVIOUS_WORD -> target.pressArrows(-lengthOfLastWords(1, target.textBefore(SLIDE_LENGTH)))
             Move.NEXT_WORD -> target.pressArrows(target.textAfter(SLIDE_LENGTH).let { Selecting.wordAfter(it, 0) })
-            Move.START, Move.END -> Unit
+            else -> target.pressArrow(move.arrow)
         }
     }
 

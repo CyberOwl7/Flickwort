@@ -288,6 +288,10 @@
     <string name="tool_copy_detail">Hold it to add to what you copied last.</string>
     <string name="tool_paste">Paste</string>
     <string name="tool_paste_detail">Hold it to see everything you copied lately.</string>
+    <string name="edit">Text editing</string>
+    <string name="edit_detail">Opens large keys to move the cursor, select, copy and paste. The arrow at the top takes you back.</string>
+    <string name="edit_select_word">Select word</string>
+    <string name="edit_select_more">Select more</string>
     <string name="tool_previous_word">Word back</string>
     <string name="tool_previous_word_detail">Moves the cursor, or makes the selection larger or smaller. Hold it to go on.</string>
     <string name="tool_next_word">Word forward</string>
@@ -399,6 +403,8 @@
         <item>Splits the keys for both thumbs on a tablet, an unfolded phone or a phone held sideways. Tap again to put them together.</item>
         <item>Tap the small arrow above the keys, or select text</item>
         <item>Shows tools to select, cut, copy and paste.</item>
+        <item>Tap the text cursor among those tools</item>
+        <item>Opens large keys to move the cursor and select text. Hold an arrow to go on.</item>
         <item>Copy a text, then open a text field</item>
         <item>Shows it above the keys. Tap it to paste.</item>
         <item>Tap the smiley above the keys</item>
@@ -456,6 +462,10 @@
     <string name="say_to_left">Move the keys to the left</string>
     <string name="say_to_right">Move the keys to the right</string>
     <string name="say_undo">Undo</string>
+    <string name="say_left">Left</string>
+    <string name="say_right">Right</string>
+    <string name="say_up">Up</string>
+    <string name="say_down">Down</string>
     <string name="say_tools">Show the text tools</string>
     <string name="say_no_tools">Show the suggestions</string>
     <string name="say_join">Put the keys together</string>

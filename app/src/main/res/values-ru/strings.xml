@@ -301,6 +301,10 @@
     <string name="tool_copy_detail">Удерживайте, чтобы добавить к тому, что скопировали последним.</string>
     <string name="tool_paste">Вставить</string>
     <string name="tool_paste_detail">Удерживайте, чтобы увидеть всё, что вы недавно скопировали.</string>
+    <string name="edit">Правка текста</string>
+    <string name="edit_detail">Открывает большие клавиши, чтобы перемещать курсор, выделять, копировать и вставлять. Стрелка вверху вернёт вас обратно.</string>
+    <string name="edit_select_word">Выделить слово</string>
+    <string name="edit_select_more">Выделить больше</string>
     <string name="tool_previous_word">На слово назад</string>
     <string name="tool_previous_word_detail">Перемещает курсор либо увеличивает или уменьшает выделение. Удерживайте, чтобы двигаться дальше.</string>
     <string name="tool_next_word">На слово вперёд</string>
@@ -412,6 +416,8 @@
         <item>Делит клавиши для двух больших пальцев на планшете, раскрытом телефоне или телефоне в горизонтальном положении. Нажмите ещё раз, чтобы соединить их.</item>
         <item>Нажмите на маленькую стрелку над клавишами или выделите текст</item>
         <item>Показывает инструменты, чтобы выделять, вырезать, копировать и вставлять.</item>
+        <item>Нажмите на текстовый курсор среди этих инструментов</item>
+        <item>Открывает большие клавиши, чтобы перемещать курсор и выделять текст. Удерживайте стрелку, чтобы двигаться дальше.</item>
         <item>Скопируйте текст и откройте поле ввода</item>
         <item>Показывает его над клавишами. Нажмите, чтобы вставить.</item>
         <item>Нажмите на смайлик над клавишами</item>
@@ -469,6 +475,10 @@
     <string name="say_to_left">Клавиши влево</string>
     <string name="say_to_right">Клавиши вправо</string>
     <string name="say_undo">Отменить</string>
+    <string name="say_left">Влево</string>
+    <string name="say_right">Вправо</string>
+    <string name="say_up">Вверх</string>
+    <string name="say_down">Вниз</string>
     <string name="say_tools">Показать инструменты</string>
     <string name="say_no_tools">Показать подсказки</string>
     <string name="say_join">Соединить клавиши</string>
