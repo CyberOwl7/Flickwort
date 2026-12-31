@@ -1234,6 +1234,18 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         return onHoldTool(tool)
     }
 
+    /** Like sliding along the space bar, because that asks the app much less than single moves. */
+    override fun onEditOn(action: EditAction, steps: Int) {
+        val session = session ?: return
+        if (steps == 1) session.startSlide(selects = isSelecting)
+        session.slideCursor(if (action == EditAction.LEFT) -steps else steps)
+    }
+
+    override fun onEditOnEnd() {
+        session?.endSlide()
+        refresh()
+    }
+
     // emojis and the clipboard
 
     /** Runs in the background, because asking for every emoji takes a while. */

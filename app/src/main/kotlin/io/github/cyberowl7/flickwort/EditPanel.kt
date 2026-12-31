@@ -46,11 +46,20 @@ class EditPanel(private val context: Context, host: Host, private val listener: 
 
         /** [action], which is not repeated, was held. Returns whether that did something. */
         fun onHoldEdit(action: EditAction): Boolean
+
+        /** [LEFT][EditAction.LEFT] or [RIGHT][EditAction.RIGHT] is still held, and has moved the cursor [steps] times since the first one. */
+        fun onEditOn(action: EditAction, steps: Int)
+
+        /** The same was let go. */
+        fun onEditOnEnd()
     }
 
     private var usable: Set<EditAction> = emptySet()
     private var isSelecting = false
     private var hasUndo = true
+
+    /** Whether a held arrow has passed more than one character. */
+    private var isMovingOn = false
 
     /** When everything was selected. */
     private var selectedAllMs = 0L
@@ -98,8 +107,27 @@ class EditPanel(private val context: Context, host: Host, private val listener: 
 
     override fun onHold(target: EditAction): Boolean {
         if (target.repeatMs == 0L) return listener.onHoldEdit(target)
-        repeat(target.repeatMs) { (target in usable).also { if (it) listener.onEdit(target) } }
+        var steps = 0
+        repeat(target.repeatMs) {
+            when {
+                target !in usable -> return@repeat false
+                steps == 0 || target != EditAction.LEFT && target != EditAction.RIGHT -> listener.onEdit(target)
+                else -> {
+                    isMovingOn = true
+                    listener.onEditOn(target, steps)
+                }
+            }
+            steps++
+            true
+        }
         return true
+    }
+
+    override fun cancel() {
+        super.cancel()
+        if (!isMovingOn) return
+        isMovingOn = false
+        listener.onEditOnEnd()
     }
 
     override fun draw(canvas: Canvas, painter: KeyPainter, palette: Palette) {

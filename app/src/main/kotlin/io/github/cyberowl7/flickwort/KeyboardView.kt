@@ -91,6 +91,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         override fun onTranslationMessage() = Unit
         override fun onEdit(action: EditAction) = Unit
         override fun onHoldEdit(action: EditAction) = false
+        override fun onEditOn(action: EditAction, steps: Int) = Unit
+        override fun onEditOnEnd() = Unit
 
         /** The copied text above the keys was tapped, or the button next to it, which only [closes] it. */
         fun onOffer(choice: PasteChoice, closes: Boolean) = Unit
