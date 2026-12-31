@@ -40,7 +40,7 @@ There are two editions of Flickwort. They type the same, and only differ in this
 | Internet permission | None. Android would refuse any connection | Yes, for the two things below |
 | Languages | All in the app | English in the app, the others are downloaded when you pick them, and can be deleted |
 | Updates | You download each new version yourself | Looks for a new version once a day and installs it |
-| Size of the download | About 100 MB | About 45 MB, and 18 MB for each language |
+| Size of the download | About 185 MB | About 45 MB, and 17 to 33 MB for each language |
 
 They are separate apps with names of their own, so an update can never bring the internet permission to the offline edition. They can be installed next to each other, but do not share words and settings.
 
