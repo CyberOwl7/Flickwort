@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Only for the online edition. The first ones take the place of those in src/main. -->
 <resources>
-    <string name="setup_enable_detail">Android avisa con cada teclado que añades. Esta edición solo se conecta a internet para descargar idiomas y actualizaciones. Lo que escribes se queda en este teléfono.</string>
-    <string name="about_privacy">Esta es la edición en línea. Se conecta a internet para dos cosas: descargar los idiomas que eliges y obtener versiones nuevas. Ambas vienen de GitHub, que ve tu dirección IP, como cualquier sitio web. Lo que escribes se queda en este teléfono. Si quieres que sea Android quien lo garantice, usa la edición sin conexión, que no tiene ningún acceso a internet.</string>
+    <string name="setup_enable_detail">Android avisa con cada teclado que añades. Esta edición solo se conecta a internet para descargar idiomas y actualizaciones. Lo que escribes se queda en este teléfono, a menos que elijas un servicio para traducirlo.</string>
+    <string name="about_privacy">Esta es la edición en línea. Se conecta a internet para descargar los idiomas que eliges y obtener versiones nuevas. Ambas vienen de GitHub, que ve tu dirección IP, como cualquier sitio web. Lo que escribes se queda en este teléfono. La única excepción depende de ti: si le das a Flickwort una clave para un servicio de traducción, envía allí los textos que traduces. Si quieres que sea Android quien lo garantice, usa la edición sin conexión, que no tiene ningún acceso a internet.</string>
 
     <string name="language_download">Obtener %s</string>
     <string name="language_missing">Descargar, %s</string>
@@ -22,4 +22,26 @@
     <string name="update_look">Buscar una actualización</string>
     <string name="update_looking">Buscando…</string>
     <string name="update_newest">Tienes la versión más reciente</string>
+
+    <string name="translation_privacy">En este teléfono, tu texto no va a ninguna parte. Un servicio recibe el texto que traduces, junto con tu clave y tu dirección IP, y sus propias condiciones dicen qué hace con él. No se envía nada antes de que abras la traducción. Tu clave se queda en este teléfono y nunca está en las copias de seguridad.</string>
+    <string name="translator">Traductor</string>
+    <string name="translator_detail">Con un servicio hay más idiomas y, a menudo, mejores traducciones. Necesitas una clave propia para usarlo.</string>
+    <string name="translate_on_phone_detail">Privado, funciona sin internet</string>
+    <string name="translate_key_saved">Tu clave está guardada. Toca otra vez para cambiarla.</string>
+    <string name="translate_deepl">Necesita una clave para la API de DeepL</string>
+    <string name="translate_microsoft">Necesita una clave de Azure, que tiene un plan gratuito</string>
+    <string name="translate_google">Necesita una clave de Google Cloud, con algo de texto gratis cada mes</string>
+    <string name="translate_libre">Tu propio servidor, o uno para el que tengas una clave</string>
+    <string name="translate_key_detail">Lo que traduzcas se enviará a %s a partir de ahora, hasta que vuelvas a elegir este teléfono.</string>
+    <string name="translate_key">Clave</string>
+    <string name="translate_key_optional">Clave, si el servidor la necesita</string>
+    <string name="translate_get_key">Dónde conseguir una clave</string>
+    <string name="translate_forget_key">Olvidarla</string>
+    <string name="translate_region">Región</string>
+    <string name="translate_region_detail">Tal como aparece junto a tu clave, por ejemplo westeurope. Déjala vacía si es global.</string>
+    <string name="translate_address">Dirección del servidor</string>
+    <string name="translate_address_detail">Tiene que empezar por https://</string>
+    <string name="translate_libre_page">¿Qué es LibreTranslate?</string>
+    <string name="translate_downloads">Para traducir en este teléfono</string>
+    <string name="translate_downloads_detail">Cada uno traduce al inglés y desde el inglés. Con dos, también puedes traducir entre ellos.</string>
 </resources>

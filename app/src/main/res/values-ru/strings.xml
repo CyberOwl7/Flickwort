@@ -35,6 +35,9 @@
     <string name="rank_languages_found">Чем выше язык, тем скорее Flickwort выберет его</string>
     <string name="rank_languages_mixed">Чем выше язык, тем чаще выбираются его слова</string>
     <string name="language_up">Поднять: %s</string>
+    <string name="keep_keys">Одинаковые клавиши для всех языков</string>
+    <string name="keep_keys_detail">Буквы остаются на своих местах, когда меняется язык</string>
+    <string name="keep_keys_marks">Если у буквы, например ä или ß, нет своей клавиши, вводите простую: «fur» превратится в «für», а «strase» — в «Straße». Если есть оба слова, как «schon» и «schön», решает предложение. Второе будет над клавишами. Можно также удерживать букву и сдвинуть палец, чтобы выбрать самому.</string>
     <string name="app_language">Язык этих настроек</string>
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">Русский</string>
@@ -265,6 +268,63 @@
     <string name="remember_clips">Запоминать, что я копирую</string>
     <string name="remember_clips_detail">На час, а закреплённое — пока вы его не уберёте. Ничто не покидает этот телефон, а пароли, которые приложение отмечает как секретные, никогда не сохраняются.</string>
 
+    <!-- tools for selecting, copying and pasting -->
+    <string name="tools">Копирование и вставка</string>
+    <string name="tools_strip">Инструменты вместо подсказок</string>
+    <string name="tools_bar">Инструменты на отдельной панели</string>
+    <string name="tools_off">Инструменты выключены</string>
+    <string name="tool_place">Инструменты для выделения, копирования и вставки</string>
+    <string name="tool_place_strip">Подсказки</string>
+    <string name="tool_place_strip_detail">Стрелка рядом с подсказками заменяет их инструментами. Они появляются и сами, пока выделен текст, и исчезают, когда вы пишете дальше.</string>
+    <string name="tool_place_bar">Панель</string>
+    <string name="tool_place_bar_detail">Всегда на виду, на панели над подсказками. Если телефон повёрнут горизонтально, они за стрелкой рядом с подсказками.</string>
+    <string name="tool_place_off">Выкл.</string>
+    <string name="tool_place_off_detail">Никаких инструментов над клавишами.</string>
+    <string name="tools_shown">Какие инструменты</string>
+    <string name="tool_select">Выделить</string>
+    <string name="tool_select_detail">Выделяет слово у курсора. Нажмите ещё раз, чтобы выделить предложение, абзац и всё.</string>
+    <string name="tool_select_all">Выделить всё</string>
+    <string name="tool_select_all_detail">Выделяет весь текст.</string>
+    <string name="tool_cut">Вырезать</string>
+    <string name="tool_cut_detail">Копирует выделенное и удаляет его.</string>
+    <string name="tool_copy">Копировать</string>
+    <string name="tool_copy_detail">Удерживайте, чтобы добавить к тому, что скопировали последним.</string>
+    <string name="tool_paste">Вставить</string>
+    <string name="tool_paste_detail">Удерживайте, чтобы увидеть всё, что вы недавно скопировали.</string>
+    <string name="tool_previous_word">На слово назад</string>
+    <string name="tool_previous_word_detail">Перемещает курсор либо увеличивает или уменьшает выделение. Удерживайте, чтобы двигаться дальше.</string>
+    <string name="tool_next_word">На слово вперёд</string>
+    <string name="tool_next_word_detail">Чтобы выделять от курсора, сначала нажмите клавишу заглавных букв.</string>
+    <string name="tool_start">В начало</string>
+    <string name="tool_start_detail">Перемещает курсор или выделение в начало текста.</string>
+    <string name="tool_end">В конец</string>
+    <string name="tool_end_detail">Перемещает курсор или выделение в конец текста.</string>
+
+    <!-- translation -->
+    <string name="translation">Перевод</string>
+    <string name="translation_summary">Ваш текст на другом языке</string>
+    <string name="translation_detail">Удерживайте строчки с галочкой над клавишами, чтобы перевести текстовое поле или только выделенное. Если поле пустое, можно перевести то, что вы скопировали.</string>
+    <string name="translation_targets">Языки на выбор</string>
+    <string name="translation_privacy">Всё переводится на этом телефоне. Ваш текст никуда не отправляется.</string>
+    <string name="translate">Перевести</string>
+    <string name="translate_tool_detail">Переводит выделенное или весь текст.</string>
+    <string name="translate_from_to">%1$s → %2$s</string>
+    <string name="translate_replace">Заменить</string>
+    <string name="translate_insert">Вставить</string>
+    <string name="translate_from">С языка: %s</string>
+    <string name="translate_with">Через %s</string>
+    <string name="translate_here">На этом телефоне</string>
+    <string name="translate_on_phone">На этом телефоне</string>
+    <string name="translate_running">Переводим…</string>
+    <string name="translate_empty">Сначала напишите что-нибудь или скопируйте текст, а потом переведите его здесь.</string>
+    <string name="translate_copied">Нажмите, чтобы перевести скопированное:\n«%s»</string>
+    <string name="translate_missing">Языков для этого ещё нет на телефоне. Нажмите здесь, чтобы скачать их.</string>
+    <string name="translate_key_refused">%s не принимает ваш ключ. Нажмите здесь, чтобы проверить его.</string>
+    <string name="translate_limit">%s пока не принимает больше текста. Возможно, ваш лимит исчерпан.</string>
+    <string name="translate_no_connection">Нет соединения с %s. Нажмите, чтобы попробовать ещё раз.</string>
+    <string name="translate_too_long">Это слишком много за один раз. Выделите часть и нажмите здесь.</string>
+    <string name="translate_failed">Не получилось. Нажмите, чтобы попробовать ещё раз.</string>
+
     <!-- gestures -->
     <string name="gestures">Жесты</string>
     <string name="gestures_glide">Ввод скольжением, смахивания и сдвиги</string>
@@ -321,6 +381,8 @@
     <string-array name="tips_fix">
         <item>Нажмите на строчки с галочкой над клавишами</item>
         <item>Проверяет весь текст и показывает, что исправить. Нажмите на строку, чтобы исправить её.</item>
+        <item>Удерживайте строчки с галочкой</item>
+        <item>Переводит текст или выделенное.</item>
         <item>Сотрите символ сразу после исправления</item>
         <item>Возвращает ваше слово.</item>
         <item>Нажмите на стрелку над клавишами</item>
@@ -335,6 +397,8 @@
         <item>Позволяет скрыть её навсегда.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Нажмите на маленькую стрелку над клавишами или выделите текст</item>
+        <item>Показывает инструменты, чтобы выделять, вырезать, копировать и вставлять.</item>
         <item>Скопируйте текст и откройте поле ввода</item>
         <item>Показывает его над клавишами. Нажмите, чтобы вставить.</item>
         <item>Нажмите на смайлик над клавишами</item>

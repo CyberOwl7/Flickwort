@@ -346,7 +346,7 @@ abstract class CheckOffline : DefaultTask() {
 val downloadedLanguages = listOf("de", "nl", "es", "ru")
 
 /** The languages that can be translated on the phone, besides English. The networks of each add 46 MB to the offline edition. */
-val translatedLanguages = listOf("de", "nl")
+val translatedLanguages = listOf("de", "nl", "es", "ru")
 
 val packWords = tasks.register<PackWords>("packWords") {
     workspace = rootProject.layout.projectDirectory.dir("engine")
