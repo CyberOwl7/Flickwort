@@ -70,9 +70,8 @@ jobs:
         if: success()
         run: |
           mkdir preview
-          for edition in offline online; do
-            cp app/build/outputs/apk/$edition/preview/app-$edition-preview.apk preview/flickwort-preview-$edition.apk
-          done
+          cp app/build/outputs/apk/online/preview/app-online-preview.apk preview/flickwort-preview.apk
+          cp app/build/outputs/apk/offline/preview/app-offline-preview.apk preview/flickwort-preview-AIO.apk
           # LanguageStore.kt looks for these names
           for file in app/build/outputs/languages/*.zip; do cp "$file" "preview/flickwort-preview-$(basename "$file")"; done
           (cd screenshots && zip -q ../preview/screenshots.zip *.png)
@@ -103,4 +102,4 @@ jobs:
           gh release delete preview --cleanup-tag --yes || true
           gh release create preview preview/*.apk preview/*.zip \
             --prerelease --target "$GITHUB_SHA" --title "Latest preview" \
-            --notes "An automatic build of ${GITHUB_SHA::8} for trying Flickwort, without internet permission (offline) or with languages to download (online). Signed with a public key."
+            --notes "An automatic build of ${GITHUB_SHA::8} for trying Flickwort (flickwort-preview.apk, with languages to download) or Flickwort (AIO) (flickwort-preview-AIO.apk, all in one and without internet permission). Signed with a public key."
