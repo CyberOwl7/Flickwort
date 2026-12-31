@@ -75,6 +75,14 @@ fn reads_each_sentence_in_its_language() {
 }
 
 #[test]
+fn finds_missing_apostrophes() {
+    assert_eq!(marks("Im tired"), [("Im", Verdict::Misspelled, "I'm".to_owned())]);
+    assert_eq!(marks("Cant wait"), [("Cant", Verdict::WrongWord, "Can't".to_owned())]);
+    assert_eq!(marks("Im Garten"), []);
+    assert_eq!(marks("Its legs were long and well made"), []);
+}
+
+#[test]
 fn suggests_only_finished_words() {
     let text = "a new keybord";
     let words = check_all(text);
