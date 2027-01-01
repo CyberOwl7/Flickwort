@@ -16,6 +16,14 @@ English · German · Dutch · Spanish · Russian · [more as requested](https://
 | :---: | :---: | :---: | :---: |
 | <img src="docs/images/suggestions.png" width="200" alt="Someone typed 'I see teh', and the keyboard offers 'the'"> | <img src="docs/images/text-check.png" width="200" alt="A list of three corrections for a sentence, with a button to fix all of them"> | <img src="docs/images/emojis.png" width="200" alt="Emojis in place of the letters"> | <img src="docs/images/appearance.png" width="200" alt="The settings for themes and key designs"> |
 
+<div align="center">
+
+**Draw a line through the letters, and the word is there**
+
+<img src="docs/images/gliding.gif" width="320" alt="A finger glides over the keys without lifting inside a word, and writes 'See you tomorrow evening'">
+
+</div>
+
 Flickwort is free, has no ads and needs no account. It works on phones and tablets with Android 10 or later, but not on iPhones.
 
 ## Which one should I get?
