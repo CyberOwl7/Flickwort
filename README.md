@@ -41,7 +41,7 @@ There are two versions: **Flickwort**, and **Flickwort (AIO)**, which is short f
 | **Languages** | English is there from the start. Tap another one to download it. More as requested | All six are there from the start. More as requested |
 | **Translating a text** | Works after a download for each language. You can also connect a service such as DeepL | Works right away, without any download |
 | **Can it go online?** | Yes, to download languages and new versions. What you type is not sent along, unless you connect a translation service | No. Android itself blocks it |
-| **Download size** | About 47 MB, plus 17 to 33 MB for each language you add | About 375 MB |
+| **Download size** | About 47 MB, plus 17 to 33 MB for each language you add | About 455 MB |
 | **The file to download** | `Flickwort-….apk`, without "AIO" in the name | `Flickwort-…-AIO.apk` |
 
 **Can I change my mind later?** Yes, but they are two separate apps. You can even have both. The words that one has learned and the settings you made do not move to the other.
@@ -150,7 +150,7 @@ Tap a heading for all the details. They describe the newest preview, so a few th
 
 - Languages are downloaded when you tap them. Only two downloads start by themselves, and both wait for Wi-Fi: new versions, which Flickwort looks for once a day and which you can turn off under About, and languages that are turned on but missing, for example on a new phone.
 - A language is only used if it is exactly the file that the app was built with. Android only installs an update that is signed with the same key.
-- To translate on the phone, each language takes another 46 MB or so. Languages and translations can be deleted again.
+- To translate on the phone, each language takes another 47 MB or so. Languages and translations can be deleted again.
 - Texts go to a translation service straight from your phone, over an encrypted connection. Your key for it is stored where only Flickwort can read it.
 
 They are separate apps so that an update can never bring the internet permission to Flickwort (AIO).
