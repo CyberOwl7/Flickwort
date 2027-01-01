@@ -1,0 +1,485 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same order and headings as in values/strings.xml. The user is always "jy". -->
+<resources>
+    <!-- setup -->
+    <string name="setup_title">Stel Flickwort op</string>
+    <string name="setup_enable">Skakel Flickwort aan</string>
+    <string name="setup_enable_detail">Android waarsku by elke sleutelbord wat jy byvoeg. Flickwort het geen internettoegang nie, so wat jy tik, bly op hierdie foon.</string>
+    <string name="setup_choose">Skakel oor na Flickwort</string>
+    <string name="setup_choose_detail">Jy kan altyd teruggaan deur die spasiebalk in te hou.</string>
+    <string name="setup_done">Flickwort is jou sleutelbord</string>
+    <string name="setup_step_done">Klaar</string>
+    <string name="try_label">Probeer dit hier</string>
+
+    <!-- settings -->
+    <string name="languages">Tale</string>
+    <string name="languages_one">Skakel al die tale aan waarin jy tik.</string>
+    <string name="speech_detail">Pirate en UwU is Engels vir die pret: alles wat jy tik, word in daardie manier van praat verander. Net die aardbol skakel daarna oor. Backspace direk ná ’n woord bring terug wat jy getik het.</string>
+    <string name="word_packs">Woordpakkette</string>
+    <string name="word_packs_none">Speletjietaal, Twitch-emotes en meer</string>
+    <string name="word_packs_detail">Skakel die woorde aan wat jy en jou vriende gebruik. Flickwort stel hulle dan voor, maak tikfoute daarin reg en maak nie meer ander woorde daarvan nie.</string>
+    <string name="word_packs_detail_each">Skakel vir elke taal die woorde aan wat jy en jou vriende gebruik. Flickwort stel hulle dan voor, maak tikfoute daarin reg en maak nie meer ander woorde daarvan nie.</string>
+    <string name="pack_gaming">Speletjies</string>
+    <string name="pack_twitch">Twitch</string>
+    <string name="pack_internet">Internettaal</string>
+    <string name="pack_anime">Anime en manga</string>
+    <string name="pack_tech">Programmering en tegnologie</string>
+    <string name="language_choice">Watter taal geld</string>
+    <string name="language_found">Herken</string>
+    <string name="language_mixed">Meng</string>
+    <string name="language_picked">Aardbol</string>
+    <string name="language_found_detail">Ná ’n paar woorde weet Flickwort in watter taal jy skryf. Van dan af stel dit net woorde in daardie taal voor en maak net dié reg, totdat die sleutelbord toegaan. Die spasiebalk wys watter taal dit is, en met die aardbol langsaan verander jy dit.</string>
+    <string name="language_mixed_detail">Elke woord kan in enige van jou tale wees, ook in die middel van ’n sin. Die aardbol langs die spasiebalk verander net die letters op die toetse.</string>
+    <string name="language_picked_detail">Flickwort stel net woorde voor in die taal wat op die spasiebalk staan, en maak net dié reg. Die aardbol langsaan gaan na die volgende taal.</string>
+    <string name="language_ladder">Volgorde</string>
+    <string name="rank_languages">Voorkeur vir tale</string>
+    <string name="rank_languages_found">Hoe hoër ’n taal staan, hoe gouer kies Flickwort dit</string>
+    <string name="rank_languages_mixed">Hoe hoër ’n taal staan, hoe gouer word die woorde daarvan gekies</string>
+    <string name="language_up">Skuif %s op</string>
+    <string name="keep_keys">Dieselfde toetse in elke taal</string>
+    <string name="keep_keys_detail">Die letters bly op hulle plek wanneer die taal verander</string>
+    <string name="keep_keys_marks">As ’n letter soos ä of ß nie ’n toets het nie, tik die gewone een: “fur” word “für” en “strase” word “Straße”. As albei woorde bestaan, soos “schon” en “schön”, besluit die sin. Die ander een staan bo die toetse. Jy kan ook die letter inhou en sywaarts vee om self te kies.</string>
+    <string name="app_language">Taal van hierdie instellings</string>
+    <!-- the language that this file is in, by its own name -->
+    <string name="app_language_name">Afrikaans</string>
+    <string name="correct">Maak woorde reg terwyl jy tik</string>
+    <string name="correct_detail">Net wanneer Flickwort seker is wat jy bedoel. Druk direk daarna backspace om jou eie woord terug te kry.</string>
+    <string name="rude_words">Laat vloekwoorde toe</string>
+    <string name="rude_words_detail">As dit af is, word hulle nooit voorgestel nie. Wat jy self tik, bly net so staan.</string>
+    <string name="learned_words">Geleerde woorde</string>
+    <string name="learned_words_none">Nog niks nie. Flickwort leer woorde wat jy ná ’n regstelling terugsit, en onbekende woorde wat jy drie keer tik, tensy hulle soos ’n tikfout lyk. Hulle bly op hierdie foon, tensy jy hulle in ’n lêer stoor of rugsteun toelaat onder Oor Flickwort.</string>
+    <string name="learned_words_forget">Vergeet %s</string>
+    <string name="learned_words_save">Stoor in ’n lêer</string>
+    <string name="learned_words_forget_all">Vergeet alles</string>
+    <string name="learned_words_forget_all_question">Vergeet al die geleerde woorde? Dit kan nie ongedaan gemaak word nie.</string>
+    <string name="hidden_words">Versteekte voorstelle</string>
+    <string name="hidden_words_detail">Flickwort stel hierdie woorde nooit voor nie. Hou ’n woord bo die toetse in om dit ook te versteek.</string>
+    <string name="hidden_words_show">Stel %s weer voor</string>
+    <string name="hide_word">Versteek “%s”</string>
+    <!-- the other answer, which has little room -->
+    <string name="hide_word_not">Nee</string>
+    <!-- what the user typed, above the keys next to its correction -->
+    <string name="typed_word">“%s”</string>
+    <string name="learned_words_not_saved">Die lêer kon nie gestoor word nie</string>
+    <string name="next_words">Stel die volgende woord voor</string>
+    <string name="next_words_detail">Leer uit wat jy skryf. Dit bly op hierdie foon en kom nooit in rugsteun nie.</string>
+    <string name="forget_habits">Vergeet wat ek skryf</string>
+    <string name="forget_habits_detail">Die voorstelle begin weer met wat die meeste mense skryf</string>
+    <string name="forget_habits_question">Vergeet watter woorde jy ná mekaar gebruik? Jou geleerde woorde bly. Dit kan nie ongedaan gemaak word nie.</string>
+    <string name="cancel">Kanselleer</string>
+    <string name="back">Terug</string>
+    <string name="two_things">%1$s · %2$s</string>
+
+    <!-- appearance -->
+    <string name="appearance">Voorkoms</string>
+    <string name="brightness_system">Stelsel</string>
+    <string name="brightness_light">Lig</string>
+    <string name="brightness_dark">Donker</string>
+    <string name="theme">Tema</string>
+    <string name="theme_sapling">Jong boom</string>
+    <string name="theme_phone">Muurpapier</string>
+    <string name="theme_ink">Ink</string>
+    <string name="theme_contrast">Hoë kontras</string>
+    <string name="theme_slate">Leiklip</string>
+    <string name="theme_sea">See</string>
+    <string name="theme_plum">Pruim</string>
+    <string name="theme_rose">Roos</string>
+    <string name="theme_clay">Klei</string>
+    <string name="theme_honey">Heuning</string>
+    <string name="theme_retro">Retro</string>
+    <string name="theme_dawn">Dagbreek</string>
+    <string name="theme_lagoon">Strandmeer</string>
+    <string name="black">Swart agtergrond</string>
+    <string name="black_detail">Spaar krag op OLED-skerms.</string>
+    <string name="shape">Vorm van die toetse</string>
+    <string name="shape_soft">Sag</string>
+    <string name="shape_round">Rond</string>
+    <string name="shape_square">Vierkantig</string>
+    <string name="shape_raised">Verhewe</string>
+    <string name="shape_outlined">Omlyn</string>
+    <string name="shape_flat">Plat</string>
+    <string name="keys">Toetse</string>
+    <string name="row_height">Hoogte</string>
+    <string name="percent">%d%%</string>
+    <string name="text_size">Grootte van letters en woorde</string>
+    <string name="text_size_phone">Soos die foon</string>
+    <string name="text_size_normal">Normaal</string>
+    <string name="text_size_large">Groot</string>
+    <string name="text_size_largest">Grootste</string>
+    <string name="text_size_detail">Op die toetse en daarbo. “Soos die foon” volg die lettergrootte in Android se instellings.</string>
+    <string name="shows_number_row">Wys altyd die syferry</string>
+    <string name="shows_number_row_detail">Die eerste ry letters het dan ander tekens op.</string>
+    <string name="shows_held">Wys syfers en tekens op letters</string>
+    <string name="shows_held_detail">Jy kan hulle altyd tik: vee op ’n letter afwaarts of hou dit in.</string>
+    <string name="shows_popups">Vergroot die letter wat jy druk</string>
+    <string name="shows_popups_detail">Nooit by wagwoorde nie.</string>
+    <string name="hides_bar">Versteek die balk onder die toetse</string>
+    <string name="hides_bar_detail">Dit is Android se pyl en sleutelbordknoppie. Gaan terug om die sleutelbord toe te maak, en hou die spasiebalk in om te wissel. Net by navigasie met gebare.</string>
+    <string name="split">Verdeelde toetse</string>
+    <string name="split_detail">Verdeel die toetse in twee helftes, sodat albei duime oral kan bykom. Letters in die middel is op albei. Die knoppie bo die toetse doen dieselfde terwyl jy tik. Regop en dwars het elk ’n eie instelling.</string>
+    <string name="side">Met een hand</string>
+    <string name="side_left">Links</string>
+    <string name="side_both">Af</string>
+    <string name="side_right">Regs</string>
+    <string name="side_detail">Bring al die toetse binne bereik van een duim. Hou die enter-toets in terwyl jy tik om dit aan of af te skakel. Net wanneer die foon regop is.</string>
+    <string name="reset_look">Herstel die oorspronklike voorkoms</string>
+
+    <!-- typing -->
+    <string name="typing">Tik</string>
+    <string name="typing_words">Woorde</string>
+    <string name="typing_yours">Jou woorde</string>
+    <string name="typing_sentences">Sinne</string>
+    <string name="typing_spelling">Spelling</string>
+    <string name="typing_corrects">Maak woorde reg en stel hulle voor</string>
+    <string name="typing_suggests">Stel woorde voor</string>
+    <string name="capitalize">Hoofletter aan die begin van ’n sin</string>
+    <string name="capitalize_detail">In teksvelde wat daarvoor vra.</string>
+    <string name="choose_marks">Vraagteken met die punttoets</string>
+    <string name="choose_marks_detail">’n Punt ná ’n vraag word ’n vraagteken. Druk direk daarna backspace om die punt terug te kry.</string>
+    <string name="mend">Maak grammatika reg terwyl jy tik</string>
+    <string name="mend_detail">Gaan terug na vroeëre woorde as die res van die sin wys dat hulle verkeerd is, soos “an” voor “house” in Engels.</string>
+    <string name="add_commas">Kommas wat ontbreek</string>
+    <string name="add_commas_detail">Voeg ’n komma by waar een beslis ontbreek, soos voor “maar”. Druk direk daarna backspace om dit weg te haal.</string>
+    <string name="double_space">Punt deur twee spasies</string>
+    <string name="double_space_detail">Tik twee keer op die spasiebalk ná ’n woord.</string>
+    <string name="learned_words_zero">Nog niks nie</string>
+    <plurals name="learned_words_count">
+        <item quantity="one">%d woord</item>
+        <item quantity="other">%d woorde</item>
+    </plurals>
+    <string name="learned_words_detail">Flickwort verander hierdie woorde nooit nie. Hulle bly op hierdie foon, tensy jy hulle in ’n lêer stoor of rugsteun toelaat onder Oor Flickwort.</string>
+
+    <!-- shortcuts -->
+    <string name="shortcuts">Afkortings</string>
+    <string name="shortcuts_none">Tik ’n paar letters vir ’n langer teks</string>
+    <plurals name="shortcuts_count">
+        <item quantity="one">%d afkorting</item>
+        <item quantity="other">%d afkortings</item>
+    </plurals>
+    <string name="shortcuts_detail">Tik ’n paar letters en ’n spasie, en Flickwort skryf die hele teks. So kan “vg” byvoorbeeld “Vriendelike groete” word. Druk direk daarna backspace om die letters terug te kry. Tik in velde vir web- en e-posadresse op die teks bo die toetse.</string>
+    <string name="shortcuts_privacy">Jou afkortings bly op hierdie foon, tensy jy rugsteun toelaat onder Oor Flickwort. Hulle werk nie by wagwoorde of wanneer die foon gesluit is nie.</string>
+    <string name="shortcut_add">Voeg ’n afkorting by</string>
+    <string name="shortcut_new">Nuwe afkorting</string>
+    <string name="shortcut_change">Verander afkorting</string>
+    <string name="shortcut_name">Afkorting</string>
+    <string name="shortcut_name_detail">2 tot %d letters of syfers. Verkieslik nie ’n woord wat jy gebruik nie.</string>
+    <string name="shortcut_taken">Jy het reeds hierdie afkorting</string>
+    <string name="shortcut_text">Teks</string>
+    <string name="shortcut_save">Stoor</string>
+    <string name="shortcut_delete">Vee uit</string>
+
+    <!-- typing report -->
+    <string name="report">Tikverslag</string>
+    <string name="report_off">Sien wat Flickwort by jou verkeerd doen</string>
+    <plurals name="report_on">
+        <item quantity="one">%,d woord tot dusver</item>
+        <item quantity="other">%,d woorde tot dusver</item>
+    </plurals>
+    <string name="report_keep">Hou ’n verslag by</string>
+    <string name="report_keep_detail">Skryf neer watter regstellings jy terugdraai en watter woorde jy self regmaak.</string>
+    <string name="report_privacy">Net los woorde word gestoor, nooit sinne, getalle of waar jy dit geskryf het nie. Niks uit wagwoorde, private oortjies of van die geslote foon nie. Die verslag bly op hierdie foon, kom nooit in rugsteun nie en verlaat die foon net as jy dit deel.</string>
+    <string name="report_empty">Nog niks nie. Tik soos altyd en kom oor ’n paar dae terug.</string>
+    <!-- followed by a date -->
+    <string name="report_since">Sedert %s</string>
+    <plurals name="report_words">
+        <item quantity="one">%,d woord</item>
+        <item quantity="other">%,d woorde</item>
+    </plurals>
+    <string name="report_words_glided">Waarvan %,d gevee</string>
+    <plurals name="report_corrections">
+        <item quantity="one">%,d regstelling deur Flickwort</item>
+        <item quantity="other">%,d regstellings deur Flickwort</item>
+    </plurals>
+    <string name="report_corrections_undone">Waarvan %,d teruggedraai</string>
+    <string name="report_by_hand">Self reggemaak</string>
+    <string name="report_by_hand_detail">%1$,d ná vee, %2$,d ná tik</string>
+    <!-- titles of lists of changes -->
+    <string name="report_undone">Regstellings wat jy teruggedraai het</string>
+    <string name="report_glided">Geveegde woorde wat verkeerd herken is</string>
+    <string name="report_fixed">Getikte woorde wat jy reggemaak het</string>
+    <!-- the wrong word and the right one -->
+    <string name="report_change">%1$s → %2$s</string>
+    <plurals name="report_times">
+        <item quantity="one">%d keer</item>
+        <item quantity="other">%d keer</item>
+    </plurals>
+    <!-- read aloud by screen readers. A change, as above -->
+    <string name="report_remove">Verwyder %s</string>
+    <string name="report_share">Deel</string>
+    <string name="report_share_detail">As jy deel, gaan alles op hierdie bladsy na die app wat jy kies. Verwyder eers wat jy vir jouself wil hou.</string>
+    <string name="report_shared_title">Tikverslag van Flickwort, weergawe %s</string>
+    <string name="report_delete">Vee die verslag uit</string>
+    <string name="report_delete_question">Vee alles in die verslag uit? As dit aan is, begin dit nou van voor af. Dit kan nie ongedaan gemaak word nie.</string>
+
+    <!-- spell checker -->
+    <string name="spell_checker">Speltoetser</string>
+    <string name="spell_checker_detail">Onderstreep foute in ander apps. Kies Flickwort in Android se instellings.</string>
+    <string name="spell_checker_on">Flickwort onderstreep foute in ander apps</string>
+
+    <string name="checks_everywhere">Tel foute terwyl jy skryf</string>
+    <string name="checks_everywhere_detail">Wys ’n getal bo die toetse sodra jy ’n oomblik stop. Tik daarop om te sien wat beter kan. Nooit by wagwoorde nie.</string>
+
+    <!-- the check of the whole text -->
+    <string name="show_check">Knoppie vir die tekskontrole</string>
+    <string name="show_check_detail">Kontroleer spelling, grammatika, woordorde en leestekens in die hele teks. Tik op die lyne met die regmerkie bo die toetse.</string>
+    <string name="check">Tekskontrole</string>
+    <plurals name="check_count">
+        <item quantity="one">%d regstelling</item>
+        <item quantity="other">%d regstellings</item>
+    </plurals>
+    <string name="check_fix_all">Alles</string>
+    <string name="check_running">Kontroleer tans…</string>
+    <string name="check_done">Niks meer om reg te maak nie.</string>
+    <string name="check_empty">Skryf eers iets, dan kan jy dit hier kontroleer.</string>
+    <string name="check_unreadable">Hierdie app laat nie die sleutelbord toe om die teks te lees nie.</string>
+    <!-- what kind of mistake it is -->
+    <string name="check_spelling">Spelling</string>
+    <string name="check_grammar">Grammatika</string>
+    <string name="check_order">Woordorde</string>
+    <string name="check_marks">Leestekens en hoofletters</string>
+    <string name="check_unsure">%s, onseker</string>
+
+    <!-- emojis and clipboard -->
+    <string-array name="emoji_groups">
+        <item>Onlangs</item>
+        <item>Smileys</item>
+        <item>Mense</item>
+        <item>Diere en natuur</item>
+        <item>Kos en drank</item>
+        <item>Reis en plekke</item>
+        <item>Aktiwiteite</item>
+        <item>Voorwerpe</item>
+        <item>Simbole</item>
+        <item>Vlae</item>
+    </string-array>
+    <string name="emoji_search">Soek emoji’s</string>
+    <string name="emoji_search_nothing">Geen emoji gevind nie</string>
+    <string name="clipboard">Knipbord</string>
+    <string name="clipboard_clear">Maak skoon</string>
+    <string name="clipboard_secret">Versteekte teks, tik om te plak</string>
+    <string name="clipboard_empty">Wat jy kopieer, staan ’n uur lank hier. Speld vas wat jy wil hou.</string>
+    <string name="clipboard_empty_off">Hier staan wat jy laas gekopieer het. Speld vas wat jy wil hou.</string>
+    <string name="offer_clips">Bied aan wat ek pas gekopieer het</string>
+    <string name="offer_clips_detail">Wys dit vyf minute lank bo die toetse, of totdat jy begin tik. Tik daarop om dit te plak.</string>
+    <string name="remember_clips">Onthou wat ek kopieer</string>
+    <string name="remember_clips_detail">’n Uur lank, of totdat jy dit verwyder as jy dit vasspeld. Niks verlaat hierdie foon nie, en wagwoorde wat ’n app as geheim merk, word nooit gestoor nie.</string>
+
+    <!-- tools for selecting, copying and pasting -->
+    <string name="tools">Kopieer en plak</string>
+    <string name="tools_strip">Knoppies in die plek van die voorstelle</string>
+    <string name="tools_bar">Knoppies in ’n eie balk</string>
+    <string name="tools_off">Knoppies is af</string>
+    <string name="tool_place">Knoppies om te kies, te kopieer en te plak</string>
+    <string name="tool_place_strip">Voorstelle</string>
+    <string name="tool_place_strip_detail">Die pyltjie langs die voorstelle ruil hulle om vir die knoppies. Dié kom ook vanself solank teks gekies is, en verdwyn as jy verder tik.</string>
+    <string name="tool_place_bar">Eie balk</string>
+    <string name="tool_place_bar_detail">Altyd sigbaar, in ’n balk bo die voorstelle. As jy die foon dwars hou, is hulle agter die pyltjie langs die voorstelle.</string>
+    <string name="tool_place_off">Af</string>
+    <string name="tool_place_off_detail">Geen knoppies bo die toetse nie.</string>
+    <string name="tools_shown">Watter knoppies</string>
+    <string name="tool_select">Kies</string>
+    <string name="tool_select_detail">Kies die woord by die wyser. Tik weer vir die sin, die paragraaf en alles.</string>
+    <string name="tool_select_all">Kies alles</string>
+    <string name="tool_select_all_detail">Kies die hele teks.</string>
+    <string name="tool_cut">Knip</string>
+    <string name="tool_cut_detail">Kopieer wat gekies is en vee dit uit.</string>
+    <string name="tool_copy">Kopieer</string>
+    <string name="tool_copy_detail">Hou in om dit by te voeg by wat jy laas gekopieer het.</string>
+    <string name="tool_paste">Plak</string>
+    <string name="tool_paste_detail">Hou in om alles te sien wat jy onlangs gekopieer het.</string>
+    <string name="edit">Wysig teks</string>
+    <string name="edit_detail">Maak groot toetse oop om die wyser te skuif, te kies, te kopieer en te plak. Die pyl bo-aan gaan terug.</string>
+    <string name="edit_select_word">Kies woord</string>
+    <string name="edit_select_more">Kies meer</string>
+    <string name="tool_previous_word">Woord terug</string>
+    <string name="tool_previous_word_detail">Skuif die wyser, of maak wat gekies is groter of kleiner. Hou in om aan te hou.</string>
+    <string name="tool_next_word">Woord vorentoe</string>
+    <string name="tool_next_word_detail">Tik eers op shift om van die wyser af te kies.</string>
+    <string name="tool_start">Na die begin</string>
+    <string name="tool_start_detail">Skuif die wyser, of wat gekies is, na die begin van die teks.</string>
+    <string name="tool_end">Na die einde</string>
+    <string name="tool_end_detail">Skuif die wyser, of wat gekies is, na die einde van die teks.</string>
+
+    <!-- translation -->
+    <string name="translation">Vertaling</string>
+    <string name="translation_summary">Jou teks in ’n ander taal</string>
+    <string name="translation_detail">Hou die lyne met die regmerkie bo die toetse in om die teksveld te vertaal, of net wat gekies is. As die veld leeg is, kan jy vertaal wat jy gekopieer het.</string>
+    <string name="translation_targets">Tale om uit te kies</string>
+    <string name="translation_privacy">Alles word op hierdie foon vertaal. Jou teks gaan nêrens heen nie.</string>
+    <string name="translate">Vertaal</string>
+    <string name="translate_tool_detail">Vertaal wat gekies is, of die hele teks.</string>
+    <string name="translate_from_to">%1$s → %2$s</string>
+    <string name="translate_replace">Vervang</string>
+    <string name="translate_insert">Voeg in</string>
+    <string name="translate_from">Van: %s</string>
+    <string name="translate_with">Gebruik %s</string>
+    <string name="translate_here">Gebruik hierdie foon</string>
+    <string name="translate_on_phone">Op hierdie foon</string>
+    <string name="translate_running">Vertaal tans…</string>
+    <string name="translate_empty">Skryf eers iets of kopieer ’n teks, dan kan jy dit hier vertaal.</string>
+    <string name="translate_copied">Tik om te vertaal wat jy gekopieer het:\n“%s”</string>
+    <string name="translate_missing">Die tale hiervoor is nog nie op hierdie foon nie. Tik hier om hulle te gaan haal.</string>
+    <string name="translate_key_refused">%s aanvaar nie jou sleutel nie. Tik hier om dit na te gaan.</string>
+    <string name="translate_limit">%s neem nie nou meer teks nie. Jy het dalk jou limiet bereik.</string>
+    <string name="translate_no_connection">Geen verbinding met %s nie. Tik om weer te probeer.</string>
+    <string name="translate_too_long">Dit is te veel op een slag. Kies ’n deel daarvan en tik hier.</string>
+    <string name="translate_failed">Dit het nie gewerk nie. Tik om weer te probeer.</string>
+
+    <!-- gestures -->
+    <string name="gestures">Gebare</string>
+    <string name="gestures_glide">Vee woorde en ander gebare</string>
+    <string name="gestures_no_glide">Vee van woorde is af</string>
+    <string name="glide">Vee woorde</string>
+    <string name="glide_detail">Trek ’n lyn deur die letters van ’n woord. Tik in ’n woord en vee die nuwe een om dit te vervang.</string>
+    <string name="glide_on">Vee sonder om op te lig (eksperimenteel)</string>
+    <string name="glide_on_detail">Skryf ’n hele sin in een beweging. Vee aaneen van woord tot woord, en Flickwort vind self waar elke woord eindig. Die woorde staan bo die toetse en word geskryf wanneer jy jou vinger oplig.</string>
+    <string name="flick">Vee afwaarts vir syfers en tekens</string>
+    <string name="flick_detail">Tik wat in die hoek van ’n letter staan.</string>
+    <string name="slide_space">Vee oor die spasiebalk om die wyser te skuif</string>
+    <string name="slide_space_detail">Hoe verder jy vee, hoe vinniger gaan dit. Met shift aan kies jy teks.</string>
+    <string name="slide_backspace">Vee van backspace af na links om woorde uit te vee</string>
+    <string name="slide_backspace_detail">Die woorde word eers gemerk, en word uitgevee as jy los. Vee terug om hulle te hou.</string>
+    <string name="slide_symbols">Vee opwaarts op \?123 vir die syferblok</string>
+    <string name="slide_symbols_detail">’n Kort vee is genoeg. Inhou maak dit altyd oop.</string>
+
+    <!-- touch -->
+    <string name="touch">Klank en vibrasie</string>
+    <string name="touch_both">Vibreer en klik</string>
+    <string name="touch_vibrates">Vibreer</string>
+    <string name="touch_clicks">Klik</string>
+    <string name="touch_silent">Stil</string>
+    <string name="vibrate">Vibreer terwyl jy tik</string>
+    <string name="vibrate_detail">Hiervoor moet vibrasie by aanraking ook in Android se instellings aan wees.</string>
+    <string name="clicks">Klik terwyl jy tik</string>
+    <string name="clicks_detail">Bly stil as jou foon se klank af is.</string>
+    <string name="hold_time">Hoe lank om in te hou</string>
+    <string name="hold_time_short">Kort</string>
+    <string name="hold_time_normal">Normaal</string>
+    <string name="hold_time_long">Lank</string>
+    <string name="hold_time_longest">Baie lank</string>
+    <string name="hold_time_detail">Hoe lank jy ’n toets inhou vir die syfer, letters met aksente en ander ekstras.</string>
+
+    <!-- tips and about -->
+    <string name="tips">Wenke</string>
+    <string name="tips_write">Skryf</string>
+    <string name="tips_fix">Maak reg</string>
+    <string name="tips_more">Emoji’s en meer</string>
+    <!-- each gesture, and then what it does -->
+    <string-array name="tips_write">
+        <item>Vee van letter tot letter</item>
+        <item>Skryf ’n woord. Spasies kom vanself.</item>
+        <item>Vee op ’n letter afwaarts of hou dit in</item>
+        <item>Tik die syfer of teken in die hoek.</item>
+        <item>Hou ’n letter in en skuif sywaarts</item>
+        <item>Kies een met ’n aksent, soos ê of ë.</item>
+        <item>Vee opwaarts op \?123 of hou die toets in</item>
+        <item>Maak die syferblok oop. ABC gaan terug.</item>
+        <item>Tik twee keer op shift</item>
+        <item>Tik net hoofletters, totdat jy weer daarop tik.</item>
+        <item>Tik ’n afkorting en ’n spasie</item>
+        <item>Skryf ’n langer teks, soos “Vriendelike groete” vir “vg”. Voeg jou eie afkortings by onder Tik.</item>
+    </string-array>
+    <string-array name="tips_fix">
+        <item>Tik op die lyne met die regmerkie bo die toetse</item>
+        <item>Kontroleer die hele teks en wys wat beter kan. Tik op ’n reël om dit oor te neem.</item>
+        <item>Hou die lyne met die regmerkie in</item>
+        <item>Vertaal die teks, of wat gekies is.</item>
+        <item>Druk backspace direk ná ’n regstelling</item>
+        <item>Sit jou eie woord terug.</item>
+        <item>Tik op die pyl bo die toetse</item>
+        <item>Draai die laaste woord, regstelling of uitvee terug. Hou dit in om verder terug te gaan.</item>
+        <item>Vee van backspace af na links</item>
+        <item>Vee hele woorde uit. Vee terug om hulle te hou.</item>
+        <item>Tik op ’n woord wat jy vroeër geskryf het</item>
+        <item>Wys wat dit nog kan wees.</item>
+        <item>Vee oor die spasiebalk</item>
+        <item>Skuif die wyser. Tik eers op shift om teks te kies.</item>
+        <item>Hou ’n voorstel in</item>
+        <item>Laat jou dit vir goed versteek.</item>
+    </string-array>
+    <string-array name="tips_more">
+        <item>Tik op die twee helftes bo die toetse</item>
+        <item>Verdeel die toetse vir albei duime, op ’n tablet, ’n oopgevoude foon of ’n foon wat dwars lê. Tik weer om hulle saam te voeg.</item>
+        <item>Tik op die pyltjie bo die toetse of kies teks</item>
+        <item>Wys knoppies om te kies, te knip, te kopieer en te plak.</item>
+        <item>Tik by daardie knoppies op die tekswyser</item>
+        <item>Maak groot toetse oop om die wyser te skuif en teks te kies. Hou ’n pyl in om aan te hou.</item>
+        <item>Kopieer ’n teks en maak dan ’n teksveld oop</item>
+        <item>Wys dit bo die toetse. Tik daarop om dit te plak.</item>
+        <item>Tik op die smiley bo die toetse</item>
+        <item>Maak die emoji’s oop. Hou dit in vir wat jy gekopieer het.</item>
+        <item>Tik op die vergrootglas bo die emoji’s</item>
+        <item>Vind emoji’s op naam. Enter tik die eerste een.</item>
+        <item>Tik op ’n aanmelding bo die toetse</item>
+        <item>Vul dit in. Aanmeldings kom uit die wagwoordbestuurder wat jy in jou foon se instellings gekies het.</item>
+        <item>Hou ’n hand of ’n persoon in</item>
+        <item>Laat jou ’n velkleur kies.</item>
+        <item>Hou die enter-toets in</item>
+        <item>Maak die sleutelbord klein vir een hand. Hou dit weer in om terug te gaan.</item>
+        <item>Hou die kommatoets in</item>
+        <item>Maak Flickwort oop.</item>
+        <item>Hou die spasiebalk in</item>
+        <item>Skakel oor na ’n ander sleutelbord.</item>
+    </string-array>
+    <string name="about">Oor Flickwort</string>
+    <string name="about_version">Weergawe %s, vrye sagteware onder die GNU GPL 3.0</string>
+    <string name="allow_backup">Sluit in by rugsteun</string>
+    <string name="allow_backup_detail">Laat Android jou geleerde en versteekte woorde, jou afkortings en jou instellings na ’n nuwe foon kopieer, en na die wolkrugsteun as dit met jou skermslot geënkripteer is.</string>
+    <string name="source_code">Bronkode</string>
+    <string name="license">Lisensie van Flickwort</string>
+    <string name="library_licenses">Lisensies van biblioteke</string>
+    <string name="word_list_licenses">Lisensies van woorde en emoji’s</string>
+
+    <!-- read aloud by screen readers -->
+    <string name="keyboard">Flickwort-sleutelbord</string>
+    <string name="keyboard_preview">Voorbeeld van die sleutelbord</string>
+    <string name="say_letters">Letters</string>
+    <string name="say_symbols">Syfers en simbole</string>
+    <string name="say_more_symbols">Meer simbole</string>
+    <string name="say_number_pad">Syferblok</string>
+    <string name="say_emojis">Emoji’s</string>
+    <string name="say_leave_panel">Terug na die toetse</string>
+    <string name="say_shift">Shift</string>
+    <string name="say_shift_on">Shift, aan</string>
+    <string name="say_shift_locked">Shift, net hoofletters</string>
+    <string name="say_shift_lock">Net hoofletters</string>
+    <string name="say_backspace">Backspace</string>
+    <string name="say_delete_word">Vee ’n woord uit</string>
+    <string name="say_enter">Enter</string>
+    <string name="say_go">Gaan</string>
+    <string name="say_search">Soek</string>
+    <string name="say_send">Stuur</string>
+    <string name="say_next">Volgende veld</string>
+    <string name="say_previous">Vorige veld</string>
+    <string name="say_done">Klaar</string>
+    <string name="say_language">Volgende taal</string>
+    <string name="say_space">Spasie</string>
+    <string name="say_switch_keyboard">Wissel van sleutelbord</string>
+    <string name="say_settings">Maak Flickwort oop</string>
+    <string name="say_one_hand">Een hand aan of af</string>
+    <string name="say_wide">Volle breedte</string>
+    <string name="say_to_left">Toetse na links</string>
+    <string name="say_to_right">Toetse na regs</string>
+    <string name="say_undo">Ontdoen</string>
+    <string name="say_left">Na links</string>
+    <string name="say_right">Na regs</string>
+    <string name="say_up">Op</string>
+    <string name="say_down">Af</string>
+    <string name="say_tools">Wys teksgereedskap</string>
+    <string name="say_no_tools">Wys voorstelle</string>
+    <string name="say_join">Voeg die toetse saam</string>
+    <string name="say_correction">%s, regstelling</string>
+    <string name="say_typed">%s, soos getik</string>
+    <string name="say_hide">Versteek voorstel</string>
+    <string name="say_paste">Plak: %s</string>
+    <string name="say_close">Maak toe</string>
+    <string name="say_pin">Speld vas</string>
+    <string name="say_unpin">Maak los</string>
+    <string name="say_remove">Verwyder</string>
+    <string name="say_fix">%1$s in plaas van %2$s. %3$s</string>
+    <string name="say_add">Voeg %1$s by. %2$s</string>
+    <string name="say_delete">Vee %1$s uit. %2$s</string>
+    <string name="say_keep">Los dit so</string>
+
+    <string name="subtype_all_languages">Alle tale</string>
+</resources>

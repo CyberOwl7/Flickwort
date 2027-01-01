@@ -7,14 +7,16 @@ ROOT = Path(__file__).parents[2]
 # the most others for one word
 MOST = 15
 # how common a word must be at least, as a Zipf frequency
-LEAST_COMMON = {"en": 2.3, "de": 2.0, "es": 2.3, "ru": 2.5}
+LEAST_COMMON = {"en": 2.3, "de": 2.0, "es": 2.3, "ru": 2.5, "af": 2.3}
 # How often a mistake must have been seen. There are far fewer sentences in the other languages.
-LEAST_SEEN = {"en": 40, "de": 3, "es": 3, "ru": 5}
+LEAST_SEEN = {"en": 40, "de": 3, "es": 3, "ru": 5, "af": 1}
 # the tags of german-pos-dict for words that change their form. Participles belong to their verb.
 CHANGING = {"SUB": "SUB", "VER": "VER", "ADJ": "ADJ", "PRO": "PRO", "ART": "ART", "PA1": "PA1", "PA2": "VER"}
 # the same for what grammar/dump_forms_ru.py writes
 CHANGING_RUSSIAN = {"NOUN": "N", "ADJF": "A", "ADJS": "A", "COMP": "A", "VERB": "V", "INFN": "V", "GRND": "V", "PRTF": "P",
                     "PRTS": "P", "NPRO": "R", "NUMR": "U"}
+# what Afrikaans verbs can start with that goes before the "ge"
+SEPARABLE = "aan af agter by deur in mee na neer om onder oor op saam teen terug toe uit vas voor weg".split()
 ACCENTS = str.maketrans("áéíóú", "aeiou")
 
 
@@ -26,7 +28,7 @@ def read_words(code):
         if word[:1] in "~=!/#+>-":
             continue
         try:
-            word = word.lower().replace("ё", "е")
+            word = word.lower().replace("ё", "е").lstrip("'")
             common[word] = max(float(frequency), common.get(word, 0))
         except ValueError:
             continue
@@ -59,9 +61,48 @@ def spanish_kinds(tags):
                 yield tenses, person
 
 
+def with_e(word):
+    """Yields how an Afrikaans word may be written with an "e" at its end: "grote", "manne", "briewe", "hoë", "goeie"."""
+    yield word + "e"
+    yield word + "te"
+    start, last, before = word[:-1], word[-1], word[-3:-1]
+    if before in ("aa", "ee", "oo", "uu"):
+        yield word[:-2] + last + "e"
+        yield word[:-2] + {"g": "ë" if before != "aa" else "e", "d": "ë"}.get(last, "we" if last == "f" else last + "e")
+    elif last not in "aeiouy" and before[-1:] in tuple("aeiou"):
+        yield word + last + "e"
+        yield start + "wwe"
+    if last == "f":
+        yield start + "we"
+    if last == "g":
+        yield start + ("e" if before[-1:] == "a" else "ë")
+    if last == "d":
+        yield from (start, start + "e", start + "ie")
+
+
+def afrikaans_forms(common):
+    """Yields the sets of forms of the Afrikaans words, which follow from how they are written. Verbs only have one more, as
+    in "gewerk" or "aangekom"."""
+    found = {word for word, frequency in common.items() if frequency >= LEAST_COMMON["af"] and len(word) > 2 and word.isalpha()}
+    for word in found:
+        longer = [other for other in with_e(word) if other in found]
+        ends = [word + end for end in ("s", "ste", "er", "der")] + [other + "r" for other in longer]
+        own = {word, *longer, *(other for other in ends if other in found)}
+        if len(own) > 1:
+            yield own
+        past = ["ge" + word, *(start + "ge" + word[len(start):] for start in SEPARABLE if word.startswith(start))]
+        for other in past:
+            if other in found:
+                yield {word, other}
+        if word.endswith("ie") and word + "s" in found:
+            yield {word, word + "s"}
+
+
 def forms(code, common, path):
-    """Yields the sets of words that are forms of the same one. `path` is not needed for English."""
+    """Yields the sets of words that are forms of the same one. `path` is not needed for English and Afrikaans."""
     sets = defaultdict(set)
+    if code == "af":
+        return afrikaans_forms(common)
     if code == "de":
         for line in open(path, encoding="utf-8"):
             word, stem, tags = line.rstrip("\n").lower().split("\t")

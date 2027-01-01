@@ -238,7 +238,9 @@ pub fn proofread(readers: &[Reader], text: &str) -> Vec<Fix> {
     let mut fixes = Vec::new();
     let mut end = 0;
     for pieces in sentences(text) {
-        let Some(range) = range_of(&pieces) else { continue };
+        let Some(mut range) = range_of(&pieces) else { continue };
+        // the apostrophe of "'n" is not in a piece
+        range.start = text::without_article(&text[..pieces[0].range.end]).len().min(range.start);
         let sentence = &text[range.clone()];
         let reader = reader_of(readers, sentence);
         let words =
@@ -694,8 +696,27 @@ fn is_fine(pieces: &[Piece], text: &str, at: usize, new: &str) -> bool {
         || old == "yours" && new == "you"
         || old == "in" && new == "at" && at > 1 && word(at - 1) == "good" && word(at - 2).starts_with("look")
         || ["does", "has", "is"].contains(&old.as_str()) && ["either", "neither", "each"].contains(&word(at + 1))
+        || RIGHT_AS_WELL.contains(&(old.as_str(), new))
         || new.strip_suffix("'ve").is_some_and(|start| old.strip_suffix("'d") == Some(start))
 }
+
+/// Afrikaans words that are right about as often as what the network puts in their place.
+const RIGHT_AS_WELL: [(&str, &str); 14] = [
+    ("aantekenings", "aantekeninge"),
+    ("dié", "die"),
+    ("hierdie", "die"),
+    ("hul", "hulle"),
+    ("julle", "jy"),
+    ("na", "vir"),
+    ("ná", "na"),
+    ("nié", "nie"),
+    ("nóg", "nog"),
+    ("ten", "den"),
+    ("voor", "vir"),
+    ("vir", "voor"),
+    ("waarvoor", "wat"),
+    ("word", "is"),
+];
 
 fn is_article(word: &str) -> bool {
     ["a", "an"].contains(&word)
@@ -708,7 +729,7 @@ fn is_name(judge: &Judge, text: &str, pieces: &[Piece], at: usize) -> bool {
     judge.words.changes_endings() && typed.starts_upper && !typed.is_upper && (is_inside || is_in(&typed.key, NAMES))
 }
 
-/// Whether the user writes `word` like that on purpose.
+/// Whether the user writes `word` like that on purpose, or nothing is known about it, as about "'n".
 fn is_own(judge: &Judge, word: &str) -> bool {
     is_only_learned(judge, word) || is_in(&text::key(word), SHORT)
 }
@@ -811,7 +832,17 @@ fn rewrite(judge: &Judge, text: &str, pieces: &[Piece], edits: &[Edit]) -> Strin
     }
     let starts_with_word = first_word
         .is_some_and(|first| pieces[..first].iter().all(|piece| piece.kind == Kind::OpenQuote || piece.is_opening()));
-    if let Some(first) = parts.iter_mut().find(|part| part.text.chars().any(char::is_alphanumeric))
+    let mut words = parts.iter_mut().filter(|part| part.text.chars().any(char::is_alphanumeric));
+    let mut first = words.next();
+    // "'n Man"
+    let is_article = |part: &Part| {
+        text::without_article(&format!("{}{}", &text[..pieces[0].range.start], part.text)).len()
+            <= pieces[0].range.start
+    };
+    if first.as_deref().is_some_and(is_article) {
+        first = words.next();
+    }
+    if let Some(first) = first
         && starts_with_word
         && !is_only_learned(judge, &first.text)
     {
@@ -858,6 +889,10 @@ fn insert(judge: &Judge, parts: &mut Vec<Part>, at: usize, new: &str, before: &s
                 &mut next.space,
                 if next.text.starts_with(char::is_alphanumeric) { " " } else { "" }.to_owned(),
             );
+            // "Ek weet nie waar hy is nie."
+            if space.is_empty() && is_word && at > 0 && parts[at - 1].text.ends_with(char::is_alphanumeric) {
+                space = " ".to_owned();
+            }
         }
         return parts.insert(at, Part { space, text: word });
     }

@@ -154,6 +154,7 @@ class KeyboardLayoutTest {
         assertTrue('ä' !in accents(Language.GERMAN, 'a') && 'ß' !in accents(Language.GERMAN, 's'))
         assertTrue('ñ' in accents(Language.ENGLISH, 'n') && 'ñ' !in accents(Language.SPANISH, 'n'))
         assertTrue(accents(Language.SPANISH, 'a').startsWith("á"))
+        assertTrue(accents(Language.AFRIKAANS, 'e').startsWith("êë") && accents(Language.AFRIKAANS, 'o').startsWith("ôö"))
         assertEquals("ё", accents(Language.RUSSIAN, 'е'))
         assertEquals("ъ", accents(Language.RUSSIAN, 'ь'))
         assertTrue(KeyboardLayout(Page.NUMBER_PAD, 1000f, 580f).keys.all { it.accents.isEmpty() })

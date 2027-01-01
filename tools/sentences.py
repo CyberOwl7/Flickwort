@@ -2,7 +2,7 @@
 """Reads the sentences that the German word list and the contexts are learned from.
 
 They come from Tatoeba, where people write and translate everyday sentences:
-https://downloads.tatoeba.org/exports/per_language/deu/deu_sentences.tsv.bz2 (or eng, nld, spa, rus)
+https://downloads.tatoeba.org/exports/per_language/deu/deu_sentences.tsv.bz2 (or eng, nld, spa, rus, afr)
 """
 import bz2
 import re
@@ -37,5 +37,6 @@ def tokens(text):
 
 
 def key(word):
-    """The form of a word that is looked up. Russian is mostly written without the dots of "ё"."""
-    return word.lower().replace("ё", "е")
+    """The form of a word that is looked up. Russian is mostly written without the dots of "ё", and the apostrophe in front
+    of the Afrikaans "'n" is not a part of it."""
+    return word.lower().replace("ё", "е").lstrip("'")

@@ -17,6 +17,7 @@ fn marks_for(language: &str) -> Marks {
     let data: &[u8] = match language {
         "Spanish" => include_bytes!("../../../app/src/main/assets/marks_es.bin"),
         "Russian" => include_bytes!("../../../app/src/main/assets/marks_ru.bin"),
+        "Afrikaans" => include_bytes!("../../../app/src/main/assets/marks_af.bin"),
         _ => include_bytes!("../../../app/src/main/assets/marks.bin"),
     };
     Marks::read(data.to_vec()).expect("the file fits this version")
@@ -57,6 +58,7 @@ fn finds_the_questions_among_messages() {
         ("mixed", include_str!("data/messages_mixed.txt")),
         ("Spanish", include_str!("data/messages_es.txt")),
         ("Russian", include_str!("data/messages_ru.txt")),
+        ("Afrikaans", include_str!("data/messages_af.txt")),
     ] {
         let sentences: Vec<(&str, bool)> = messages.lines().map(|line| (line, questions.contains(line))).collect();
         found += sentences.iter().filter(|sentence| sentence.1).count();
@@ -71,7 +73,8 @@ fn finds_the_questions_among_messages() {
 fn finds_the_questions_in_other_texts() {
     let Ok(files) = std::env::var("FLICKWORT_MARKED") else { return };
     for file in files.split(':') {
-        let language = [("_es", "Spanish"), ("_ru", "Russian")].into_iter().find(|(end, _)| file.contains(end));
+        let languages = [("_es", "Spanish"), ("_ru", "Russian"), ("_af", "Afrikaans")];
+        let language = languages.into_iter().find(|(end, _)| file.contains(end));
         let marks = marks_for(language.map_or("English", |language| language.1));
         let text = std::fs::read_to_string(file).expect("the file is readable");
         let sentences: Vec<(&str, bool)> =

@@ -1,5 +1,6 @@
 The words of the word packs, in the files that start with pack_, were chosen by hand for Flickwort. How common they are comes
-from wordfreq, which is named above, and from this collection:
+from wordfreq, which is named above, for Afrikaans from the texts that are named above for its word list, and from this
+collection:
 
 
 Twitch Chat Dataset by lparkourer10

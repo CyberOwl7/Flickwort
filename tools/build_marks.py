@@ -14,6 +14,7 @@ Spanish and Russian have files of their own, which belong to their downloads:
 - marks_es.bin: spa_sentences.tsv.bz2, captions that open_texts.py takes from espnet/yodas, and es/ytc.tsv from
   FBK-MT/mosel
 - marks_ru.bin: rus_sentences.tsv.bz2, and captions from espnet/yodas
+- marks_af.bin, for Afrikaans: afr_sentences.tsv.bz2, and what open_texts.py takes from FineWeb-2
 
 The network reads a sentence word by word, and remembers what matters in one row of numbers (a gated recurrent unit). It
 has no word list. Each word and its last letters stand for rows in one table, by their hash, so that it can also make

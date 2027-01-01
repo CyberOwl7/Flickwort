@@ -12,7 +12,7 @@ mod random;
 mod typist;
 
 use flickwort_engine::{Languages, Touch, text};
-use keyboard::{DUTCH, ENGLISH, Field, GERMAN, HEIGHT, Language, RUSSIAN, SPACE, SPANISH, WIDTH};
+use keyboard::{AFRIKAANS, DUTCH, ENGLISH, Field, GERMAN, HEIGHT, Language, RUSSIAN, SPACE, SPANISH, WIDTH};
 use random::Random;
 use typist::{Typist, type_word};
 
@@ -184,6 +184,16 @@ fn repairs_russian_with_exact_taps() {
 }
 
 #[test]
+fn repairs_afrikaans_with_exact_taps() {
+    repairs_slips_around_the_space_bar(&AFRIKAANS, "exact", 0.0);
+}
+
+#[test]
 fn repairs_russian_with_normal_taps() {
     repairs_slips_around_the_space_bar(&RUSSIAN, "normal", 0.225);
+}
+
+#[test]
+fn repairs_afrikaans_with_normal_taps() {
+    repairs_slips_around_the_space_bar(&AFRIKAANS, "normal", 0.225);
 }

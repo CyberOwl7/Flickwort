@@ -1334,7 +1334,7 @@ class TypingSession(
     }
 
     private fun finished(typed: String, shown: String, separator: String, touches: List<Touch>, before: String) =
-        RecentWord(typed, shown, separator, if (isAttached(before)) emptyList() else touches)
+        RecentWord(typed, shown, separator, if (isAttached(before) || isShortened(typed, before)) emptyList() else touches)
 
     /** The [recent] words if they are still at the end of the text [before]. If not, something else has changed it. */
     private fun recentIn(before: String): List<RecentWord> = if (before.endsWith(textOf(recent))) recent.toList() else emptyList()
@@ -1775,6 +1775,9 @@ class TypingSession(
         private fun isAttached(before: String) =
             before.isNotEmpty() && !before.last().isWhitespace() && before.last() !in BEFORE_WORD && !endsWithEmoji(before)
 
+        /** Whether [typed] is all that is left of a word behind an apostrophe, as in "'n" or "'t". The engine knows nothing of that. */
+        private fun isShortened(typed: String, before: String) = typed.length == 1 && startsWithApostrophe(before)
+
         /** Whether the last character of [text] is an emoji, or another one that is not for writing words. */
         private fun endsWithEmoji(text: String): Boolean {
             if (text.isEmpty()) return false
@@ -1784,7 +1787,7 @@ class TypingSession(
 
         /** Returns how [typed] is to be remembered: without capitals that say nothing about the word itself. */
         private fun plainForm(typed: String, before: String): String {
-            val sentence = before.trimEnd(' ', '"', '“', '„', '«', '(', '\'', '¿', '¡')
+            val sentence = (beforeArticle(before) ?: before).trimEnd(' ', '"', '“', '„', '«', '(', '\'', '¿', '¡')
             return when {
                 typed.length > 1 && typed.none { it.isLowerCase() } -> typed.lowercase()
                 sentence.isEmpty() || sentence.last() in ENDS_SENTENCE -> typed.replaceFirstChar { it.lowercase() }

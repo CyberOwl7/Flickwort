@@ -169,6 +169,17 @@ class TypingSessionTest {
         assertEquals("thx ", field.all)
     }
 
+    @Test fun `later words do not change what is behind an apostrophe`() {
+        val engine = FakeEngine("man", hindsight = mapOf("n man" to "'n"))
+        fun typed(text: String): String {
+            val field = FakeField()
+            TypingSession(field, engine, suggests = true, corrects = { true }).enter(text)
+            return field.all
+        }
+        assertEquals("dis 'n man ", typed("dis n man "))
+        assertEquals("dis 'n man ", typed("dis 'n man "))
+    }
+
     @Test fun `does not take a part of an address for a word`() {
         val engine = FakeEngine("hello", corrections = mapOf("helo" to "hello"))
         val session = TypingSession(FakeField("www.he"), engine, suggests = true, corrects = { true })

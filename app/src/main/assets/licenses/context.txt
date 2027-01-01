@@ -1,10 +1,10 @@
 How likely words follow each other, in the files that start with context_, was counted in these texts. The small networks in
 the files that start with net_ learned from them how well a word fits the words around it, and the ones that start with
 marks learned which sentences are questions. The ones that start with commas learned where commas belong, and the ones that
-start with grammar how right sentences look. The files with "_es" at the end are for Spanish, and those with "_ru" for
-Russian. For Flickwort the counts were reduced and written in another form.
+start with grammar how right sentences look. The files with "_es" at the end are for Spanish, those with "_ru" for
+Russian, and those with "_af" for Afrikaans. For Flickwort the counts were reduced and written in another form.
 
-- English, German, Dutch, Spanish and Russian sentences from Tatoeba (https://tatoeba.org), under CC BY 2.0 FR
+- English, German, Dutch, Spanish, Russian and Afrikaans sentences from Tatoeba (https://tatoeba.org), under CC BY 2.0 FR
   (https://creativecommons.org/licenses/by/2.0/fr/).
 - English transcripts of videos that their makers published under CC BY 4.0
   (https://creativecommons.org/licenses/by/4.0/), from the YouTube part of the Common Pile
@@ -21,6 +21,9 @@ Russian. For Flickwort the counts were reduced and written in another form.
   the number of every video. Only for Spanish and Russian.
 - The Spanish and the Russian Wikipedia (https://es.wikipedia.org and https://ru.wikipedia.org) under CC BY-SA 4.0, as
   collected in https://huggingface.co/datasets/wikimedia/wikipedia. Only for Spanish and Russian.
+- Afrikaans pages from the web in FineWeb-2 (https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) under ODC-BY 1.0
+  (https://opendatacommons.org/licenses/by/1-0/), and the Afrikaans Wikipedia (https://af.wikipedia.org) under CC BY-SA 4.0,
+  as collected in https://huggingface.co/datasets/wikimedia/wikipedia. Only for Afrikaans.
 - German Political Speeches by Adrien Barbaresi (https://zenodo.org/records/3611246) under CC BY-SA 4.0
   (https://creativecommons.org/licenses/by-sa/4.0/), and the minutes of the German Bundestag
   (https://zenodo.org/records/4542662), which are in the public domain, both from German Commons. Only for commas.bin and
