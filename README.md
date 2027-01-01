@@ -6,7 +6,7 @@
 
 **A clean Android keyboard that fixes your typos and keeps what you type on your phone.**
 
-English · German · Dutch · Spanish · Russian
+English · German · Dutch · Spanish · Russian · [more as requested](https://github.com/CyberOwl7/Flickwort/issues)
 
 [**Download**](https://github.com/CyberOwl7/Flickwort/releases/latest) · [Which one should I get?](#which-one-should-i-get) · [How to install it](#how-to-install-it) · [What it can do](#what-it-can-do)
 
@@ -30,7 +30,7 @@ There are two versions: **Flickwort**, and **Flickwort (AIO)**, which is short f
 | **In short** | Small, and gets what it needs from the internet | Everything in one big app that can never go online |
 | **Take it if** | you want to install it once and not think about it again | you want no internet access at all, or have no connection later |
 | **New versions** | Come by themselves, once you have allowed it | You download and install each one yourself |
-| **Languages** | English is there from the start. Tap another one to download it | All five are there from the start |
+| **Languages** | English is there from the start. Tap another one to download it. More as requested | All five are there from the start. More as requested |
 | **Translating a text** | Works after a download for each language. You can also connect a service such as DeepL | Works right away, without any download |
 | **Can it go online?** | Yes, to download languages and new versions. What you type is not sent along, unless you connect a translation service | No. Android itself blocks it |
 | **Download size** | About 47 MB, plus 17 to 33 MB for each language you add | About 375 MB |
@@ -96,7 +96,7 @@ Tap a heading for all the details. They describe the newest preview, so a few th
 <details>
 <summary><b>Languages and translation</b></summary>
 
-- **Knows your language.** Turn on two or all of English, German, Dutch, Spanish and Russian, and just write. After a few words Flickwort knows which one it is, and from then on it only suggests and corrects words of that language, until the keyboard closes. The space bar shows which one, and the globe key next to it changes it. If you mix languages within a sentence, choose Mix under Languages, and every word can be in any of them. Or let only the globe key decide. If you write in one of them most of the time, put it at the top of the order there, and Flickwort settles on it sooner, or prefers its words if you mix. Russian has letters of its own, so the globe key switches to its keys, and it never mixes with the others. The settings are in all five languages too.
+- **Knows your language.** Turn on two or all of English, German, Dutch, Spanish and Russian ([more as requested](https://github.com/CyberOwl7/Flickwort/issues)), and just write. After a few words Flickwort knows which one it is, and from then on it only suggests and corrects words of that language, until the keyboard closes. The space bar shows which one, and the globe key next to it changes it. If you mix languages within a sentence, choose Mix under Languages, and every word can be in any of them. Or let only the globe key decide. If you write in one of them most of the time, put it at the top of the order there, and Flickwort settles on it sooner, or prefers its words if you mix. Russian has letters of its own, so the globe key switches to its keys, and it never mixes with the others. The settings are in all five languages too.
 - **One layout for all of them.** Used to QWERTY? Turn on "Same keys in every language" under Languages, and the letters stay where they are when you write German. Just type the plain letter: "fur" becomes "für" and "strase" becomes "Straße". Where both are words, as with "schon" and "schön", the sentence decides. This works for typing and gliding.
 - **Translates what you wrote.** Hold the lines with the check mark above the keys, and the text field shows up in another language, or only what is selected. Tap the translation to put it in place of your text, and tap undo to go back. In an empty field, you can translate what you copied. Your phone does it by itself, with the neural networks that Mozilla made for Firefox: English, German, Dutch, Spanish and Russian, each to the others. In the regular Flickwort, but not in [Flickwort (AIO)](#which-one-should-i-get), you can also use DeepL, Microsoft, Google or your own LibreTranslate server, with a key of your own.
 - **Speaks your slang.** Turn on word packs under Languages, for each language on its own: Gaming, Twitch, Internet slang, Anime and manga, and Programming and tech. Flickwort then suggests these words, glides them, fixes typos in them, and no longer turns "gespawnt" into "gespannt". Emotes get the capitals they need to work, so "monkas" becomes "monkaS".
