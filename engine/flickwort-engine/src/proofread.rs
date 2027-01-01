@@ -9,6 +9,7 @@ use std::ops::Range;
 use crate::check::{Checked, Verdict, check, sentences as sentences_of_words};
 use crate::correct::{Judge, Typed};
 use crate::grammar::{CLOSE_QUOTE, Change, Edit, Grammar, Kind, OPEN_QUOTE, Piece, sentences};
+use crate::meant::candidates;
 use crate::mistakes::mistakes;
 use crate::rules::{is_in, paired};
 use crate::{Engine, text};
@@ -112,6 +113,15 @@ const UNSURE_ELSEWHERE: Needed = Needed {
 /// starts if it has an end.
 const LEFT_OUT: f32 = 0.15;
 const NO_START: f32 = 0.35;
+/// How likely it must be that another word was meant than the one that is there, for the first look at a sentence, for the
+/// last one, and to ask the user.
+const MEANT: f32 = 0.6;
+const MEANT_AT_LAST: f32 = 0.6;
+const MAYBE_MEANT: f32 = 0.4;
+/// The same to put it there at the end of a sentence, while the user types.
+const CERTAINLY_MEANT: f32 = 0.9;
+/// The most words of a text that are not the ones that were meant.
+const MOST_MEANT: usize = 4;
 /// How likely another word must be to put it there while the user types.
 const CERTAIN: f32 = 0.92;
 /// The same as long as the sentence may go on.
@@ -120,12 +130,15 @@ const CERTAIN_SO_FAR: f32 = 0.95;
 /// leave out. There are few other ways to read those.
 const CERTAIN_APOSTROPHE: f32 = 0.85;
 
+/// Stands for a word that is not typed yet.
+const NEXT_WORD: &str = " x";
+
 /// Words that nobody writes twice in a row on purpose.
 const NEVER_TWICE: &str = " the a an to of in and is for with my your at on it und ist ich zu in mit für ein eine nicht von auf \
      den dem im wir de el los las un una que y con por para en es se mi tu su в на с и что я не к по за из от для это мы он ";
 
 /// Short forms that people choose in chats. They are no mistakes.
-const SHORT: &str = " u ur r n k y cause sooo soo b c plz pls thx tho cuz cos coz bc gonna wanna gotta kinda ya yea yeah nah ne nen \
+const SHORT: &str = " u ur r n k y cause sooo soo b c mon tue wed thu thur thurs fri plz pls thx tho cuz cos coz bc gonna wanna gotta kinda ya yea yeah nah ne nen \
      nem nix isses haste kannste biste vllt evtl bzw lg vg q xq pq tb tmb tqm bn ntp dnd xfa pa щас ща чё че чо шо спс пжл пж плз норм \
      инфа чел ваще мож ток прив ";
 
@@ -277,7 +290,7 @@ pub fn mend(readers: &[Reader], text: &str, ends: bool) -> Vec<Fix> {
     let Some(range) = range_of(&pieces) else { return Vec::new() };
     let is_finished =
         ends || pieces.last().is_some_and(|piece| ends_sentence(piece.kind)) || text[range.end..].contains('\n');
-    let Some((judge, grammar)) = reader_of(readers, &text[range]) else { return Vec::new() };
+    let Some((judge, grammar)) = reader_of(readers, &text[range.clone()]) else { return Vec::new() };
     let needed = if is_finished { CERTAIN } else { CERTAIN_SO_FAR };
     let edits = grammar.edits(text, &pieces, is_finished, CERTAIN_APOSTROPHE);
     let replaced = edits.into_iter().filter_map(|edit| {
@@ -308,7 +321,7 @@ pub fn mend(readers: &[Reader], text: &str, ends: bool) -> Vec<Fix> {
     });
     let mut fixes: Vec<Fix> = replaced.collect();
     let last = pieces.iter().rfind(|piece| piece.kind == Kind::Word).map_or(0, |piece| piece.range.start);
-    for (range, right) in known_mistakes(&judge, grammar, text, &pieces) {
+    for (range, right) in known_mistakes(&judge, grammar, text, &pieces, is_finished) {
         // small letters can be a choice
         if text[range.clone()].to_lowercase() == right.to_lowercase() {
             continue;
@@ -318,6 +331,12 @@ pub fn mend(readers: &[Reader], text: &str, ends: bool) -> Vec<Fix> {
         if is_finished || range.end <= last {
             fixes.push(fix(range, &right, FixKind::Grammar));
         }
+    }
+    // one at a time, because each says more about the others
+    if is_finished && fixes.is_empty() {
+        let sentence = &text[range.clone()];
+        let meant = find_meant(&judge, grammar, sentence, &sentences(sentence), CERTAINLY_MEANT);
+        fixes.extend(meant.map(|(at, new)| fix(range.start + at.start..range.start + at.end, &new, FixKind::Grammar)));
     }
     fixes.sort_by_key(|fix| fix.range.start);
     fixes
@@ -450,13 +469,59 @@ fn objection(grammar: &Grammar, text: &str, at: usize, finished: bool) -> f32 {
 }
 
 /// The mistakes in a sentence of `text` that need no network to find them. There are lists for English and German only.
-fn known_mistakes(judge: &Judge, grammar: &Grammar, text: &str, pieces: &[Piece]) -> Vec<(Range<usize>, String)> {
+///
+/// If the sentence is not `finished`, another word may follow, and "she makes my homework" can still get "easier".
+fn known_mistakes(
+    judge: &Judge,
+    grammar: &Grammar,
+    text: &str,
+    pieces: &[Piece],
+    finished: bool,
+) -> Vec<(Range<usize>, String)> {
     let Some(range) = range_of(pieces).filter(|_| grammar.has_two_languages()) else { return Vec::new() };
     let is_german = grammar.language(pieces) == 1;
-    let found = mistakes(&text[range.clone()], is_german, &|word| judge.is_listed(&text::key(word)));
+    let mut line = text[range.clone()].to_owned();
+    if !finished && pieces.last().is_some_and(|piece| piece.kind == Kind::Word) {
+        line.push_str(NEXT_WORD);
+    }
+    let mut found = mistakes(&line, is_german, &|word| judge.is_listed(&text::key(word)));
+    found.retain(|known| known.range.end <= range.len());
     let found =
         found.into_iter().map(|known| (range.start + known.range.start..range.start + known.range.end, known.right));
     found.filter(|(range, _)| !is_own(judge, &text[range.clone()])).collect()
+}
+
+/// Puts the words into an English `text` that were meant instead of others, if they are at least as likely as `least`.
+fn put_meant(judge: &Judge, grammar: &Grammar, text: &str, least: f32) -> String {
+    let mut better = text.to_owned();
+    // each one says more about the others
+    for _ in 0..MOST_MEANT {
+        let Some((range, new)) = find_meant(judge, grammar, &better, &sentences(&better), least) else { break };
+        better.replace_range(range, &new);
+    }
+    better
+}
+
+/// The word in some English `sentences` of `text` that most likely is not the one that was meant, and what was.
+fn find_meant(
+    judge: &Judge,
+    grammar: &Grammar,
+    text: &str,
+    sentences: &[Vec<Piece>],
+    least: f32,
+) -> Option<(Range<usize>, String)> {
+    let is_english = |pieces: &&Vec<Piece>| grammar.has_two_languages() && grammar.language(pieces) == 0;
+    let objection = |text: &str, at: usize| objection(grammar, text, at, true);
+    let found = sentences
+        .iter()
+        .filter(is_english)
+        .flat_map(|pieces| candidates(judge, grammar, text, pieces, &objection, least));
+    let found = found.filter(|meant| !is_own(judge, &text[meant.range.clone()]));
+    let best = found.max_by(|a, b| a.likelihood.total_cmp(&b.likelihood))?;
+    let before = &text[..best.range.start];
+    let is_first = before.chars().all(|character| !character.is_alphanumeric());
+    let new = replacement(judge, &text[best.range.clone()], &best.key, before, is_first)?;
+    Some((best.range, new))
 }
 
 /// What a `sentence` should be, and the same with everything that is only likely. It starts at `start` in the text that
@@ -468,10 +533,11 @@ fn improve(reader: Option<&(Judge, &Grammar)>, sentence: &str, start: usize, wor
     }
     let Some((judge, grammar)) = reader else { return (better.clone(), better) };
     for pieces in sentences(&better).into_iter().rev() {
-        for (range, right) in known_mistakes(judge, grammar, &better, &pieces).into_iter().rev() {
+        for (range, right) in known_mistakes(judge, grammar, &better, &pieces, true).into_iter().rev() {
             better.replace_range(range, &right);
         }
     }
+    better = put_meant(judge, grammar, &better, MEANT);
     let read_again = |text: &str, needed: &Needed| {
         // what was one sentence can be two by now
         let mut next = text.to_owned();
@@ -501,7 +567,9 @@ fn improve(reader: Option<&(Judge, &Grammar)>, sentence: &str, start: usize, wor
         seen.push(next.clone());
         better = next;
     }
-    let maybe = read_again(&better, unsure);
+    // now that the rest is right, it says more
+    better = put_meant(judge, grammar, &better, MEANT_AT_LAST);
+    let maybe = put_meant(judge, grammar, &read_again(&better, unsure), MAYBE_MEANT);
     (better, maybe)
 }
 
@@ -617,11 +685,15 @@ fn choose(
     chosen
 }
 
-/// Whether the word at `at` is right although `new` is more common there: "Good, see you", "at yours" and "we'd been".
+/// Whether the word at `at` is right although `new` is more common there: "Good, see you", "at yours", "we'd been", "you
+/// look good in that" and "does either of you".
 fn is_fine(pieces: &[Piece], text: &str, at: usize, new: &str) -> bool {
     let old = text::key(&text[pieces[at].range.clone()]);
+    let word = |at: usize| pieces.get(at).map_or("", |piece| piece.key.as_str());
     old == "good" && new == "well" && (at == 0 || pieces[at - 1].kind == Kind::Comma)
         || old == "yours" && new == "you"
+        || old == "in" && new == "at" && at > 1 && word(at - 1) == "good" && word(at - 2).starts_with("look")
+        || ["does", "has", "is"].contains(&old.as_str()) && ["either", "neither", "each"].contains(&word(at + 1))
         || new.strip_suffix("'ve").is_some_and(|start| old.strip_suffix("'d") == Some(start))
 }
 

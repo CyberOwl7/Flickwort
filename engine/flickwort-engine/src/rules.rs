@@ -15,7 +15,7 @@ pub fn find(line: &str, is_german: bool, knows: Knows) -> Vec<Mistake> {
         let hit = if is_german {
             GERMAN.iter().find_map(|rule| rule(&sentence, at, knows))
         } else {
-            ENGLISH.iter().find_map(|rule| rule(&sentence, at))
+            ENGLISH.iter().chain(crate::phrasing::RULES).find_map(|rule| rule(&sentence, at))
         };
         let Some(Hit { from, to, right, reason }) = hit else { continue };
         let range = sentence.words[from].range.start..sentence.words[to].range.end;
@@ -28,44 +28,54 @@ pub fn find(line: &str, is_german: bool, knows: Knows) -> Vec<Mistake> {
 }
 
 /// What to put in place of the words `from..=to`.
-struct Hit {
+pub(crate) struct Hit {
     from: usize,
     to: usize,
     right: String,
     reason: &'static str,
 }
 
-fn hit(from: usize, to: usize, right: impl Into<String>, reason: &'static str) -> Option<Hit> {
+pub(crate) fn hit(from: usize, to: usize, right: impl Into<String>, reason: &'static str) -> Option<Hit> {
     Some(Hit { from, to, right: right.into(), reason })
 }
 
-struct Sentence<'a> {
+pub(crate) struct Sentence<'a> {
     line: &'a str,
-    words: Vec<Word>,
+    pub words: Vec<Word>,
 }
 
 impl Sentence<'_> {
     /// The word at `at` in small letters, or nothing if there is none.
-    fn key(&self, at: usize) -> &str {
+    pub fn key(&self, at: usize) -> &str {
         self.words.get(at).map_or("", |word| &word.key)
     }
 
     /// The word `ahead` words behind `at`, or nothing if there is a mark on the way.
-    fn next(&self, at: usize, ahead: usize) -> &str {
+    pub fn next(&self, at: usize, ahead: usize) -> &str {
         let is_joined = (at + 1..=at + ahead).all(|index| self.words.get(index).is_some_and(|word| word.follows_space));
         if is_joined { self.key(at + ahead) } else { "" }
     }
 
     /// The word before `at`, or nothing if there is a mark between them.
-    fn before(&self, at: usize) -> &str {
+    pub fn before(&self, at: usize) -> &str {
         if at > 0 && self.words[at].follows_space { self.key(at - 1) } else { "" }
     }
 
-    fn written(&self, at: usize) -> &str {
+    pub fn written(&self, at: usize) -> &str {
         self.words.get(at).map_or("", |word| &self.line[word.range.clone()])
     }
 
-    fn starts_sentence(&self, at: usize) -> bool {
+    /// The words `from..=to` as they are written.
+    pub fn between(&self, from: usize, to: usize) -> &str {
+        &self.line[self.words[from].range.start..self.words[to].range.end]
+    }
+
+    /// How to write a pronoun that was in small letters.
+    pub fn pronoun<'b>(&self, key: &'b str) -> &'b str {
+        if key == "i" { "I" } else { key }
+    }
+
+    pub fn starts_sentence(&self, at: usize) -> bool {
         at == 0 || {
             let gap = &self.line[self.words[at - 1].range.end..self.words[at].range.start];
             gap.contains(['.', '!', '?', ':', '…'])
@@ -73,7 +83,7 @@ impl Sentence<'_> {
     }
 
     /// Whether nothing but a mark follows.
-    fn ends_clause(&self, at: usize) -> bool {
+    pub fn ends_clause(&self, at: usize) -> bool {
         self.next(at, 1).is_empty()
     }
 }
@@ -87,7 +97,7 @@ pub(crate) fn paired(pairs: &'static str, word: &str) -> Option<&'static str> {
     pairs.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|pair| pair.0 == word).map(|pair| pair.1)
 }
 
-type English = fn(&Sentence, usize) -> Option<Hit>;
+pub(crate) type English = fn(&Sentence, usize) -> Option<Hit>;
 type German = fn(&Sentence, usize, Knows) -> Option<Hit>;
 
 const ENGLISH: &[English] = &[
@@ -122,7 +132,7 @@ const ENGLISH: &[English] = &[
 
 const GERMAN: &[German] = &[genitive, small_day, small_adjective, sorry, perfect_with_be, feminine_dative];
 
-const SUBJECTS: &str = "i you he she it we they";
+pub(crate) const SUBJECTS: &str = "i you he she it we they";
 const OBJECTS: &str = "me you him her it us them";
 const NUMBERS: &str = "a an one two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty fifty \
      few several many some";
@@ -144,7 +154,7 @@ fn object_of(subject: &str) -> Option<&'static str> {
     OBJECTS.split(' ').nth(at)
 }
 
-fn is_number(word: &str) -> bool {
+pub(crate) fn is_number(word: &str) -> bool {
     is_in(word, NUMBERS) || (word.len() <= 3 && word.parse::<u16>().is_ok_and(|number| number > 0))
 }
 
@@ -199,7 +209,7 @@ fn fewer(s: &Sentence, at: usize) -> Option<Hit> {
 }
 
 /// Where "since" names a point or a length of time, rather than a reason.
-fn is_since_time(s: &Sentence, at: usize) -> bool {
+pub(crate) fn is_since_time(s: &Sentence, at: usize) -> bool {
     const POINTS: &str = "yesterday monday tuesday wednesday thursday friday saturday sunday january february march april \
          june july august september october november december childhood";
     s.key(at) == "since"
