@@ -214,6 +214,84 @@ fn forms_that_follow_the_rule_become_the_right_ones() {
 }
 
 #[test]
+fn finds_words_that_were_not_meant() {
+    for (wrong, right) in [
+        ("I drank a class of water.", "I drank a glass of water."),
+        ("It was four gears ago.", "It was four years ago."),
+        ("Maybe you should consider taking your far.", "Maybe you should consider taking your car."),
+        ("Have a nice weakend.", "Have a nice weekend."),
+        ("I'm on my why home.", "I'm on my way home."),
+    ] {
+        assert_eq!(fixed(wrong), right);
+        assert_eq!(fixed(right), right);
+    }
+    // while typing, the sentence has to end first
+    let text = "It was four gears ago";
+    assert_eq!(typed(text), text);
+    let fixes = mend(&readers(), &format!("{text}. "), true);
+    assert_eq!(with(text, fixes.iter()), "It was four years ago");
+    // offered, but not certain
+    assert_eq!(choices("He is sick and has to stay in bet.", "bet"), ["bed"]);
+    for right in [
+        "You don't realise how lucky you are.",
+        "I remember that she graduated with honours.",
+        "I bet you can't do it.",
+        "My son is coming home.",
+        "The cat is in the car.",
+        "Are you free on tue or wed?",
+    ] {
+        assert!(fixes_words(right).is_empty(), "{right}: {:?}", fixes_words(right));
+    }
+}
+
+/// What is certainly changed in `text` besides marks and capitals.
+fn fixes_words(text: &str) -> Vec<Fix> {
+    let is_word = |fix: &Fix| fix.is_certain && fix.text.to_lowercase() != text[fix.range.clone()].to_lowercase();
+    fixes(text).into_iter().filter(|fix| is_word(fix) && fix.kind != FixKind::Marks).collect()
+}
+
+#[test]
+fn knows_what_other_languages_do_to_english() {
+    for (wrong, right) in [
+        ("How does it look like?", "What does it look like?"),
+        ("Can you explain me this?", "Can you explain this to me?"),
+        ("I am working here since 2019.", "I have been working here since 2019."),
+        ("We have been there last summer.", "We were there last summer."),
+        ("I like very much this song.", "I like this song very much."),
+        ("What means this word?", "What does this word mean?"),
+        ("If I would have time, I would come.", "If I had time, I would come."),
+        ("She is taller as me.", "She is taller than me."),
+        ("I have a good news.", "I have good news."),
+        ("I made my homework.", "I did my homework."),
+        ("I drink coffee everyday.", "I drink coffee every day."),
+        ("Some times I can't sleep.", "Sometimes I can't sleep."),
+        ("He maybe right.", "He may be right."),
+        ("I want to workout later.", "I want to work out later."),
+        ("There's two people waiting outside.", "There are two people waiting outside."),
+        ("I didn't see nobody.", "I didn't see anybody."),
+        ("See you son.", "See you soon."),
+    ] {
+        assert_eq!(fixed(wrong), right);
+        assert_eq!(fixed(right), right);
+    }
+    for right in [
+        "Everyday life is boring sometimes.",
+        "She makes my homework easier.",
+        "I need a new workout plan.",
+        "It was time to go to.",
+        "I know nobody there.",
+        "We are all ready to go.",
+        "There's a lot of people here.",
+        "You look good in that.",
+        "Does either of you have a pen?",
+    ] {
+        assert!(fixes_words(right).is_empty(), "{right}: {:?}", fixes_words(right));
+    }
+    // it can go on in another way
+    assert_eq!(typed("she makes my homework easier "), "she makes my homework easier ");
+}
+
+#[test]
 fn finds_what_a_look_at_the_sentence_shows() {
     for (wrong, right) in [
         ("Phones lurking either way.", "Phone's lurking either way."),
