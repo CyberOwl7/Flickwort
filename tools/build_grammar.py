@@ -16,24 +16,26 @@ the large one finds all the others.
 Needs numpy, torch and lemminflect, and pyarrow for .parquet files. The texts are read like in build_context.py: the share
 says how much of what the network learns in a language is from that text, and the millions how many words of it are read.
 
-The network learns from right sentences that this script puts mistakes into, see grammar/corrupt.py. How often people make
-which mistake was counted in pairs of wrong and right sentences, see grammar/mistakes.py. In English, more mistakes follow
-rules, such as "I look forward to meet you", see grammar/typical.py. A part of what it learns are the pairs themselves, see
-grammar/pairs.py.
+The network learns from right sentences that this script puts mistakes into, see grammar/corrupt.py. How often people
+make which mistake was counted in pairs of wrong and right sentences, see grammar/mistakes.py. In English, more mistakes
+follow rules, such as "I look forward to meet you", see grammar/typical.py. In English and German, other mistakes are
+real words that a slip of a finger makes of the right one, such as "gears" for "years". A part of what it learns are the
+pairs themselves, see grammar/pairs.py.
 
-grammar.bin was made in about eight hours on four cores, in several runs that went on from each other. The first ones had
-four layers, only counted the mistakes in the pairs, and knew nothing of typical.py. It is from:
+grammar.bin was made with --teacher on a graphics card, in about seven hours with all that comes before. The teacher
+learned from 1,200 million words and marks. The network for the phone learned from as many without it, and then went on with
+2,400 million and what the teacher says. It is from:
 - forms of German words: german-pos-dict 1.2.1 by LanguageTool, from Maven Central, turned into text by
   grammar/DumpForms.java
-- mistakes_en: the first 400 MB of data.zip from liweili/c4_200m on Hugging Face, which has the pairs of C4_200M
+- mistakes_en: the first 1.6 GB of data.zip from liweili/c4_200m on Hugging Face, which has the pairs of C4_200M
 - mistakes_de: train_combined.jsonl from culverscruple/falko_merlin_wiki on Hugging Face, with the pairs of Falko-MERLIN:
   sentences of people who learn German, and their corrections, put together by Boyd (2018)
-- en:32:14:eng_sentences.tsv.bz2, and from Common Pile the first 300 MB of stackexchange-dolma-0000.json.gz (en:27:16) and
-  the first 200 MB of stackexchange-dolma-0002.json.gz (en:12:8), both from common-pile/stackexchange_filtered, the first
-  200 MB of youtube-commons-0000.json.gz from common-pile/youtube_filtered (en:12:8), and news-dolma-0000.json.gz from
-  common-pile/news_filtered (en:17:8)
+- en:32:14:eng_sentences.tsv.bz2, and from Common Pile the first 600 MB of stackexchange-dolma-0000.json.gz (en:24:22) and
+  the first 400 MB of stackexchange-dolma-0002.json.gz (en:13:12), both from common-pile/stackexchange_filtered, the first
+  400 MB of youtube-commons-0000.json.gz from common-pile/youtube_filtered (en:14:12), and news-dolma-0000.json.gz from
+  common-pile/news_filtered (en:17:12)
 - de:42:14:deu_sentences.tsv.bz2, and from coral-nlp/german-commons German Political Speeches (de:17:10), Plenarprotokolle
-  des Bundestages (de:10:8), part-0001.parquet of MOSEL (de:13:5), Wikivoyage (de:9:6) and Wikinews (de:9:6)
+  des Bundestages (de:10:14), part-0001.parquet of MOSEL (de:13:12), Wikivoyage (de:9:8) and Wikinews (de:9:8)
 
 grammar_es.bin and grammar_ru.bin took an hour and a quarter each, with four layers and only the counts of the pairs, from:
 - forms of Spanish words: spanish-pos-dict 2.5 by Softcatalà, from Maven Central, turned into text like the German one

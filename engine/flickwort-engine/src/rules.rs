@@ -235,6 +235,11 @@ fn since_for(s: &Sentence, at: usize) -> Option<Hit> {
     hit(at, at, "for", "\"For\" goes with how long, \"since\" with when it started.")
 }
 
+/// Verbs after "have" that don't end with "ed".
+const DONE: &str = "known gone seen done been had made come told said thought got gotten taken given found left kept \
+     bought brought caught felt heard held lost met paid read run sent slept spent stood taught understood won written \
+     eaten driven spoken chosen broken forgotten put set let";
+
 /// "I live here since Monday"
 fn perfect_since(s: &Sentence, at: usize) -> Option<Hit> {
     const VERBS: &str = "live=lived work=worked know=known study=studied learn=learned wait=waited play=played \
@@ -257,8 +262,9 @@ fn perfect_since(s: &Sentence, at: usize) -> Option<Hit> {
     let since = (1..=3).find(|ahead| s.next(at, *ahead) == "since")?;
     // "I am happy since Monday" could be many things, but "I am here since Monday" only one
     let is_plain = participle != "been" || (since == 2 && is_in(s.next(at, 1), "here there"));
-    // "I have worked since Monday" is right
-    let is_perfect = participle == "had" && s.next(at, 1).ends_with("ed");
+    // "I have worked since Monday" and "I have not been here since Monday" are right
+    let is_done = |ahead: usize| s.next(at, ahead).ends_with("ed") || is_in(s.next(at, ahead), DONE);
+    let is_perfect = participle == "had" && (is_done(1) || is_done(2));
     if !is_plain || is_perfect || since == 1 && participle == "had" || !is_since_time(s, at + since) {
         return None;
     }
@@ -325,9 +331,6 @@ fn suggest_to(s: &Sentence, at: usize) -> Option<Hit> {
 
 /// "If I would have known"
 fn if_would_have(s: &Sentence, at: usize) -> Option<Hit> {
-    const DONE: &str = "known gone seen done been had made come told said thought got gotten taken given found left kept \
-         bought brought caught felt heard held lost met paid read run sent slept spent stood taught understood won written \
-         eaten driven spoken chosen broken forgotten put set let";
     let done = s.next(at, 4);
     let is_wrong = s.key(at) == "if"
         && is_in(s.next(at, 1), SUBJECTS)
