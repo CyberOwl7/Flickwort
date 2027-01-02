@@ -124,6 +124,8 @@ fn typical_english_mistakes_are_fixed() {
         ("I decided going home early.", "I decided to go home early."),
         ("The window was broke by the kids.", "The window was broken by the kids."),
         ("I have been here since three days.", "I have been here for three days."),
+        ("They have been married since six years.", "They have been married for six years."),
+        ("I have this car since two years.", "I have had this car for two years."),
         ("We arrived to the airport late.", "We arrived at the airport late."),
         ("She is more tall than me.", "She is taller than me."),
         ("That's the worse day of my life.", "That's the worst day of my life."),
@@ -268,11 +270,8 @@ fn finds_words_that_were_not_meant() {
         assert_eq!(fixed(wrong), right);
         assert_eq!(fixed(right), right);
     }
-    // while typing, the sentence has to end first
-    let text = "It was four gears ago";
-    assert_eq!(typed(text), text);
-    let fixes = mend(&readers(), &format!("{text}. "), true);
-    assert_eq!(with(text, fixes.iter()), "It was four years ago");
+    // while typing too
+    assert_eq!(typed("It was four gears ago"), "It was four years ago");
     // offered, but not certain
     assert_eq!(choices("He is sick and has to stay in bet.", "bet"), ["bed"]);
     for right in [

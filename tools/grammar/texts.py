@@ -2,8 +2,8 @@
 """Reads right sentences from many texts, for the network to learn from."""
 import re
 import sys
+from array import array
 from itertools import batched
-from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parents[1]))
 import build_context
 from pieces import KINDS, OPENING, UPPER, sentences
+from workers import helpers, in_order
 
 SHORTEST, LONGEST = 3, 46
 CODE = re.compile(r"[{}<>=\\$#|]|https?:|_\w")
@@ -60,27 +61,26 @@ class Texts:
     def __init__(self, paths, most):
         """Reads up to `most` words and marks from each of `paths`. `most` has as many numbers as there are paths."""
         number_of = {kind: number for number, kind in enumerate(KINDS)}
-        numbers, cases, lengths, files = [], [], [], []
-        with Pool() as pool:
+        numbers, cases, lengths, files = array("i"), bytearray(), array("i"), bytearray()
+        with helpers() as pool:
             for file, (path, limit) in enumerate(zip(paths, most)):
                 seen, count = set(), 0
                 batches = batched(build_context.read_text(path), 20_000 if path.endswith(".tsv.bz2") else 50)
-                for found in pool.imap(read_batch, batches):
+                for found in in_order(pool, read_batch, batches):
                     for key, written in found:
-                        if key in seen:
+                        if hash(key) in seen:
                             continue
-                        seen.add(key)
+                        seen.add(hash(key))
                         words = key.split("\t")
-                        numbers.append(np.array([number_of.setdefault(word, len(number_of)) for word in words], np.int32))
-                        cases.append(np.frombuffer(written, np.uint8))
+                        numbers.extend([number_of.setdefault(word, len(number_of)) for word in words])
+                        cases += written
                         lengths.append(len(words))
                         files.append(file)
                         count += len(words)
                     if count > limit:
                         break
                 print(f"{path}: {len(seen)} sentences, {count} words and marks", flush=True)
-            pool.terminate()  # nobody needs the rest of the files
         self.words = list(number_of)
-        self.numbers, self.cases = np.concatenate(numbers), np.concatenate(cases)
-        self.starts = np.append(0, np.cumsum(lengths))
-        self.files = np.array(files, np.int8)
+        self.numbers, self.cases = np.frombuffer(numbers, np.int32), np.frombuffer(cases, np.uint8)
+        self.starts = np.append(0, np.cumsum(np.frombuffer(lengths, np.int32), dtype=np.int64))
+        self.files = np.frombuffer(files, np.int8)
