@@ -37,6 +37,27 @@ The key is valid for 100 years. The scripts never replace a key. If you want a n
 
 The regular Flickwort takes the newest release that is not a prerelease as its update, within about a day. So whatever is published there reaches those phones by itself, and whoever has the signing key and access to the repository decides what runs on them. It needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`.
 
+### On GitHub
+
+GitHub can make the release too, signed with the same key, when no computer with the key is at hand. The [Release workflow](../.github/workflows/release.yml) does the same as `Make signed release`, and the two can take turns. Open [Actions > Release](https://github.com/CyberOwl7/Flickwort/actions/workflows/release.yml), choose **Run workflow**, keep the branch `main`, and type a version or leave it empty for the next one. If `main` changes before it is published, it stops without publishing anything, and has to be started again. If it stops later, **Re-run failed jobs** finishes the same version.
+
+It needs the key once, as two secrets of an environment:
+
+1. Open **Settings > Environments > New environment** in the repository and name it `release`.
+2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a rule for the branch `main`, so that no other branch can use the key. With **Required reviewers**, every release also waits for an approval.
+3. Under **Environment secrets**, add `FLICKWORT_KEYSTORE_BASE64`. This copies its value in PowerShell on Windows:
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\flickwort-release.jks")) | Set-Clipboard
+   ```
+4. Add `FLICKWORT_KEYSTORE_PASSWORD` in the same place. This copies its value:
+   ```powershell
+   (Get-Content "$env:USERPROFILE\.android\flickwort-release.password.txt" -Raw).Trim() | Set-Clipboard
+   ```
+
+GitHub never shows a secret again, so it is no replacement for a copy of the two files. The APKs are built in a job that can't see the key, and signed in a second one. It refuses any key but the one of the earlier releases, whose certificate is in the workflow. A fork with its own key has to change `CERTIFICATE_SHA256` there.
+
+### Versions
+
 The version is in `version.properties`, and Android's `versionCode` follows from it. Releases are made from the newest `main`. To make signed APKs without a new version, from any branch, run `Make signed release` with `current` in a console.
 
 A release is a separate app from a preview, so both can be installed at once. It starts without the preview's learned words, shortcuts and settings, and they stay in the preview.

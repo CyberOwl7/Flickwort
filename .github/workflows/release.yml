@@ -1,0 +1,152 @@
+name: Release
+
+# Makes a signed release like scripts/Make signed release, but on GitHub. Only starts by hand, on main:
+# docs/development.md says how, and how to set up the key.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 0.2.0, or patch, minor, major, beta, rc or release. Empty takes the next one.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # The certificate that all releases so far are signed with. It is in every APK, so it is no secret. Phones refuse an
+  # update that is signed with any other key.
+  CERTIFICATE_SHA256: f676d687ba52ee853ba15312f24b911274345335962830452d67bd27c45cc0e2
+
+jobs:
+  # Everything that runs code from elsewhere, such as Gradle plugins and crates, is in this job, which can't see the key.
+  build:
+    name: Make the unsigned APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.choose.outputs.version }}
+      files: ${{ steps.collect.outputs.files }}
+      cache: ${{ steps.collect.outputs.cache }}
+    steps:
+      - name: Only main can be released
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases are made from main. Start this workflow again and choose the branch main."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the tags say which versions there are
+          persist-credentials: false
+      - name: Choose the version
+        id: choose
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: ./scripts/_build.ps1 choose release ("$env:VERSION".Trim())
+      - run: rustup update stable && rustup default stable
+      - run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - name: Install the NDK version the app uses
+        run: |
+          version=$(sed -n 's/.*ndkVersion = "\(.*\)"/\1/p' app/build.gradle.kts)
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$version" > /dev/null
+      - name: Build
+        env:
+          FLICKWORT_VERSION: ${{ steps.choose.outputs.version }}
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :app:assembleRelease
+      - name: Collect the files
+        id: collect
+        env:
+          VERSION: ${{ steps.choose.outputs.version }}
+        run: |
+          mkdir unsigned
+          cp app/build/outputs/apk/online/release/app-online-release-unsigned.apk "unsigned/Flickwort-$VERSION.apk"
+          cp app/build/outputs/apk/offline/release/app-offline-release-unsigned.apk "unsigned/Flickwort-$VERSION-AIO.apk"
+          for file in app/build/outputs/languages/*.zip; do cp "$file" "unsigned/Flickwort-$VERSION-$(basename "$file")"; done
+          {
+            echo "cache=release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            echo "files<<END"
+            sha256sum unsigned/*
+            echo "END"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: unsigned
+          key: ${{ steps.collect.outputs.cache }}
+
+  # The environment "release" has the key and only gives it to main. It can also ask for an approval first.
+  publish:
+    name: Sign and publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write # for the version's commit and tag, and the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: unsigned
+          key: ${{ needs.build.outputs.cache }}
+          fail-on-cache-miss: true
+      - name: Check that the files are those of the build
+        env:
+          FILES: ${{ needs.build.outputs.files }}
+        run: |
+          echo "$FILES" | sha256sum --check --strict
+          [ "$(ls unsigned | wc -l)" = "$(echo "$FILES" | wc -l)" ]
+      - name: Sign
+        shell: bash # unlike the default, this also notices errors inside pipes
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FLICKWORT_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FLICKWORT_KEYSTORE_PASSWORD }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD; do
+            [ -n "${!name}" ] || stop "The secret FLICKWORT_$name is missing in the environment release. docs/development.md says how to add it."
+          done
+
+          umask 077
+          key="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$key"' EXIT
+          base64 --decode <<< "$KEYSTORE_BASE64" > "$key" 2> /dev/null ||
+            stop "FLICKWORT_KEYSTORE_BASE64 is not the key file as base64. Copy it again as docs/development.md says."
+          certificate=$(keytool -exportcert -keystore "$key" -storepass:env KEYSTORE_PASSWORD -alias flickwort 2> /dev/null | sha256sum | cut -d ' ' -f 1) ||
+            stop "FLICKWORT_KEYSTORE_PASSWORD doesn't open the key, or the key in it is not called flickwort."
+          [ "$certificate" = "$CERTIFICATE_SHA256" ] ||
+            stop "This is not the key of the earlier releases, so phones would refuse the update. Its certificate is $certificate."
+
+          umask 022
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)
+          mkdir -p apk
+          cp unsigned/*.zip apk/
+          for file in unsigned/*.apk; do
+            signed="apk/$(basename "$file")"
+            "$tools/zipalign" -c -P 16 4 "$file" || stop "$file is not aligned."
+            # only v2, the same as the releases that Gradle signs
+            "$tools/apksigner" sign --ks "$key" --ks-key-alias flickwort --ks-pass env:KEYSTORE_PASSWORD \
+              --v1-signing-enabled false --v3-signing-enabled false --v4-signing-enabled false --out "$signed" "$file"
+            signers=$("$tools/apksigner" verify --print-certs "$signed" | sed -n 's/^Signer.* certificate SHA-256 digest: //p')
+            [ "$signers" = "$CERTIFICATE_SHA256" ] || stop "$signed is not signed with the release key."
+            echo "$signed is signed with the release key"
+          done
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          BUILT_COMMIT: ${{ github.sha }}
+        run: |
+          # the commit with the version is by the owner, like those of the script
+          git config user.name "$env:GITHUB_REPOSITORY_OWNER"
+          git config user.email "$env:GITHUB_REPOSITORY_OWNER_ID+$env:GITHUB_REPOSITORY_OWNER@users.noreply.github.com"
+          ./scripts/_build.ps1 publish release $env:VERSION

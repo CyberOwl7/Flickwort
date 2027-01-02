@@ -103,8 +103,10 @@ function Test-ReadyForRelease {
   if (-not (Has git) -or -not (Test-Path .git)) { throw "A release needs git and a clone of the repository, because its version is recorded there." }
   if (-not (Has gh)) { throw "The GitHub CLI is needed to put the release on GitHub. Get it from https://cli.github.com (on Windows: winget install GitHub.cli), run gh auth login, then run this again." }
   $ErrorActionPreference = "Continue" # git writes its progress to stderr
-  & gh auth status 2>&1 | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw "The GitHub CLI isn't signed in. Run gh auth login, then run this again." }
+  if (-not $env:GITHUB_ACTIONS) { # the workflow passes a token
+    & gh auth status 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "The GitHub CLI isn't signed in. Run gh auth login, then run this again." }
+  }
   if ("$(& git symbolic-ref --short -q HEAD)" -ne "main") { throw "Releases are made from main. Switch to main, then run this again." }
   if (& git status --porcelain --untracked-files=no) { throw "There are changes that are not committed. Commit or stash them, then run this again." }
   & git fetch --quiet origin main
@@ -147,6 +149,7 @@ function Select-Version($typed) {
   $isOpen = $Tags -notcontains "v$newest" -or ($TagsHere -contains "v$newest" -and $RemoteTags -notcontains "v$newest")
   $isUnfinished = -not $isOpen -and (Test-Unfinished $newest)
   $suggested = if ($isOpen -or $isUnfinished) { $newest } else { Get-NextVersion $newest "patch" }
+  if (-not $typed -and $env:GITHUB_ACTIONS) { $typed = $suggested } # nobody is there to ask
   if ($typed) { $script:NewVersion = Resolve-Version $typed $newest }
   else {
     Write-Host $(if ($isOpen) { "$newest is not released yet." } elseif ($isUnfinished) { "$newest is on GitHub, but without its files." } else { "The newest release is $newest." })
@@ -232,4 +235,27 @@ They are separate apps, so words and settings stay in the one you have. The lang
   if ($LASTEXITCODE -ne 0) {
     throw "The APKs are made and $tag is on GitHub, but not all files got there, see above. Run this again and press Enter for $NewVersion to finish it."
   }
+}
+
+# The last step of .github/workflows/release.yml, which has signed the files in apk/ by then. They were made from the commit
+# in BUILT_COMMIT, and the release has to be that code.
+function Publish-FromGitHub($name) {
+  Step "Checking Flickwort $name"
+  Read-Version $name | Out-Null
+  Test-ReadyForRelease
+  $missing = Get-ReleaseFiles $name | Where-Object { -not (Test-Path $_) }
+  if ($missing) { throw "These files are missing: $($missing -join ", ")" }
+  $script:NewVersion = $name
+  $script:PageState = "none"
+  $tag = "v$name"
+  if ($RemoteTags -contains $tag) { # an earlier try got this far
+    $code = @("$tag^{commit}", "$tag^") | ForEach-Object { & git rev-parse --verify --quiet $_ }
+    if ($code -notcontains $env:BUILT_COMMIT) { throw "There is a $tag on GitHub already, and it is not the code that this release was made from." }
+    $script:PageState = Get-PageState $name
+    if ($PageState -eq "complete") { throw "Flickwort $name is released already." }
+  } elseif ("$(& git rev-parse HEAD)" -ne $env:BUILT_COMMIT) {
+    throw "main has changed since this release was made. Nothing was published. Start the release again."
+  }
+  Save-Version
+  Publish-Release
 }
