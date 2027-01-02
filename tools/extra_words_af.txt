@@ -1,0 +1,22 @@
+# Words that people write in messages and that the spelling dictionary doesn't have. Used by build_words_af.py.
+haha hahaha hihi hehe jip jep neeh jaja nè haai hallo heita aweh howzit yo jo hi hey hei
+ag ai aitsa aha oeh eina eish jis jissie jislaaik jinne jitte joh sjoe sjuut foeitog siestog sies wow mmm hm hmm mhm
+ok okei okay oukei oukie oraait lol omg btw xx xxx xxxx asb bv ens nm vm mnr mev mej wnr dm dms
+boet boetie bra bru pel pelle tjom tjommie tjommies chommie chommies pappa mamma pappie mammie ouma oupa oumie
+baai tatta koebaai totsiens cheers kwaai kief gaaf nice cool dankie dankietjie asseblief asseblieftog
+mos sommer sommerso nounou netnou toemaar dis das ditsem g'n s'n ek't hy't sy't jy't ons't ek's hy's sy's jy's daar's wat's dit's foto's video's selfie selfies
+app apps appie toep toeps podcast podcasts update updates link links deadline deadlines meeting meetings laptop laptops
+playlist playlists stories reel reels hashtag influencer influencers vlog vlogs chat chats chatgroep chill gechill
+slimfoon slimfone selfoon selfone skyfie skyfies boodskap boodskappe aflaai afgelaai oplaai opgelaai stroom stroom
+beurtkrag braai braaie gebraai braaivleis boerewors biltong droëwors melktert koeksister koeksisters roosterkoek potjie
+potjiekos bobotie mieliepap pap vetkoek rusks beskuit padkos bakkie bakkies robot robotte stoep koeldrank
+WhatsApp YouTube Netflix Spotify Instagram TikTok Facebook Google Amazon Snapchat Tinder Showmax Takealot Checkers Woolies
+Spar Shoprite Makro Clicks Dischem Eskom Vodacom Telkom Capitec Absa Nedbank Sanlam Discovery MTN FNB SARS DStv kykNET
+SABC ANC DA EFF SAPD SA VSA VK EU TV PayPal iPhone iPhones iPad iPads eBay PlayStation Xbox Uber Bolt
+Covid Kersfees Paasfees Nuwejaar Heritage Springbok Springbokke Bokke Bulle Stormers Cheetahs Haaie Sharks Leeus Proteas
+Kaapstad Johannesburg Joburg Jozi Pretoria Bloemfontein Durban Stellenbosch Potchefstroom Polokwane Kimberley Upington
+Windhoek Namibië Gauteng KwaZulu Natal Limpopo Mpumalanga Noordwes Karoo Namakwaland Paarl Worcester Oudtshoorn Mosselbaai
+Gqeberha Ikeys Maties Pukke Tukkies Kovsies Afrikaans Engels Zoeloe Xhosa Sotho Tswana Nederlands Duits Frans
+Maandag Dinsdag Woensdag Donderdag Vrydag Saterdag Sondag Januarie Februarie Maart April Mei Junie Julie Augustus September
+Oktober November Desember Chloé Zoë Renée René André Désirée
+du

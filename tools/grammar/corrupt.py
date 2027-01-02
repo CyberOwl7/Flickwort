@@ -24,6 +24,8 @@ WORDS = {
     "mi tu si como más muy pero cuando ya",
     "ru": "в на с к и а что не я ты он она мы вы они это бы же ли по за у о из от для до как так но то есть был была было "
     "были если чтобы уже его мне меня тебя тебе все",
+    "af": "die n het is was nie te om dat en in op van vir met na by aan as wat ek jy hy sy ons julle hulle dit my jou sal kan "
+    "moet wil word se so ook maar daar toe want al geen",
 }
 # more words that can be too much, whatever was counted
 REMOVABLE = {"en": "more most than too very about with from no not into me him you it the"}
@@ -36,9 +38,9 @@ SHORTENED, BARE, WRONG_SHORT, WRONG_OWNER, WRONG_PLURAL = 0.3, 0.5, 0.6, 0.03, 0
 # labels for words that stay, and for those that are too much
 KEEP, REMOVE = -1, -2
 # how often a word is one of its others, whatever was counted
-LEAST_WRONG = {"en": 0.0012, "de": 0.0025, "es": 0.002, "ru": 0.002}
+LEAST_WRONG = {"en": 0.0012, "de": 0.0025, "es": 0.002, "ru": 0.002, "af": 0.0025}
 # the pairs of the others come from learners, who make more mistakes
-COUNTED = {"en": 1.0, "de": 0.5, "es": 0.25, "ru": 0.5}
+COUNTED = {"en": 1.0, "de": 0.5, "es": 0.25, "ru": 0.5, "af": 0.25}
 # how often an accent is missing in Spanish. Many people write none in chats.
 NO_ACCENT = 0.03
 # how often the marks at the start are missing in a Spanish sentence
@@ -48,7 +50,7 @@ WRONG_MARKS = {".?": 0.25, ".!": 0.03, "?.": 0.004, "!.": 0.004, ",.": 0.004, ".
 # "or" becomes "and/or" in some sentences, because people rarely write that. It is often written as one of the last two.
 SLASHES = {"en": ("or", "and", "/or", "or", "our"), "de": ("oder", "und", "/oder", "oder", "oder")}
 NO_SLASHES = ("",) * 5
-SLASHED, WRONG_SLASHES = {"en": 0.08, "de": 0.02, "es": 0.02, "ru": 0.02}, 0.85
+SLASHED, WRONG_SLASHES = {"en": 0.08, "de": 0.02, "es": 0.02, "ru": 0.02, "af": 0.02}, 0.85
 # Words that are right with and without them. Teachers take them out, but that is style.
 OPTIONAL = {"es": {"yo", "tú", "él", "ella", "ellos", "ellas", "nosotros", "nosotras", "usted", "ustedes"}}
 # how often each of these is in a wrong sentence: another word, a missing word, a word too much, a comma too much. The
@@ -56,8 +58,8 @@ OPTIONAL = {"es": {"yo", "tú", "él", "ella", "ellos", "ellas", "nosotros", "no
 OTHER, MISSING, EXTRA, EXTRA_COMMA = 0.66, 0.81, 0.89, 0.91
 # how often two sentences have nothing between them, and how often the second one starts with a small letter then. "I" is
 # less often written small.
-JOINED = {"en": 0.09, "de": 0.05, "es": 0.05, "ru": 0.05}
-LOWER_AFTER, KEPT_LOWER = {"en": 0.85, "de": 0.5, "es": 0.5, "ru": 0.5}, 0.3
+JOINED = {"en": 0.09, "de": 0.05, "es": 0.05, "ru": 0.05, "af": 0.05}
+LOWER_AFTER, KEPT_LOWER = {"en": 0.85, "de": 0.5, "es": 0.5, "ru": 0.5, "af": 0.5}, 0.3
 # what people leave out at the start of messages, and how often
 LEFT_UNSAID = {"i am", "are you", "do you", "it is", "that is", "did you", "i will", "i have", "that was", "it was", "i'm", "i",
                "it's", "i'll", "that's", "you", "i've", "we", "we're", "they're"}

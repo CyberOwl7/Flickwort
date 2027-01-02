@@ -19,7 +19,7 @@ mod keyboard;
 use std::sync::LazyLock;
 
 use flickwort_engine::{Engine, Fix, FixKind, Grammar, Languages, Reader, mend, prefer, proofread};
-use keyboard::{DUTCH, ENGLISH, GERMAN, RUSSIAN, SPANISH};
+use keyboard::{AFRIKAANS, DUTCH, ENGLISH, GERMAN, RUSSIAN, SPANISH};
 
 static ENGLISH_ENGINE: LazyLock<Engine> = LazyLock::new(|| ENGLISH.engine());
 static GERMAN_ENGINE: LazyLock<Engine> = LazyLock::new(|| GERMAN.engine());
@@ -28,10 +28,14 @@ static GRAMMAR: LazyLock<Grammar> = LazyLock::new(|| read(include_bytes!("../../
 
 static SPANISH_ENGINE: LazyLock<Engine> = LazyLock::new(|| SPANISH.engine());
 static RUSSIAN_ENGINE: LazyLock<Engine> = LazyLock::new(|| RUSSIAN.engine());
+static AFRIKAANS_ENGINE: LazyLock<Engine> = LazyLock::new(|| AFRIKAANS.engine());
 static SPANISH_GRAMMAR: LazyLock<Grammar> =
     LazyLock::new(|| read(include_bytes!("../../../app/src/main/assets/grammar_es.bin")));
 static RUSSIAN_GRAMMAR: LazyLock<Grammar> =
     LazyLock::new(|| read(include_bytes!("../../../app/src/main/assets/grammar_ru.bin")));
+
+static AFRIKAANS_GRAMMAR: LazyLock<Grammar> =
+    LazyLock::new(|| read(include_bytes!("../../../app/src/main/assets/grammar_af.bin")));
 
 fn read(data: &[u8]) -> Grammar {
     Grammar::read(data.to_vec()).expect("the file fits this version")
@@ -53,6 +57,11 @@ fn spanish() -> [Reader<'static>; 2] {
 fn russian() -> [Reader<'static>; 2] {
     let [english, _] = readers();
     [Reader { engine: &RUSSIAN_ENGINE, grammar: Some(&RUSSIAN_GRAMMAR) }, english]
+}
+
+fn afrikaans() -> [Reader<'static>; 2] {
+    let [english, _] = readers();
+    [Reader { engine: &AFRIKAANS_ENGINE, grammar: Some(&AFRIKAANS_GRAMMAR) }, english]
 }
 
 fn fixes(text: &str) -> Vec<Fix> {
@@ -168,6 +177,40 @@ fn right_russian_sentences_stay_as_they_are() {
     ] {
         assert_eq!(fixed_by(&russian(), text), text);
         assert_eq!(typed_by(&russian(), text), text);
+    }
+}
+
+#[test]
+fn right_afrikaans_sentences_stay_as_they_are() {
+    for text in [
+        "Ek dink ons moet môre gaan fliek.",
+        "Weet jy waar sy die sleutels neergesit het?",
+        "Hy het gesê dat hy sou bel, maar hy het nooit gebel nie.",
+        "’n Man het vandag na jou gevra.",
+        "Dit is 'n mooi huis met 'n groot tuin.",
+        "Ons het nog nooit so lekker geëet nie.",
+        "As jy honger is, kan jy solank begin eet.",
+        "Dis nie myne nie, dis Anna se boek.",
+        "Hoe gaan dit met jou?",
+        "😀 www.example.com",
+    ] {
+        assert_eq!(fixed_by(&afrikaans(), text), text);
+        assert_eq!(typed_by(&afrikaans(), text), text);
+    }
+}
+
+#[test]
+fn finds_mistakes_in_afrikaans() {
+    for (wrong, right) in [
+        ("Ek weet nie waar hy is.", "Ek weet nie waar hy is nie."),
+        ("Ek het gister nie gewerk.", "Ek het gister nie gewerk nie."),
+        ("Ons het gister baie lekker eet.", "Ons het gister baie lekker geëet."),
+        ("Dit is n baie mooi huis.", "Dit is 'n baie mooi huis."),
+        ("Dit is 'n goed idee.", "Dit is 'n goeie idee."),
+        ("Die vrou wat ek het gesien, was my tante.", "Die vrou wat ek gesien het, was my tante."),
+        ("Hy is siek maar hy werk nog.", "Hy is siek, maar hy werk nog."),
+    ] {
+        assert_eq!(fixed_by(&afrikaans(), wrong), right);
     }
 }
 
@@ -466,6 +509,7 @@ fn measures_pairs() {
         let readers = match path {
             path if path.contains("_es") => spanish(),
             path if path.contains("_ru") => russian(),
+            path if path.contains("_af") => afrikaans(),
             _ => readers(),
         };
         let parts: Vec<Counts> = std::thread::scope(|scope| {
@@ -526,6 +570,7 @@ fn measures_misspelled_words() {
                 .map(|engine: &LazyLock<Engine>| Reader { engine, grammar: Some(&GRAMMAR) }),
             path if path.contains("_es") => spanish(),
             path if path.contains("_ru") => russian(),
+            path if path.contains("_af") => afrikaans(),
             _ => readers(),
         };
         let offers: Vec<_> = std::thread::scope(|scope| {

@@ -8,6 +8,12 @@ use std::ops::Range;
 const LONGEST_ENDING: usize = 2;
 const SHORTEST_STEM: usize = 3;
 
+/// What people write for an apostrophe in front of a word.
+const APOSTROPHES: [char; 6] = ['\'', '’', '‘', 'ʼ', '`', '´'];
+
+/// "'n" as a single character, which some keyboards write.
+pub(crate) const AS_ONE: char = 'ŉ';
+
 /// A piece of text that matters for which word comes next.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Token<'a> {
@@ -75,8 +81,12 @@ fn end_of_word(text: &str) -> usize {
 }
 
 /// The form of a word that is looked up: lowercase, with plain apostrophes, and without the dots of the Russian "ё", which
-/// most people leave out.
+/// most people leave out. An apostrophe in front is not a part of it, so "'n" is looked up as "n".
 pub fn key(word: &str) -> String {
+    let word = match word.trim_start_matches(is_apostrophe) {
+        "" => word,
+        rest => rest,
+    };
     word.chars()
         .map(|c| if is_apostrophe(c) { '\'' } else { c })
         .flat_map(char::to_lowercase)
@@ -84,16 +94,33 @@ pub fn key(word: &str) -> String {
         .collect()
 }
 
+/// `text` without "'n" at its end, which means "a" in Afrikaans, if that is a word of its own. At the start of a sentence it
+/// has no capital. The next word gets one instead.
+pub fn without_article(text: &str) -> &str {
+    let rest =
+        text.strip_suffix(['n', 'N']).and_then(|rest| rest.strip_suffix(APOSTROPHES)).or(text.strip_suffix(AS_ONE));
+    rest.filter(|rest| !rest.ends_with(char::is_alphanumeric)).unwrap_or(text)
+}
+
+/// `word` as it goes behind `before`, which can already have the apostrophe of "'n".
+pub fn written_after(before: &str, word: String) -> String {
+    match word.strip_prefix('\'') {
+        Some(rest) if before.ends_with(APOSTROPHES) => rest.to_owned(),
+        _ => word,
+    }
+}
+
 /// Whether `letter` is one of those that Russian is written with.
 pub fn is_cyrillic(letter: char) -> bool {
     ('\u{400}'..='\u{52F}').contains(&letter)
 }
 
-/// "е" for "ё", and every other letter as it is.
+/// "е" for "ё", "n" for "ŉ", and every other letter as it is.
 pub fn without_dots(letter: char) -> char {
     match letter {
         'ё' => 'е',
         'Ё' => 'Е',
+        AS_ONE => 'n',
         _ => letter,
     }
 }

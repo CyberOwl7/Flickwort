@@ -12,10 +12,11 @@ how much of what the network learns from is from that text. The file in the app 
 - 5: part-0001.parquet of the source MOSEL from coral-nlp/german-commons
 - 15:eng_sentences.tsv.bz2
 - 15: the first 120 MB of youtube-commons-0000.json.gz from common-pile/youtube_filtered
-Spanish and Russian have files of their own, made of their sentences from Tatoeba, and of what open_texts.py takes from
-Wikipedia and from the captions in espnet/yodas:
+The others have files of their own, made of their sentences from Tatoeba, and of what open_texts.py takes from Wikipedia,
+from the captions in espnet/yodas and from FineWeb-2:
 - commas_es.bin: 35:spa_sentences.tsv.bz2, 35: Wikipedia and 30: captions
 - commas_ru.bin: 40:rus_sentences.tsv.bz2, 35: Wikipedia and 25: captions
+- commas_af.bin, for Afrikaans: 5:afr_sentences.tsv.bz2, 50: news and 20: what is told from FineWeb-2, and 25: Wikipedia
 
 The network is the one of build_marks.py, but it says something after every word: whether there should be a comma before
 that word, before the one before it, and so on. The later it is, the more it knows about what follows the comma. Where
@@ -26,6 +27,7 @@ import re
 import struct
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 
@@ -51,6 +53,7 @@ NO_COMMAS, KEPT_COMMA, NO_APOSTROPHES, NO_MARK_BEFORE = 0.5, 0.6, 0.15, 0.15
 # how often a name from the examples of Tatoeba is replaced by any other word
 OTHER_NAME = 0.8
 PIECE = re.compile(r"[^\W_]+(?:['’ʼ.@/:&][^\W_]+)*|[.!?…]+(?![^\W_])|\n")
+APOSTROPHES = ("'", "’", "‘", "`", "´")
 # before a word: nothing, a comma, or something else that no comma is missing next to
 CLEAN, HAS_COMMA, OTHER = 0, 1, 2
 
@@ -81,9 +84,12 @@ def read(path, numbers):
         for match in PIECE.finditer(text):
             piece, between = match[0], text[end:match.start()]
             if piece[0].isalnum():
+                # the apostrophe of the Afrikaans "'n", which has no capital
+                is_article = between.endswith(APOSTROPHES) and piece == "n"
+                between = between[:-1] if is_article else between
                 if len(words) == begin:
                     # speech recognition cuts texts anywhere
-                    is_whole = not piece[0].islower()
+                    is_whole = not piece[0].islower() or is_article
                     gaps.append(OTHER)
                 else:
                     rest = between.strip()
@@ -221,6 +227,11 @@ def train(batches):
             return {name: np.asarray(value, np.float32) for name, value in net.items()}
 
 
+# Texts from the web often lack commas, so what they teach is too careful. This is added to what the network says, by the end
+# of the file's name.
+MISSING = {"_af": 0.8}
+
+
 def write(output, net):
     """Writes the file that commas.rs reads. The rows of a table are stored as single bytes, each row with its
     own scale."""
@@ -241,7 +252,9 @@ def main(output, *texts):
         words, gaps, starts = files[-1]
         print(f"{path}: {len(words)} words in {len(starts) - 1} sentences, "
               f"{np.mean(gaps == HAS_COMMA):.1%} after a comma", flush=True)
-    write(output, train(Batches(files, shares, numbers)))
+    net = train(Batches(files, shares, numbers))
+    net["out_bias"] = net["out_bias"] + MISSING.get(Path(output).stem[-3:], 0)
+    write(output, net)
 
 
 if __name__ == "__main__":

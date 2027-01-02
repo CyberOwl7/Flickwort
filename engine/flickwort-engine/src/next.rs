@@ -3,10 +3,10 @@
 
 use std::collections::HashSet;
 
-use crate::Capitals;
 use crate::correct::offer_glided;
 use crate::languages::Languages;
 use crate::outlook::Outlook;
+use crate::{Capitals, text};
 
 /// How many of the likeliest words of each language to look at more closely.
 const POOL: usize = 200;
@@ -21,7 +21,7 @@ impl Languages<'_> {
         found.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(b.0)));
         let written = found.into_iter().filter_map(|(key, _)| {
             let (text, known, _) = outlook.write(key)?;
-            (!known.hidden).then_some((text, known))
+            (!known.hidden).then(|| (text::written_after(before_text, text), known))
         });
         offer_glided(written, capitals, limit)
     }

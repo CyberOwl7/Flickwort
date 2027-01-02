@@ -1,0 +1,12 @@
+# Vulgar words and insults, which are only offered as long as the user allows that. Used by build_words_af.py. Each is
+# written as it should be typed.
+fok fokken fokkin fokker fokkers fokof fokkol fokkit fokkop fokop gefok befok opfok opgefok verfok fokofvanjouaf
+poes poese poesies poeslap poesgesig poesface doosgesig kont konte piel piele pielkop drol drolle
+kak kakker kakkers kakpraat kakpratery kakhuis bekak gekak kakstories kakspul verkak kakka stront stronte strontgat
+bliksem bliksems bliksemse bliksemspul gebliksem opbliksem donder donders donderse gedonder donner donners donnerse opdonner
+moer moerse moerskont bemoer gemoer opmoer moerof
+hoer hoere hoerkind hoerkinders hoerhuis rondhoer slet slette teef tewe trut
+gatvol gatgabba gatkruiper gatkruipers poephol poepholle poepol holnaaier naai naaier naaiers genaai rondnaai
+verdomp verdomde verdomme godverdomme godverdomde godverdomp vervloekte swernoot swernote swernoter
+tiet tiete tiets tette draadtrekker draadtrekkers etter etters wetter wettie
+fuck fucking fucked fucker motherfucker shit shitty bullshit bitch bitches asshole assholes dick

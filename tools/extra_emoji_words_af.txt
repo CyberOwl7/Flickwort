@@ -1,0 +1,46 @@
+// Words that people search emojis by and that CLDR does not have: emojis, a tab, and words with "|" between them.
+🇿🇦	SA|RSA|Suid-Afrikaanse vlag|Springbokke|Bokke
+🇳🇦	Suidwes
+🇺🇸	VSA|Amerika
+🇬🇧	Engeland|Groot-Brittanje|Verenigde Koninkryk
+🇳🇱	Holland
+🇪🇺	EU|Europa
+🍀 🤞	geluk|sterkte|voorspoed
+🤞 ✊	duim vashou|ek hou duim vas
+💩	kak|drol|bolla|stront
+🖕	fok jou|voetsek
+🤬	fok|donner|bliksem|vloek
+😂 🤣	lol|haha|lag
+🎂 🎉 🎁 🎈 🥳	veels geluk|verjaarsdag|verjaar|hoera|partytjie
+🎆 🎇 🥂 🍾	oujaarsaand|gelukkige nuwejaar|nuwejaar
+🥂 🍻	gesondheid|tjorts|kuier
+🍺 🍻	dop|biertjie
+😴 🌙 🌃 💤	goeienag|lekker slaap|slaap|nag
+☀️ 🌅 ☕	goeiemôre|goeie môre|goeiemore
+☕	koffie|koffietjie
+🎄 🎅	geseënde Kersfees|Kersfees|Krismis
+🎅	Kersvader|Vader Krismis
+🐰 🥚 🐣	Paasfees|Pase|paashaas
+🍽️	smaaklike ete|eet|kos
+😋	eet|lekker|smaaklik
+🔥 🥩 🍖	braai|braaivleis
+🌭	boerewors|worsbroodjie
+🙏	dankie|asseblief|bid
+🥺	asseblief|ag toe
+😘	soentjie|soen|mwah
+❤️	hart
+❤️ 😘 🥰	lief vir jou|ek is lief vir jou|liefde
+👋	hallo|haai|totsiens|koebaai
+🏖️ ✈️ 🧳 🌴	vakansie|verlof
+🧹 🧽	skoonmaak
+🤷	weet nie|geen idee
+🤮	kots|braak|opgooi
+🚲	fiets
+🛻	bakkie
+🚦	robot|verkeerslig
+🏉	rugby|Springbokke|Bokke
+👍	kwaai|goed so|mooi so
+👶	baba|babatjie
+🐕 🐶	hond|hondjie|brak
+🐈 🐱	kat|katjie
+📱	selfoon|foon

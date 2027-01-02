@@ -5,8 +5,8 @@ same for one more language in each grammar_<code>.bin.
 
 usage: build_grammar.py <output> <hours> <codes> <forms> <mistakes>... <code>:<share>:<millions>:<text>...
 
-The codes are "en,de", "es" or "ru". There is one file with mistakes for each of them, and one with the forms of all German,
-Spanish or Russian words.
+The codes are "en,de", "es", "ru" or "af". There is one file with mistakes for each of them, and one with the forms of all German,
+Spanish or Russian words. Afrikaans needs none, as grammar/choices.py makes them by rules.
 
 Needs numpy, torch and lemminflect, and pyarrow for .parquet files. The texts are read like in build_context.py: the share
 says how much of what the network learns in a language is from that text, and the millions how many words of it are read.
@@ -34,9 +34,13 @@ grammar_es.bin and grammar_ru.bin took an hour and a quarter each, with four lay
 - forms of Spanish words: spanish-pos-dict 2.5 by Softcatalà, from Maven Central, turned into text like the German one
 - forms of Russian words: the dictionary of OpenCorpora in pymorphy3-dicts-ru, turned into text by grammar/dump_forms_ru.py
 - mistakes_es: the pairs of COWS-L2H, essays of people who learn Spanish and their corrections, one {"src", "tgt"} per line
+- mistakes_af: tools/grammar/mistakes_af.jsonl, which was written for this, as there are no such pairs for Afrikaans
 - mistakes_ru: the same from alexanderpl/ru_gec_v1 on Hugging Face, without the sources that are only single words
 - es:40:9:spa_sentences.tsv.bz2, and the Spanish Wikipedia (es:25:9) and captions (es:35:9) as open_texts.py writes them
 - ru:45:9:rus_sentences.tsv.bz2, and the same in Russian (ru:25:9 and ru:30:9)
+
+grammar_af.bin was made in the same way, from af:3:1:afr_sentences.tsv.bz2, and what open_texts.py takes from FineWeb-2, what
+is told (af:47:14) and the news (af:28:9), and from the Afrikaans Wikipedia (af:22:7).
 
 Sentences of Tatoeba whose number ends with 00 are left out, for tests.
 
@@ -70,7 +74,7 @@ from pieces import FIRST_WORD, KINDS
 MAGIC = b"FlkGra01"
 # how many languages a file has room for. In the first one, commas are often up to the writer, and in the second one not.
 ROOM = 2
-COMMAS_ARE_CLEAR = {"de", "ru"}
+COMMAS_ARE_CLEAR = {"de", "ru", "af"}
 # numbers for each word and each place in the sentence, heads, inner width, layers
 WORD, WIDTH, HEADS, INNER, LAYERS = 96, 256, 4, 640, 6
 # how far apart two words can be for their distance to matter
@@ -84,7 +88,7 @@ LEARNING_RATE, WARM_UP = 2e-3, 400
 FEEDERS = 2
 ENGLISH_SHARE = 0.7
 # how many sentences are picked because they have quotation marks, which are rare otherwise
-QUOTED = {"en": 0.08, "de": 0.04, "es": 0.04, "ru": 0.04}
+QUOTED = {"en": 0.08, "de": 0.04, "es": 0.04, "ru": 0.04, "af": 0.04}
 # how many sentences are from the pairs, and how many of these are read
 PAIRED, MOST_LEARNED = {"en": 0.22, "de": 0.1}, 1_000_000
 # how many of the other English sentences are picked because they have a place for a rare kind of mistake, how many are

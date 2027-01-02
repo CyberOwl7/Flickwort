@@ -12,7 +12,7 @@ use crate::decode::{self, Tap};
 use crate::languages::{Languages, merge};
 use crate::net::EXPECTED;
 use crate::outlook::Outlook;
-use crate::{Suggestions, Touch};
+use crate::{Suggestions, Touch, text};
 
 /// What an unfinished word costs compared to words that fit as they are.
 const UNFINISHED: f32 = 1.5;
@@ -62,7 +62,7 @@ impl Languages<'_> {
             add_expected(&outlook, &taps, &mut longer);
         }
         weigh(&outlook, &typed, &mut whole, &mut longer);
-        offer(&typed, &whole, &longer, correction, limit)
+        offer(&typed, &whole, &longer, correction, limit, before_text)
     }
 }
 
@@ -130,7 +130,9 @@ fn offer(
     longer: &[Meaning],
     correction: Option<String>,
     limit: usize,
+    before_text: &str,
 ) -> Suggestions {
+    let correction = correction.map(|text| text::written_after(before_text, text)).filter(|text| *text != typed.text);
     let mut offered: Vec<&Meaning> = whole.iter().chain(longer).collect();
     offered.sort_by(|a, b| a.cost.total_cmp(&b.cost));
     let mut words: Vec<String> = correction.iter().cloned().collect();
@@ -138,7 +140,7 @@ fn offer(
         let Some(known) = meaning.entry.as_ref().filter(|known| !known.hidden) else { continue };
         let other = known.other.as_ref().filter(|_| meaning.key == typed.key && known.sure < 1.0 - WORTH_OFFERING);
         for text in std::iter::once(&meaning.text).chain(other) {
-            let text = typed.match_case(text);
+            let text = text::written_after(before_text, typed.match_case(text));
             if words.len() < limit && text != typed.text && !words.contains(&text) {
                 words.push(text);
             }
