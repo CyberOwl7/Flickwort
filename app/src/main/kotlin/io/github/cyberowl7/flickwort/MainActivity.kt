@@ -43,6 +43,7 @@ enum class Setup { ENABLE, CHOOSE, DONE }
 enum class Screen(val parent: Screen?, @param:StringRes val title: Int, @param:DrawableRes private val icon: Int = 0) {
     HOME(null, R.string.app_name),
     APPEARANCE(HOME, R.string.appearance, R.drawable.ic_look),
+    SPACING(APPEARANCE, R.string.spacing),
     LANGUAGES(HOME, R.string.languages, R.drawable.ic_language),
     WORD_PACKS(LANGUAGES, R.string.word_packs),
     TYPING(HOME, R.string.typing, R.drawable.ic_typing),
@@ -108,6 +109,10 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(style, style)
                 onDispose {}
             }
+            val change = { to: Look ->
+                look = to
+                preferences.look = to
+            }
             val back = { open(screen.parent ?: Screen.HOME) }
             BackHandler(screen != Screen.HOME, back)
             val states = rememberSaveableStateHolder() // keeps how far a screen was scrolled
@@ -127,16 +132,8 @@ class MainActivity : ComponentActivity() {
                                         screen = it.screen
                                         sought = it.title
                                     }
-                                    Screen.APPEARANCE -> AppearancePage(
-                                        preferences,
-                                        look,
-                                        isDark,
-                                        onChange = {
-                                            look = it
-                                            preferences.look = it
-                                        },
-                                        back,
-                                    )
+                                    Screen.APPEARANCE -> AppearancePage(preferences, look, isDark, change, back, open)
+                                    Screen.SPACING -> SpacingPage(preferences, look, isDark, change, back)
                                     Screen.LANGUAGES -> LanguagesPage(preferences, back, open)
                                     Screen.WORD_PACKS -> WordPacksPage(preferences, back)
                                     Screen.TYPING -> TypingPage(preferences, memory, shortcuts, report, checksSpelling, back, open)

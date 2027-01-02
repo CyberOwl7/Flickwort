@@ -93,12 +93,20 @@ private fun switches(preferences: Preferences, configuration: Configuration) = b
         Screen.APPEARANCE,
         R.string.theme to 0,
         R.string.shape to 0,
-        R.string.row_height to R.string.keys,
         R.string.text_size to R.string.text_size_detail,
         R.string.shows_number_row to R.string.shows_number_row_detail,
         R.string.shows_held to R.string.shows_held_detail,
         R.string.shows_popups to R.string.shows_popups_detail,
         R.string.side to R.string.side_detail,
+    )
+    add(
+        Screen.SPACING,
+        R.string.fits to 0,
+        R.string.row_height to R.string.keys,
+        R.string.key_gap to 0,
+        R.string.row_gap to 0,
+        R.string.edge to R.string.edge_detail,
+        R.string.lift to R.string.lift_detail,
     )
     if (preferences.look.let { it.brightness.isDark(configuration) && !it.theme.dark.isGradient }) add(Screen.APPEARANCE, R.string.black to R.string.black_detail)
     if (Look.CAN_HIDE_BAR) add(Screen.APPEARANCE, R.string.hides_bar to R.string.hides_bar_detail)
