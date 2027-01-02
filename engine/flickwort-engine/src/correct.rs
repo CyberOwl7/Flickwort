@@ -511,9 +511,14 @@ pub(crate) fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], bef
         return None;
     }
     if typed.key.chars().count() == 1 {
-        // people do write single letters, and the only word they often get wrong is "I"
+        // people do write single letters, and the only words they often get wrong are "I" and "'n"
         let is_pronoun = |meaning: &Meaning| meaning.key == typed.key && meaning.text == "I";
-        return (typed.text == "i" && whole.iter().any(is_pronoun)).then(|| "I".to_owned());
+        if typed.text == "i" && whole.iter().any(is_pronoun) {
+            return Some("I".to_owned());
+        }
+        let is_article = |meaning: &&Meaning| meaning.key == typed.key && meaning.text.starts_with('\'');
+        let article = whole.iter().find(is_article)?;
+        return (share(whole, article.cost, |meaning| meaning.cost) >= SURE_OF_TYPED).then(|| article.text.clone());
     }
     let is_typed = |meaning: &Meaning| meaning.key == typed.key;
     let may_be_name = typed.may_be_name(before);
@@ -585,6 +590,7 @@ fn share(whole: &[Meaning], best: f32, cost: impl Fn(&Meaning) -> f32) -> f32 {
 
 /// Whether the next word after `text` is the first one of a sentence.
 pub(crate) fn starts_sentence(text: &str) -> bool {
-    let trimmed = text.trim_end_matches([' ', '"', '“', '„', '«', '(', '\'', '¿', '¡']);
+    const OPENING: [char; 9] = [' ', '"', '“', '„', '«', '(', '\'', '¿', '¡'];
+    let trimmed = text::without_article(text.trim_end_matches(' ')).trim_end_matches(OPENING);
     trimmed.is_empty() || trimmed.ends_with(['.', '!', '?', '\n', '…', ':'])
 }

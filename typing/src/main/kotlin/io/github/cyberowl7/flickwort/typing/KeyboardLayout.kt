@@ -198,9 +198,12 @@ class KeyboardLayout(
         val opening = if (hasOpeningMarks) OPENING_MARKS[if (page == Page.LETTERS) spec.held else char].orEmpty() else ""
         if (page != Page.LETTERS) return opening
         val accents = ACCENTS[char].orEmpty().filter { accent -> language.rows.none { accent in it } }
-        val isSpanish = language == Language.SPANISH
-        val (own, others) = accents.partition { isSpanish && it in SPANISH_ACCENTS }
-        return opening + own + others
+        val own = when (language) {
+            Language.SPANISH -> SPANISH_ACCENTS
+            Language.AFRIKAANS -> AFRIKAANS_ACCENTS
+            else -> ""
+        }
+        return opening + own.filter { it in accents } + accents.filter { it !in own }
     }
 
     private fun specs(leftOfSpace: Char, hasLanguageKey: Boolean): List<List<Spec>> {
@@ -297,6 +300,9 @@ class KeyboardLayout(
         /** Where Spanish questions and exclamations start, behind the marks that they end with. */
         private val OPENING_MARKS = mapOf('?' to "¿", '!' to "¡")
         const val SPANISH_ACCENTS = "áéíóúü"
+
+        /** The most common ones first. */
+        const val AFRIKAANS_ACCENTS = "êëôöïîûüáéíóúè"
 
         /**
          * The digits, with two narrow keys on the left of each row, and what those keys hold.

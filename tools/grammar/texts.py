@@ -26,6 +26,9 @@ def is_good(sentence, text):
         return False
     # what was cut anywhere
     first = next((piece for piece in sentence if piece[0] not in OPENING), sentence[0])
+    # after the Afrikaans "'n", the next word has the capital
+    if first[0] == "n" and first is not sentence[-1]:
+        first = sentence[sentence.index(first) + 1]
     if first[1] == 0 and first[0] not in ("<open>", "<number>", "("):
         return False
     if words[0] == "<close>" or words.count("<open>") != words.count("<close>") or words.count("(") != words.count(")"):

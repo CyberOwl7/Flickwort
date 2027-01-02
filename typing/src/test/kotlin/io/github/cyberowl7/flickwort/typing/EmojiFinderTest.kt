@@ -354,6 +354,62 @@ class EmojiFinderTest {
         еда = 🍽️ 😋
     """
 
+    private val afrikaans = """
+        hart = ❤️
+        liefde = ❤️ 😍 🥰
+        lag = 😂 🤣
+        huil = 😭 😢
+        hartseer = 😢 😭 😔 ☹️
+        kwaad = 😡 😠
+        soen = 😘 💋
+        soentjie = 😘 💋
+        knipoog = 😉
+        duim op = 👍
+        duim af = 👎
+        handeklap = 👏
+        dankie = 🙏
+        asseblief = 🙏 🥺
+        weet nie = 🤷
+        dink = 🤔
+        partytjie = 🎉 🥳
+        verjaarsdag = 🎂
+        veels geluk = 🎂 🎉
+        koek = 🎂 🍰
+        geskenk = 🎁
+        vuur = 🔥
+        braai = 🔥 🥩 🍖
+        ster = ⭐ 🌟
+        son = ☀️ 🌞
+        maan = 🌙
+        reën = 🌧️ ☔
+        reen = 🌧️ ☔
+        sneeu = ❄️ ⛄
+        hond = 🐶 🐕
+        hondjie = 🐶 🐕
+        kat = 🐱 🐈
+        koffie = ☕
+        bier = 🍺 🍻
+        biertjie = 🍺 🍻
+        gesondheid = 🍻 🥂
+        motor = 🚗
+        bakkie = 🛻
+        fiets = 🚲
+        trein = 🚆 🚂
+        vliegtuig = ✈️
+        huis = 🏠
+        geld = 💰 💵
+        musiek = 🎵 🎶
+        sokker = ⚽
+        rugby = 🏉
+        kersfees = 🎄 🎅
+        goeienag = 😴 🌙 💤
+        siek = 🤒 🤢 😷
+        kak = 💩
+        suid-afrika = 🇿🇦
+        strand = 🏖️
+        kos = 🍽️ 😋
+    """
+
     @Test fun `finds what people look for in English`() = check(listOf(Language.ENGLISH), english)
 
     @Test fun `finds what people look for in German`() = check(listOf(Language.GERMAN), german)
@@ -364,12 +420,15 @@ class EmojiFinderTest {
 
     @Test fun `finds what people look for in Russian`() = check(listOf(Language.RUSSIAN), russian)
 
+    @Test fun `finds what people look for in Afrikaans`() = check(listOf(Language.AFRIKAANS), afrikaans)
+
     @Test fun `finds the same with several languages on`() {
         val both = listOf(Language.ENGLISH, Language.GERMAN)
         check(both, english)
         check(both, german)
         // not with German, where "mond" is the moon and not a mouth
         check(listOf(Language.ENGLISH, Language.DUTCH), dutch)
+        check(listOf(Language.ENGLISH, Language.AFRIKAANS), afrikaans)
         check(listOf(Language.ENGLISH, Language.RUSSIAN), english)
         check(listOf(Language.ENGLISH, Language.RUSSIAN), russian)
     }

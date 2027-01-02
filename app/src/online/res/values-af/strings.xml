@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the regular Flickwort, which goes online. The first ones take the place of those in src/main. -->
+<resources>
+    <string name="setup_enable_detail">Android waarsku by elke sleutelbord wat jy byvoeg. Flickwort gaan net aanlyn om tale en opdaterings af te laai. Wat jy tik, bly op hierdie foon, tensy jy ’n diens kies wat dit vertaal.</string>
+    <string name="about_privacy">Flickwort gaan aanlyn om die tale af te laai wat jy kies, en om nuwe weergawes te gaan haal. Albei kom van GitHub af, wat soos elke webwerf jou IP-adres sien. Wat jy tik, bly op hierdie foon. Die enigste uitsondering bepaal jy self: as jy Flickwort ’n sleutel vir ’n vertaaldiens gee, stuur dit die tekste wat jy vertaal daarheen. As jy wil hê dat Android self daarvoor moet sorg, neem Flickwort (AIO), wat al die tale in die app het en glad geen internettoegang nie.</string>
+
+    <string name="language_download">Laai %s af</string>
+    <string name="language_missing">Laai af, %s</string>
+    <string name="language_downloaded">Afgelaai, %s</string>
+    <string name="language_delete">Verwyder %s van hierdie foon</string>
+    <string name="downloading">Laai tans af, %d%%</string>
+    <string name="download_failed">Dit het nie gewerk nie. Tik om weer te probeer.</string>
+
+    <string name="updates">Opdaterings</string>
+    <string name="updates_itself">Dateer outomaties op</string>
+    <string name="updates_itself_detail">Kyk een keer per dag oor wifi op GitHub, en installeer ’n nuwe weergawe terwyl jy nie die foon gebruik nie.</string>
+    <string name="updates_itself_detail_old">Kyk een keer per dag oor wifi op GitHub, en laai ’n nuwe weergawe af. Op die eerste bladsy van hierdie app kan jy dit dan installeer.</string>
+    <string name="updates_allow">Laat opdaterings toe</string>
+    <string name="updates_allow_detail">Android vra een keer of Flickwort apps mag installeer. Dit installeer net homself.</string>
+    <string name="update_ready">Flickwort %s is gereed</string>
+    <string name="update_ready_detail">Tik om dit te installeer</string>
+    <string name="update_look">Soek ’n opdatering</string>
+    <string name="update_looking">Soek tans…</string>
+    <string name="update_newest">Jy het die nuutste weergawe</string>
+
+    <string name="translation_privacy">Op hierdie foon gaan jou teks nêrens heen nie. ’n Diens kry die teks wat jy vertaal, saam met jou sleutel en jou IP-adres. Wat dit daarmee doen, staan in sy eie voorwaardes. Niks word gestuur voordat jy die vertaling oopmaak nie. Jou sleutel bly op hierdie foon en kom nooit in rugsteun nie.</string>
+    <string name="translator">Vertaler</string>
+    <string name="translator_detail">Met ’n diens is daar meer tale en dikwels beter vertalings. Jy het jou eie sleutel daarvoor nodig.</string>
+    <string name="translate_on_phone_detail">Privaat, werk sonder internet</string>
+    <string name="translate_key_saved">Jou sleutel is gestoor. Tik weer om dit te verander.</string>
+    <string name="translate_deepl">Het ’n sleutel vir die DeepL-API nodig</string>
+    <string name="translate_microsoft">Het ’n sleutel van Azure nodig, wat ’n gratis plan het</string>
+    <string name="translate_google">Het ’n sleutel van Google Cloud nodig, ’n bietjie teks is elke maand gratis</string>
+    <string name="translate_libre">Jou eie bediener, of een waarvoor jy ’n sleutel het</string>
+    <string name="translate_key_detail">Wat jy vertaal, word van nou af na %s gestuur, totdat jy weer hierdie foon kies.</string>
+    <string name="translate_key">Sleutel</string>
+    <string name="translate_key_optional">Sleutel, as die bediener een nodig het</string>
+    <string name="translate_get_key">Waar kry jy ’n sleutel?</string>
+    <string name="translate_forget_key">Vergeet</string>
+    <string name="translate_region">Streek</string>
+    <string name="translate_region_detail">Soos dit langs jou sleutel staan, byvoorbeeld southafricanorth. Los dit leeg as dit globaal is.</string>
+    <string name="translate_address">Adres van die bediener</string>
+    <string name="translate_address_detail">Dit moet met https:// begin</string>
+    <string name="translate_libre_page">Wat is LibreTranslate?</string>
+    <string name="translate_downloads">Om op hierdie foon te vertaal</string>
+    <string name="translate_downloads_detail">Elke taal vertaal na Engels en terug. Met twee tale kan jy ook tussen hulle vertaal.</string>
+</resources>

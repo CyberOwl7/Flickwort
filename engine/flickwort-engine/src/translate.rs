@@ -11,6 +11,7 @@ use std::ops::Range;
 use crate::data::Data;
 use crate::grammar;
 use crate::marian::{Bytes, Kind, Model, Piece, Vocabulary};
+use crate::text;
 
 /// How many numbers are multiplied at once.
 const GROUP: usize = 32;
@@ -450,7 +451,7 @@ impl Translator {
         for part in parts(text) {
             translated += &text[at..part.start];
             at = part.end;
-            translated += &self.sentence(&text[part], goes_on)?;
+            translated += &small_article(self.sentence(&text[part], goes_on)?);
         }
         translated += &text[at..];
         Some(translated)
@@ -491,7 +492,12 @@ fn parts(text: &str) -> Vec<Range<usize>> {
             parts.push(start..start + part.trim().len());
         }
     };
-    let mut starts: Vec<usize> = grammar::sentences(text).iter().map(|sentence| sentence[0].range.start).collect();
+    // the apostrophe of "'n" is not a part of the word there
+    let start_of = |sentence: &Vec<grammar::Piece>| {
+        let first = &sentence[0].range;
+        first.start.min(text::without_article(&text[..first.end]).len())
+    };
+    let mut starts: Vec<usize> = grammar::sentences(text).iter().map(start_of).collect();
     // "at 5 p.m. on Monday" and "“Really?” she asked" go on after the mark
     starts.retain(|&start| {
         let is_first = text[..start].trim_end_matches([' ', '\t']).chars().next_back().is_none_or(|last| last == '\n');
@@ -510,6 +516,15 @@ fn parts(text: &str) -> Vec<Range<usize>> {
         add(from..end);
     }
     parts
+}
+
+/// `text` with "'n" in front instead of "'N". The networks write it both ways, but the Afrikaans word for "a" has no capital.
+fn small_article(mut text: String) -> String {
+    let article = text.len() - text.trim_start_matches(['\'', '’', '‘']).len();
+    if article > 0 && text[article..].starts_with("N ") {
+        text.replace_range(article..=article, "n");
+    }
+    text
 }
 
 /// Whether this is an emoji or a part of one.
@@ -532,6 +547,7 @@ mod tests {
         assert_eq!(cut("At 5 p.m. on Monday. Ok?"), ["At 5 p.m. on Monday.", "Ok?"]);
         assert_eq!(cut("„Kommst du?“ fragte sie."), ["„Kommst du?“ fragte sie."]);
         assert_eq!(cut("one\ntwo"), ["one", "two"]);
+        assert_eq!(cut("Dit is 'n hond. 'n Man kom. Ja"), ["Dit is 'n hond.", "'n Man kom.", "Ja"]);
     }
 
     #[test]
@@ -539,6 +555,15 @@ mod tests {
         assert_eq!(cut("so good 😂😂 I can't\n\n123"), ["so good", "I can't"]);
         assert_eq!(cut("👨‍👩‍👧"), [""; 0]);
         assert_eq!(cut(""), [""; 0]);
+    }
+
+    #[test]
+    fn the_afrikaans_article_has_no_capital() {
+        for (text, right) in
+            [("'N Man", "'n Man"), ("’N Man", "’n Man"), ("'Nou nie", "'Nou nie"), ("N Man", "N Man"), ("", "")]
+        {
+            assert_eq!(small_article(text.to_owned()), right);
+        }
     }
 
     #[test]

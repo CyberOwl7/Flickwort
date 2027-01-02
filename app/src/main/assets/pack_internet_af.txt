@@ -1,0 +1,282 @@
+aesthetic	3.00
+afaik	3.00
+afk	3.00
+ahahaha	3.00
+airtime	3.00
+asap	3.00
+aseb	3.00
+asf	3.43	rude
+aura	3.29
+aweh	3.00
+awkward	3.00
+awê	3.00
+ayoba	3.00
+babbelas	3.00
+bae	3.00
+bakgat	3.00
+based	3.57
+befok	3.00	rude
+bestie	3.00
+besties	3.00
+bff	3.00
+bffs	3.00
+bliksem	3.00	rude
+bliksems	3.00	rude
+boerie	3.00
+boomer	3.00
+boomers	3.00
+boykie	3.00
+braaitjie	3.00
+brainrot	3.00
+brb	3.00
+bro	4.60
+broe	3.00
+bru	3.00
+bruh	3.89
+btw	3.72
+bussin	3.00
+cap	3.41
+catfish	3.00
+chad	3.00
+chick	3.00
+chilling	3.00
+chommie	3.00
+copypasta	3.00
+core	3.00
+cringe	3.62
+crush	3.00
+crushes	3.00
+danko	3.00
+date	3.29
+dates	3.00
+delulu	3.00
+diy	3.00
+dm	3.00
+dms	3.00
+dnk	3.00
+donner	3.00	rude
+doomer	3.00
+doppies	3.00
+dopping	3.00
+drip	3.00
+drippy	3.00
+drol	3.00	rude
+eta	3.00
+fanum	3.03
+faq	3.00
+ffs	3.00	rude
+foeitog	3.00
+fok	3.00	rude
+fokken	3.00	rude
+fokkit	3.00	rude
+fokkof	3.00	rude
+fokop	3.00	rude
+fomo	3.00
+fr	3.00
+frfr	3.00
+fyi	3.00
+fyp	3.00
+gatvol	3.00
+gatvolste	3.00
+gechill	3.00
+gefok	3.00	rude
+geghost	3.00
+gejol	3.00
+gelaaik	3.00
+gelukwense	3.00
+gespoil	3.00
+gewhatsapp	3.00
+ghost	3.33
+ghosting	3.00
+giga	3.00
+gigachad	3.00
+girl	3.98
+glowup	3.00
+gm	3.00
+gn	3.12
+goat	3.27
+goated	3.05
+gooning	3.00
+gtfo	3.00	rude
+gyat	3.00
+gyatt	3.00
+haaai	3.00
+hahah	3.00
+hahahaha	3.00
+haibo	3.00
+hangry	3.00
+heng	3.00
+highkey	3.00
+hihi	3.00
+hoesit	3.00
+hoezit	3.00
+howzit	3.00
+hype	3.19
+ick	3.00
+idc	3.00
+idk	3.66
+iirc	3.00
+ily	3.00
+imho	3.00
+imo	3.03
+incel	3.00
+incels	3.00
+influencer	3.00
+influencers	3.00
+irl	3.39
+isit	3.00
+istg	3.00
+iykyk	3.00
+jaa	3.00
+jinnetjie	3.00
+jk	3.00
+jo	3.00
+jolling	3.00
+jols	3.00
+kak	3.00	rude
+kakhuis	3.00	rude
+kakka	3.00	rude
+kiff	3.00
+kwaaiste	3.00
+laaik	3.00
+laaities	3.00
+lekkerr	3.00
+lekkerrr	3.00
+lekkerslaap	3.00
+lightie	3.00
+lmao	4.18
+lmfao	3.27	rude
+load	3.00
+loadshedding	3.00
+looksmaxing	3.00
+looksmaxxing	3.00
+loskop	3.00
+lowkey	3.21
+malkop	3.00
+meme	3.18
+memes	3.00
+mewing	3.00
+milf	3.00	rude
+moegie	3.00
+moer	3.00	rude
+moerse	3.00	rude
+mogged	3.00
+mogging	3.00
+mood	3.00
+mwa	3.00
+mwah	3.00
+naai	3.00	rude
+naandsê	3.00
+nagsê	3.00
+neeee	3.00
+neh	3.00
+ngl	3.64
+noob	3.00
+nooitgedag	3.00
+normie	3.00
+normies	3.00
+nounou	3.00
+np	3.00
+npc	3.00
+nps	3.00
+nvm	3.00
+né	3.00
+oc	3.00
+ofc	3.30
+oggendsê	3.00
+omfg	3.00	rude
+omg	3.81
+omw	3.00
+oof	3.00
+ootd	3.00
+oukie	3.00
+ouks	3.00
+ouliker	3.00
+owo	3.00
+pfp	3.00
+pls	3.88
+plz	3.41
+podcasts	3.00
+poephol	3.00	rude
+poes	3.00	rude
+potgooie	3.00
+random	3.51
+ratio	3.00
+reel	3.00
+reels	3.00
+relax	3.00
+rerag	3.00
+rerig	3.00
+rip	3.55
+rizz	3.00
+rizzler	3.00
+rn	3.24
+rofl	3.00
+shame	3.00
+shap	3.00
+sharp	3.00
+shedding	3.00
+sheesh	3.00
+shitpost	3.00
+shitposts	3.00
+sigma	3.00
+sigmas	3.00
+simp	3.00
+simping	3.00
+simps	3.00
+sjoewee	3.00
+skattebol	3.00
+skattie	3.00
+skermkiekie	3.00
+skermkiekies	3.00
+skermskoot	3.00
+skermskote	3.00
+skibidi	3.00
+slaaplekker	3.00
+slay	3.00
+smh	3.42
+snaps	3.00
+stan	3.00
+stans	3.00
+statusse	3.00
+stfu	3.29	rude
+story	3.64
+strakkies	3.00
+stront	3.00	rude
+stunning	3.00
+tbf	3.00
+tbh	3.63
+thx	3.00
+tjom	3.00
+tjomma	3.00
+tjoppies	3.00
+tldr	3.00
+tmi	3.00
+troll	3.00
+trolls	3.00
+ttyl	3.00
+ty	3.00
+uwu	3.00
+vannaand	3.00
+vibe	3.17
+vibes	3.47
+vibin	3.00
+vlog	3.00
+vloggers	3.00
+voetsek	3.00
+volger	3.00
+volgers	3.00
+vrekmoeg	3.00
+whatsapp	3.00
+whatsappgroep	3.00
+wifi	3.00
+wtf	4.13
+xd	3.00
+xoxo	3.00
+yebo	3.00
+yeet	3.00
+yeeted	3.00
+yoh	3.00
+yolo	3.00
+zoomer	3.00
+zoomers	3.00

@@ -65,7 +65,9 @@ const OPENING: [char; 2] = ['¿', '¡'];
 
 /// Short words that end with a period inside a sentence.
 const ABBREVIATIONS: &str = " z.b d.h u.a o.ä bzw usw ca dr mr mrs ms nr vs st prof inkl evtl ggf vgl etc e.g i.e sog mio \
-     mrd tel str bspw jr approx sr sra srta dra ud uds av avda núm pág aprox p.ej ee.uu т.е т.к т.д т.п т.н н.э др пр гг вв г в \
+     mrd tel str bspw jr approx sr sra srta dra ud uds av avda núm pág aprox p.ej ee.uu asb bv mnr mev mej ds \
+     ens nl nm vm sg skr jl ll mv ev bl afd adv sers n.m v.m m.a.w d.w.s o.a a.g.v i.p.v d.m.v i.v.m t.o.v n.a.v o.l.v \
+     m.b.t t.w v.c n.c s.g s.k m.i т.е т.к т.д т.п т.н н.э др пр гг вв г в \
      ул руб тыс млн млрд стр см напр проф ";
 
 /// A word, a mark or a number of a text.

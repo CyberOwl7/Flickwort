@@ -38,6 +38,7 @@ enum class Language(
         listOf("1234567890₽", "@#$%&-+()/=", "*\"':;!?«»"),
         "~\\|_[]<>{}₽",
     ),
+    AFRIKAANS("af", "Afrikaans", ENGLISH.rows, ENGLISH.held, ENGLISH.heldBelowDigits),
     PIRATE("pirate", "Pirate", ENGLISH.rows, ENGLISH.held, ENGLISH.heldBelowDigits, Speech.PIRATE),
     UWU("uwu", "UwU", ENGLISH.rows, ENGLISH.held, ENGLISH.heldBelowDigits, Speech.UWU);
 

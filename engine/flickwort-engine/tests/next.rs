@@ -13,7 +13,7 @@ mod keyboard;
 use std::time::{Duration, Instant};
 
 use flickwort_engine::{Capitals, Engine, Habits, Languages, text};
-use keyboard::{ENGLISH, GERMAN, Language, RUSSIAN, SPANISH};
+use keyboard::{AFRIKAANS, ENGLISH, GERMAN, Language, RUSSIAN, SPANISH};
 
 const OFFERED: usize = 3;
 
@@ -139,7 +139,7 @@ fn offers_the_next_word_of_messages() {
 #[test]
 fn offers_the_next_word_of_messages_in_other_languages() {
     // a Russian word has so many forms that the right one is harder to guess
-    for (language, least) in [(&SPANISH, 25.0), (&RUSSIAN, 20.0)] {
+    for (language, least) in [(&SPANISH, 25.0), (&RUSSIAN, 20.0), (&AFRIKAANS, 25.0)] {
         let engine = language.engine();
         let mut score = Score::default();
         language.messages.lines().for_each(|line| guess(&Languages::new(&[&engine]), line, &mut score));

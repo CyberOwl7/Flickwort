@@ -161,8 +161,9 @@ fn check_run(
             .take()
             .filter(|correction| text::key(correction) == *key || !is_in_other_language())
             .or_else(with_apostrophe)
+            .map(|correction| text::written_after(&text[..start], correction))
             .map(as_in_text)
-            .filter(|_| !is_in_other_letters)
+            .filter(|_| !is_in_other_letters && !word.starts_with(text::AS_ONE))
             .filter(|correction| correction != word);
         let before = &text[..start];
         let verdict = match &correction {

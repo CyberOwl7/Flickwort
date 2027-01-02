@@ -26,11 +26,12 @@ const LONGEST: usize = 32;
 const CERTAIN: f32 = 0.93;
 
 /// A period after these does not end the sentence, or nobody can tell.
-const ABBREVIATIONS: [&str; 66] = [
+const ABBREVIATIONS: [&str; 77] = [
     "approx", "bspw", "bzgl", "bzw", "ca", "dr", "etc", "evtl", "fr", "ggf", "hr", "hrn", "inkl", "jr", "lt", "max",
     "min", "mr", "mrs", "ms", "nr", "prof", "sog", "sr", "st", "std", "str", "tel", "usw", "uvm", "vgl", "vs", "zb",
     "zzgl", // Spanish
-    "aprox", "av", "avda", "dra", "ej", "núm", "pág", "sra", "srta", "ud", "uds", // Russian
+    "aprox", "av", "avda", "dra", "ej", "núm", "pág", "sra", "srta", "ud", "uds", // Afrikaans
+    "adv", "bl", "bv", "ds", "ens", "mej", "mev", "mnr", "nm", "sers", "vm", // Russian
     "вв", "гг", "гл", "др", "кв", "млн", "млрд", "напр", "обл", "пр", "проф", "рис", "руб", "сек", "см", "ср", "стр",
     "тел", "тыс", "ул", "шт",
 ];

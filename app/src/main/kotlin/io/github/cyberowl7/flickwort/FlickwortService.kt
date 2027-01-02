@@ -47,7 +47,9 @@ import io.github.cyberowl7.flickwort.typing.SuggestionEngine
 import io.github.cyberowl7.flickwort.typing.TextChange
 import io.github.cyberowl7.flickwort.typing.Touch
 import io.github.cyberowl7.flickwort.typing.TypingSession
+import io.github.cyberowl7.flickwort.typing.beforeArticle
 import io.github.cyberowl7.flickwort.typing.readEmojis
+import io.github.cyberowl7.flickwort.typing.startsWithApostrophe
 import io.github.cyberowl7.flickwort.typing.toCapital
 import java.util.concurrent.Executors
 
@@ -881,13 +883,18 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
             val before = connection.getTextBeforeCursor(CAPITAL_CONTEXT, 0) ?: ""
             if (before.endsWith('¿') || before.endsWith('¡')) return wantsCapitalAfter(before.toString())
         }
+        if (Language.AFRIKAANS in languages) {
+            val before = (connection.getTextBeforeCursor(CAPITAL_CONTEXT, 0) ?: "").toString()
+            if (startsWithApostrophe(before)) return false
+            if (beforeArticle(before) != null && before.endsWith(' ')) return wantsCapitalAfter(before)
+        }
         return connection.getCursorCapsMode(inputType) != 0
     }
 
     /** The same for a [text] that is not in the text field yet. */
     private fun wantsCapitalAfter(text: String): Boolean {
         val inputType = capitalizedType() ?: return false
-        val start = text.trimEnd('¿', '¡')
+        val start = (if (Language.AFRIKAANS in languages) beforeArticle(text) else null) ?: text.trimEnd('¿', '¡')
         return TextUtils.getCapsMode(start, start.length, inputType and CAPITAL_FLAGS) != 0
     }
 
