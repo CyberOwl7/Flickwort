@@ -13,9 +13,11 @@
 //! results. At last there is what a word can become, for each language, and the words themselves.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use crate::data::Data;
 use crate::net::{Reader, Table};
+use crate::recent::Recent;
 use crate::text;
 
 const MAGIC: &[u8; 8] = b"FlkGra01";
@@ -96,6 +98,10 @@ pub(crate) enum Change {
     Move(isize),
 }
 
+/// Everything that counts about the pieces of a sentence: the number of each, its key, and its capitals, see [`case_of`]. The
+/// last one is for the end.
+type Sentence = Vec<(usize, String, usize)>;
+
 /// A change to the piece with the number `at`, and how likely it is right, from 0 to 1.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Edit {
@@ -165,6 +171,9 @@ pub struct Grammar {
     missing: Vec<String>,
     /// Where each word starts in the file, and one end.
     word_starts: Vec<u32>,
+    /// All edits of the latest sentences. The same ones are read again with other limits, and each time that the text around
+    /// them changes.
+    recent: Recent<Sentence, Arc<[Edit]>, 64>,
 }
 
 impl Grammar {
@@ -272,6 +281,7 @@ impl Grammar {
             leanings,
             missing,
             word_starts,
+            recent: Recent::default(),
         })
     }
 
@@ -340,33 +350,38 @@ impl Grammar {
         if pieces.is_empty() || pieces.len() > LONGEST {
             return Vec::new();
         }
-        let mut numbers: Vec<usize> = pieces.iter().map(|piece| self.number(piece)).collect();
+        let row = |piece: &Piece| (self.number(piece), piece.key.clone(), case_of(piece, &text[piece.range.clone()]));
+        let mut sentence: Sentence = pieces.iter().map(row).collect();
         let words = pieces.iter().filter(|piece| piece.kind == Kind::Word).count();
-        let unknown = numbers.iter().filter(|&&number| number == Kind::Unknown as usize).count();
+        let unknown = sentence.iter().filter(|piece| piece.0 == Kind::Unknown as usize).count();
         if words < 2 || unknown as f32 > MOST_UNKNOWN * words as f32 {
             return Vec::new();
         }
+        sentence.push((if finished { Kind::End } else { Kind::More } as usize, String::new(), 0));
+        let edits = self.recent.answer(sentence, |sentence| self.all_edits(sentence).into());
+        edits.iter().filter(|edit| edit.likelihood >= least).cloned().collect()
+    }
+
+    /// The same with all changes that are likelier than what is there, however unlikely they are.
+    fn all_edits(&self, sentence: &[(usize, String, usize)]) -> Vec<Edit> {
+        let end = sentence.len() - 1;
+        let numbers: Vec<usize> = sentence[..end].iter().map(|piece| piece.0).collect();
         let language = self.language_of(&numbers);
-        numbers.push(if finished { Kind::End } else { Kind::More } as usize);
-        let places = self.read_sentence(text, pieces, &numbers);
+        let places = self.read_sentence(sentence);
         let mut edits = Vec::new();
-        for (at, (place, &number)) in places.chunks_exact(self.sizes.width).zip(&numbers).enumerate() {
-            let mut add = |change, likelihood| {
-                if likelihood >= least {
-                    edits.push(Edit { at, change, likelihood });
-                }
-            };
+        for (at, (place, (number, key, _))) in places.chunks_exact(self.sizes.width).zip(sentence).enumerate() {
+            let mut add = |change, likelihood| edits.push(Edit { at, change, likelihood });
             if let Some((choice, share)) = best(&self.result(&self.insert, &self.insert_bias, place), 0) {
                 add(Change::Insert(self.missing[choice].clone()), share);
             }
-            if at == pieces.len() {
-                break; // the end
+            if at == end {
+                break;
             }
             if let Some((choice, share)) = best(&self.result(&self.shift, &self.shift_bias, place), FARTHEST) {
                 add(Change::Move(choice as isize - FARTHEST as isize), share);
             }
-            if number != Kind::Unknown as usize {
-                self.choose(language, place, number, &pieces[at].key, &mut add);
+            if *number != Kind::Unknown as usize {
+                self.choose(language, place, *number, key, &mut add);
             }
         }
         edits
@@ -420,16 +435,14 @@ impl Grammar {
     }
 
     /// Runs the network. Returns what it makes of each piece and of the end, one after the other.
-    fn read_sentence(&self, text: &str, pieces: &[Piece], numbers: &[usize]) -> Vec<f32> {
+    fn read_sentence(&self, sentence: &[(usize, String, usize)]) -> Vec<f32> {
         let Sizes { word, width, heads, inner, .. } = self.sizes;
-        let count = numbers.len();
+        let count = sentence.len();
         let mut places = vec![0.0; count * width];
-        for (at, place) in places.chunks_exact_mut(width).enumerate() {
+        for ((number, key, case), place) in sentence.iter().zip(places.chunks_exact_mut(width)) {
             let mut row = vec![0.0; word];
-            let piece = pieces.get(at);
-            self.add_word(numbers[at], piece.map_or("", |piece| &piece.key), &mut row);
-            let case = piece.map_or(0, |piece| case_of(piece, &text[piece.range.clone()]));
-            row.iter_mut().zip(self.cases.row(&self.data, case)).for_each(|(row, value)| *row += value);
+            self.add_word(*number, key, &mut row);
+            row.iter_mut().zip(self.cases.row(&self.data, *case)).for_each(|(row, value)| *row += value);
             self.input.add(&self.data, 0, place, row.into_iter());
             normalize(place, &self.input_scale);
         }

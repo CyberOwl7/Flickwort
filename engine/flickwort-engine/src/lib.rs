@@ -55,6 +55,7 @@ pub use words::Words;
 
 use std::collections::HashSet;
 
+use check::RecentRuns;
 use correct::Judge;
 use words::{Offered, Word, cost_of};
 
@@ -139,6 +140,8 @@ pub struct Engine {
     keyboard: Keyboard,
     /// How many languages the user would rather write in.
     rank: u8,
+    /// Only right as long as nothing above changes.
+    recent: RecentRuns,
 }
 
 impl Engine {
@@ -156,16 +159,19 @@ impl Engine {
             net,
             keyboard: Keyboard::default(),
             rank: 0,
+            recent: RecentRuns::default(),
         }
     }
 
     pub fn set_keyboard(&mut self, keyboard: Keyboard) {
+        self.recent = RecentRuns::default();
         self.keyboard = keyboard;
     }
 
     /// Says how many other languages the user would rather write in. Together with their engines, this one then needs
     /// clearer signs that a text or a word is in its language. If all have the same rank, none is preferred.
     pub fn set_rank(&mut self, rank: u8) {
+        self.recent = RecentRuns::default();
         self.rank = rank;
     }
 
@@ -221,6 +227,7 @@ impl Engine {
 
     /// Makes one list of the user's own words and the ones of their packs.
     fn learn(&mut self) {
+        self.recent = RecentRuns::default();
         let own_keys: HashSet<String> = self.own.iter().map(|word| text::key(word)).collect();
         let own = self.own.iter().map(|word| {
             let key = text::key(word);
@@ -244,6 +251,7 @@ impl Engine {
 
     /// Whether to treat rude words like all others. Until this is called they are neither offered nor changed.
     pub fn allow_rude(&mut self, allowed: bool) {
+        self.recent = RecentRuns::default();
         self.allows_rude = allowed;
         self.words.allow_rude(allowed);
         self.learned.allow_rude(allowed);
@@ -251,6 +259,7 @@ impl Engine {
 
     /// Replaces the words that the user does not want to see. They are neither offered nor changed.
     pub fn set_hidden<'a>(&mut self, words: impl IntoIterator<Item = &'a str>) {
+        self.recent = RecentRuns::default();
         self.hidden = words.into_iter().map(text::key).collect();
         self.words.hide(&self.hidden);
         self.learned.hide(&self.hidden);
@@ -293,6 +302,7 @@ impl Engine {
             net: self.net.as_ref(),
             keyboard: &self.keyboard,
             rank: self.rank,
+            recent: &self.recent,
             expects_plain: true,
         }
     }

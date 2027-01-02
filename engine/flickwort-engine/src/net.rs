@@ -49,11 +49,32 @@ impl Table {
     pub fn add(&self, data: &[u8], first: usize, output: &mut [f32], inputs: impl Iterator<Item = f32>) {
         for (index, input) in inputs.enumerate() {
             if input != 0.0 {
-                let row = self.row(data, first + index);
-                output.iter_mut().zip(row).for_each(|(output, weight)| *output += input * weight);
+                let start = self.start + (first + index) * self.width;
+                add_bytes(output, &data[start..start + self.width], self.scales[first + index], input);
             }
         }
     }
+}
+
+/// Adds `input` times a row of bytes, each times `scale`. The networks spend most of their time here.
+fn add_bytes(output: &mut [f32], row: &[u8], scale: f32, input: f32) {
+    #[inline(always)]
+    fn add(output: &mut [f32], row: &[u8], scale: f32, input: f32) {
+        output.iter_mut().zip(row).for_each(|(output, &byte)| *output += input * (f32::from(byte as i8) * scale));
+    }
+    // The same steps with the same results, but for processors that take eight numbers at once. Not all with x86-64 do.
+    #[cfg(target_arch = "x86_64")]
+    {
+        #[target_feature(enable = "avx2")]
+        fn add_fast(output: &mut [f32], row: &[u8], scale: f32, input: f32) {
+            add(output, row, scale, input);
+        }
+        if std::arch::is_x86_feature_detected!("avx2") {
+            // SAFETY: the processor has it
+            return unsafe { add_fast(output, row, scale, input) };
+        }
+    }
+    add(output, row, scale, input);
 }
 
 pub struct Net {
@@ -68,9 +89,9 @@ pub struct Net {
     bias: Vec<f32>,
     layer_biases: [Vec<f32>; 2],
     lines: Lines,
-    /// The latest places, by the text before and behind them and whether the sentence ends there. While a word is typed,
-    /// it stays in the same place.
-    places: Recent<(String, String, bool), Place, 4>,
+    /// The latest places, by the numbers of the words around them. Each word of a sentence has one, and only the last few
+    /// change when the sentence goes on.
+    places: Recent<Vec<usize>, Place, 256>,
     /// The same for what may come next, by the text before it.
     expected: Recent<String, Arc<Expected>, 4>,
 }
@@ -235,39 +256,39 @@ impl Net {
     /// Looks at the place between the text `before` and the text `behind`. If the sentence `ends` after that, that says
     /// something too, otherwise more words may follow.
     pub(crate) fn place(&self, before: &str, behind: &str, ends: bool) -> Place {
-        let question = (before.to_owned(), behind.to_owned(), ends);
-        self.places.answer(question, |(before, behind, ends)| self.read_place(before, behind, *ends))
+        self.places.answer(self.around(before, behind, ends), |around| self.read_place(around))
     }
 
-    fn read_place(&self, before: &str, behind: &str, ends: bool) -> Place {
+    /// The numbers of the words that [`Net::place`] looks at.
+    fn around(&self, before: &str, behind: &str, ends: bool) -> Vec<usize> {
         let unknown = self.words;
-        let number = |token: Token| match token {
+        let number = |token: &Token| match token {
             Token::Word(word) => self.find(&text::key(word)).unwrap_or(unknown),
             _ => unknown,
         };
-        let mut left: Vec<usize> = Vec::new();
+        let mut left: Vec<Token> = Vec::new();
         for token in text::tokens(before) {
             match token {
                 Token::Break => left.clear(),
-                token => left.push(number(token)),
+                token => left.push(token),
             }
         }
         let mut around = vec![SENTENCE_EDGE; self.left.saturating_sub(left.len())];
-        around.extend(&left[left.len().saturating_sub(self.left)..]);
-        let mut right: Vec<usize> = Vec::new();
+        around.extend(left[left.len().saturating_sub(self.left)..].iter().map(number));
         let mut is_end = ends;
-        for token in text::tokens(behind) {
+        for token in text::tokens(behind).take(self.right) {
             if token == Token::Break {
                 is_end = true;
                 break;
             }
-            right.push(number(token));
+            around.push(number(&token));
         }
-        right.truncate(self.right);
         // the words that are not typed yet have a number of their own
-        right.resize(self.right, if is_end { SENTENCE_EDGE } else { unknown + 1 });
-        around.extend(right);
+        around.resize(self.left + self.right, if is_end { SENTENCE_EDGE } else { unknown + 1 });
+        around
+    }
 
+    fn read_place(&self, around: &[usize]) -> Place {
         let mut first = self.layer_biases[0].clone();
         for (place, &word) in around.iter().enumerate() {
             let start = place * self.words_table.width;
