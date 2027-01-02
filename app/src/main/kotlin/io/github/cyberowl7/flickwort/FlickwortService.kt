@@ -878,15 +878,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
     private fun wantsCapital(): Boolean {
         val inputType = capitalizedType() ?: return false
         val connection = currentInputConnection ?: return false
-        if (Language.SPANISH in languages) {
-            // Android doesn't know that a sentence can start with these
-            val before = connection.getTextBeforeCursor(CAPITAL_CONTEXT, 0) ?: ""
-            if (before.endsWith('¿') || before.endsWith('¡')) return wantsCapitalAfter(before.toString())
-        }
-        if (Language.AFRIKAANS in languages) {
-            val before = (connection.getTextBeforeCursor(CAPITAL_CONTEXT, 0) ?: "").toString()
-            if (startsWithApostrophe(before)) return false
-            if (beforeArticle(before) != null && before.endsWith(' ')) return wantsCapitalAfter(before)
+        // Android doesn't know that a sentence can start with "¿", or how a word can start with an apostrophe
+        if (Language.SPANISH in languages || Language.AFRIKAANS in languages) {
+            val before = connection.getTextBeforeCursor(CAPITAL_CONTEXT, 0)?.toString().orEmpty()
+            if (Language.SPANISH in languages && (before.endsWith('¿') || before.endsWith('¡'))) return wantsCapitalAfter(before)
+            if (Language.AFRIKAANS in languages) {
+                if (startsWithApostrophe(before)) return false
+                if (before.endsWith(' ') && beforeArticle(before) != null) return wantsCapitalAfter(before)
+            }
         }
         return connection.getCursorCapsMode(inputType) != 0
     }
