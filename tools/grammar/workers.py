@@ -1,7 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Lets several processes work on a long list."""
 from collections import deque
+from contextlib import contextmanager
 from itertools import islice
+from multiprocessing import Pool
+
+
+@contextmanager
+def helpers(**options):
+    """A Pool that finishes what it has started at the end. Windows can't end one while results are still on their way."""
+    pool = Pool(**options)
+    try:
+        yield pool
+    finally:
+        pool.close()
+        pool.join()
 
 
 def in_order(pool, function, items, waiting=12):

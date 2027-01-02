@@ -7,9 +7,8 @@ import zlib
 from collections import Counter
 from difflib import SequenceMatcher
 from itertools import batched, islice
-from multiprocessing import Pool
 
-from workers import in_order
+from workers import helpers, in_order
 
 TOKEN = re.compile(r"[^\W_]+(?:['’ʼ./@&-][^\W_]+)*|[^\w\s]")
 # what is longer was written in another way, not wrong
@@ -58,7 +57,7 @@ def count(path, most):
     """Returns how often each pair of up to two wrong and right words is in the first `most` sentences, and how many words
     there are."""
     changes, words = Counter(), 0
-    with Pool() as pool:
+    with helpers() as pool:
         for found, count in in_order(pool, count_batch, batched(islice(read_pairs(path), most), 5000)):
             changes.update(found)
             words += count

@@ -3,14 +3,13 @@
 none of the choices for the wrong one, is made right before."""
 import re
 from itertools import batched
-from multiprocessing import Pool
 
 import numpy as np
 
 from corrupt import FARTHEST, KEEP, REMOVE
 from mistakes import read_pairs
 from pieces import FIRST_WORD, sentences
-from workers import in_order
+from workers import helpers, in_order
 
 NO_SENTENCE = re.compile(r"[{}<>=\\$#|]|https?:|_\w")
 # how many words and marks a pair can have
@@ -151,7 +150,7 @@ class Pairs:
 
     def __init__(self, path, most, vocabulary, corruptor):
         found, lengths = [], []
-        with Pool(initializer=start_worker, initargs=(vocabulary, corruptor)) as pool:
+        with helpers(initializer=start_worker, initargs=(vocabulary, corruptor)) as pool:
             for items, counts in in_order(pool, learn_batch, batched(enumerate(read_pairs(path)), 2000)):
                 found.append(items)
                 lengths += counts

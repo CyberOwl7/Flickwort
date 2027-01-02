@@ -4,7 +4,6 @@ import re
 import sys
 from array import array
 from itertools import batched
-from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parents[1]))
 import build_context
 from pieces import KINDS, OPENING, UPPER, sentences
-from workers import in_order
+from workers import helpers, in_order
 
 SHORTEST, LONGEST = 3, 46
 CODE = re.compile(r"[{}<>=\\$#|]|https?:|_\w")
@@ -63,7 +62,7 @@ class Texts:
         """Reads up to `most` words and marks from each of `paths`. `most` has as many numbers as there are paths."""
         number_of = {kind: number for number, kind in enumerate(KINDS)}
         numbers, cases, lengths, files = array("i"), bytearray(), array("i"), bytearray()
-        with Pool() as pool:
+        with helpers() as pool:
             for file, (path, limit) in enumerate(zip(paths, most)):
                 seen, count = set(), 0
                 batches = batched(build_context.read_text(path), 20_000 if path.endswith(".tsv.bz2") else 50)

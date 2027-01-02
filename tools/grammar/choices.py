@@ -147,7 +147,9 @@ def accent_pairs(common):
 
 def slips(code, common, found):
     """Returns for each word the common ones that are one slip of a finger or one letter with the same sound away, like
-    "gears" for "years", without those that are in `found` already."""
+    "gears" for "years", without those that are in `found` already. Only English and German have them so far."""
+    if code not in ROWS:
+        return {}
     place = {letter: (column + 0.5 * row, row) for row, letters in enumerate(ROWS[code]) for column, letter in enumerate(letters)}
     near = {one: [other for other, (x, y) in place.items() if other != one and abs(x - at) <= 1 and abs(y - row) <= 1]
             for one, (at, row) in place.items()}
