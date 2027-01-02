@@ -4,8 +4,9 @@
 finger meant, and when.
 
 usage: build_glide.py prepare <output.npz> <layouts> <input.jsonl> [--language en] [--not-language de]
-                              [--part 0/2] [--without <input.jsonl>]... [--strokes]
-       build_glide.py train <output.bin> <input.npz>... [--check <input.npz>] [--minutes 100] [--from <glide.bin>]
+                              [--part 0/2] [--without <input.jsonl>]... [--strokes [--seed 5]]
+       build_glide.py train <output> <input.npz>... [--check <input.npz>]... [--passes 3] [--from <output>]
+                            [--size teacher] [--teacher <output>]...
 
 Needs numpy and torch. The recordings are https://huggingface.co/datasets/futo-org/swipe.futo.org (MIT license), and
 <layouts> is a folder with the files of swipe-5/layouts there. The file in the app learned from train.jsonl, swipe-4,
@@ -42,14 +43,23 @@ import numpy as np
 POINTS_PER_KEY, MORE_POINTS, FEWEST, MOST = 2.5, 6, 12, 160
 PLACES = [-2.0, -1.0, 0.0, 1.0, 2.0]
 INPUTS = 5
-WIDTH, HIDDEN, KERNEL = 128, 256, 7
-DILATIONS = [1, 2, 4, 8, 1, 2, 4, 8]
+KERNEL = 7
 MAGIC = b"TapGld01"
 
 # The same for strokes of several words, see stroke.rs.
 STROKE_POINTS_PER_KEY, LONGEST_PAUSE_MS = 3.0, 150
 STEP_MS = 8
 MOST_WORDS = 6  # in one stroke, to learn from
+
+# The width of a network, of the layers in between, and how far apart the points are that each block looks at. The teacher
+# never leaves the computer.
+SIZES = {
+    "phone": (128, 256, [1, 2, 4, 8, 1, 2, 4, 8]),
+    "small": (96, 192, [1, 2, 4, 8, 1, 2]),
+    "teacher": (384, 768, [1, 2, 4, 8] * 4),
+}
+DROPPED = 0.1  # of what the teacher sees in each block, so that it does not learn the recordings by heart
+TAUGHT = 0.8  # how much of what a network learns is from its teachers, if it has some
 
 FAILED = 100_000  # the collection's mark for swipes that did not work
 PLAIN = str.maketrans("äöüßéèêëàâáíîïóôúùûçñąćęłńśźż", "aouseeeeaaaiiioouuucnacelnszz")
@@ -191,7 +201,7 @@ def join(parts, places, random):
 
 def strokes(parts):
     """Joins the swipes of each sentence that follow each other into strokes of a few words."""
-    random = np.random.default_rng(5)
+    random = np.random.default_rng(settings.seed)
     run, last, wanted = [], None, 1
 
     def finish():
@@ -221,6 +231,12 @@ def strokes(parts):
     yield from finish()
 
 
+def set_up(*values):
+    """Each process needs these, and not every system hands them on."""
+    global settings, layouts, without
+    settings, layouts, without = values
+
+
 def prepare(args):
     global settings, layouts, without
     settings, layouts, without = args, read_layouts(args.layouts), set()
@@ -228,7 +244,8 @@ def prepare(args):
     for path in args.without:
         with open(path, encoding="utf-8") as source:
             without |= {json.loads(line)["session"] for line in source if line.endswith("\n")}
-    with open(args.input, encoding="utf-8") as source, multiprocessing.Pool() as pool:
+    with open(args.input, encoding="utf-8") as source, multiprocessing.Pool(
+            initializer=set_up, initargs=(settings, layouts, without)) as pool:
         if args.strokes:
             swipes = list(strokes(pool.imap(read_part, source, chunksize=500)))
         else:
@@ -243,45 +260,61 @@ def prepare(args):
 
 
 class Recordings:
-    def __init__(self, path):
-        data = np.load(path)
-        self.points, self.words = data["points"], data["words"].astype(np.int64)
-        self.lengths, self.word_lengths = data["lengths"], data["word_lengths"]
-        self.starts = np.append(0, np.cumsum(self.lengths))
-        self.word_starts = np.append(0, np.cumsum(self.word_lengths))
-        self.keys = [data[f"keys_{name}"] for name in data["names"]]
-        self.layouts = data["layouts"]
+    """Everything is on the graphics card, if there is one."""
+    def __init__(self, paths, device):
+        import torch
+        files = [np.load(path) for path in paths]
+        names = list(files[0]["names"])
+        assert all(list(data["names"]) == names for data in files)
+        self.device = device
+        self.all_lengths = np.concatenate([data["lengths"] for data in files])
+        # which file each is from, to show how well each is understood
+        self.sources = np.repeat(np.arange(len(files)), [len(data["lengths"]) for data in files])
+
+        def joined(name, kind):
+            return torch.from_numpy(np.concatenate([data[name] for data in files]).astype(kind)).to(device)
+
+        self.points, self.words = joined("points", np.float32), joined("words", np.int64)
+        self.lengths, self.word_lengths = joined("lengths", np.int64), joined("word_lengths", np.int64)
+        self.layouts = joined("layouts", np.int64)
+        self.starts, self.word_starts = (sizes.cumsum(0) - sizes for sizes in (self.lengths, self.word_lengths))
+        keys = [torch.from_numpy(files[0][f"keys_{name}"]) for name in names]
+        self.real = torch.nn.utils.rnn.pad_sequence([torch.ones(len(places)) for places in keys], True).bool().to(device)
+        self.keys = torch.nn.utils.rnn.pad_sequence(keys, True).to(device)
 
     def batches(self, size, random=None):
         """Swipes of about the same length together, in random order."""
-        order = np.argsort(self.lengths + (random.uniform(0, 4, len(self.lengths)) if random else 0), kind="stable")
+        lengths = self.all_lengths
+        order = np.argsort(lengths + (random.uniform(0, 4, len(lengths)) if random else 0), kind="stable")
         # as many points in each, so that long ones don't take much longer
         parts, start = [], 0
         while start < len(order):
-            count = max(8, int(size * 40 / self.lengths[order[start]]))
+            count = max(8, int(size * 40 / lengths[order[start]]))
             parts.append(order[start:start + count])
             start += count
         return [parts[index] for index in random.permutation(len(parts))] if random else parts
 
-    def batch(self, which, random=None):
-        """Points, how many, keys and whether each is real, letters and how many. `random` changes the swipes."""
-        longest, most_keys = self.lengths[which].max(), max(len(self.keys[self.layouts[index]]) for index in which)
-        points = np.zeros((len(which), longest, 3), np.float32)
-        keys, real = np.zeros((len(which), most_keys, 2), np.float32), np.zeros((len(which), most_keys), bool)
-        words = np.zeros((len(which), self.word_lengths[which].max()), np.int64)
-        for row, index in enumerate(which):
-            path = self.points[self.starts[index]:self.starts[index + 1]]
-            word = self.words[self.word_starts[index]:self.word_starts[index + 1]]
-            places = self.keys[self.layouts[index]]
-            if random:
-                if random.random() < 0.1:
-                    path, word = path[::-1] * [1, 1, -1] + [0, 0, 1], word[::-1]
-                scale = random.uniform(0.85, 1.15, 2) * random.choice([-1, 1], 2)
-                path, places = path * np.append(scale, 1), places * scale
-            points[row, :len(path)], points[row, len(path):] = path, path[-1]
-            keys[row, :len(places)], real[row, :len(places)] = places, True
-            words[row, :len(word)] = word
-        return points, self.lengths[which], keys, real, words, self.word_lengths[which]
+    def batch(self, which, changes=False):
+        """Points, how many, keys and whether each is real, letters and how many. `changes` makes other swipes of them."""
+        import torch
+        which = torch.from_numpy(which).to(self.device)
+        lengths, word_lengths, layouts = self.lengths[which], self.word_lengths[which], self.layouts[which]
+        backwards = torch.rand(len(which), 1, device=self.device) < (0.1 if changes else 0)
+
+        def places(starts, lengths):
+            """Where the numbers of each row are. After its end the last one is repeated."""
+            steps = torch.arange(int(lengths.max()), device=self.device)[None].minimum(lengths[:, None] - 1)
+            return starts[which][:, None] + torch.where(backwards, lengths[:, None] - 1 - steps, steps)
+
+        points = self.points[places(self.starts, lengths)]
+        words = self.words[places(self.word_starts, word_lengths)]
+        keys = self.keys[layouts]
+        if changes:
+            points = torch.where(backwards[..., None], points * points.new_tensor([1, 1, -1]) + points.new_tensor([0, 0, 1]), points)
+            scales = torch.empty(len(which), 1, 2, device=self.device).uniform_(0.85, 1.15)
+            scales *= torch.randint(0, 2, scales.shape, device=self.device) * 2 - 1
+            points, keys = torch.cat([points[..., :2] * scales, points[..., 2:]], 2), keys * scales
+        return points, lengths, keys, self.real[layouts], words, word_lengths
 
 
 def inputs_of(points, lengths):
@@ -301,24 +334,26 @@ def scores_of(points, keys, weights):
     away = keys[:, None] - points[:, :, None, :2]
     x, y = away[..., 0], away[..., 1]
     far = torch.stack([x, y, x * x / 4, y * y / 4, x * y / 4], -1)
-    places = torch.tensor(PLACES)
+    places = torch.tensor(PLACES, device=points.device)
     across, down = (torch.exp(-(part[..., None] - places) ** 2) for part in (x, y))
     grid = weights[..., 5:].unflatten(-1, (len(PLACES), len(PLACES)))
     return (far @ weights[..., :5, None])[..., 0] + ((down @ grid) * across).sum(-1)
 
 
-def make_network():
+def make_network(size):
     import torch
     from torch import nn
+    width, hidden, dilations = SIZES[size]
+    dropped = DROPPED if size == "teacher" else 0
 
     class Block(nn.Module):
         def __init__(self, dilation):
             super().__init__()
             self.dilation = dilation
-            self.along = nn.Conv1d(WIDTH, WIDTH, KERNEL, padding=dilation * (KERNEL // 2), dilation=dilation, groups=WIDTH)
-            self.norm = nn.LayerNorm(WIDTH)
-            self.wide = nn.Linear(WIDTH, 2 * HIDDEN)
-            self.back = nn.Linear(HIDDEN, WIDTH)
+            self.along = nn.Conv1d(width, width, KERNEL, padding=dilation * (KERNEL // 2), dilation=dilation, groups=width)
+            self.norm = nn.LayerNorm(width)
+            self.wide = nn.Linear(width, 2 * hidden)
+            self.back = nn.Linear(hidden, width)
 
         def forward(self, x, mask):
             # the same as self.along, which is slow on processors
@@ -329,27 +364,27 @@ def make_network():
             for index in range(1, KERNEL):
                 y = torch.addcmul(y, near[:, index * self.dilation:][:, :x.shape[1]], weights[index])
             a, b = self.wide(self.norm(y)).chunk(2, 2)
-            return x + self.back(a * torch.sigmoid(b))
+            return x + nn.functional.dropout(self.back(a * torch.sigmoid(b)), dropped, self.training)
 
     class Network(nn.Module):
         def __init__(self):
             super().__init__()
-            self.start = nn.Linear(INPUTS, WIDTH)
-            self.blocks = nn.ModuleList(Block(dilation) for dilation in DILATIONS)
-            self.norm = nn.LayerNorm(WIDTH)
-            self.end = nn.Linear(WIDTH, 5 + len(PLACES) ** 2 + 1)
+            self.start = nn.Linear(INPUTS, width)
+            self.blocks = nn.ModuleList(Block(dilation) for dilation in dilations)
+            self.norm = nn.LayerNorm(width)
+            self.end = nn.Linear(width, 5 + len(PLACES) ** 2 + 1)
 
         def forward(self, points, lengths, keys, real):
             """The logarithm of how likely nothing and each key is meant at each point."""
-            mask = (torch.arange(points.shape[1])[None] < lengths[:, None])[..., None].float()
+            mask = (torch.arange(points.shape[1], device=points.device)[None] < lengths[:, None])[..., None].float()
             x = self.start(inputs_of(points, lengths))
             for block in self.blocks:
                 x = block(x, mask)
             x = self.norm(x.float())
-            with torch.autocast('cpu', enabled=False):
+            with torch.autocast(points.device.type, enabled=False):
                 out = self.end(x)
             some, place = out[..., :1], out[..., 1:]
-            start = torch.zeros(place.shape[-1])
+            start = torch.zeros(place.shape[-1], device=points.device)
             start[2:4] = -4.0  # keys that are far away are unlikely from the beginning
             scores = scores_of(points, keys, place + start).masked_fill(~real[:, None], -1e9)
             sure = nn.functional.logsigmoid
@@ -358,40 +393,33 @@ def make_network():
     return Network()
 
 
-def loss_of(network, batch):
+def loss_of(logs, batch):
+    """How unlikely the right letters are."""
     import torch
-    points, lengths, keys, real, words, word_lengths = (torch.from_numpy(np.asarray(part)) for part in batch)
-    logs = network(points, lengths, keys, real).float()
+    _, lengths, _, _, words, word_lengths = batch
     return torch.nn.functional.ctc_loss(logs.transpose(0, 1), words + 1, lengths, word_lengths, reduction="none",
                                         zero_infinity=True)
 
 
-class Batches:
-    """Makes batches while the network learns."""
-    def __init__(self, recordings, size, seed):
-        self.recordings, self.size, self.seed = recordings, size, seed
-
-    def __iter__(self):
-        import torch
-        worker = torch.utils.data.get_worker_info()
-        number, count = (worker.id, worker.num_workers) if worker else (0, 1)
-        # all shuffle in the same way, and each takes its own part
-        shuffle, change = np.random.default_rng(self.seed), np.random.default_rng([self.seed, number])
-        while True:
-            for part in self.recordings.batches(self.size, shuffle)[number::count]:
-                yield self.recordings.batch(part, change)
+def differ(logs, taught, lengths):
+    """How far what the network says about each point is from what its teachers say, added up for each swipe."""
+    import torch
+    mask = torch.arange(logs.shape[1], device=logs.device)[None] < lengths[:, None]
+    return ((taught.exp() * (taught - logs).clamp(-50, 50)).sum(-1) * mask).sum(-1)
 
 
-def save(network, path):
+def save(network, size, path):
     """The size of each part is known, so the numbers follow each other: for each layer its weights, one row for each
     output, with a scale for each row in front, and then its bias."""
+    width, hidden, dilations = SIZES[size]
+
     def rows(weights):
-        weights = weights.detach().numpy().reshape(weights.shape[0], -1)
+        weights = weights.detach().cpu().numpy().reshape(weights.shape[0], -1)
         scales = np.maximum(np.abs(weights).max(1), 1e-9) / 127
         return scales.astype("<f4").tobytes() + np.round(weights / scales[:, None]).astype(np.int8).tobytes()
 
     def floats(values):
-        return values.detach().numpy().astype("<f4").tobytes()
+        return values.detach().cpu().numpy().astype("<f4").tobytes()
 
     def layer(part):
         return rows(part.weight) + floats(part.bias)
@@ -399,7 +427,7 @@ def save(network, path):
     def norm(part):
         return floats(part.weight) + floats(part.bias)
 
-    data = MAGIC + struct.pack("<4I", WIDTH, HIDDEN, KERNEL, len(DILATIONS)) + struct.pack(f"<{len(DILATIONS)}I", *DILATIONS)
+    data = MAGIC + struct.pack("<4I", width, hidden, KERNEL, len(dilations)) + struct.pack(f"<{len(dilations)}I", *dilations)
     data += layer(network.start)
     for block in network.blocks:
         data += layer(block.along) + norm(block.norm) + layer(block.wide) + layer(block.back)
@@ -407,106 +435,93 @@ def save(network, path):
     pathlib.Path(path).write_bytes(data)
 
 
-def load(network, path):
-    """Reads what save() has written."""
+def load(path, device):
+    """Returns what was trained before."""
     import torch
-    data, at = pathlib.Path(path).read_bytes(), len(MAGIC) + 4 * (4 + len(DILATIONS))
-
-    def take(kind, shape):
-        nonlocal at
-        count = math.prod(shape)
-        values = np.frombuffer(data, kind, count, at).reshape(shape)
-        at += values.nbytes
-        return values.astype(np.float32)
-
-    def fill(part, values):
-        part.data = torch.from_numpy(values.copy()).reshape(part.shape)
-
-    def layer(part):
-        shape = (part.weight.shape[0], math.prod(part.weight.shape[1:]))
-        scales = take("<f4", (shape[0], 1))
-        fill(part.weight, take(np.int8, shape) * scales)
-        fill(part.bias, take("<f4", part.bias.shape))
-
-    def norm(part):
-        fill(part.weight, take("<f4", part.weight.shape))
-        fill(part.bias, take("<f4", part.bias.shape))
-
-    layer(network.start)
-    for block in network.blocks:
-        layer(block.along), norm(block.norm), layer(block.wide), layer(block.back)
-    norm(network.norm), layer(network.end)
-    assert at == len(data)
+    data = torch.load(f"{path}.pt", map_location=device)
+    network = make_network(data["size"]).to(device)
+    network.load_state_dict(data["weights"])
+    return network, data["size"]
 
 
 def train(args):
     import copy
 
     import torch
-    torch.manual_seed(1)
+    torch.manual_seed(args.seed)
     torch.set_flush_denormal(True)
-    parts = [Recordings(path) for path in args.inputs]
-    recordings = parts[0]
-    for part in parts[1:]:
-        assert all(np.array_equal(a, b) for a, b in zip(part.keys, recordings.keys))
-        for name in ["points", "words", "lengths", "word_lengths", "layouts"]:
-            setattr(recordings, name, np.concatenate([getattr(recordings, name), getattr(part, name)]))
-    recordings.starts = np.append(0, np.cumsum(recordings.lengths))
-    recordings.word_starts = np.append(0, np.cumsum(recordings.word_lengths))
-    check = Recordings(args.check) if args.check else None
-
-    network = make_network()
-    if args.start:
-        load(network, args.start)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    recordings, check = Recordings(args.inputs, device), Recordings(args.check, device) if args.check else None
+    network, size = load(args.start, device) if args.start else (make_network(args.size).to(device), args.size)
+    teachers = [load(path, device)[0].eval().requires_grad_(False) for path in args.teacher]
     print(f"{len(recordings.lengths)} swipes, {sum(part.numel() for part in network.parameters())} weights", flush=True)
-    average = copy.deepcopy(network)
+    average = copy.deepcopy(network).eval().requires_grad_(False)
     decays = [part for part in network.parameters() if part.ndim > 1]
     others = [part for part in network.parameters() if part.ndim <= 1]
-    optimizer = torch.optim.AdamW([{"params": decays, "weight_decay": 0.01}, {"params": others, "weight_decay": 0}],
+    optimizer = torch.optim.AdamW([{"params": decays, "weight_decay": args.decay}, {"params": others, "weight_decay": 0}],
                                   lr=args.rate, betas=(0.9, 0.99))
-    loader = torch.utils.data.DataLoader(iterable(Batches(recordings, args.batch, 1)), batch_size=None, num_workers=1,
-                                         prefetch_factor=8)
-    start, sum_, seen, step, shown = time.time(), 0.0, 0, 0, 0
-    for batch in loader:
-        done = (time.time() - start) / 60 / args.minutes
-        if done >= 1:
-            break
-        rate = args.rate * min(1, (step + 1) / 300) * (0.02 + 0.98 * (1 + math.cos(math.pi * done)) / 2)
-        for group in optimizer.param_groups:
-            group["lr"] = rate
-        with torch.autocast('cpu', torch.bfloat16):
-            loss = loss_of(network, batch)
-        optimizer.zero_grad()
-        # recordings of another word than they claim must not count for much
-        loss.clamp(max=40).mean().backward()
-        torch.nn.utils.clip_grad_norm_(network.parameters(), 1.0)
-        optimizer.step()
-        step += 1
-        with torch.no_grad():
-            keep = min(0.999, step / (step + 10))
-            for old, new in zip(average.parameters(), network.parameters()):
-                old.lerp_(new, 1 - keep)
-        sum_, seen, shown = sum_ + float(loss.detach().sum()), seen + len(loss), shown + len(loss)
-        if step % args.show == 0:
-            text = f"{(time.time() - start) / 60:.1f} min, step {step}, {shown} swipes: {sum_ / seen:.3f}"
-            if check:
+    random = np.random.default_rng(args.seed)
+    start, step, done, total, best = time.time(), 0, 0, args.passes * len(recordings.lengths), math.inf
+    shown, sums = 0, torch.zeros(3, device=device)
+
+    def logs_of(network, batch):
+        with torch.autocast(device.type, torch.bfloat16):
+            return network(*batch[:4]).float()
+
+    @torch.no_grad()
+    def report():
+        nonlocal best, sums, shown
+        loss, apart, seen = sums.tolist()
+        text = f"{(time.time() - start) / 60:.1f} min, pass {done / len(recordings.lengths):.2f}: {loss / seen:.3f}"
+        if teachers:
+            text += f", from the teachers {apart / seen:.3f}"
+        sums, shown = torch.zeros(3, device=device), done
+        if check:
+            losses = np.zeros(len(check.all_lengths))
+            for part in check.batches(args.batch):
+                batch = check.batch(part)
+                losses[part] = loss_of(logs_of(average, batch), batch).clamp(max=40).cpu().numpy()
+            means = [losses[check.sources == source].mean() for source in range(len(args.check))]
+            text += ", check " + " ".join(f"{mean:.3f}" for mean in means)
+            best, is_best = min(best, np.mean(means)), np.mean(means) < best
+        print(text, flush=True)
+        if not check or is_best:
+            torch.save({"size": size, "weights": average.state_dict()}, f"{args.output}.pt")
+            if size != "teacher":
+                save(average, size, args.output)
+
+    while done < total:
+        for part in recordings.batches(args.batch, random):
+            if done >= total:
+                break
+            rate = args.rate * min(1, (step + 1) / 300) * (0.02 + 0.98 * (1 + math.cos(math.pi * done / total)) / 2)
+            for group in optimizer.param_groups:
+                group["lr"] = rate
+            batch = recordings.batch(part, changes=True)
+            logs = logs_of(network, batch)
+            losses = loss_of(logs, batch)
+            # recordings of another word than they claim must not count for much
+            loss = losses.clamp(max=40).mean()
+            apart = torch.zeros((), device=device)
+            if teachers:
                 with torch.no_grad():
-                    losses = torch.cat([loss_of(average, check.batch(part)) for part in check.batches(args.batch)])
-                text += f", check {losses.mean():.3f}, median {losses.median():.3f}"
-            print(text, flush=True)
-            sum_, seen = 0.0, 0
-            save(average, args.output)  # so that any of them can be tried
-    save(average, args.output)
-
-
-def iterable(batches):
-    import torch
-
-    class Dataset(torch.utils.data.IterableDataset):
-        def __iter__(self):
-            return iter(batches)
-
-    return Dataset()
+                    taught = torch.stack([logs_of(teacher, batch) for teacher in teachers]).logsumexp(0)
+                    taught -= math.log(len(teachers))
+                apart = differ(logs, taught, batch[1]).mean()
+                loss = (1 - TAUGHT) * loss + TAUGHT * apart
+            optimizer.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(network.parameters(), 1.0)
+            optimizer.step()
+            step, done = step + 1, done + len(part)
+            with torch.no_grad():
+                keep = min(0.999, step / (step + 10))
+                torch._foreach_lerp_(list(average.parameters()), list(network.parameters()), 1 - keep)
+                sums += torch.stack([losses.sum(), apart * len(part), torch.tensor(float(len(part)), device=device)])
+            if done - shown >= args.show * len(recordings.lengths):
+                report()
+    if done > shown:
+        report()
 
 
 def main():
@@ -520,16 +535,21 @@ def main():
     preparing.add_argument("--not-language")
     preparing.add_argument("--part", default="0/1")
     preparing.add_argument("--strokes", action="store_true", help="join the words of each sentence")
+    preparing.add_argument("--seed", type=int, default=5, help="joins them in another way")
     preparing.add_argument("--without", action="append", default=[])
     training = commands.add_parser("train")
-    training.add_argument("output")
+    training.add_argument("output", help="the file for the app. What is needed to go on is next to it, as .pt")
     training.add_argument("inputs", nargs="+")
-    training.add_argument("--check")
+    training.add_argument("--check", action="append", default=[], help="keep what is best for these")
     training.add_argument("--from", dest="start", help="go on with this network")
-    training.add_argument("--minutes", type=float, default=100)
+    training.add_argument("--size", choices=SIZES, default="phone")
+    training.add_argument("--teacher", action="append", default=[], help="learn what this one says")
+    training.add_argument("--passes", type=float, default=3, help="how often to see each recording")
     training.add_argument("--batch", type=int, default=192)
     training.add_argument("--rate", type=float, default=2.5e-3)
-    training.add_argument("--show", type=int, default=400)
+    training.add_argument("--decay", type=float, default=0.01)
+    training.add_argument("--seed", type=int, default=1)
+    training.add_argument("--show", type=float, default=0.5, help="how often to check, in passes")
     args = parser.parse_args()
     {"prepare": prepare, "train": train}[args.command](args)
 
