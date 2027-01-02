@@ -20,6 +20,8 @@ class ShortcutsTest {
         assertEquals("Example Street 1\n12345 Town\\n", restored["adr"]?.text)
         assertEquals(listOf("Adr", "mail", "mfg", "omw"), restored.all.map { it.name })
         assertEquals(shortcuts.all, restored.all)
+        shortcuts.put("old", "one\rtwo")
+        assertEquals("one\ntwo", Shortcuts(shortcuts.toString())["old"]?.text)
         assertEquals(emptyList(), Shortcuts("").all)
         assertEquals(emptyList(), Shortcuts("damaged\n\n").all)
     }

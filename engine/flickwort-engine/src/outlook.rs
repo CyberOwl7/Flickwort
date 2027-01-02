@@ -12,6 +12,7 @@ use crate::correct::{Judge, Known};
 use crate::habits::{self, Habits};
 use crate::languages::Languages;
 use crate::net::Expected;
+use crate::recent::Recent;
 use crate::words::Entry;
 
 /// How much the network and the counted words each count. Tuned on people's blogs and messages.
@@ -19,6 +20,9 @@ const SCORED: f32 = 0.5;
 const COUNTED: f32 = 0.5;
 /// How many of the likeliest words to compare with the network alone, to find out how likely the mix of both is.
 const COMPARED: usize = 200;
+
+/// What [`View::find_level`] found for the latest texts. It stays the same for all letters of a word.
+pub(crate) type Levels = Recent<String, f32, 4>;
 
 /// What the languages expect after a text.
 pub(crate) struct Outlook<'a> {
@@ -43,17 +47,19 @@ impl<'a> View<'a> {
         let before = judge.before(before_text);
         let expected = judge.net.map(|net| net.expect(before_text));
         let mut view = View { judge, before, lean, expected, level: 0.0 };
-        // both see the same text, so together they would be too sure of themselves
-        let (mut all, mut mixed) = (0.0, 0.0);
-        for (key, log) in view.likeliest(COMPARED) {
-            let Some(entry) = judge.find(key).filter(|entry| !entry.hidden) else { continue };
-            all += log.exp();
-            mixed += view.mix(log, entry).exp();
-        }
-        if mixed > 0.0 {
-            view.level = (all / mixed).ln();
-        }
+        view.level = judge.levels.answer(before_text.to_owned(), |_| view.find_level());
         view
+    }
+
+    /// Both the network and the counted words see the same text, so together they would be too sure of themselves.
+    fn find_level(&self) -> f32 {
+        let (mut all, mut mixed) = (0.0, 0.0);
+        for (key, log) in self.likeliest(COMPARED) {
+            let Some(entry) = self.judge.find(key).filter(|entry| !entry.hidden) else { continue };
+            all += log.exp();
+            mixed += self.mix(log, entry).exp();
+        }
+        if mixed > 0.0 { (all / mixed).ln() } else { 0.0 }
     }
 
     fn mix(&self, log: f32, entry: Entry) -> f32 {

@@ -466,7 +466,10 @@ def check_shortcuts(keyboard, screenshot):
     expect("Bye Kind regards ")
     keyboard.tap("backspace")
     time.sleep(1)
-    expect("Bye mfg ")
+    expect("Bye Kind regards")
+    keyboard.tap("backspace")
+    time.sleep(1)
+    expect("Bye mfg")
 
 
 def check_selecting(keyboard, screenshot):
@@ -685,8 +688,11 @@ def main(apk, folder):
         expect("I see the ")
         keyboard.tap("backspace")
         time.sleep(1)
-        expect("I see teh ")
-        keyboard.type("teh ")
+        expect("I see the")  # a period could go here
+        keyboard.tap("backspace")
+        time.sleep(1)
+        expect("I see teh")
+        keyboard.type(" teh ")
         expect("I see teh teh ")  # learned from the undo
         keyboard.type("see you their ")
         expect("I see teh teh see you their ")  # a real word stays until more of the sentence is there
@@ -778,7 +784,7 @@ def main(apk, folder):
         screenshot("16-earlier-word")
         keyboard.tap("backspace")
         time.sleep(1)
-        expect("He did a god job ")
+        expect("He did a good job")
         keyboard.undo()
         expect("He did a good job ")
         keyboard.undo()

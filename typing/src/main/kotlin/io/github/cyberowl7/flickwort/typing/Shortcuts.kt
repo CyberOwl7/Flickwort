@@ -32,7 +32,7 @@ class Shortcuts(stored: String = "") {
      * @return whether it can be one, see [isName]
      */
     fun put(name: String, text: String, old: String? = null): Boolean {
-        val clean = text.replace("\r\n", "\n").trim()
+        val clean = text.replace("\r\n", "\n").replace('\r', '\n').trim()
         if (!isName(name) || clean.isEmpty() || clean.length > LONGEST_TEXT) return false
         old?.let(::remove)
         byName[name.lowercase()] = Shortcut(name, clean)

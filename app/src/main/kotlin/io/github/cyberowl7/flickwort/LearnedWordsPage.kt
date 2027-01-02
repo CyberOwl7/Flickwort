@@ -46,7 +46,7 @@ fun LearnedWordsPage(memory: WordMemory, onBack: () -> Unit) = SettingsPage(stri
         try {
             val stream = context.contentResolver.openOutputStream(file, "wt") ?: throw IOException("no stream")
             stream.use { it.write(text.encodeToByteArray()) }
-        } catch (_: IOException) {
+        } catch (_: Exception) { // each app that keeps files has its own way to say no
             Toast.makeText(context, R.string.learned_words_not_saved, Toast.LENGTH_LONG).show()
         }
     }

@@ -9,6 +9,7 @@ use std::collections::HashSet;
 
 use crate::glide::{self, LETTER, Trail};
 use crate::glide_net::Meant;
+use crate::map::Map;
 use crate::text;
 use crate::words::{Entry, ROOT, Words};
 
@@ -121,6 +122,7 @@ impl State {
 
 /// Returns pairs for a path, in no useful order. `ends` has the words that could end along the way, from start to end.
 pub(crate) fn search<'a>(words: &'a Words, meant: &Meant, ends: &[End]) -> Vec<Pair<'a>> {
+    let mut map = Map::new(words, meant);
     let joint = words.joins_words().then(|| meant.place(JOINT)).flatten();
     // all partial pairs at one point of the path
     let mut states: Vec<State> = Vec::new();
@@ -134,14 +136,14 @@ pub(crate) fn search<'a>(words: &'a Words, meant: &Meant, ends: &[End]) -> Vec<P
         // most ways lead to something that is too unlikely to look at any closer
         let limit = glide::best_after(states.iter().map(|state| state.trail), chances) + WORST;
         let mut go_on = |first: First, node: usize, here: usize, extra: f32, chance: f32| {
-            glide::children(words, meant, node, Some(here), extra, &mut |child, place, extra| {
-                let now = chance * chances[place + 1];
-                let least = first.cost + PARTS * words.best(child);
-                let trail = Trail { place, extra, least, now, before: 0.0 };
-                if trail.total() <= limit {
-                    reached.push(State { first, node: child as u32, trail });
+            for step in &map.onward(node, here).steps {
+                let now = chance * chances[step.place + 1];
+                let least = first.cost + PARTS * step.best;
+                let trail = Trail { place: step.place, extra: extra + step.extra, least, now, before: 0.0 };
+                if trail.is_within(limit) {
+                    reached.push(State { first, node: step.node as u32, trail });
                 }
-            });
+            }
         };
         for (first, end) in &firsts {
             go_on(*first, ROOT, end.here, 0.0, (scale - end.cost).exp());
@@ -175,11 +177,11 @@ pub(crate) fn search<'a>(words: &'a Words, meant: &Meant, ends: &[End]) -> Vec<P
 
     let mut pairs = Vec::new();
     for State { first, node, trail } in states.iter().filter(|state| state.node != ROOT as u32) {
-        glide::ends(words, meant, *node as usize, trail.place, trail.cost() + scale, &mut |node, taps| {
+        let (cost, first_word) = (trail.cost() + scale, words.entry(first.number as usize));
+        for &(node, extra) in &map.onward(*node as usize, trail.place).ends {
             let second = words.word(node).filter(|entry| words.can_be_joined(entry));
-            let first_word = words.entry(first.number as usize);
-            pairs.extend(second.map(|second| Pair::new(words, [first_word, second], first.has_joint, taps)));
-        });
+            pairs.extend(second.map(|second| Pair::new(words, [first_word, second], first.has_joint, cost + extra)));
+        }
     }
     let total = |pair: &Pair| pair.taps + pair.cost;
     pairs.sort_by(|a, b| total(a).total_cmp(&total(b)));
@@ -211,5 +213,5 @@ fn prune(states: &mut Vec<State>) {
         }
         is_same
     });
-    glide::keep_best(states, WORST, BEAM, |state| state.trail.total(), State::id);
+    glide::keep_best(states, WORST, BEAM, |state| state.trail, State::id);
 }

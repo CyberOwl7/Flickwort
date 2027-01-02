@@ -66,7 +66,8 @@ class Icons(private val context: Context) {
 }
 
 /** Draws the background and the keys without their labels, for the keyboard and for small pictures of it. */
-class KeyPainter(private val palette: Palette, private val shape: KeyShape) {
+class KeyPainter(private val palette: Palette, private val look: Look) {
+    private val shape = look.shape
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val face = RectF()
@@ -82,6 +83,10 @@ class KeyPainter(private val palette: Palette, private val shape: KeyShape) {
         if (gradient.shader == null) gradient.color = palette.background
         canvas.drawRect(0f, 0f, width, height, gradient)
     }
+
+    /** Takes the space around a key off its [place], where one dp has [unit] pixels. More than half of a small key is left. */
+    fun inset(place: RectF, unit: Float) =
+        place.inset(min(look.keyGap / 2f * unit, place.width() * MOST_GAP), min(look.rowGap / 2f * unit, place.height() * MOST_GAP))
 
     /**
      * Draws a key that fills [bounds].
@@ -150,14 +155,12 @@ class KeyPainter(private val palette: Palette, private val shape: KeyShape) {
         else -> palette.text
     }
 
-    companion object {
-        // the space to leave on each side of a key, in dp
-        const val GAP_X = 2.5f
-        const val GAP_Y = 4f
-
-        private const val BLACK = 0xFF000000.toInt()
-        private const val EDGE = 2.5f // in dp
-        private const val EDGE_SHADE = 0.28f
-        private const val OUTLINE_ALPHA = 0x99
+    private companion object {
+        /** The most of a key that the space on each side of it takes. */
+        const val MOST_GAP = 0.2f
+        const val BLACK = 0xFF000000.toInt()
+        const val EDGE = 2.5f // in dp
+        const val EDGE_SHADE = 0.28f
+        const val OUTLINE_ALPHA = 0x99
     }
 }

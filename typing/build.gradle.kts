@@ -1,6 +1,6 @@
 // What happens when keys are pressed, without any Android code, so it can be tested on a desktop.
 plugins {
-    kotlin("jvm") version libs.versions.kotlin
+    kotlin("jvm")
 }
 
 kotlin {

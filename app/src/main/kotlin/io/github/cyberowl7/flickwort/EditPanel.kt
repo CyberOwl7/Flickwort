@@ -201,7 +201,7 @@ class EditPanel(private val context: Context, host: Host, private val listener: 
         findBounds(place)
         val x = bounds.centerX()
         val space = bounds.width() - 12 * density
-        bounds.inset(KeyPainter.GAP_X * density, KeyPainter.GAP_Y * density)
+        painter.inset(bounds, density)
         val kind = when {
             action == EditAction.SELECT && isSelecting -> KeyKind.ENTER
             place.left >= LAST_COLUMN || place.top >= ROWS - 1 -> KeyKind.FUNCTION

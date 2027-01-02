@@ -213,6 +213,19 @@ fn fixes_typos_in_the_language_of_the_sentence() {
 }
 
 #[test]
+fn tells_a_missing_apostrophe_from_a_german_word() {
+    for (typed, right) in [
+        ("Im so tired today", "I'm so tired today"),
+        ("I think im going home", "I think I'm going home"),
+        ("wir treffen uns im office", "wir treffen uns im office"),
+        ("Im Home Office war es gut", "Im Home Office war es gut"),
+        ("das war im stream gestern", "das war im stream gestern"),
+    ] {
+        assert_eq!(result(typed, &GERMAN), right);
+    }
+}
+
+#[test]
 fn names_that_one_list_has_only_from_texts_get_their_capital() {
     let text = "ich habe gestern sarah getroffen und mit chris und mike geredet";
     let right = "ich habe gestern Sarah getroffen und mit Chris und Mike geredet";

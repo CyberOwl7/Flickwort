@@ -12,8 +12,9 @@
 use crate::decode::{Match, plain};
 use crate::glide_net::Meant;
 use crate::joined::{self, End, Pair};
+use crate::map::{Map, Step};
 use crate::recent::Recent;
-use crate::words::{ROOT, Words};
+use crate::words::Words;
 use crate::{Keyboard, Point};
 
 /// A place on the keyboard, in keys: the width of a key across, and [`ROW`] for its height down.
@@ -24,11 +25,6 @@ type Place = (f32, f32);
 /// What it costs for each letter that a word has less than the path seems to have, and saves for each one more. All ways
 /// to pass many letters are less likely together than those to pass a few, even if the many were meant.
 pub(crate) const LETTER: f32 = 4.0;
-/// Leaving out something that has no key, like an apostrophe.
-const NO_KEY: f32 = 0.5;
-/// Gliding over the plain letter although there is a key for the one with its mark, like "s" for "ß". Many people are
-/// used to keyboards without it.
-const PLAIN_KEY: f32 = 1.5;
 /// The cost of the average distance between the whole path and the ideal one, squared.
 const OFF_SHAPE: f32 = 0.45;
 /// People are more precise up and down than across.
@@ -129,6 +125,13 @@ impl Trail {
         self.cost() + self.least
     }
 
+    /// Whether the total is not above `limit`.
+    pub fn is_within(&self, limit: f32) -> bool {
+        // most are far above it, and their logarithm is not needed for that
+        let roughly = self.extra - most_log(self.chance()) + self.least;
+        roughly <= limit + ROUGHNESS && self.total() <= limit
+    }
+
     /// The same at the next point.
     pub fn after(self, chances: &[f32]) -> Self {
         Trail { now: self.now * chances[self.place + 1], before: self.chance() * chances[0], ..self }
@@ -145,23 +148,40 @@ pub(crate) fn cost_of(chance: f32) -> f32 {
     -chance.max(f32::MIN_POSITIVE).ln()
 }
 
-/// The lowest total at the next point, before anything new is reached.
-pub(crate) fn best_after(trails: impl Iterator<Item = Trail>, chances: &[f32]) -> f32 {
-    trails.map(|trail| trail.after(chances).total()).fold(f32::INFINITY, f32::min)
+/// A number that is never below the logarithm of `chance`, and at most 0.06 above it. It takes the number as it is
+/// stored, which is a power of two and how far it is on the way to the next one.
+fn most_log(chance: f32) -> f32 {
+    const STEPS: f32 = (1 << 23) as f32;
+    /// How far a logarithm to the base of two can be above the straight line between two powers.
+    const BEND: f32 = 0.0861;
+    (chance.max(f32::MIN_POSITIVE).to_bits() as f32 / STEPS - 127.0 + BEND) * std::f32::consts::LN_2
 }
 
-/// Keeps up to `beam` of the states, the ones with the lowest totals, and none that costs `worst` more than the best.
-/// `id` decides between equal ones.
+/// More than the rounding in [`Trail::is_within`] can change.
+const ROUGHNESS: f32 = 0.01;
+
+/// The lowest of all totals.
+pub(crate) fn best_of(trails: impl Iterator<Item = Trail>) -> f32 {
+    trails.fold(f32::INFINITY, |best, trail| if trail.is_within(best) { trail.total() } else { best })
+}
+
+/// The lowest total at the next point, before anything new is reached.
+pub(crate) fn best_after(trails: impl Iterator<Item = Trail>, chances: &[f32]) -> f32 {
+    best_of(trails.map(|trail| trail.after(chances)))
+}
+
+/// Keeps up to `beam` of the states, the ones with the lowest totals of their `trail`, and none that costs `worst` more
+/// than the best. `id` decides between equal ones.
 pub(crate) fn keep_best<S: Copy, I: Ord>(
     states: &mut Vec<S>,
     worst: f32,
     beam: usize,
-    total: impl Fn(&S) -> f32,
+    trail: impl Fn(&S) -> Trail,
     id: impl Fn(&S) -> I,
 ) {
-    let mut totals: Vec<(f32, S)> = states.iter().map(|state| (total(state), *state)).collect();
-    let best = totals.iter().map(|state| state.0).fold(f32::INFINITY, f32::min);
-    totals.retain(|state| state.0 <= best + worst);
+    let limit = best_of(states.iter().map(&trail)) + worst;
+    let good = states.iter().filter(|state| trail(state).is_within(limit));
+    let mut totals: Vec<(f32, S)> = good.map(|state| (trail(state).total(), *state)).collect();
     if totals.len() > beam {
         totals.select_nth_unstable_by(beam, |a, b| a.0.total_cmp(&b.0).then_with(|| id(&a.1).cmp(&id(&b.1))));
         totals.truncate(beam);
@@ -175,56 +195,6 @@ pub(crate) fn keep_best<S: Copy, I: Ord>(
 struct State {
     node: u32,
     trail: Trail,
-}
-
-/// Calls `visit` with the nodes behind `node` that take the finger to another place than `here`, with that place and
-/// what it costs in addition. The same key twice looks like once.
-pub(crate) fn children(
-    words: &Words,
-    meant: &Meant,
-    node: usize,
-    here: Option<usize>,
-    extra: f32,
-    visit: &mut impl FnMut(usize, usize, f32),
-) {
-    for (child, letter) in words.children(node) {
-        for (place, cost) in ways(meant, letter) {
-            match place {
-                Some(place) if Some(place) != here => visit(child, place, extra + cost - LETTER),
-                _ => children(words, meant, child, here, extra + cost, visit),
-            }
-        }
-    }
-}
-
-/// Calls `visit` with the words that end at `node` or behind it without leaving the place `here`, and what that costs in
-/// addition.
-pub(crate) fn ends(
-    words: &Words,
-    meant: &Meant,
-    node: usize,
-    here: usize,
-    extra: f32,
-    visit: &mut impl FnMut(usize, f32),
-) {
-    if words.is_word(node) {
-        visit(node, extra);
-    }
-    for (child, letter) in words.children(node) {
-        for (_, cost) in ways(meant, letter).filter(|way| way.0.is_none_or(|place| place == here)) {
-            ends(words, meant, child, here, extra + cost, visit);
-        }
-    }
-}
-
-/// The places that `letter` can be glided over, and what each costs. An apostrophe needs none.
-pub(crate) fn ways(meant: &Meant, letter: char) -> impl Iterator<Item = (Option<usize>, f32)> {
-    let own = meant.place(letter);
-    let other = Some(plain(letter)).filter(|plain| *plain != letter).and_then(|plain| meant.place(plain));
-    let own_way = own.map(|place| (Some(place), 0.0));
-    let other_way = other.map(|place| (Some(place), if own.is_some() { PLAIN_KEY } else { 0.0 }));
-    let no_way = (letter == '\'').then_some((None, NO_KEY));
-    own_way.into_iter().chain(other_way).chain(no_way)
 }
 
 /// All partial words at one point of the path.
@@ -251,7 +221,7 @@ impl Search {
     }
 
     fn prune(&mut self) {
-        keep_best(&mut self.states, WORST, BEAM, |state| state.trail.total(), |state| state.node);
+        keep_best(&mut self.states, WORST, BEAM, |state| state.trail, |state| state.node);
         for (index, state) in self.states.iter().enumerate() {
             self.slots[state.node as usize] = index as u32 + 1;
         }
@@ -260,6 +230,8 @@ impl Search {
 
 /// Goes along the path and returns the words that end with it. The ones that could end before go to `early`.
 fn follow<'a>(words: &'a Words, meant: &Meant, mut early: Option<&mut Vec<End>>) -> Vec<Match<'a>> {
+    let mut map = Map::new(words, meant);
+    let beginnings = map.beginnings();
     let mut search = Search { states: Vec::new(), slots: vec![0; words.node_count()] };
     // how likely it is that no letter was meant so far
     let mut nothing = 1.0;
@@ -270,20 +242,20 @@ fn follow<'a>(words: &'a Words, meant: &Meant, mut early: Option<&mut Vec<End>>)
         reached.clear();
         // most ways lead to something that is too unlikely to look at any closer
         let limit = best_after(search.states.iter().map(|state| state.trail), chances) + WORST;
-        let mut go_on = |node: usize, here: Option<usize>, extra: f32, chance: f32| {
-            children(words, meant, node, here, extra, &mut |child, place, extra| {
-                let now = chance * chances[place + 1];
-                let trail = Trail { place, extra, least: words.best(child), now, before: 0.0 };
-                if trail.total() <= limit {
-                    reached.push(State { node: child as u32, trail });
+        let mut go_on = |steps: &[Step], extra: f32, chance: f32| {
+            for step in steps {
+                let now = chance * chances[step.place + 1];
+                let trail = Trail { place: step.place, extra: extra + step.extra, least: step.best, now, before: 0.0 };
+                if trail.is_within(limit) {
+                    reached.push(State { node: step.node as u32, trail });
                 }
-            });
+            }
         };
         if nothing > 0.0 {
-            go_on(ROOT, None, 0.0, nothing);
+            go_on(&beginnings, 0.0, nothing);
         }
         for State { node, trail } in &mut search.states {
-            go_on(*node as usize, Some(trail.place), trail.extra, trail.chance());
+            go_on(&map.onward(*node as usize, trail.place).steps, trail.extra, trail.chance());
             *trail = trail.after(chances);
         }
         reached.iter().for_each(|&state| search.reach(state));
@@ -296,18 +268,23 @@ fn follow<'a>(words: &'a Words, meant: &Meant, mut early: Option<&mut Vec<End>>)
         search.prune();
         if let Some(early) = &mut early {
             for State { node, trail } in &search.states {
-                ends(words, meant, *node as usize, trail.place, trail.cost() + scale, &mut |node, cost| {
-                    early.push(End { index, node: node as u32, here: trail.place, cost });
-                });
+                let cost = trail.cost() + scale;
+                let ends = map.onward(*node as usize, trail.place).ends.iter();
+                early.extend(ends.map(|&(node, extra)| End {
+                    index,
+                    node: node as u32,
+                    here: trail.place,
+                    cost: cost + extra,
+                }));
             }
         }
     }
 
     let mut found = Vec::new();
     for State { node, trail } in &search.states {
-        ends(words, meant, *node as usize, trail.place, trail.cost() + scale, &mut |node, taps| {
-            found.extend(words.word(node).map(|entry| Match { entry, taps }));
-        });
+        let cost = trail.cost() + scale;
+        let ends = map.onward(*node as usize, trail.place).ends.iter();
+        found.extend(ends.filter_map(|&(node, extra)| Some(Match { entry: words.word(node)?, taps: cost + extra })));
     }
     found
 }

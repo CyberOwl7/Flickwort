@@ -179,3 +179,21 @@ object HighTaps {
         else -> REACH
     }
 }
+
+/**
+ * Touches in the space that the user wants around the keys, for example because the hand that holds the phone rests there.
+ * All distances are in dp.
+ */
+object StrayTouches {
+    /** As far beside a key as fingers land that were meant for it. */
+    private const val REACH = 16f
+
+    /**
+     * Whether a touch is too far from the keys to count.
+     *
+     * @param beside how far it is from their left or right end, or less than 0 if it is not beside them
+     * @param below how far it is below them, or less than 0
+     * @param always how far below them every touch counts, because there is that much space anyway
+     */
+    fun isStray(beside: Float, below: Float, always: Float) = beside > REACH || below > maxOf(REACH, always)
+}

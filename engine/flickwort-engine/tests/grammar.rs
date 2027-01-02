@@ -98,6 +98,18 @@ fn typed_by(readers: &[Reader], text: &str) -> String {
 }
 
 #[test]
+fn adds_apostrophes_that_were_left_out() {
+    for (text, right) in [
+        ("Hes stealing our brainpower for himself.", "He's stealing our brainpower for himself."),
+        ("Shes not wrong.", "She's not wrong."),
+        ("I know whats wrong.", "I know what's wrong."),
+    ] {
+        assert_eq!(fixed(text), right);
+        assert_eq!(with(text, mend(&readers(), text, true).iter()), right);
+    }
+}
+
+#[test]
 fn right_sentences_stay_as_they_are() {
     for text in [
         "I think we should go to the cinema tomorrow.",

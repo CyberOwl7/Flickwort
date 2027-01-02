@@ -14,7 +14,7 @@ class NativeCommas(data: AssetFileDescriptor) : AutoCloseable {
     private var handle = create(data.parcelFileDescriptor.fd, data.startOffset, data.length)
 
     /** The places of the spaces in [text] that a comma certainly belongs before, in order. [text] ends with a finished word. */
-    fun missing(text: String): List<Int> = if (handle == 0L) emptyList() else missing(handle, text).asList()
+    fun missing(text: String): List<Int> = if (handle == 0L) emptyList() else missing(handle, text.wellFormed()).asList()
 
     override fun close() {
         if (handle != 0L) destroy(handle)

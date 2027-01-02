@@ -97,9 +97,12 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         }
     }
     private val background = object : Background {
-        override fun run(work: Runnable, then: () -> Unit) = thinker.execute {
-            work.run()
-            mainThread.post(then)
+        override fun run(work: Runnable, then: () -> Unit) {
+            if (isDestroyed) return
+            thinker.execute {
+                work.run()
+                mainThread.post(then)
+            }
         }
 
         override fun onSuggestions() = showSuggestions()
@@ -375,7 +378,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         } catch (error: Exception) {
             Log.e(TAG, "no marks and grammar", error)
             return
-        } catch (error: UnsatisfiedLinkError) {
+        } catch (error: LinkageError) {
             Log.e(TAG, "no marks and grammar", error)
             return
         }
@@ -388,6 +391,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
 
     override fun onDestroy() {
         isDestroyed = true
+        endSearch()
         session?.leave()
         report.store()
         session = null
@@ -397,6 +401,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         thinker.shutdown()
         proofreader.close()
         if (hasTranslator) translator.close()
+        hasTranslator = false // Android closes the keyboard only after this, which would let it rest again
         clipboard.stop()
         mainThread.removeCallbacks(endOffer)
         engines.values.forEach { it.networks = null } // the spell checker can still use them
@@ -513,6 +518,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
             // like the clipboard, they are nobody's business while the phone is locked
             shortcuts = { if (isLocked) null else shortcuts.expand(it) },
             expands = { rules.isProse },
+            takesBack = { preferences.takesBack },
             reporter = report.takeIf { maySeeWords && preferences.keepsReport },
             language = lock.takeIf { rules.isProse },
         )
@@ -878,15 +884,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
     private fun wantsCapital(): Boolean {
         val inputType = capitalizedType() ?: return false
         val connection = currentInputConnection ?: return false
-        if (Language.SPANISH in languages) {
-            // Android doesn't know that a sentence can start with these
-            val before = connection.getTextBeforeCursor(CAPITAL_CONTEXT, 0) ?: ""
-            if (before.endsWith('¿') || before.endsWith('¡')) return wantsCapitalAfter(before.toString())
-        }
-        if (Language.AFRIKAANS in languages) {
-            val before = (connection.getTextBeforeCursor(CAPITAL_CONTEXT, 0) ?: "").toString()
-            if (startsWithApostrophe(before)) return false
-            if (beforeArticle(before) != null && before.endsWith(' ')) return wantsCapitalAfter(before)
+        // Android doesn't know that a sentence can start with "¿", or how a word can start with an apostrophe
+        if (Language.SPANISH in languages || Language.AFRIKAANS in languages) {
+            val before = connection.getTextBeforeCursor(CAPITAL_CONTEXT, 0)?.toString().orEmpty()
+            if (Language.SPANISH in languages && (before.endsWith('¿') || before.endsWith('¡'))) return wantsCapitalAfter(before)
+            if (Language.AFRIKAANS in languages) {
+                if (startsWithApostrophe(before)) return false
+                if (before.endsWith(' ') && beforeArticle(before) != null) return wantsCapitalAfter(before)
+            }
         }
         return connection.getCursorCapsMode(inputType) != 0
     }
@@ -948,6 +953,11 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
             }
             KeyAction.Enter -> if (search != null) pickFirst() else enter(session)
         }
+        refresh()
+    }
+
+    override fun onRepeat(key: Key) {
+        typing?.backspace(isHeld = true)
         refresh()
     }
 

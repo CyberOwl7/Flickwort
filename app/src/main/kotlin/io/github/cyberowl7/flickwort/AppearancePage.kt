@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,7 +47,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -58,11 +56,10 @@ import io.github.cyberowl7.flickwort.typing.KeyAction
 import io.github.cyberowl7.flickwort.typing.KeyboardLayout
 import io.github.cyberowl7.flickwort.typing.Page
 import io.github.cyberowl7.flickwort.typing.Shift
-import kotlin.math.roundToInt
 
 /** How the keyboard looks, with the keyboard itself above to see every change right away. */
 @Composable
-fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChange: (Look) -> Unit, onBack: () -> Unit) {
+fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChange: (Look) -> Unit, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val screen = WideScreen.of(LocalConfiguration.current)
     var isSplit by remember(screen) { mutableStateOf(preferences.isSplit(screen)) }
     fun split(value: Boolean) {
@@ -73,7 +70,7 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
         if (side != Side.BOTH) split(false) // it would not show otherwise
         onChange(look.copy(side = side))
     }
-    SettingsPage(stringResource(R.string.appearance), onBack, pinned = {
+    SettingsPage(stringResource(R.string.appearance), onBack, canTry = true, pinned = {
         Preview(preferences, look, isDark, isSplit, onSide = ::moveTo, onSplit = ::split)
     }) {
         Segments(
@@ -115,8 +112,8 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
             onSelect = { onChange(look.copy(shape = it)) },
         ) { ShapePicture(look.copy(shape = it), isDark) }
         Group(stringResource(R.string.keys)) {
-            RowHeightSlider(look.rowHeight) { onChange(look.copy(rowHeight = it)) }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LinkRow(stringResource(R.string.spacing), stringResource(R.string.spacing_detail)) { onOpen(Screen.SPACING) }
+            Column(Modifier.sought(stringResource(R.string.text_size)).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 RowText(stringResource(R.string.text_size), stringResource(R.string.text_size_detail))
                 Segments(TextSize.entries, look.textSize, name = { stringResource(it.title) }) { onChange(look.copy(textSize = it)) }
             }
@@ -174,7 +171,7 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
 
 /** The real keyboard. Its keys react, but type nothing. [onSide] is called by the buttons next to narrow keys, [onSplit] by the one above wide ones. */
 @Composable
-private fun Preview(
+fun Preview(
     preferences: Preferences,
     look: Look,
     isDark: Boolean,
@@ -232,13 +229,13 @@ private class PreviewListener(private val moveTo: (Side) -> Unit, private val sp
     override fun onLayout(layout: KeyboardLayout) = Unit
 }
 
-/** A choice between things that are easier to show than to describe, in a few [rows] that scroll sideways. */
+/** A choice between things that are easier to show than to describe, in a few [rows] that scroll sideways. None is [selected] if that is null. */
 @Composable
-private fun <T> Tiles(
+fun <T> Tiles(
     title: String,
     rows: Int,
     options: List<T>,
-    selected: T,
+    selected: T?,
     name: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     picture: @Composable (T) -> Unit,
@@ -252,7 +249,7 @@ private fun <T> Tiles(
         val density = LocalDensity.current
         LaunchedEffect(Unit) {
             // begins with the chosen one on the screen
-            val column = columns.indexOfFirst { selected in it }
+            val column = columns.indexOfFirst { column -> column.any { it == selected } }
             scroll.scrollTo(with(density) { (width * (column - 1)).roundToPx() }.coerceAtLeast(0))
         }
         Row(Modifier.selectableGroup().horizontalScroll(scroll).padding(horizontal = TILES_PADDING, vertical = 4.dp)) {
@@ -303,7 +300,7 @@ private fun Tile(name: String, isSelected: Boolean, onSelect: () -> Unit, modifi
 private fun ThemePicture(look: Look, isDark: Boolean) {
     val context = LocalContext.current
     val palette = remember(look, isDark) { look.palette(context, isDark) }
-    val painter = remember(palette, look.shape) { KeyPainter(palette, look.shape) }
+    val painter = remember(palette, look) { KeyPainter(palette, look) }
     val words = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     Canvas(Modifier.fillMaxSize()) {
         val canvas = drawContext.canvas.nativeCanvas
@@ -321,7 +318,7 @@ private fun ThemePicture(look: Look, isDark: Boolean) {
         val margin = 3.dp.toPx() // keeps the keys out of the round corners
         for (key in KeyboardLayout(Page.LETTERS, size.width - 2 * margin, size.height - strip - margin).keys) {
             bounds.set(key.left + margin, key.top + strip, key.right + margin, key.bottom + strip)
-            bounds.inset(KeyPainter.GAP_X * unit, KeyPainter.GAP_Y * unit)
+            painter.inset(bounds, unit)
             painter.drawKey(canvas, bounds, key.action.kind, isPressed = false, unit)
         }
     }
@@ -332,7 +329,7 @@ private fun ThemePicture(look: Look, isDark: Boolean) {
 private fun ShapePicture(look: Look, isDark: Boolean) {
     val context = LocalContext.current
     val palette = remember(look, isDark) { look.palette(context, isDark) }
-    val painter = remember(palette, look.shape) { KeyPainter(palette, look.shape) }
+    val painter = remember(palette, look) { KeyPainter(palette, look) }
     val label = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER } }
     Canvas(Modifier.fillMaxSize()) {
         painter.drawBackground(drawContext.canvas.nativeCanvas, size.width, size.height)
@@ -353,7 +350,7 @@ private fun DrawScope.drawKey(
 ) {
     val canvas = drawContext.canvas.nativeCanvas
     val bounds = RectF(left, top, left + width, top + height)
-    bounds.inset(KeyPainter.GAP_X * density, KeyPainter.GAP_X * density)
+    bounds.inset(SHAPE_GAP * density, SHAPE_GAP * density)
     val shift = painter.drawKey(canvas, bounds, kind, isPressed = false, density)
     if (text == null) return
     label.color = painter.labelColor(kind, isPressed = false)
@@ -361,29 +358,9 @@ private fun DrawScope.drawKey(
     canvas.drawText(text, bounds.centerX(), bounds.centerY() + shift - (label.ascent() + label.descent()) / 2, label)
 }
 
-@Composable
-private fun RowHeightSlider(rowHeight: Int, onChange: (Int) -> Unit) {
-    val heights = Look.ROW_HEIGHTS.toList()
-    val title = stringResource(R.string.row_height)
-    val percent = stringResource(R.string.percent, (rowHeight * 100f / Look().rowHeight).roundToInt())
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Row {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(percent, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        }
-        Slider(
-            value = rowHeight.toFloat(),
-            onValueChange = { value -> onChange(heights.minBy { kotlin.math.abs(it - value) }) },
-            valueRange = heights.first().toFloat()..heights.last().toFloat(),
-            steps = heights.size - 2,
-            modifier = Modifier.semantics {
-                contentDescription = title
-                stateDescription = percent
-            },
-        )
-    }
-}
-
 private val PICTURE = RoundedCornerShape(12.dp)
 private val TILES_PADDING = 10.dp
-private const val PICTURED_WIDTH = 360 // in dp, as wide as many phones
+private const val SHAPE_GAP = 2.5f // in dp
+
+/** In dp, as wide as many phones. */
+const val PICTURED_WIDTH = 360

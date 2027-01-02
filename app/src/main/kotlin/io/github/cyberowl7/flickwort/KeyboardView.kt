@@ -36,7 +36,9 @@ import io.github.cyberowl7.flickwort.typing.PathPoint
 import io.github.cyberowl7.flickwort.typing.Shift
 import io.github.cyberowl7.flickwort.typing.Slides
 import io.github.cyberowl7.flickwort.typing.Split
+import io.github.cyberowl7.flickwort.typing.StrayTouches
 import io.github.cyberowl7.flickwort.typing.Stroke
+import io.github.cyberowl7.flickwort.typing.WordPlaces
 import io.github.cyberowl7.flickwort.typing.toCapital
 import kotlin.math.abs
 import kotlin.math.min
@@ -52,6 +54,9 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
     interface Listener : EmojiSearchPanel.Listener, ClipboardPanel.Listener, CheckPanel.Listener, TranslationPanel.Listener, EditPanel.Listener {
         /** [key] was tapped at [x], [y], measured from the top left of the keys. */
         fun onTap(key: Key, x: Float, y: Float, timeMs: Long)
+
+        /** [key], which is backspace, is still held, so it does the same again. */
+        fun onRepeat(key: Key) = Unit
 
         /** [key] was held. Returns whether that did something, so that letting go must not count as a tap. */
         fun onHold(key: Key): Boolean
@@ -166,12 +171,23 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
     private val canSplit get() = screen != null && width >= WideScreen.LEAST_WIDTH * density
     val isSplit get() = wantsSplit && canSplit
 
+    /** The space that the user wants between the keys and the edges of the screen that they are at. */
+    private val edge get() = look.edge * density
+
     /**
-     * The width of the keys and of what is above them. If that is less than the whole width, there are buttons next to
-     * them. Every place in this class is measured from [keysLeft], except where it says otherwise.
+     * The width of the keys and of what is above them. If they are on one [side], there are buttons next to them. Every
+     * place in this class is measured from [keysLeft], except where it says otherwise.
      */
-    private val keysWidth get() = if (side == Side.BOTH) width.toFloat() else min(width * NARROW, MOST_NARROW * density)
-    private val keysLeft get() = if (side == Side.RIGHT) width - keysWidth else 0f
+    private val keysWidth get() = if (side == Side.BOTH) (width - 2 * edge).coerceAtLeast(0f) else min(width * NARROW, MOST_NARROW * density)
+    private val keysLeft get() = if (side == Side.RIGHT) width - edge - keysWidth else edge
+
+    /** Where the buttons next to narrow keys are, measured from the left of the whole keyboard. */
+    private val besideLeft get() = if (side == Side.LEFT) keysLeft + keysWidth else 0f
+    private val besideRight get() = if (side == Side.LEFT) width.toFloat() else keysLeft
+
+    /** The space below the keys that is not the navigation bar. Sideways, phones have none to spare, and thumbs reach all of them. */
+    private val bottomPadding get() = (BOTTOM_PADDING + if (screen == WideScreen.PHONE_SIDEWAYS) 0 else look.lift) * density
+    private val keysHeight get() = height - keysTop - bottomPadding - bottomInset
     private var layout: KeyboardLayout? = null
 
     var palette = KeyboardTheme.SAPLING.light
@@ -183,7 +199,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
 
     /** What a text size of 1 is in pixels. */
     private val textUnit get() = density * textScale
-    var painter = KeyPainter(palette, look.shape)
+    var painter = KeyPainter(palette, look)
         private set
 
     /** Called when the [palette] or the shape of the keys has changed. */
@@ -426,6 +442,9 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
         /** The press already did what it does, so letting go does nothing. */
         var isUsed = false
         var timer: Runnable? = null
+
+        /** How often a held key was repeated. */
+        var repeats = 0
     }
 
     init {
@@ -444,11 +463,13 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
     fun setLook(look: Look, isDark: Boolean) {
         val palette = look.palette(context, isDark)
         if (look == this.look && palette == this.palette) return
-        if (look.rowHeight != this.look.rowHeight || look.showsNumberRow != this.look.showsNumberRow) requestLayout()
-        val hasMoved = look.side != this.look.side || look.textSize != this.look.textSize
+        if (look.rowHeight != this.look.rowHeight || look.showsNumberRow != this.look.showsNumberRow || look.lift != this.look.lift) requestLayout()
+        // on a low screen, the keyboard can stay as high as it was while its keys move
+        val hasMoved = look.side != this.look.side || look.textSize != this.look.textSize || look.edge != this.look.edge ||
+            look.lift != this.look.lift || look.showsNumberRow != this.look.showsNumberRow
         this.look = look
         this.palette = palette
-        painter = KeyPainter(palette, look.shape)
+        painter = KeyPainter(palette, look)
         if (hasMoved) placeKeys()
         invalidate()
         onLook()
@@ -524,9 +545,9 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val wanted = look.rowHeight * density * if (screen == WideScreen.PHONE_SIDEWAYS) LANDSCAPE_SCALE else 1f
         val rows = KeyboardLayout.rows(look.showsNumberRow)
-        val rest = stripHeight + BOTTOM_PADDING * density
+        val rest = stripHeight + bottomPadding
         val rowHeight = Look.fittingRow(wanted, rows, rest, resources.configuration.screenHeightDp * density)
-        val height = keysTop + rowHeight * rows + BOTTOM_PADDING * density + bottomInset
+        val height = keysTop + rowHeight * rows + bottomPadding + bottomInset
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), height.toInt())
     }
 
@@ -534,7 +555,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
 
     private fun placeKeys() {
         cancelPresses()
-        val height = height - keysTop - BOTTOM_PADDING * density - bottomInset
+        val height = keysHeight
         if (width == 0 || height <= 0) return
         val split = if (isSplit) Split(WIDEST_SPLIT_KEY * density, LEAST_GAP * density) else null
         val layout = KeyboardLayout(page, keysWidth, height, leftOfSpace, language, hasLanguageKey, panels, look.showsNumberRow, hasOpeningMarks, split)
@@ -590,6 +611,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val index = event.actionIndex
+                if (isStray(event.getX(index), event.getY(index))) return
                 // when typing fast, the next finger lands before the last one lifts
                 // (a copy, because finishing a press can change the page, which forgets all presses)
                 presses.values.toList().forEach { finish(it, event.eventTime) }
@@ -643,7 +665,19 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
     }
 
     /** Whether [x] is next to narrow keys, and not only a little beside the outermost ones. */
-    private fun isBeside(x: Float) = x < -SLIDE_SLACK * density || x >= keysWidth + SLIDE_SLACK * density
+    private fun isBeside(x: Float) = when (side) {
+        Side.BOTH -> false
+        Side.LEFT -> x >= keysWidth + SLIDE_SLACK * density
+        Side.RIGHT -> x < -SLIDE_SLACK * density
+    }
+
+    /** Whether a finger went down where the user wanted space, too far from the keys to be meant for one. */
+    private fun isStray(x: Float, y: Float): Boolean {
+        if (isBeside(x)) return false
+        val beside = maxOf(-x, x - keysWidth)
+        val below = y - keysTop - keysHeight
+        return StrayTouches.isStray(beside / density, below / density, BOTTOM_PADDING + bottomInset / density)
+    }
 
     /** What the button at [y] next to narrow keys does. The upper one makes them wide, the lower one moves them over. */
     private fun sideAt(y: Float): Side? = besideButtons().entries.find { y in it.value }?.key
@@ -651,7 +685,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
     /** The buttons next to narrow keys, and where they are from top to bottom. */
     private fun besideButtons(): Map<Side, ClosedFloatingPointRange<Float>> {
         val height = BESIDE_HEIGHT * density
-        val middle = keysTop + (this.height - keysTop - BOTTOM_PADDING * density - bottomInset) / 2
+        val middle = keysTop + keysHeight / 2
         val other = if (side == Side.LEFT) Side.RIGHT else Side.LEFT
         return mapOf(Side.BOTH to middle - height..middle, other to middle..middle + height)
     }
@@ -774,7 +808,13 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
     private fun repeat(press: Press) {
         val key = press.key ?: return
         press.isUsed = true
-        tap(press, key, 0)
+        press.repeats++
+        // letter by letter, a long text would take forever
+        if (press.repeats > LETTERS_BEFORE_WORDS && key.action == KeyAction.Backspace && deleteWord(join(key))) {
+            vibrate(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+            return startTimer(press, WORD_REPEAT_MS) { repeat(press) }
+        }
+        listener.onRepeat(join(key))
         startTimer(press, REPEAT_MS) { repeat(press) }
     }
 
@@ -942,35 +982,52 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
     private val hasTwoSlots get() = layout?.isSplit != true && suggestionsWidth < 3 * LEAST_SLOT * textUnit
     private val suggestionsWidth get() = keysWidth - leftButtonsWidth - rightButtonsWidth
 
-    /** Whether there is so little room for three suggestions that the best one gets the most of it. */
-    private val hasLittleRoom get() = side != Side.BOTH || suggestionsWidth < 3 * GOOD_SLOT * textUnit
+    /** Where the suggestions are, and what that depends on. */
+    private class Strip(val basis: List<Any?>, val order: List<Int>, val edges: List<Float>, val scales: List<Float>)
 
-    /** Which suggestion is in each place. */
-    private val stripOrder
-        get() = when {
-            layout?.isSplit == true -> SPLIT_STRIP_ORDER
-            hasTwoSlots -> SHORT_STRIP_ORDER
-            else -> STRIP_ORDER
+    private var lastStrip: Strip? = null
+
+    /** Where each suggestion is now. The words are only measured again when something has changed. */
+    private val strip: Strip
+        get() {
+            val basis = listOf(suggestions, showsCorrection, layout, leftButtonsWidth, rightButtonsWidth, textUnit)
+            return lastStrip?.takeIf { it.basis == basis } ?: placeSuggestions(basis).also { lastStrip = it }
         }
 
-    /** Where the place number [slot] for a suggestion begins, or the one before it ends. */
-    private fun slotEdge(slot: Int): Float {
+    private fun placeSuggestions(basis: List<Any?>): Strip {
         layout?.takeIf { it.isSplit }?.let {
-            return listOf(leftButtonsWidth, it.halfWidth, keysWidth - it.halfWidth, keysWidth - rightButtonsWidth)[slot]
+            val edges = listOf(leftButtonsWidth, it.halfWidth, keysWidth - it.halfWidth, keysWidth - rightButtonsWidth)
+            return Strip(basis, SPLIT_STRIP_ORDER, edges, listOf(1f, 1f, 1f))
         }
-        val edges = when {
-            hasTwoSlots -> SHORT_SLOT_EDGES
-            hasLittleRoom -> NARROW_SLOT_EDGES
-            else -> SLOT_EDGES
+        // such as the long text of a shortcut
+        if (suggestions.size == 1) return Strip(basis, listOf(0), listOf(leftButtonsWidth, keysWidth - rightButtonsWidth), listOf(1f))
+        // a third word that can't be read is worth less than room for the first two
+        for (order in if (hasTwoSlots) listOf(SHORT_STRIP_ORDER) else listOf(STRIP_ORDER, SHORT_STRIP_ORDER)) {
+            val widths = order.map { index -> if (index in suggestions.indices) measureSuggestion(index) else 0f }
+            val places = WordPlaces.of(widths, order.indexOf(0), suggestionsWidth, SUGGESTION_MARGIN * density, LEAST_TAP * density)
+            if (places != null) return Strip(basis, order, places.edges.map { leftButtonsWidth + it }, places.scales)
         }
-        return leftButtonsWidth + edges[slot] * (keysWidth - leftButtonsWidth - rightButtonsWidth)
+        val edges = SHORT_SLOT_EDGES.map { leftButtonsWidth + it * suggestionsWidth }
+        return Strip(basis, SHORT_STRIP_ORDER, edges, listOf(WordPlaces.SMALLEST, WordPlaces.SMALLEST_BEST))
+    }
+
+    private fun measureSuggestion(index: Int): Float {
+        styleSuggestion(index)
+        return label.measureText(textOfSuggestion(index)) / SAFE_WIDTH
+    }
+
+    private fun styleSuggestion(index: Int) {
+        label.typeface = if (index == 0) MEDIUM else Typeface.DEFAULT
+        label.textSize = 17 * textUnit
+    }
+
+    private fun textOfSuggestion(index: Int): String {
+        val line = suggestions[index].replace('\n', ' ') // a shortcut can stand for more than one
+        return if (showsCorrection && index == 1) resources.getString(R.string.typed_word, line) else line
     }
 
     /** Where the button ends that hides a suggestion, and the one begins that keeps it. */
     private val answerEdge get() = leftButtonsWidth + YES_SHARE * (keysWidth - leftButtonsWidth - rightButtonsWidth)
-
-    /** How much smaller a suggestion can become to fit into its place. */
-    private val smallestSuggestion get() = if (!hasLittleRoom && !isSplit) SMALLEST_SUGGESTION else SMALLEST_NARROW_SUGGESTION
 
     /** The copied text, unless logins or the tools are there instead. */
     private val shownOffer get() = offer.takeIf { !hasLogins && !hasToolsInStrip }
@@ -980,8 +1037,8 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
 
     private fun suggestionAt(x: Float): Int {
         if (panel != null || hasLogins || hasToolsInStrip || shownOffer != null || !isOnMiddle(x)) return -1
-        val order = stripOrder
-        val slot = order.indices.first { x < slotEdge(it + 1) || it == order.lastIndex }
+        val order = strip.order
+        val slot = order.indices.first { x < strip.edges[it + 1] || it == order.lastIndex }
         return order[slot].takeIf { it < suggestions.size } ?: -1
     }
 
@@ -998,14 +1055,13 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
         val inKeys = above + layout.keys.map { sayKey(layout, it) }
         inKeys.forEach { it.place.offset(keysLeft, 0f) }
         if (side == Side.BOTH) return inKeys
-        val left = if (side == Side.LEFT) keysWidth else 0f
         return inKeys + besideButtons().map { (side, place) ->
             val text = when (side) {
                 Side.BOTH -> R.string.say_wide
                 Side.LEFT -> R.string.say_to_left
                 Side.RIGHT -> R.string.say_to_right
             }
-            Spoken(side, RectF(left, place.start, left + width - keysWidth, place.endInclusive), resources.getString(text)) { listener.onSide(side) }
+            Spoken(side, RectF(besideLeft, place.start, besideRight, place.endInclusive), resources.getString(text)) { listener.onSide(side) }
         }
     }
 
@@ -1040,7 +1096,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
                 items += say("offer", text, leftButtonsWidth, closeLeft) { listener.onOffer(offer, false) }
                 items += say("close", R.string.say_close, closeLeft, right) { listener.onOffer(offer, true) }
             }
-            else -> stripOrder.forEachIndexed { slot, index ->
+            else -> strip.order.forEachIndexed { slot, index ->
                 val word = suggestions.getOrNull(index) ?: return@forEachIndexed
                 val text = when {
                     showsCorrection && index == 0 -> resources.getString(R.string.say_correction, word)
@@ -1048,7 +1104,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
                     else -> word
                 }
                 val hide = if (listener.canHide(word)) ({ this.hiding = word }) else null
-                items += say("suggestion" to index, text, slotEdge(slot), slotEdge(slot + 1), holdText = R.string.say_hide, onHold = hide) { listener.onPick(word) }
+                items += say("suggestion" to index, text, strip.edges[slot], strip.edges[slot + 1], holdText = R.string.say_hide, onHold = hide) { listener.onPick(word) }
             }
         }
         if (checkWidth > 0) {
@@ -1103,14 +1159,14 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
             key.heldPage != null -> resources.getString(R.string.say_number_pad) to hold
             // twice at once, which is what locks it
             action == KeyAction.Shift && shift != Shift.State.LOCKED -> resources.getString(R.string.say_shift_lock) to { tap(); tap() }
-            action == KeyAction.Backspace -> resources.getString(R.string.say_delete_word) to { deleteWord(join(key)) }
+            action == KeyAction.Backspace -> resources.getString(R.string.say_delete_word) to { deleteWord(join(key)); Unit }
             action == KeyAction.Enter && canBeNarrow -> resources.getString(R.string.say_one_hand) to hold
             action == KeyAction.Space -> resources.getString(R.string.say_switch_keyboard) to hold
             action == KeyAction.Type(leftOfSpace) && page == Page.LETTERS -> resources.getString(R.string.say_settings) to hold
             else -> null to null
         }
         val accents = HeldChoices.of(layout, key, isCapital = shift != Shift.State.OFF)?.chars.orEmpty().filter { it != key.held }
-        val isRight = layout.isSplit && key.centerX > width / 2
+        val isRight = layout.isSplit && key.centerX > keysWidth / 2
         return Spoken(
             Triple(action, isRight, "key"),
             RectF(key.left, key.top + keysTop, key.right, key.bottom + keysTop),
@@ -1125,25 +1181,26 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
         }
     }
 
-    private fun deleteWord(backspace: Key) {
-        if (!listener.onSlideStart(backspace, holdsShift = false)) return
+    /** Returns whether the text field allows that. */
+    private fun deleteWord(backspace: Key): Boolean {
+        if (!listener.onSlideStart(backspace, holdsShift = false)) return false
         listener.onSlide(backspace, 1, 1)
         listener.onSlideEnd(backspace, isCancelled = false)
+        return true
     }
 
     // drawing
 
     override fun onDraw(canvas: Canvas) {
         painter.drawBackground(canvas, width.toFloat(), height.toFloat())
-        if (side == Side.BOTH) return drawKeys(canvas)
-        drawBeside(canvas)
+        if (side != Side.BOTH) drawBeside(canvas)
         canvas.withTranslation(keysLeft) { drawKeys(this) }
     }
 
     /** Draws the buttons next to narrow keys, measured from the left of the whole keyboard. */
     private fun drawBeside(canvas: Canvas) {
-        val left = if (side == Side.LEFT) keysWidth else 0f
-        val right = left + width - keysWidth
+        val left = besideLeft
+        val right = besideRight
         for ((side, place) in besideButtons()) {
             if (presses.values.any { it.side == side }) drawPressed(canvas, left, right, place.start, place.endInclusive)
             val icon = when (side) {
@@ -1262,11 +1319,11 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
 
     private fun drawSuggestions(canvas: Canvas) {
         val pressed = presses.values.mapNotNull { press -> press.suggestion.takeIf { press.key == null } }
-        val order = stripOrder
+        val (order, edges, scales) = strip.run { Triple(order, edges, scales) }
         for ((slot, index) in order.withIndex()) {
             val word = suggestions.getOrNull(index) ?: continue
-            val left = slotEdge(slot)
-            val slotWidth = slotEdge(slot + 1) - left
+            val left = edges[slot]
+            val slotWidth = edges[slot + 1] - left
             if (slot > 0 && order[slot - 1] in suggestions.indices) drawDivider(canvas, left)
             if (index in pressed) drawPressed(canvas, left, left + slotWidth)
             label.color = when {
@@ -1274,21 +1331,19 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
                 showsCorrection -> palette.accentText
                 else -> palette.text
             }
-            label.typeface = if (index == 0) MEDIUM else Typeface.DEFAULT
-            label.textSize = 17 * textUnit
-            val line = word.replace('\n', ' ') // a shortcut can stand for more than one
-            val shown = if (showsCorrection && index == 1) resources.getString(R.string.typed_word, line) else line
-            val space = slotWidth - 12 * density
+            styleSuggestion(index)
+            label.textSize *= scales[slot]
+            val space = slotWidth - SUGGESTION_MARGIN * density
             // what a shortcut stands for is known by its beginning
-            val cut = if (' ' in line) TextUtils.TruncateAt.END else TextUtils.TruncateAt.MIDDLE
-            canvas.drawCentered(fit(shown, space, cut), left + slotWidth / 2, stripHeight / 2, label)
+            val cut = if (' ' in word || '\n' in word) TextUtils.TruncateAt.END else TextUtils.TruncateAt.MIDDLE
+            canvas.drawCentered(fit(textOfSuggestion(index), space, cut, WordPlaces.SMALLEST / scales[slot]), left + slotWidth / 2, stripHeight / 2, label)
         }
     }
 
     /** Makes the [label] a little smaller if [text] is wider than [space], and returns what of it is to be drawn. */
-    private fun fit(text: String, space: Float, cut: TextUtils.TruncateAt): String {
+    private fun fit(text: String, space: Float, cut: TextUtils.TruncateAt, smallest: Float = WordPlaces.SMALLEST): String {
         // A little smaller is easier to read than a gap in the word. Letters are not exactly as wide as computed.
-        label.textSize *= (0.97f * space / label.measureText(text)).coerceIn(smallestSuggestion, 1f)
+        label.textSize *= (SAFE_WIDTH * space / label.measureText(text)).coerceIn(smallest, 1f)
         return TextUtils.ellipsize(text, label, space, cut).toString()
     }
 
@@ -1344,7 +1399,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
     private fun drawKey(canvas: Canvas, layout: KeyboardLayout, key: Key, isPressed: Boolean, glow: Float) {
         val action = key.action
         bounds.set(key.left, key.top + keysTop, key.right, key.bottom + keysTop)
-        bounds.inset(KeyPainter.GAP_X * density, KeyPainter.GAP_Y * density)
+        painter.inset(bounds, density)
         // capitals until further notice should not go unnoticed
         val kind = if (action == KeyAction.Shift && shift == Shift.State.LOCKED) KeyKind.ENTER else action.kind
         val x = key.centerX
@@ -1354,11 +1409,17 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
             is KeyAction.Type -> {
                 label.color = color
                 label.typeface = Typeface.DEFAULT
-                val held = key.held?.takeIf { look.showsHeld }
+                // where that would cover the letter, the letter is more important
+                val held = key.held?.takeIf { look.showsHeld && bounds.width() >= LEAST_FOR_HELD * density }
                 // smaller on narrow keys, to leave the corner to what is held
                 val widest = (WIDEST_LETTER * textScale).coerceAtMost(WIDEST_LARGE_LETTER)
                 val most = if (held == null) MOST_OF_ROW else MOST_BELOW_HELD
-                label.textSize = minOf(layout.rowHeight * (0.42f * textScale).coerceAtMost(most), 24 * textUnit, (key.right - key.left) * widest)
+                // more space than usual between the keys leaves less to the letters
+                val spaceX = (key.right - key.left - bounds.width() - USUAL.keyGap * density).coerceAtLeast(0f)
+                val spaceY = (key.bottom - key.top - bounds.height() - USUAL.rowGap * density).coerceAtLeast(0f)
+                label.textSize = minOf(
+                    (layout.rowHeight - spaceY) * (0.42f * textScale).coerceAtMost(most), 24 * textUnit, (key.right - key.left - spaceX) * widest,
+                )
                 // a large letter moves out of the way
                 val down = if (held == null) 0f else (label.textSize - 24 * density).coerceAtLeast(0f) * 0.4f
                 canvas.drawCentered(show(action.char), x, y + down, label)
@@ -1374,8 +1435,8 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
             } else {
                 label.color = color
                 label.typeface = MEDIUM
-                drawName(canvas, nameOf(action.page), key, x, y)
-                if (key.heldPage != null && look.showsHeld) drawPadHint(canvas)
+                drawName(canvas, nameOf(action.page), x, y)
+                if (key.heldPage != null && look.showsHeld && hasRoomForPadHint) drawPadHint(canvas)
             }
             KeyAction.Shift -> {
                 val icon = when (shift) {
@@ -1388,7 +1449,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
             KeyAction.Back -> {
                 label.color = color
                 label.typeface = MEDIUM
-                drawName(canvas, backLabel, key, x, y)
+                drawName(canvas, backLabel, x, y)
             }
             KeyAction.Backspace -> icons.draw(canvas, R.drawable.ic_backspace, x, y, color)
             KeyAction.Enter -> icons.draw(canvas, if (isSearching) R.drawable.ic_done else enterIcon, x, y, color)
@@ -1398,18 +1459,20 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
             } else if (hasLanguageKey) {
                 label.color = palette.faint
                 label.typeface = Typeface.DEFAULT
-                drawName(canvas, languageLabel, key, x, y)
+                drawName(canvas, languageLabel, x, y)
             }
         }
     }
 
-    /** Draws what a key other than a letter says, smaller if it has no room. */
-    private fun drawName(canvas: Canvas, name: String, key: Key, x: Float, y: Float) {
+    /** Draws what the key in [bounds] says if it is not a letter, smaller if it has no room. */
+    private fun drawName(canvas: Canvas, name: String, x: Float, y: Float) {
         label.textSize = 14 * textUnit
-        val room = key.right - key.left - 2 * NAME_MARGIN * density
+        val room = bounds.width() - 2 * NAME_MARGIN * density
         label.textSize *= (room / label.measureText(name)).coerceAtMost(1f)
         canvas.drawCentered(name, x, y, label)
     }
+
+    private val hasRoomForPadHint get() = bounds.width() >= LEAST_BESIDE_PAD * density || bounds.height() >= LEAST_BELOW_PAD * density
 
     /** Draws a tiny number pad into the corner of the key in [bounds]. */
     private fun drawPadHint(canvas: Canvas) {
@@ -1496,6 +1559,8 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
     }
 
     private companion object {
+        val USUAL = Look()
+
         // sizes in dp
         const val STRIP_HEIGHT = 48
         const val BUTTON_WIDTH = 48
@@ -1506,7 +1571,13 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
 
         /** The least that a suggestion needs, which is as much as most words take. */
         const val LEAST_SLOT = 60
-        const val GOOD_SLOT = 85
+
+        /** The least width of a suggestion that fingers hit, and what each has around its word. */
+        const val LEAST_TAP = 40
+        const val SUGGESTION_MARGIN = 12
+
+        /** Letters are not exactly as wide as computed. */
+        const val SAFE_WIDTH = 0.97f
         const val BOTTOM_PADDING = 4
 
         /** The width of the buttons above keys that are not [LEAST_WIDE], to leave more to the suggestions. */
@@ -1523,16 +1594,25 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
         /** The most that a column of split keys takes, so that thumbs reach all of a half, and the least between the halves. */
         const val WIDEST_SPLIT_KEY = 52
         const val LEAST_GAP = 90
-        const val NAME_MARGIN = 4
+        const val NAME_MARGIN = 1.5f
+
+        /** The least width of a key that has room for what is held next to its letter. */
+        const val LEAST_FOR_HELD = 24
+
+        /** The least size of a key with room for the tiny number pad, either next to its name or above it. */
+        const val LEAST_BESIDE_PAD = 48
+        const val LEAST_BELOW_PAD = 42
         const val POPUP_CORNER = 12f
         const val SLIDE_SLACK = 8
 
-        const val SMALLEST_SUGGESTION = 0.8f
-        const val SMALLEST_NARROW_SUGGESTION = 0.7f
         const val LANDSCAPE_SCALE = 40f / 54
 
         const val REPEAT_DELAY_MS = 400L
         const val REPEAT_MS = 50L
+
+        /** How many letters a held backspace deletes before it goes on by words, and how often then. */
+        const val LETTERS_BEFORE_WORDS = 30
+        const val WORD_REPEAT_MS = 200L
 
         /** Slow enough to stop in time, because a step can be a whole word. */
         const val UNDO_REPEAT_MS = 250L
@@ -1565,10 +1645,8 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
         val SHORT_STRIP_ORDER = listOf(1, 0)
         val SPLIT_STRIP_ORDER = listOf(0, 2, 1)
 
-        /** Where the places of the suggestions begin and end. Narrow keys leave little room, and the best one needs it most. */
-        val SLOT_EDGES = listOf(0f, 1 / 3f, 2 / 3f, 1f)
+        /** Where the places of two suggestions begin and end that are too long for any size. */
         val SHORT_SLOT_EDGES = listOf(0f, 0.43f, 1f)
-        val NARROW_SLOT_EDGES = listOf(0f, 0.28f, 0.72f, 1f)
 
         /** How much of the room for suggestions the button takes that hides one. The rest is for keeping it. */
         const val YES_SHARE = 2 / 3f

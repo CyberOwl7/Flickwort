@@ -36,6 +36,9 @@ object Edition {
     @Suppress("UNUSED_PARAMETER")
     fun start(context: Context) = Unit
 
+    /** The settings that only this edition has, for the search. */
+    val searched = emptyList<SearchedText>()
+
     /** What the first page of the settings shows on top. */
     @Suppress("UNUSED_PARAMETER")
     @Composable

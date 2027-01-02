@@ -139,5 +139,5 @@ fun reportOf(memory: ReportMemory) = latest(memory) { it.copy() }
 /** Lets the user choose an app to send [text] with. */
 private fun share(text: String, context: Context) {
     val sending = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    context.startActivity(Intent.createChooser(sending, null))
+    runCatching { context.startActivity(Intent.createChooser(sending, null)) } // a very long text is too much for Android
 }
