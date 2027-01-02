@@ -22,7 +22,7 @@
     <!-- settings -->
     <string name="languages">Tale</string>
     <string name="languages_one">Skakel al die tale aan waarin jy tik.</string>
-    <string name="speech_detail">Pirate en UwU is Engels vir die pret: alles wat jy tik, word in daardie manier van praat verander. Net die aardbol skakel daarna oor. Backspace direk ná ’n woord bring terug wat jy getik het.</string>
+    <string name="speech_detail">Pirate en UwU is Engels vir die pret: alles wat jy tik, word in daardie manier van praat verander. Net die aardbol skakel daarna oor. Backspace ná ’n woord bring terug wat jy getik het.</string>
     <string name="word_packs">Woordpakkette</string>
     <string name="word_packs_none">Speletjietaal, Twitch-emotes en meer</string>
     <string name="word_packs_detail">Skakel die woorde aan wat jy en jou vriende gebruik. Flickwort stel hulle dan voor, maak tikfoute daarin reg en maak nie meer ander woorde daarvan nie.</string>
@@ -51,7 +51,14 @@
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">Afrikaans</string>
     <string name="correct">Maak woorde reg terwyl jy tik</string>
-    <string name="correct_detail">Net wanneer Flickwort seker is wat jy bedoel. Druk direk daarna backspace om jou eie woord terug te kry.</string>
+    <string name="correct_detail">Net wanneer Flickwort seker is wat jy bedoel.</string>
+    <string name="takes_back">Bring jou woord terug met backspace</string>
+    <string name="takes_back_second">2de druk</string>
+    <string name="takes_back_second_detail">Die eerste druk vee net die spasie of leesteken uit, sodat jy byvoorbeeld ’n punt kan sit. Die tweede bring terug wat jy getik het.</string>
+    <string name="takes_back_first">1ste druk</string>
+    <string name="takes_back_first_detail">Die eerste druk bring terug wat jy getik het, ook as ’n vroeëre woord of ’n komma verander is.</string>
+    <string name="takes_back_never">Nooit</string>
+    <string name="takes_back_never_detail">Backspace vee net uit. Die ontdoen-pyl bo die toetse bring terug wat jy getik het.</string>
     <string name="rude_words">Laat vloekwoorde toe</string>
     <string name="rude_words_detail">As dit af is, word hulle nooit voorgestel nie. Wat jy self tik, bly net so staan.</string>
     <string name="learned_words">Geleerde woorde</string>
@@ -164,7 +171,7 @@
     <string name="mend">Maak grammatika reg terwyl jy tik</string>
     <string name="mend_detail">Gaan terug na vroeëre woorde as die res van die sin wys dat hulle verkeerd is, soos “an” voor “house” in Engels.</string>
     <string name="add_commas">Kommas wat ontbreek</string>
-    <string name="add_commas_detail">Voeg ’n komma by waar een beslis ontbreek, soos voor “maar”. Druk direk daarna backspace om dit weg te haal.</string>
+    <string name="add_commas_detail">Voeg ’n komma by waar een beslis ontbreek, soos voor “maar”. Die ontdoen-pyl bo die toetse haal dit weer weg.</string>
     <string name="double_space">Punt deur twee spasies</string>
     <string name="double_space_detail">Tik twee keer op die spasiebalk ná ’n woord.</string>
     <string name="learned_words_zero">Nog niks nie</string>
@@ -181,7 +188,7 @@
         <item quantity="one">%d afkorting</item>
         <item quantity="other">%d afkortings</item>
     </plurals>
-    <string name="shortcuts_detail">Tik ’n paar letters en ’n spasie, en Flickwort skryf die hele teks. So kan “vg” byvoorbeeld “Vriendelike groete” word. Druk direk daarna backspace om die letters terug te kry. Tik in velde vir web- en e-posadresse op die teks bo die toetse.</string>
+    <string name="shortcuts_detail">Tik ’n paar letters en ’n spasie, en Flickwort skryf die hele teks. So kan “vg” byvoorbeeld “Vriendelike groete” word. Backspace bring die letters terug. Tik in velde vir web- en e-posadresse op die teks bo die toetse.</string>
     <string name="shortcuts_privacy">Jou afkortings bly op hierdie foon, tensy jy rugsteun toelaat onder Oor Flickwort. Hulle werk nie by wagwoorde of wanneer die foon gesluit is nie.</string>
     <string name="shortcut_add">Voeg ’n afkorting by</string>
     <string name="shortcut_new">Nuwe afkorting</string>
@@ -409,8 +416,8 @@
         <item>Kontroleer die hele teks en wys wat beter kan. Tik op ’n reël om dit oor te neem.</item>
         <item>Hou die lyne met die regmerkie in</item>
         <item>Vertaal die teks, of wat gekies is.</item>
-        <item>Druk backspace direk ná ’n regstelling</item>
-        <item>Sit jou eie woord terug.</item>
+        <item>Druk backspace twee keer ná ’n regstelling</item>
+        <item>Sit jou eie woord terug. Een keer vee net die spasie uit. Jy kan dit onder Tik verander.</item>
         <item>Tik op die pyl bo die toetse</item>
         <item>Draai die laaste woord, regstelling of uitvee terug. Hou dit in om verder terug te gaan.</item>
         <item>Vee van backspace af na links</item>

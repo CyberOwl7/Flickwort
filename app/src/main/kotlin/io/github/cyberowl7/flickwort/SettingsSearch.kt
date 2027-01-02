@@ -122,6 +122,7 @@ private fun switches(preferences: Preferences, configuration: Configuration) = b
         R.string.correct to R.string.correct_detail,
         R.string.next_words to R.string.next_words_detail,
         R.string.rude_words to R.string.rude_words_detail,
+        R.string.takes_back to R.string.takes_back_second_detail,
         R.string.mend to R.string.mend_detail,
         R.string.capitalize to R.string.capitalize_detail,
         R.string.choose_marks to R.string.choose_marks_detail,

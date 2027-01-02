@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.cyberowl7.flickwort.typing.Gestures
 import io.github.cyberowl7.flickwort.typing.Language
+import io.github.cyberowl7.flickwort.typing.TakesBack
 
 // The smaller screens of the settings.
 
@@ -206,6 +207,7 @@ fun TypingPage(
             SettingSwitch(R.string.next_words, R.string.next_words_detail, preferences::offersNext)
             SettingSwitch(R.string.rude_words, R.string.rude_words_detail, preferences::allowsRudeWords)
         }
+        TakesBackGroup(preferences)
         Group(stringResource(R.string.typing_yours)) {
             LinkRow(
                 stringResource(R.string.learned_words),
@@ -249,6 +251,33 @@ fun TypingPage(
             }
         }
     }
+
+/** Lets the user choose when backspace brings back a word that Flickwort has changed. */
+@Composable
+private fun TakesBackGroup(preferences: Preferences) {
+    var chosen by remember { mutableStateOf(preferences.takesBack) }
+    val (titles, details) = TakesBack.entries.map {
+        when (it) {
+            TakesBack.SECOND_PRESS -> R.string.takes_back_second to R.string.takes_back_second_detail
+            TakesBack.FIRST_PRESS -> R.string.takes_back_first to R.string.takes_back_first_detail
+            TakesBack.NEVER -> R.string.takes_back_never to R.string.takes_back_never_detail
+        }
+    }.unzip()
+    Group(stringResource(R.string.takes_back)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Segments(TakesBack.entries, chosen, name = { stringResource(titles[it.ordinal]) }) {
+                chosen = it
+                preferences.takesBack = it
+            }
+            Text(
+                stringResource(details[chosen.ordinal]),
+                Modifier.padding(top = 8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
 
 /** Where the tools for selecting, copying and pasting are, which ones, and what happens to copied texts. */
 @Composable

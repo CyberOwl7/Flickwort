@@ -55,6 +55,9 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
         /** [key] was tapped at [x], [y], measured from the top left of the keys. */
         fun onTap(key: Key, x: Float, y: Float, timeMs: Long)
 
+        /** [key], which is backspace, is still held, so it does the same again. */
+        fun onRepeat(key: Key) = Unit
+
         /** [key] was held. Returns whether that did something, so that letting go must not count as a tap. */
         fun onHold(key: Key): Boolean
 
@@ -811,7 +814,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
             vibrate(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
             return startTimer(press, WORD_REPEAT_MS) { repeat(press) }
         }
-        tap(press, key, 0)
+        listener.onRepeat(join(key))
         startTimer(press, REPEAT_MS) { repeat(press) }
     }
 
