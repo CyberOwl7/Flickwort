@@ -180,6 +180,8 @@ pub struct Words {
     endings: Vec<String>,
     /// The words that are written on purpose, like "yea".
     kept: HashSet<String>,
+    /// The words that are nearly always others without their apostrophe, like "hes".
+    bare: HashSet<String>,
     /// What can be between two words that make a longer one. Empty for languages that write them apart.
     joints: Vec<String>,
     /// The words that are never a part of a new one, like "the".
@@ -294,7 +296,7 @@ impl Words {
             return None;
         }
         let (confused, endings) = (HashMap::new(), Vec::new());
-        let (kept, joints, apart) = (HashSet::new(), Vec::new(), HashSet::new());
+        let (kept, bare, joints, apart) = (HashSet::new(), HashSet::new(), Vec::new(), HashSet::new());
         let mut words = Words {
             data,
             node_count,
@@ -306,6 +308,7 @@ impl Words {
             confused,
             endings,
             kept,
+            bare,
             joints,
             apart,
             has_capital_nouns: true,
@@ -344,6 +347,7 @@ impl Words {
         }
         self.endings = words_of("~\t").map(str::to_owned).collect();
         self.kept = words_of("!\t").map(text::key).collect();
+        self.bare = words_of("'\t").map(text::key).collect();
         self.apart = words_of("/\t").map(text::key).collect();
         let traits: HashSet<&str> = words_of("@\t").collect();
         self.has_capital_nouns = !traits.contains("small-nouns");
@@ -490,6 +494,11 @@ impl Words {
     /// Whether people write `key` on purpose, although other words look like it.
     pub(crate) fn is_kept(&self, key: &str) -> bool {
         self.kept.contains(key)
+    }
+
+    /// Whether `key` is nearly always a word that lacks its apostrophe.
+    pub(crate) fn is_bare(&self, key: &str) -> bool {
+        self.bare.contains(key)
     }
 
     /// Other forms of the word `key`: with another ending, without one, or with one if it has none.
@@ -677,7 +686,7 @@ fn pack(words: Vec<Word<'_>>, text: &str) -> Vec<u8> {
 
     let rules: Vec<&str> = text
         .lines()
-        .filter(|line| ["=\t", "~\t", "!\t", "/\t", "+\t", "@\t"].iter().any(|kind| line.starts_with(kind)))
+        .filter(|line| ["=\t", "~\t", "!\t", "'\t", "/\t", "+\t", "@\t"].iter().any(|kind| line.starts_with(kind)))
         .collect();
     let rules = rules.join("\n");
     let mut unusual = String::new();
@@ -879,13 +888,14 @@ mod tests {
 
     #[test]
     fn knows_other_forms_and_what_to_keep() {
-        let words = Words::parse("go\t6\ngoes\t5\ngoing\t6\nas\t6\na\t6\nyea\t4\n~\ts es ing\n!\tyea ur\n");
+        let words = Words::parse("go\t6\ngoes\t5\ngoing\t6\nas\t6\na\t6\nyea\t4\n~\ts es ing\n!\tyea ur\n'\thes\n");
         assert_eq!(words.len(), 6);
         let forms = |key| words.forms(key).iter().map(Entry::text).collect::<Vec<_>>();
         assert_eq!(forms("go"), ["goes", "going"]);
         assert_eq!(forms("goes"), ["going", "go"]);
         assert!(forms("as").is_empty());
         assert!(words.is_kept("yea") && !words.is_kept("go"));
+        assert!(words.is_bare("hes") && !words.is_bare("go"));
     }
 
     #[test]
