@@ -10,6 +10,14 @@
     <string name="setup_done">Flickwort — ваша клавиатура</string>
     <string name="setup_step_done">Готово</string>
     <string name="try_label">Попробуйте здесь</string>
+    <string name="search_settings">Поиск в настройках</string>
+    <string name="search_clear">Очистить поиск</string>
+    <string name="search_nothing">По запросу «%s» ничего не найдено.</string>
+    <string name="languages_for_fun">Просто для забавы</string>
+    <string name="welcome_languages">Выберите свои языки</string>
+    <string name="welcome_languages_detail">Flickwort исправляет каждый, на котором вы пишете.</string>
+    <string name="welcome_tips">Посмотрите советы</string>
+    <string name="welcome_tips_detail">Скольжение и другие способы писать быстрее.</string>
 
     <!-- settings -->
     <string name="languages">Языки</string>

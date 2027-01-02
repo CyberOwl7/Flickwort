@@ -33,6 +33,14 @@ object Edition {
     /** Called when the keyboard or the settings start. */
     fun start(context: Context) = UpdateJob.schedule(context)
 
+    /** The settings that only this edition has, for the search. */
+    val searched
+        get() = listOfNotNull(
+            SearchedText(Screen.ABOUT, R.string.updates, R.string.updates_itself_detail).takeIf { CAN_UPDATE },
+            SearchedText(Screen.TRANSLATION, R.string.translator, R.string.translator_detail),
+            SearchedText(Screen.TRANSLATION, R.string.translate_downloads, R.string.translate_downloads_detail),
+        )
+
     /** What the first page of the settings shows on top. */
     @Composable
     fun News(preferences: Preferences) {

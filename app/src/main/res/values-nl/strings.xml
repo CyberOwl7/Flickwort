@@ -10,6 +10,14 @@
     <string name="setup_done">Flickwort is je toetsenbord</string>
     <string name="setup_step_done">Klaar</string>
     <string name="try_label">Probeer het hier</string>
+    <string name="search_settings">Instellingen zoeken</string>
+    <string name="search_clear">Zoekopdracht wissen</string>
+    <string name="search_nothing">Geen instelling gevonden voor ‘%s’.</string>
+    <string name="languages_for_fun">Gewoon voor de lol</string>
+    <string name="welcome_languages">Kies je talen</string>
+    <string name="welcome_languages_detail">Flickwort corrigeert elke taal waarin je schrijft.</string>
+    <string name="welcome_tips">Bekijk de tips</string>
+    <string name="welcome_tips_detail">Vegen en andere manieren om sneller te typen.</string>
 
     <!-- settings -->
     <string name="languages">Talen</string>

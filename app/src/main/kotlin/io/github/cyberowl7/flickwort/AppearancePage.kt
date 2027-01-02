@@ -73,7 +73,7 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
         if (side != Side.BOTH) split(false) // it would not show otherwise
         onChange(look.copy(side = side))
     }
-    SettingsPage(stringResource(R.string.appearance), onBack, pinned = {
+    SettingsPage(stringResource(R.string.appearance), onBack, canTry = true, pinned = {
         Preview(preferences, look, isDark, isSplit, onSide = ::moveTo, onSplit = ::split)
     }) {
         Segments(
@@ -116,7 +116,7 @@ fun AppearancePage(preferences: Preferences, look: Look, isDark: Boolean, onChan
         ) { ShapePicture(look.copy(shape = it), isDark) }
         Group(stringResource(R.string.keys)) {
             RowHeightSlider(look.rowHeight) { onChange(look.copy(rowHeight = it)) }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.sought(stringResource(R.string.text_size)).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 RowText(stringResource(R.string.text_size), stringResource(R.string.text_size_detail))
                 Segments(TextSize.entries, look.textSize, name = { stringResource(it.title) }) { onChange(look.copy(textSize = it)) }
             }
@@ -366,7 +366,7 @@ private fun RowHeightSlider(rowHeight: Int, onChange: (Int) -> Unit) {
     val heights = Look.ROW_HEIGHTS.toList()
     val title = stringResource(R.string.row_height)
     val percent = stringResource(R.string.percent, (rowHeight * 100f / Look().rowHeight).roundToInt())
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+    Column(Modifier.sought(title).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text(percent, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
