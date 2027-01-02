@@ -459,15 +459,13 @@ impl Translator {
 
     fn sentence(&self, text: &str, goes_on: &dyn Fn() -> bool) -> Option<String> {
         let pieces = self.pieces.cut(text);
+        // not every language has spaces, and a sentence that is never cut would take minutes
+        let cut = || middle(text).map(|at| (at, " ")).or_else(|| Some((middle_character(text)?, "")));
         if pieces.len() > LONGEST
-            && let Some(middle) = middle(text)
+            && let Some((at, gap)) = cut()
         {
-            let (first, second) = text.split_at(middle);
-            return Some(format!(
-                "{} {}",
-                self.sentence(first, goes_on)?,
-                self.sentence(second.trim_start(), goes_on)?
-            ));
+            let (first, second) = text.split_at(at);
+            return Some(self.sentence(first, goes_on)? + gap + &self.sentence(second.trim_start(), goes_on)?);
         }
         Some(self.pieces.join(&self.network.translate(&pieces, goes_on)?))
     }
@@ -479,6 +477,15 @@ fn middle(text: &str) -> Option<usize> {
     let spaces = || text.match_indices(' ').map(|(at, _)| at).filter(|&at| at > 0);
     let behind_comma = spaces().filter(|&at| text[..at].ends_with([',', ';', ':'])).min_by_key(|&at| distance(at));
     behind_comma.filter(|&at| distance(at) < text.len() / 4).or_else(|| spaces().min_by_key(|&at| distance(at)))
+}
+
+/// Where the character that is closest to the middle of `text` begins, better one behind a mark. `None` if there is only one.
+fn middle_character(text: &str) -> Option<usize> {
+    let distance = |at: usize| at.abs_diff(text.len() / 2);
+    let places = || text.char_indices().map(|(at, _)| at).filter(|&at| at > 0);
+    let is_behind_mark = |at: usize| text[..at].chars().next_back().is_some_and(|last| !last.is_alphanumeric());
+    let behind_mark = places().filter(|&at| is_behind_mark(at)).min_by_key(|&at| distance(at));
+    behind_mark.filter(|&at| distance(at) < text.len() / 4).or_else(|| places().min_by_key(|&at| distance(at)))
 }
 
 /// The parts of a text to translate on their own. Everything between them stays as it is.
@@ -572,6 +579,15 @@ mod tests {
         assert_eq!(middle(text), Some(19));
         assert_eq!(middle("one two three"), Some(7));
         assert_eq!(middle("onetwothree"), None);
+    }
+
+    #[test]
+    fn cuts_texts_without_spaces_between_characters() {
+        assert_eq!(middle_character("今日は暑い、水を飲む"), Some("今日は暑い、".len()));
+        assert_eq!(middle_character("日本語"), Some("日".len()));
+        assert_eq!(middle_character("äöü"), Some(2));
+        assert_eq!(middle_character("a"), None);
+        assert_eq!(middle_character(""), None);
     }
 
     #[test]
