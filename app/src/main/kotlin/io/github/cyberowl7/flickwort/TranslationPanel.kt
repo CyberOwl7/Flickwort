@@ -26,6 +26,9 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
         /** The user wants another translator. */
         fun onSwitchTranslator()
 
+        /** The user wants to see the translation while they type. */
+        fun onTranslateWhileTyping()
+
         /** Tapped what is there instead of a translation. */
         fun onTranslationMessage()
     }
@@ -54,6 +57,7 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
         data class Into(val code: String) : Target
         data object Source : Target
         data object Translator : Target
+        data object WhileTyping : Target
         data object Message : Target
     }
 
@@ -114,6 +118,7 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
         is Target.Into -> listener.onTranslateInto(target.code)
         Target.Source -> listener.onOtherSource()
         Target.Translator -> listener.onSwitchTranslator()
+        Target.WhileTyping -> listener.onTranslateWhileTyping()
         Target.Message -> listener.onTranslationMessage()
     }
 
@@ -213,6 +218,7 @@ class TranslationPanel(private val context: Context, host: Host, private val lis
         val others = listOfNotNull(
             content.from?.let { Target.Source to context.getString(R.string.translate_from, nameOf(it)) },
             content.otherTranslator?.let { Target.Translator to it },
+            Target.WhileTyping to context.getString(R.string.preview),
         )
         top = placeChips(chips, others, top, SMALL_CHIP_HEIGHT, isOn = null)
         return Placed(chips, line, card, top).also { placed = it }

@@ -15,7 +15,9 @@
     <!-- settings -->
     <string name="languages">Languages</string>
     <string name="languages_one">Turn on all the languages you type in.</string>
-    <string name="speech_detail">Pirate and UwU are English for fun: whatever you type is turned into that way of talking. Only the globe key switches to them. Backspace right after a word brings back what you typed.</string>
+    <string name="speech_detail">Pirate and UwU are English for fun, and Pirate UwU is both at once. Only the globe key switches to them, and text in your other languages is translated first if this phone can do that.</string>
+    <string name="speech_preview">Show it before it goes in</string>
+    <string name="speech_preview_detail">You type normally, and what becomes of it shows above the keys until you tap “Use”. If this is off, every word is changed right away, and backspace right after it brings back what you typed.</string>
     <string name="word_packs">Word packs</string>
     <string name="word_packs_none">Gaming slang, Twitch emotes and more</string>
     <string name="word_packs_detail">Turn on the words that you and your people use. Flickwort then suggests them, fixes typos in them and no longer changes them into other words.</string>
@@ -325,6 +327,16 @@
     <string name="translate_no_connection">No connection to %s. Tap to try again.</string>
     <string name="translate_too_long">That is too much at once. Select a part of it and tap here.</string>
     <string name="translate_failed">That didn’t work. Tap to try again.</string>
+    <string name="preview">Show while I type</string>
+    <string name="preview_detail">Shows your text in another language, as a pirate or in UwU above the keys, while you type normally.</string>
+    <string name="preview_use">Use</string>
+    <string name="preview_close">Close the preview</string>
+    <string name="preview_empty">Write normally. What it turns into shows up here.</string>
+    <string name="preview_ask">Tap to translate with %s</string>
+    <string name="preview_online">Translate with %s while I type</string>
+    <string name="preview_online_detail">Sends your text to %s each time you pause. If this is off, it is only sent when you tap the preview.</string>
+    <string name="transform">Change the text at once</string>
+    <string name="transform_detail">Turns what is selected, or the whole text, into what you chose last in the preview.</string>
 
     <!-- gestures -->
     <string name="gestures">Gestures</string>

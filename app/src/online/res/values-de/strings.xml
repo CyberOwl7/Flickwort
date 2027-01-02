@@ -23,7 +23,7 @@
     <string name="update_looking">Wird gesucht …</string>
     <string name="update_newest">Du hast die neueste Version</string>
 
-    <string name="translation_privacy">Auf diesem Handy geht dein Text nirgendwohin. Ein Dienst bekommt den Text, den du übersetzt, zusammen mit deinem Schlüssel und deiner IP-Adresse. Was er damit macht, steht in seinen Bedingungen. Bevor du die Übersetzung öffnest, wird nichts gesendet. Dein Schlüssel bleibt auf diesem Handy und kommt nie in Backups.</string>
+    <string name="translation_privacy">Auf diesem Handy geht dein Text nirgendwohin. Ein Dienst bekommt den Text, den du übersetzt, zusammen mit deinem Schlüssel und deiner IP-Adresse. Was er damit macht, steht in seinen Bedingungen. Bevor du die Übersetzung öffnest oder auf ihre Vorschau tippst, wird nichts gesendet, außer du erlaubst das beim Tippen. Dein Schlüssel bleibt auf diesem Handy und kommt nie in Backups.</string>
     <string name="translator">Übersetzer</string>
     <string name="translator_detail">Mit einem Dienst gibt es mehr Sprachen und oft bessere Übersetzungen. Du brauchst dafür einen eigenen Schlüssel.</string>
     <string name="translate_on_phone_detail">Privat, funktioniert ohne Internet</string>

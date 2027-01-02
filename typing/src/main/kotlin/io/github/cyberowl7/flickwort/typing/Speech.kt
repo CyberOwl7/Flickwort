@@ -8,12 +8,14 @@ package io.github.cyberowl7.flickwort.typing
  * @param rule what becomes of all others
  * @param endings what can be added to the end of a sentence
  * @param questionEndings the same for a question
+ * @param parts the ones that this mixes, or nothing if it is not a mix
  */
 enum class Speech(
     private val words: Map<String, String>,
     private val rule: (String) -> String,
     private val endings: List<String>,
     private val questionEndings: List<String>,
+    val parts: List<Speech> = emptyList(),
 ) {
     PIRATE(
         wordsOf(
@@ -52,10 +54,40 @@ enum class Speech(
         },
         listOf(" uwu", " owo", " >w<", " ^w^", " nya~", " :3", " *nuzzles*"),
         listOf(" owo", " uwu", " >w<"),
-    );
+    ),
 
-    /** All words that this makes of others, so they are fine already. */
-    private val own = words.values.map { it.lowercase() }.flatMapTo(HashSet()) { value -> value.split(' ').filter { it == value || it !in words } }
+    /** A pirate says it, but how it sounds is UwU. */
+    PIRATE_UWU(PIRATE, UWU, "the da, hello ahoyy, hi ahoyy, hey ahoyy, yes aye aye, please pwease matey, treasure shiny tweasuwe, enemy scuwvy doggo, wow wow, pwning pwnin'");
+
+    /**
+     * Mixes two others: the [first] one chooses the words, and the [second] one how they sound.
+     *
+     * @param words what becomes of single words instead. "Wow" stays, because "low" sounds like that too.
+     */
+    constructor(first: Speech, second: Speech, words: String) : this(
+        wordsOf(words), { first.thenIn(second, it) }, mixed(first.endings, second.endings), mixed(first.questionEndings, second.questionEndings),
+        listOf(first, second),
+    )
+
+    private val known: Set<String> = parts.flatMapTo(words.keys.toHashSet()) { it.words.keys }
+
+    /** All words that this makes of others or adds, so they are fine already. */
+    private val own: Set<String> = known.map(::said).flatMapTo(HashSet()) { value -> value.split(' ').filter { it == value || it !in known } } +
+        (endings + questionEndings).flatMap { ending -> WORD.findAll(ending.lowercase()).map { it.value } }.filter { it !in known }
+
+    private val allEndings = (parts + this).flatMap { it.endings + it.questionEndings }.map { it.trim(' ', ',') }
+
+    private fun said(plain: String) = words[plain] ?: rule(plain)
+
+    /** Short words stay as this one says them, because nobody would recognize "ye" or "arr" with other letters. */
+    private fun thenIn(second: Speech, word: String): String {
+        val first = said(word)
+        if (first == word) return second.said(word)
+        return first.split(' ').joinToString(" ") { if (it.count(Char::isLetter) <= MOST_KEPT) it else second.said(it) }
+    }
+
+    /** The ones that are no mixes, which make this one up. */
+    val basics: Set<Speech> get() = parts.toSet().ifEmpty { setOf(this) }
 
     /** What becomes of [word], with the same capitals. Names like "iPhone" and whatever is not only letters stay. */
     fun speak(word: String): String {
@@ -65,7 +97,7 @@ enum class Speech(
         if (!isLoud && word.drop(1).any { it.isUpperCase() }) return word
         val plain = word.lowercase().replace('’', '\'')
         if (plain in own) return word
-        val spoken = words[plain] ?: rule(plain)
+        val spoken = said(plain)
         return when {
             spoken == plain -> word
             isLoud -> spoken.uppercase()
@@ -80,10 +112,36 @@ enum class Speech(
     /** What to add to the end of [sentence], or null for about every other one. The same sentence always gets the same. */
     internal fun endingFor(sentence: String, isQuestion: Boolean): String? {
         val said = sentence.trim().lowercase()
-        if (said.count { it == ' ' } == 0) return null
-        val number = said.hashCode().mod(1000)
+        return if (said.count { it == ' ' } == 0) null else endingFor(said, isQuestion, seed = said)
+    }
+
+    /** @param seed the same one always gets the same ending */
+    private fun endingFor(said: String, isQuestion: Boolean, seed: String): String? {
+        val number = seed.hashCode().mod(1000)
         val some = if (isQuestion) questionEndings else endings
-        return some[number / 2 % some.size].takeIf { number % 2 == 0 && (endings + questionEndings).none { said.endsWith(it.trim(' ', ',')) } }
+        return some[number / 2 % some.size].takeIf { number % 2 == 0 && allEndings.none(said::endsWith) }
+    }
+
+    /**
+     * All of [text] in this speech, with endings for some sentences. A sentence that grows keeps its ending, so that this
+     * can be shown while it is typed. A text that is in this speech already stays as it is.
+     */
+    fun say(text: String): String {
+        val changes = changesIn(text)
+        if (changes.isEmpty() && WORD.findAll(text).any { it.value.lowercase() in own }) return text
+        val added = SENTENCE.findAll(text).mapNotNull { found ->
+            val sentence = found.value
+            val said = sentence.trimEnd { !it.isLetterOrDigit() && it != '\'' }
+            val words = said.trim().lowercase().split(WHITESPACE)
+            // what ends in an address or a name would become another one
+            if (words.size < LEAST_WORDS || words.last().any { it in JOINS }) return@mapNotNull null
+            val isQuestion = '?' in sentence.drop(said.length)
+            val place = found.range.first + said.length
+            val seed = words.take(SEED_WORDS).joinToString(" ")
+            endingFor(words.joinToString(" "), isQuestion, seed)?.takeIf { words.last() !in it }?.let { TextChange(place, place, it) }
+        }
+        // the word before an ending comes first
+        return (changes + added).sortedBy { it.end }.reversed().fold(StringBuilder(text)) { said, it -> said.replace(it.start, it.end, it.text) }.toString()
     }
 
     /** What to change in all of [text]. Leaves alone what belongs to web addresses and the like. */
@@ -94,16 +152,36 @@ enum class Speech(
         speak(found.value).takeIf { !isPart && it != found.value }?.let { TextChange(start, end, it) }
     }.toList()
 
-    internal companion object {
-        val WORD = Regex("""\p{L}[\p{L}'’]*""")
+    companion object {
+        /** What mixes all of [parts], or the only one of them. Null if there is nothing like that. */
+        fun of(parts: Set<Speech>) = entries.find { it.basics == parts }
+
+        private const val MOST_KEPT = 3
+
+        /** Shorter sentences get no ending. */
+        private const val LEAST_WORDS = 3
+
+        /** How many words at the start of a sentence choose its ending. */
+        private const val SEED_WORDS = 2
+        private val WHITESPACE = Regex("\\s+")
+
+        /** Up to the marks at its end. A period in the middle of an address is not one. */
+        private val SENTENCE = Regex("""\S.*?(?:[.!?…]+(?=\s|$)|$)""", RegexOption.MULTILINE)
 
         /** What is in the middle of web addresses, names of files and stuttered words. */
-        const val JOINS = "@#./_\\-:"
+        private const val JOINS = "@#./_\\-:"
     }
 }
 
+/** Here because the speeches need it while they are made. */
+private val WORD = Regex("""\p{L}[\p{L}'’]*""")
+
 /** An "n" that sounds like the one in "nya". Not in "one", where the "e" is silent. */
 private val BEFORE_VOWEL = Regex("n(?=[aou]|[ei].)")
+
+/** Each of [first] with each of [second], in an order that doesn't repeat itself soon. */
+private fun mixed(first: List<String>, second: List<String>) =
+    second.indices.flatMap { shift -> first.indices.map { first[it] + second[(it + shift) % second.size] } }
 
 private fun wordsOf(text: String) = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     .associate { it.substringBefore(' ') to it.substringAfter(' ') }

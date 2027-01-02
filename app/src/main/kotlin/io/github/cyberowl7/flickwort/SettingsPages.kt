@@ -61,7 +61,12 @@ fun LanguagesPage(
             }
         }
     }
-    if (languages.any { it.speech != null }) Note(stringResource(R.string.speech_detail))
+    if (languages.any { it.speech != null }) {
+        Group {
+            SettingSwitch(R.string.speech_preview, R.string.speech_preview_detail, preferences::previewsSpeech)
+        }
+        Note(stringResource(R.string.speech_detail))
+    }
     Group {
         val packs = WordPack.entries.filter { pack -> languages.any { pack in preferences.packs(it.base) } }
         LinkRow(

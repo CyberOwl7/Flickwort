@@ -23,7 +23,7 @@
     <string name="update_looking">Buscando…</string>
     <string name="update_newest">Tienes la versión más reciente</string>
 
-    <string name="translation_privacy">En este teléfono, tu texto no va a ninguna parte. Un servicio recibe el texto que traduces, junto con tu clave y tu dirección IP, y sus propias condiciones dicen qué hace con él. No se envía nada antes de que abras la traducción. Tu clave se queda en este teléfono y nunca está en las copias de seguridad.</string>
+    <string name="translation_privacy">En este teléfono, tu texto no va a ninguna parte. Un servicio recibe el texto que traduces, junto con tu clave y tu dirección IP, y sus propias condiciones dicen qué hace con él. No se envía nada antes de que abras la traducción o toques su vista previa, a menos que lo permitas mientras escribes. Tu clave se queda en este teléfono y nunca está en las copias de seguridad.</string>
     <string name="translator">Traductor</string>
     <string name="translator_detail">Con un servicio hay más idiomas y, a menudo, mejores traducciones. Necesitas una clave propia para usarlo.</string>
     <string name="translate_on_phone_detail">Privado, funciona sin internet</string>

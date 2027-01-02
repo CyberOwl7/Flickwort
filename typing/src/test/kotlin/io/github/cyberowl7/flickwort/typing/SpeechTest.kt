@@ -6,6 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SpeechTest {
@@ -131,6 +132,43 @@ class SpeechTest {
         }
     }
 
+    @Test fun `a mix has the words of one and the sound of the other`() {
+        for ((plain, mixed) in listOf(
+            "Hello my friend, where is your treasure" to "Ahoyy me matey, whaw be yer shiny tweasuwe",
+            "I'm looking for the little dog" to "I be wookin' fer da smol doggo",
+            "REALLY" to "WEAWWY",
+        )) assertEquals(mixed, change(Speech.PIRATE_UWU, plain))
+        assertEquals(Speech.PIRATE_UWU, Speech.of(setOf(Speech.UWU, Speech.PIRATE)))
+        assertEquals(Speech.UWU, Speech.of(setOf(Speech.UWU)))
+        assertNull(Speech.of(emptySet()))
+    }
+
+    private val messages = listOf(
+        "Hello my friend, where are you going tomorrow?", "i really love the new game", "Thanks for your help yesterday. See you later!",
+        "the captain is looking for his money and the treasure!! come quick", "Look at https://example.com/the.html", "can you give me the book, @the_friend",
+        "no", "First line of the text\nand the second line of it 😀", "Mr. Jones has three little cats at home (really)",
+    )
+
+    @Test fun `a whole text gets endings, and is only said once`() {
+        for (speech in Speech.entries) for (text in messages) {
+            val said = speech.say(text)
+            assertEquals(said, speech.say(said))
+            assertEquals(text.count { it == '\n' }, said.count { it == '\n' })
+            Regex("\\S*[@/]\\S*").findAll(text).forEach { assertTrue(it.value in said) }
+        }
+    }
+
+    @Test fun `an ending stays while the sentence grows`() {
+        val words = "my friend wants to see the little dog again".split(' ')
+        for (speech in Speech.entries) for (first in listOf("now", "so", "well", "then", "maybe")) {
+            val endings = (3..words.size).map { count ->
+                val text = (listOf(first) + words.take(count - 1)).joinToString(" ")
+                speech.say(text).removePrefix(change(speech, text))
+            }
+            assertEquals(1, endings.distinct().size, "$speech $endings")
+        }
+    }
+
     @Test fun `the same sentence always ends the same way`() {
         val endings = (1..200).map { Speech.PIRATE.endingFor("word $it", isQuestion = it % 2 == 0) }
         assertEquals(endings, (1..200).map { Speech.PIRATE.endingFor("word $it", isQuestion = it % 2 == 0) })
@@ -140,7 +178,7 @@ class SpeechTest {
     }
 
     @Test fun `they use English and mix with nothing`() {
-        for (language in listOf(Language.PIRATE, Language.UWU)) {
+        for (language in Language.entries.filter { it.speech != null }) {
             assertEquals(Language.ENGLISH, language.base)
             assertEquals(listOf(language), Language.entries.filter { it.sharesLettersWith(language) })
         }

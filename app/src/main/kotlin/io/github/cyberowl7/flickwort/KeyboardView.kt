@@ -96,6 +96,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
         override fun onTranslateInto(code: String) = Unit
         override fun onOtherSource() = Unit
         override fun onSwitchTranslator() = Unit
+        override fun onTranslateWhileTyping() = Unit
         override fun onTranslationMessage() = Unit
         override fun onEdit(action: EditAction) = Unit
         override fun onHoldEdit(action: EditAction) = false
@@ -179,7 +180,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
     private var look = Look()
 
     /** How much larger than usual text is. */
-    private val textScale get() = look.textSize.scale(resources.configuration.fontScale)
+    val textScale get() = look.textSize.scale(resources.configuration.fontScale)
 
     /** What a text size of 1 is in pixels. */
     private val textUnit get() = density * textScale

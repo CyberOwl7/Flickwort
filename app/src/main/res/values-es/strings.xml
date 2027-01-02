@@ -14,7 +14,9 @@
     <!-- settings -->
     <string name="languages">Idiomas</string>
     <string name="languages_one">Activa todos los idiomas en los que escribes.</string>
-    <string name="speech_detail">Pirate y UwU son inglés por diversión: todo lo que escribes se convierte en esa forma de hablar. Solo la tecla del globo cambia a ellos. Si borras justo después de una palabra, vuelve lo que escribiste.</string>
+    <string name="speech_detail">Pirate y UwU son inglés por diversión, y Pirate UwU es las dos cosas a la vez. Solo la tecla del globo cambia a ellos. El texto en tus otros idiomas se traduce antes, si este teléfono puede.</string>
+    <string name="speech_preview">Mostrarlo antes de ponerlo</string>
+    <string name="speech_preview_detail">Escribes con normalidad, y encima de las teclas ves en qué se convierte hasta que tocas «Usar». Si está desactivado, cada palabra cambia al momento, y si borras justo después, vuelve lo que escribiste.</string>
     <string name="word_packs">Paquetes de palabras</string>
     <string name="word_packs_none">Jerga de videojuegos, emotes de Twitch y más</string>
     <string name="word_packs_detail">Activa las palabras que usáis tú y tu gente. Flickwort las sugiere, corrige sus erratas y ya no las cambia por otras.</string>
@@ -331,6 +333,16 @@
     <string name="translate_no_connection">Sin conexión con %s. Toca para intentarlo de nuevo.</string>
     <string name="translate_too_long">Es demasiado de una vez. Selecciona una parte y toca aquí.</string>
     <string name="translate_failed">No ha funcionado. Toca para intentarlo de nuevo.</string>
+    <string name="preview">Mostrar mientras escribo</string>
+    <string name="preview_detail">Muestra tu texto encima de las teclas en otro idioma, como pirata o en UwU, mientras escribes con normalidad.</string>
+    <string name="preview_use">Usar</string>
+    <string name="preview_close">Cerrar la vista previa</string>
+    <string name="preview_empty">Escribe con normalidad. Aquí verás en qué se convierte.</string>
+    <string name="preview_ask">Toca para traducir con %s</string>
+    <string name="preview_online">Traducir con %s mientras escribo</string>
+    <string name="preview_online_detail">Envía tu texto a %s en cada pausa. Si está desactivado, solo se envía cuando tocas la vista previa.</string>
+    <string name="transform">Cambiar el texto al momento</string>
+    <string name="transform_detail">Convierte lo seleccionado, o todo el texto, en lo último que elegiste en la vista previa.</string>
 
     <!-- gestures -->
     <string name="gestures">Gestos</string>
