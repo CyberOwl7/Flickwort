@@ -305,6 +305,17 @@ class Preferences(private val context: Context) {
     /** Whether that one is used now, and not the phone. */
     var translatesOnline by Switch("translates_online", true)
 
+    /** What the preview of the text was last turned into, or null if the user has never chosen that. */
+    var previewChoice: PreviewChoice?
+        get() = stored.getString("preview_choice", null)?.let(PreviewChoice::of)
+        set(value) = stored.edit { putString("preview_choice", value?.toString()) }
+
+    /** Whether the user's translation service gets the text while they type, for the preview. */
+    var previewsOnline by Switch("previews_online", false)
+
+    /** Whether the languages that are only for fun are typed normally, and shown above the keys first. */
+    var previewsSpeech by Switch("previews_speech", true)
+
     /** The skin tone of all emojis that have one, from 1 to 5, or 0 for yellow. */
     var emojiTone: Int
         get() = stored.getInt("emoji_tone", 0)

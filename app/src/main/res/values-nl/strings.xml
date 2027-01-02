@@ -22,7 +22,9 @@
     <!-- settings -->
     <string name="languages">Talen</string>
     <string name="languages_one">Zet alle talen aan waarin je typt.</string>
-    <string name="speech_detail">Pirate en UwU zijn Engels voor de lol: alles wat je typt, wordt in die manier van praten veranderd. Alleen de wereldbol schakelt ernaar over. Backspace na een woord brengt terug wat je typte.</string>
+    <string name="speech_detail">Pirate en UwU zijn Engels voor de lol, en Pirate UwU is allebei tegelijk. Alleen de wereldbol schakelt ernaar over. Tekst in je andere talen wordt eerst vertaald, als deze telefoon dat kan.</string>
+    <string name="speech_preview">Eerst laten zien</string>
+    <string name="speech_preview_detail">Je typt gewoon, en boven de toetsen staat wat het wordt, tot je op ‘Gebruik’ tikt. Staat dit uit, dan verandert elk woord meteen, en backspace erna brengt terug wat je typte.</string>
     <string name="word_packs">Woordpakketten</string>
     <string name="word_packs_none">Gametaal, Twitch-emotes en meer</string>
     <string name="word_packs_detail">Zet de woorden aan die jij en je vrienden gebruiken. Flickwort stelt ze dan voor, verbetert typfouten erin en maakt er geen andere woorden meer van.</string>
@@ -356,6 +358,16 @@
     <string name="translate_no_connection">Geen verbinding met %s. Tik om het opnieuw te proberen.</string>
     <string name="translate_too_long">Dat is te veel in één keer. Selecteer een deel ervan en tik hier.</string>
     <string name="translate_failed">Dat lukte niet. Tik om het opnieuw te proberen.</string>
+    <string name="preview">Tonen tijdens het typen</string>
+    <string name="preview_detail">Toont je tekst boven de toetsen in een andere taal, als piraat of in UwU, terwijl je gewoon typt.</string>
+    <string name="preview_use">Gebruik</string>
+    <string name="preview_close">Voorbeeld sluiten</string>
+    <string name="preview_empty">Schrijf gewoon. Hier zie je wat het wordt.</string>
+    <string name="preview_ask">Tik om te vertalen met %s</string>
+    <string name="preview_online">Vertalen met %s tijdens het typen</string>
+    <string name="preview_online_detail">Stuurt je tekst bij elke pauze naar %s. Staat dit uit, dan wordt die alleen verstuurd als je op het voorbeeld tikt.</string>
+    <string name="transform">Tekst meteen veranderen</string>
+    <string name="transform_detail">Maakt van wat geselecteerd is, of van de hele tekst, wat je het laatst in het voorbeeld koos.</string>
 
     <!-- gestures -->
     <string name="gestures">Gebaren</string>

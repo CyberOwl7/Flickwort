@@ -22,7 +22,9 @@
     <!-- settings -->
     <string name="languages">Языки</string>
     <string name="languages_one">Включите все языки, на которых вы пишете.</string>
-    <string name="speech_detail">Pirate и UwU — это английский для забавы: всё, что вы пишете, превращается в такую речь. На них переключает только клавиша с глобусом. Если после слова нажать «Удалить», вернётся то, что вы набрали.</string>
+    <string name="speech_detail">Pirate и UwU — это английский для забавы, а Pirate UwU — то и другое сразу. На них переключает только клавиша с глобусом. Текст на других ваших языках сначала переводится, если этот телефон это умеет.</string>
+    <string name="speech_preview">Сначала показать</string>
+    <string name="speech_preview_detail">Вы пишете как обычно, а над клавишами видно, что получится, пока вы не нажмёте «Вставить». Если выключено, каждое слово меняется сразу, а «Удалить» после него возвращает то, что вы набрали.</string>
     <string name="word_packs">Наборы слов</string>
     <string name="word_packs_none">Игровой сленг, эмоуты Twitch и другое</string>
     <string name="word_packs_detail">Включите слова, которыми пользуетесь вы и ваши друзья. Flickwort будет их предлагать, исправлять в них опечатки и больше не будет менять их на другие.</string>
@@ -370,6 +372,16 @@
     <string name="translate_no_connection">Нет соединения с %s. Нажмите, чтобы попробовать ещё раз.</string>
     <string name="translate_too_long">Это слишком много за один раз. Выделите часть и нажмите здесь.</string>
     <string name="translate_failed">Не получилось. Нажмите, чтобы попробовать ещё раз.</string>
+    <string name="preview">Показывать, пока пишу</string>
+    <string name="preview_detail">Показывает над клавишами ваш текст на другом языке, по-пиратски или в UwU, пока вы пишете как обычно.</string>
+    <string name="preview_use">Вставить</string>
+    <string name="preview_close">Закрыть предпросмотр</string>
+    <string name="preview_empty">Пишите как обычно. Здесь появится то, что получится.</string>
+    <string name="preview_ask">Нажмите, чтобы перевести через %s</string>
+    <string name="preview_online">Переводить через %s, пока пишу</string>
+    <string name="preview_online_detail">Отправляет ваш текст в %s при каждой паузе. Если выключено, он отправляется, только когда вы нажимаете на предпросмотр.</string>
+    <string name="transform">Сразу изменить текст</string>
+    <string name="transform_detail">Превращает выделенное или весь текст в то, что вы в последний раз выбрали в предпросмотре.</string>
 
     <!-- gestures -->
     <string name="gestures">Жесты</string>

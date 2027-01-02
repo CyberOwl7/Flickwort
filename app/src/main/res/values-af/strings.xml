@@ -22,7 +22,9 @@
     <!-- settings -->
     <string name="languages">Tale</string>
     <string name="languages_one">Skakel al die tale aan waarin jy tik.</string>
-    <string name="speech_detail">Pirate en UwU is Engels vir die pret: alles wat jy tik, word in daardie manier van praat verander. Net die aardbol skakel daarna oor. Backspace ná ’n woord bring terug wat jy getik het.</string>
+    <string name="speech_detail">Pirate en UwU is Engels vir die pret, en Pirate UwU is albei tegelyk. Net die aardbol skakel daarna oor. Teks in jou ander tale word eers vertaal, as hierdie foon dit kan doen.</string>
+    <string name="speech_preview">Wys dit eers</string>
+    <string name="speech_preview_detail">Jy tik gewoon, en bo die sleutels staan wat daarvan word totdat jy op “Gebruik” tik. As dit af is, verander elke woord dadelik, en backspace daarna bring terug wat jy getik het.</string>
     <string name="word_packs">Woordpakkette</string>
     <string name="word_packs_none">Speletjietaal, Twitch-emotes en meer</string>
     <string name="word_packs_detail">Skakel die woorde aan wat jy en jou vriende gebruik. Flickwort stel hulle dan voor, maak tikfoute daarin reg en maak nie meer ander woorde daarvan nie.</string>
@@ -356,6 +358,16 @@
     <string name="translate_no_connection">Geen verbinding met %s nie. Tik om weer te probeer.</string>
     <string name="translate_too_long">Dit is te veel op een slag. Kies ’n deel daarvan en tik hier.</string>
     <string name="translate_failed">Dit het nie gewerk nie. Tik om weer te probeer.</string>
+    <string name="preview">Wys terwyl ek tik</string>
+    <string name="preview_detail">Wys jou teks bo die sleutels in ’n ander taal, as seerower of in UwU, terwyl jy gewoon tik.</string>
+    <string name="preview_use">Gebruik</string>
+    <string name="preview_close">Maak die voorskou toe</string>
+    <string name="preview_empty">Skryf gewoon. Hier sien jy wat daarvan word.</string>
+    <string name="preview_ask">Tik om met %s te vertaal</string>
+    <string name="preview_online">Vertaal met %s terwyl ek tik</string>
+    <string name="preview_online_detail">Stuur jou teks na %s elke keer as jy wag. As dit af is, word dit net gestuur wanneer jy op die voorskou tik.</string>
+    <string name="transform">Verander die teks dadelik</string>
+    <string name="transform_detail">Maak van wat gekies is, of van die hele teks, wat jy laas in die voorskou gekies het.</string>
 
     <!-- gestures -->
     <string name="gestures">Gebare</string>

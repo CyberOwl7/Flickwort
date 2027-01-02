@@ -40,7 +40,8 @@ enum class Language(
     ),
     AFRIKAANS("af", "Afrikaans", ENGLISH.rows, ENGLISH.held, ENGLISH.heldBelowDigits),
     PIRATE("pirate", "Pirate", ENGLISH.rows, ENGLISH.held, ENGLISH.heldBelowDigits, Speech.PIRATE),
-    UWU("uwu", "UwU", ENGLISH.rows, ENGLISH.held, ENGLISH.heldBelowDigits, Speech.UWU);
+    UWU("uwu", "UwU", ENGLISH.rows, ENGLISH.held, ENGLISH.heldBelowDigits, Speech.UWU),
+    PIRATE_UWU("pirate_uwu", "Pirate UwU", ENGLISH.rows, ENGLISH.held, ENGLISH.heldBelowDigits, Speech.PIRATE_UWU);
 
     /** The language whose words and networks this one uses. */
     val base: Language get() = if (speech == null) this else ENGLISH

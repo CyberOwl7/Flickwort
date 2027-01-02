@@ -45,12 +45,13 @@ enum class WordPack(
     fun file(language: Language) = "pack_${code}_${language.base.code}.txt"
 
     /** A few of its words in [language]. */
-    fun examples(language: Language) = when (language) {
-        Language.ENGLISH, Language.PIRATE, Language.UWU -> english
+    fun examples(language: Language) = when (language.base) {
+        Language.ENGLISH -> english
         Language.GERMAN -> german
         Language.DUTCH -> dutch
         Language.SPANISH -> spanish
         Language.RUSSIAN -> russian
         Language.AFRIKAANS -> afrikaans
+        else -> error("$language has no words of its own")
     }
 }

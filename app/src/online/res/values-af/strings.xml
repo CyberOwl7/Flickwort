@@ -23,7 +23,7 @@
     <string name="update_looking">Soek tans…</string>
     <string name="update_newest">Jy het die nuutste weergawe</string>
 
-    <string name="translation_privacy">Op hierdie foon gaan jou teks nêrens heen nie. ’n Diens kry die teks wat jy vertaal, saam met jou sleutel en jou IP-adres. Wat dit daarmee doen, staan in sy eie voorwaardes. Niks word gestuur voordat jy die vertaling oopmaak nie. Jou sleutel bly op hierdie foon en kom nooit in rugsteun nie.</string>
+    <string name="translation_privacy">Op hierdie foon gaan jou teks nêrens heen nie. ’n Diens kry die teks wat jy vertaal, saam met jou sleutel en jou IP-adres. Wat dit daarmee doen, staan in sy eie voorwaardes. Niks word gestuur voordat jy die vertaling oopmaak of op die voorskou daarvan tik nie, tensy jy dit toelaat terwyl jy tik. Jou sleutel bly op hierdie foon en kom nooit in rugsteun nie.</string>
     <string name="translator">Vertaler</string>
     <string name="translator_detail">Met ’n diens is daar meer tale en dikwels beter vertalings. Jy het jou eie sleutel daarvoor nodig.</string>
     <string name="translate_on_phone_detail">Privaat, werk sonder internet</string>
