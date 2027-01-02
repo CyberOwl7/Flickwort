@@ -42,8 +42,8 @@ import numpy as np
 POINTS_PER_KEY, MORE_POINTS, FEWEST, MOST = 2.5, 6, 12, 160
 PLACES = [-2.0, -1.0, 0.0, 1.0, 2.0]
 INPUTS = 5
-WIDTH, HIDDEN, KERNEL = 96, 192, 7
-DILATIONS = [1, 2, 4, 8, 1, 2]
+WIDTH, HIDDEN, KERNEL = 128, 256, 7
+DILATIONS = [1, 2, 4, 8, 1, 2, 4, 8]
 MAGIC = b"TapGld01"
 
 # The same for strokes of several words, see stroke.rs.
@@ -295,13 +295,16 @@ def inputs_of(points, lengths):
     return torch.cat([step[..., :2], after[..., :2], time_share - 1], 2) * 2
 
 
-def places_of(points, keys):
-    """How each key lies around the finger, as numbers that a place can be described with."""
+def scores_of(points, keys, weights):
+    """How well each key fits to the `weights` for where it lies around the finger."""
     import torch
     away = keys[:, None] - points[:, :, None, :2]
     x, y = away[..., 0], away[..., 1]
-    grid = [torch.exp(-((x - a) ** 2 + (y - b) ** 2) / 1.0) for b in PLACES for a in PLACES]
-    return torch.stack([x, y, x * x / 4, y * y / 4, x * y / 4, *grid], -1)
+    far = torch.stack([x, y, x * x / 4, y * y / 4, x * y / 4], -1)
+    places = torch.tensor(PLACES)
+    across, down = (torch.exp(-(part[..., None] - places) ** 2) for part in (x, y))
+    grid = weights[..., 5:].unflatten(-1, (len(PLACES), len(PLACES)))
+    return (far @ weights[..., :5, None])[..., 0] + ((down @ grid) * across).sum(-1)
 
 
 def make_network():
@@ -311,13 +314,20 @@ def make_network():
     class Block(nn.Module):
         def __init__(self, dilation):
             super().__init__()
+            self.dilation = dilation
             self.along = nn.Conv1d(WIDTH, WIDTH, KERNEL, padding=dilation * (KERNEL // 2), dilation=dilation, groups=WIDTH)
             self.norm = nn.LayerNorm(WIDTH)
             self.wide = nn.Linear(WIDTH, 2 * HIDDEN)
             self.back = nn.Linear(HIDDEN, WIDTH)
 
         def forward(self, x, mask):
-            y = self.along((x * mask).transpose(1, 2)).transpose(1, 2)
+            # the same as self.along, which is slow on processors
+            reach = self.dilation * (KERNEL // 2)
+            near = nn.functional.pad(x * mask, (0, 0, reach, reach))
+            weights = self.along.weight[:, 0].T
+            y = self.along.bias + near[:, :x.shape[1]] * weights[0]
+            for index in range(1, KERNEL):
+                y = torch.addcmul(y, near[:, index * self.dilation:][:, :x.shape[1]], weights[index])
             a, b = self.wide(self.norm(y)).chunk(2, 2)
             return x + self.back(a * torch.sigmoid(b))
 
@@ -335,11 +345,13 @@ def make_network():
             x = self.start(inputs_of(points, lengths))
             for block in self.blocks:
                 x = block(x, mask)
-            out = self.end(self.norm(x))
+            x = self.norm(x.float())
+            with torch.autocast('cpu', enabled=False):
+                out = self.end(x)
             some, place = out[..., :1], out[..., 1:]
             start = torch.zeros(place.shape[-1])
             start[2:4] = -4.0  # keys that are far away are unlikely from the beginning
-            scores = (places_of(points, keys) * (place + start)[:, :, None]).sum(-1).masked_fill(~real[:, None], -1e9)
+            scores = scores_of(points, keys, place + start).masked_fill(~real[:, None], -1e9)
             sure = nn.functional.logsigmoid
             return torch.cat([sure(-some), sure(some) + torch.log_softmax(scores, 2)], 2)
 
@@ -349,7 +361,7 @@ def make_network():
 def loss_of(network, batch):
     import torch
     points, lengths, keys, real, words, word_lengths = (torch.from_numpy(np.asarray(part)) for part in batch)
-    logs = network(points, lengths, keys, real)
+    logs = network(points, lengths, keys, real).float()
     return torch.nn.functional.ctc_loss(logs.transpose(0, 1), words + 1, lengths, word_lengths, reduction="none",
                                         zero_infinity=True)
 
@@ -432,6 +444,7 @@ def train(args):
 
     import torch
     torch.manual_seed(1)
+    torch.set_flush_denormal(True)
     parts = [Recordings(path) for path in args.inputs]
     recordings = parts[0]
     for part in parts[1:]:
@@ -461,7 +474,8 @@ def train(args):
         rate = args.rate * min(1, (step + 1) / 300) * (0.02 + 0.98 * (1 + math.cos(math.pi * done)) / 2)
         for group in optimizer.param_groups:
             group["lr"] = rate
-        loss = loss_of(network, batch)
+        with torch.autocast('cpu', torch.bfloat16):
+            loss = loss_of(network, batch)
         optimizer.zero_grad()
         # recordings of another word than they claim must not count for much
         loss.clamp(max=40).mean().backward()

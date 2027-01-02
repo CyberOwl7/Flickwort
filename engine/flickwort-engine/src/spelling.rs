@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use crate::net::Reader;
 
 /// Stands for the start and the end of a word.
-const EDGE: usize = 0;
+pub(crate) const EDGE: usize = 0;
 /// How much of the estimate comes from shorter sequences of letters.
 const SMOOTHING: f32 = 2.0;
 
@@ -89,6 +89,12 @@ impl Spelling {
 
     pub fn number(&self, letter: char) -> Option<usize> {
         self.numbers.get(letter as usize).map(|&number| usize::from(number)).filter(|&number| number != 0)
+    }
+
+    /// What it costs if the letter with the number `next` follows the two with the numbers `before`.
+    pub fn cost_after(&self, before: [usize; 2], next: usize) -> f32 {
+        let size = self.letters.len();
+        self.costs.get((before[0] * size + before[1]) * size + next).copied().unwrap_or(f32::INFINITY)
     }
 
     /// The cost of spelling something this way. High for strings that don't look like words.

@@ -9,6 +9,7 @@ use crate::decode::{self, Tap};
 use crate::joined::{self, Pair};
 use crate::net::{Mix, Net};
 use crate::outlook::Levels;
+use crate::spell::Spelled;
 use crate::text::Token;
 use crate::words::{Entry, Words};
 use crate::{Capitals, Keyboard, Point, Touch, glide, text};
@@ -52,6 +53,8 @@ const APART: f32 = 8.0;
 const FOLLOWS: f32 = 0.5;
 /// What it costs in addition if a word that is made of others is only known from texts, not from a dictionary.
 const ONLY_IN_TEXTS: f32 = 1.0;
+/// What it costs to glide a word that no list has, on top of its letters.
+const SPELLED: f32 = 10.0;
 /// The shortest text that can be two words without a space.
 const SHORTEST_SPLIT: usize = 4;
 
@@ -88,6 +91,8 @@ pub(crate) enum Glided<'a> {
     Joined(Pair<'a>),
     /// The same two with a space.
     Apart(Pair<'a>),
+    /// A word that no list has.
+    Spelled(String),
 }
 
 /// A possible meaning of the taps.
@@ -324,8 +329,12 @@ impl Judge<'_> {
             }
         }
         // most paths are close to one word, which is far more likely then
-        let pairs =
-            if glide::may_be_pair(closest) { glide::decode_pairs(self.words, self.keyboard, path) } else { Vec::new() };
+        let (pairs, spelled) = if glide::may_be_unlisted(closest) {
+            let pairs = glide::decode_pairs(self.words, self.keyboard, path);
+            (pairs, glide::spell(self.words, self.keyboard, path))
+        } else {
+            (Vec::new(), Vec::new())
+        };
         for pair in pairs {
             let key = pair.key();
             if !self.words.may_be_joined(&key) || keys.iter().any(|other| other.0 == key) {
@@ -342,6 +351,13 @@ impl Judge<'_> {
             let listed = self.words.find(&key).map_or(f32::INFINITY, |entry| entry.cost + ONLY_IN_TEXTS);
             found.push((pair.taps, Glided::Joined(pair)));
             keys.push((key.into(), (pair.cost + FOLLOWS * follows).min(listed)));
+        }
+        for Spelled { key, taps, letters } in spelled {
+            // a word that is listed but not found should not be offered either
+            if self.find(&key).is_none() && !keys.iter().any(|other| other.0 == key) {
+                found.push((taps, Glided::Spelled(key.clone())));
+                keys.push((key.into(), SPELLED + letters));
+            }
         }
         let mut sentence: Vec<f32> = keys.iter().map(|key| key.1).collect();
         if let Some(net) = self.net {
@@ -360,6 +376,8 @@ impl Judge<'_> {
         let text = match word {
             Glided::Word(entry) => return self.write(before, entry),
             Glided::Joined(pair) => pair.text(),
+            // most of them are names
+            Glided::Spelled(key) => text::capitalized(&key),
             Glided::Apart(Pair { words: [first, second], .. }) => {
                 let between = self.after(before, first.key);
                 format!("{} {}", self.write(before, first).0, self.write(&between, second).0)

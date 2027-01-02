@@ -34,6 +34,7 @@ mod rejoin;
 mod revise;
 mod rules;
 mod slip;
+mod spell;
 mod spelling;
 mod stroke;
 pub mod text;

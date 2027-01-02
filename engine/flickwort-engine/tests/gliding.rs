@@ -329,6 +329,34 @@ fn finds_rare_and_rude_words_that_are_drawn_with_care() {
     }
 }
 
+/// Returns the share of the words that no list has which are offered when someone glides them with care.
+fn replay_unusual(language: &Language, other: &Language) -> f32 {
+    let (own, other) = (language.engine(), other.engine_on(language));
+    let languages = Languages::new(&[&own, &other]);
+    let shows = std::env::var("FLICKWORT_SHOW").is_ok();
+    let mut random = Random(7);
+    let (mut glides, mut offered) = (0, 0);
+    let words = language.unusual.lines().filter(|line| !line.starts_with('#')).flat_map(str::split_whitespace);
+    for word in words.filter(|word| !languages.knows(word)) {
+        let Some(path) = draw(language, &mut random, &CAREFUL, word, (0.0, 0.0)) else { continue };
+        let words = languages.glide(&path, Capitals::None, "", 3);
+        glides += 1;
+        offered += usize::from(words.iter().any(|found| text::key(found) == text::key(word)));
+        if shows {
+            println!("  [{word}] {words:?}");
+        }
+    }
+    let share = offered as f32 / glides as f32;
+    println!("{}: {glides} glides of words that no list has, {:.1}% offered", language.name, 100.0 * share);
+    share
+}
+
+#[test]
+fn spells_words_that_no_list_has() {
+    let (english, german) = (replay_unusual(&ENGLISH, &GERMAN), replay_unusual(&GERMAN, &ENGLISH));
+    assert!(english >= 0.2 && german >= 0.2, "only {english} and {german} are offered");
+}
+
 /// The next words must not bring back the common word.
 #[test]
 fn keeps_rare_words_when_the_sentence_goes_on() {
