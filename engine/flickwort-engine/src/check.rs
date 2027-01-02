@@ -5,10 +5,12 @@
 //! shows that another one was meant, like "god" in "a god job". For that each word counts as typed with perfect taps.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use crate::correct::{Judge, Typed, starts_sentence};
 use crate::decode::Tap;
-use crate::revise::{Finished, Input};
+use crate::recent::Recent;
+use crate::revise::{Finished, Input, Weighed};
 use crate::text::{self, Token};
 use crate::{Engine, Touch};
 
@@ -55,6 +57,10 @@ pub struct Checked {
 
 /// Words in a row, with nothing like a number between them.
 pub(crate) type Run<'a> = Vec<(usize, &'a str)>;
+
+/// The latest runs of words that were checked, by the text before them and the words: what they can mean, and what each
+/// should be if that is certain. In a longer text, only the last run changes while the user types.
+pub(crate) type RecentRuns = Recent<(String, Vec<String>), Arc<(Option<Weighed>, Vec<Option<String>>)>, 64>;
 
 /// Checks all words of `text`, with up to `limit` suggestions for each. The first one of `engines` has the language
 /// that is most likely. Words with digits and addresses are left out.
@@ -109,20 +115,24 @@ fn check_run(
     let Some(&(start, _)) = words.first() else { return };
     let judge = &judges[language];
     let touches: Vec<Vec<Touch>> = words.iter().map(|(_, word)| judge.perfect_taps(word)).collect();
-    let finished: Vec<Finished> = words
-        .iter()
-        .zip(&touches)
-        .map(|(&(_, shown), touches)| Finished { input: Input::Taps(touches), shown })
-        .collect();
-    // the last word has nothing behind it that could say more
-    let weighed = judge.weigh(&finished, &text[..start], false, words.len());
-    let mut corrections = match &weighed {
-        Some(weighed) => judge.revise_weighed(&finished, weighed, words.len() - 1),
-        None => vec![None; words.len()],
-    };
-    if let Some(((start, _), touches)) = words.last().zip(touches.last()) {
-        corrections[words.len() - 1] = judge.suggest_whole(touches, &text[..*start], 1).correction;
-    }
+    let question = (text[..start].to_owned(), words.iter().map(|(_, word)| (*word).to_owned()).collect());
+    let found = judge.recent.answer(question, |_| {
+        let finished: Vec<Finished> = words
+            .iter()
+            .zip(&touches)
+            .map(|(&(_, shown), touches)| Finished { input: Input::Taps(touches), shown })
+            .collect();
+        let weighed = judge.weigh(&finished, &text[..start], false, words.len());
+        // the last word has nothing behind it that could say more
+        let last = words.len() - 1;
+        let mut corrections = match &weighed {
+            Some(weighed) => judge.revise_weighed(&finished, weighed, last),
+            None => vec![None; words.len()],
+        };
+        corrections[last] = judge.suggest_whole(&touches[last], &text[..words[last].0], 1).correction;
+        Arc::new((weighed, corrections))
+    });
+    let (weighed, corrections) = &*found;
     let keys: Vec<String> = words.iter().map(|(_, word)| text::key(word)).collect();
     let is_only_in = |index: usize, is_here: bool| {
         judges
@@ -158,7 +168,7 @@ fn check_run(
             judge.with_apostrophe(key).filter(|_| is_here).map(|entry| Typed::of(word.to_owned()).match_case(&entry))
         };
         let correction = corrections[index]
-            .take()
+            .clone()
             .filter(|correction| text::key(correction) == *key || !is_in_other_language())
             .or_else(with_apostrophe)
             .map(|correction| text::written_after(&text[..start], correction))

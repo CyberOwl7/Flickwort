@@ -64,8 +64,9 @@ struct Candidates {
 
 /// What each of some finished words can mean, and how likely that is.
 pub(crate) struct Weighed {
-    /// What is before each word, and at last the whole text.
-    texts: Vec<String>,
+    /// The whole text, and where what is before each word ends.
+    text: String,
+    ends: Vec<usize>,
     candidates: Vec<Candidates>,
     shares: Vec<Vec<f32>>,
 }
@@ -116,10 +117,10 @@ impl Judge<'_> {
 
     /// The same for the first `judged` words, with what [`Judge::weigh`] has found.
     pub fn revise_weighed(&self, words: &[Finished], weighed: &Weighed, judged: usize) -> Vec<Option<String>> {
-        let Weighed { texts, candidates, shares } = weighed;
+        let Weighed { text, ends, candidates, shares } = weighed;
         let mut changes = vec![None; words.len()];
         for index in 0..judged {
-            let change = self.judge_finished(&candidates[index], &shares[index], &texts[index]);
+            let change = self.judge_finished(&candidates[index], &shares[index], &text[..ends[index]]);
             changes[index] = change.filter(|text| text != words[index].shown);
         }
         changes
@@ -129,24 +130,27 @@ impl Judge<'_> {
     /// that takes time. `None` if nothing is known about sentences.
     pub fn weigh(&self, words: &[Finished], before_text: &str, ends: bool, judged: usize) -> Option<Weighed> {
         let context = self.context?;
-        let mut texts = vec![before_text.to_owned()];
+        let mut text = before_text.to_owned();
+        let mut ends_of_texts = Vec::with_capacity(words.len());
         for word in words {
-            texts.push(format!("{}{} ", texts[texts.len() - 1], word.shown));
+            ends_of_texts.push(text.len());
+            text += word.shown;
+            text.push(' ');
         }
         let mut candidates: Vec<Candidates> =
-            words.iter().zip(&texts).map(|(word, before)| self.candidates(word, before)).collect();
+            words.iter().zip(&ends_of_texts).map(|(word, &end)| self.candidates(word, &text[..end])).collect();
         for (word, behind) in candidates.iter_mut().zip(words.iter().skip(1)) {
             word.is_shouted |= word.typed.is_upper && self.ends_shouted(behind.shown);
         }
         let mut shares = shares(context, &candidates, context.before(before_text));
         if let Some(net) = self.net {
             for index in 0..judged {
-                let behind = texts[words.len()].strip_prefix(texts[index + 1].as_str()).unwrap_or_default();
-                let place = net.place(&texts[index], behind, ends);
+                let (before, rest) = text.split_at(ends_of_texts[index]);
+                let place = net.place(before, &rest[words[index].shown.len() + 1..], ends);
                 reweigh(net, &place, &candidates[index].meanings, &mut shares[index]);
             }
         }
-        Some(Weighed { texts, candidates, shares })
+        Some(Weighed { text, ends: ends_of_texts, candidates, shares })
     }
 
     fn candidates(&self, word: &Finished, before_text: &str) -> Candidates {
@@ -299,8 +303,14 @@ fn shares(context: &Context, words: &[Candidates], start: Before) -> Vec<Vec<f32
                 ways.push(Way { from, meaning, before, share: cost - way.share.ln() });
             }
         }
-        ways.sort_by(|a, b| a.share.total_cmp(&b.share));
-        ways.truncate(MOST_WAYS);
+        // equal ones stay in the order in which they were found
+        let order =
+            |a: &Way, b: &Way| a.share.total_cmp(&b.share).then(a.from.cmp(&b.from)).then(a.meaning.cmp(&b.meaning));
+        if ways.len() > MOST_WAYS {
+            ways.select_nth_unstable_by(MOST_WAYS, order);
+            ways.truncate(MOST_WAYS);
+        }
+        ways.sort_unstable_by(order);
         let best = ways[0].share;
         let total: f32 = ways.iter().map(|way| (best - way.share).exp()).sum();
         for way in &mut ways {

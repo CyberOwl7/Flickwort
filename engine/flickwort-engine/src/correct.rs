@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 
+use crate::check::RecentRuns;
 use crate::context::{Before, Context};
 use crate::decode::{self, Tap};
 use crate::joined::{self, Pair};
@@ -79,6 +80,8 @@ pub(crate) struct Judge<'a> {
     /// Whether the words are typed right now, so that they have plain letters where the keyboard lacks others. Text that
     /// is already there can come from anywhere.
     pub expects_plain: bool,
+    /// What [`check`](crate::check) has found out about the latest texts.
+    pub recent: &'a RecentRuns,
 }
 
 /// What a glide can mean.
