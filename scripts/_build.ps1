@@ -8,6 +8,8 @@
 #   _build.ps1 rebuild                         deletes every build output and cache, builds the APK, runs the tests
 #   _build.ps1 key                             makes the key for signed releases, unless there is one
 #   _build.ps1 setup                           only checks the tools, and on Windows gets the missing ones
+#   _build.ps1 choose release [version]        only for .github/workflows/release.yml: says which version comes next,
+#   _build.ps1 publish release <version>       and publishes the signed files that are in apk/
 #
 # There are two apps: Flickwort downloads languages and updates itself (Gradle calls it online), and Flickwort (AIO) has all
 # languages and no network permission (offline). The language-*.zip and translation-*.zip next to them are what Flickwort
@@ -362,8 +364,10 @@ try {
   if ($Variant -notin "preview", "release", "debug") { throw "Unknown kind of build '$Variant'. Use preview, release or debug." }
   if ($Version -and $Variant -ne "release") { throw "Only a release can have a version of its own." }
   $env:FLICKWORT_VERSION = $null
+  $IsOnGitHub = $Command -in "choose", "publish"
+  if ($IsOnGitHub -and ($Variant -ne "release" -or -not $env:GITHUB_ACTIONS)) { throw "$Command is only for releases that GitHub makes." }
   $IsNewRelease = $Variant -eq "release" -and $Version -ne "current" -and -not $env:CI
-  if ($env:CI -and $Version -and $Version -ne "current") { throw "With CI=1, a release always has the version in version.properties." }
+  if ($env:CI -and -not $IsOnGitHub -and $Version -and $Version -ne "current") { throw "With CI=1, a release always has the version in version.properties." }
   switch ($Command) {
     "build" {
       Update-FromGitHub
@@ -411,10 +415,17 @@ try {
       }
     }
     "setup" { Initialize-Tools }
+    "choose" {
+      Select-Version $Version
+      if ($PageState -eq "complete") { throw "Flickwort $NewVersion is released already." }
+      Add-Content -LiteralPath $env:GITHUB_OUTPUT "version=$NewVersion"
+    }
+    "publish" { Publish-FromGitHub $Version }
     default { throw "Unknown command '$Command'. Use build, test, rebuild, key or setup." }
   }
 } catch {
   Write-Host "`n$($_.Exception.Message)" -ForegroundColor Red
+  if ($env:GITHUB_ACTIONS) { Write-Host "::error::$($_.Exception.Message)" }
   exit 1
 }
 exit 0
