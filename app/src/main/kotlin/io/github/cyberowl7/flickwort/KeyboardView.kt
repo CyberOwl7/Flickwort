@@ -37,6 +37,7 @@ import io.github.cyberowl7.flickwort.typing.Shift
 import io.github.cyberowl7.flickwort.typing.Slides
 import io.github.cyberowl7.flickwort.typing.Split
 import io.github.cyberowl7.flickwort.typing.Stroke
+import io.github.cyberowl7.flickwort.typing.WordPlaces
 import io.github.cyberowl7.flickwort.typing.toCapital
 import kotlin.math.abs
 import kotlin.math.min
@@ -426,6 +427,9 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
         /** The press already did what it does, so letting go does nothing. */
         var isUsed = false
         var timer: Runnable? = null
+
+        /** How often a held key was repeated. */
+        var repeats = 0
     }
 
     init {
@@ -774,6 +778,12 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
     private fun repeat(press: Press) {
         val key = press.key ?: return
         press.isUsed = true
+        press.repeats++
+        // letter by letter, a long text would take forever
+        if (press.repeats > LETTERS_BEFORE_WORDS && key.action == KeyAction.Backspace && deleteWord(join(key))) {
+            vibrate(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+            return startTimer(press, WORD_REPEAT_MS) { repeat(press) }
+        }
         tap(press, key, 0)
         startTimer(press, REPEAT_MS) { repeat(press) }
     }
@@ -942,35 +952,52 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
     private val hasTwoSlots get() = layout?.isSplit != true && suggestionsWidth < 3 * LEAST_SLOT * textUnit
     private val suggestionsWidth get() = keysWidth - leftButtonsWidth - rightButtonsWidth
 
-    /** Whether there is so little room for three suggestions that the best one gets the most of it. */
-    private val hasLittleRoom get() = side != Side.BOTH || suggestionsWidth < 3 * GOOD_SLOT * textUnit
+    /** Where the suggestions are, and what that depends on. */
+    private class Strip(val basis: List<Any?>, val order: List<Int>, val edges: List<Float>, val scales: List<Float>)
 
-    /** Which suggestion is in each place. */
-    private val stripOrder
-        get() = when {
-            layout?.isSplit == true -> SPLIT_STRIP_ORDER
-            hasTwoSlots -> SHORT_STRIP_ORDER
-            else -> STRIP_ORDER
+    private var lastStrip: Strip? = null
+
+    /** Where each suggestion is now. The words are only measured again when something has changed. */
+    private val strip: Strip
+        get() {
+            val basis = listOf(suggestions, showsCorrection, layout, leftButtonsWidth, rightButtonsWidth, textUnit)
+            return lastStrip?.takeIf { it.basis == basis } ?: placeSuggestions(basis).also { lastStrip = it }
         }
 
-    /** Where the place number [slot] for a suggestion begins, or the one before it ends. */
-    private fun slotEdge(slot: Int): Float {
+    private fun placeSuggestions(basis: List<Any?>): Strip {
         layout?.takeIf { it.isSplit }?.let {
-            return listOf(leftButtonsWidth, it.halfWidth, keysWidth - it.halfWidth, keysWidth - rightButtonsWidth)[slot]
+            val edges = listOf(leftButtonsWidth, it.halfWidth, keysWidth - it.halfWidth, keysWidth - rightButtonsWidth)
+            return Strip(basis, SPLIT_STRIP_ORDER, edges, listOf(1f, 1f, 1f))
         }
-        val edges = when {
-            hasTwoSlots -> SHORT_SLOT_EDGES
-            hasLittleRoom -> NARROW_SLOT_EDGES
-            else -> SLOT_EDGES
+        // such as the long text of a shortcut
+        if (suggestions.size == 1) return Strip(basis, listOf(0), listOf(leftButtonsWidth, keysWidth - rightButtonsWidth), listOf(1f))
+        // a third word that can't be read is worth less than room for the first two
+        for (order in if (hasTwoSlots) listOf(SHORT_STRIP_ORDER) else listOf(STRIP_ORDER, SHORT_STRIP_ORDER)) {
+            val widths = order.map { index -> if (index in suggestions.indices) measureSuggestion(index) else 0f }
+            val places = WordPlaces.of(widths, order.indexOf(0), suggestionsWidth, SUGGESTION_MARGIN * density, LEAST_TAP * density)
+            if (places != null) return Strip(basis, order, places.edges.map { leftButtonsWidth + it }, places.scales)
         }
-        return leftButtonsWidth + edges[slot] * (keysWidth - leftButtonsWidth - rightButtonsWidth)
+        val edges = SHORT_SLOT_EDGES.map { leftButtonsWidth + it * suggestionsWidth }
+        return Strip(basis, SHORT_STRIP_ORDER, edges, listOf(WordPlaces.SMALLEST, WordPlaces.SMALLEST_BEST))
+    }
+
+    private fun measureSuggestion(index: Int): Float {
+        styleSuggestion(index)
+        return label.measureText(textOfSuggestion(index)) / SAFE_WIDTH
+    }
+
+    private fun styleSuggestion(index: Int) {
+        label.typeface = if (index == 0) MEDIUM else Typeface.DEFAULT
+        label.textSize = 17 * textUnit
+    }
+
+    private fun textOfSuggestion(index: Int): String {
+        val line = suggestions[index].replace('\n', ' ') // a shortcut can stand for more than one
+        return if (showsCorrection && index == 1) resources.getString(R.string.typed_word, line) else line
     }
 
     /** Where the button ends that hides a suggestion, and the one begins that keeps it. */
     private val answerEdge get() = leftButtonsWidth + YES_SHARE * (keysWidth - leftButtonsWidth - rightButtonsWidth)
-
-    /** How much smaller a suggestion can become to fit into its place. */
-    private val smallestSuggestion get() = if (!hasLittleRoom && !isSplit) SMALLEST_SUGGESTION else SMALLEST_NARROW_SUGGESTION
 
     /** The copied text, unless logins or the tools are there instead. */
     private val shownOffer get() = offer.takeIf { !hasLogins && !hasToolsInStrip }
@@ -980,8 +1007,8 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
 
     private fun suggestionAt(x: Float): Int {
         if (panel != null || hasLogins || hasToolsInStrip || shownOffer != null || !isOnMiddle(x)) return -1
-        val order = stripOrder
-        val slot = order.indices.first { x < slotEdge(it + 1) || it == order.lastIndex }
+        val order = strip.order
+        val slot = order.indices.first { x < strip.edges[it + 1] || it == order.lastIndex }
         return order[slot].takeIf { it < suggestions.size } ?: -1
     }
 
@@ -1040,7 +1067,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
                 items += say("offer", text, leftButtonsWidth, closeLeft) { listener.onOffer(offer, false) }
                 items += say("close", R.string.say_close, closeLeft, right) { listener.onOffer(offer, true) }
             }
-            else -> stripOrder.forEachIndexed { slot, index ->
+            else -> strip.order.forEachIndexed { slot, index ->
                 val word = suggestions.getOrNull(index) ?: return@forEachIndexed
                 val text = when {
                     showsCorrection && index == 0 -> resources.getString(R.string.say_correction, word)
@@ -1048,7 +1075,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
                     else -> word
                 }
                 val hide = if (listener.canHide(word)) ({ this.hiding = word }) else null
-                items += say("suggestion" to index, text, slotEdge(slot), slotEdge(slot + 1), holdText = R.string.say_hide, onHold = hide) { listener.onPick(word) }
+                items += say("suggestion" to index, text, strip.edges[slot], strip.edges[slot + 1], holdText = R.string.say_hide, onHold = hide) { listener.onPick(word) }
             }
         }
         if (checkWidth > 0) {
@@ -1103,7 +1130,7 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
             key.heldPage != null -> resources.getString(R.string.say_number_pad) to hold
             // twice at once, which is what locks it
             action == KeyAction.Shift && shift != Shift.State.LOCKED -> resources.getString(R.string.say_shift_lock) to { tap(); tap() }
-            action == KeyAction.Backspace -> resources.getString(R.string.say_delete_word) to { deleteWord(join(key)) }
+            action == KeyAction.Backspace -> resources.getString(R.string.say_delete_word) to { deleteWord(join(key)); Unit }
             action == KeyAction.Enter && canBeNarrow -> resources.getString(R.string.say_one_hand) to hold
             action == KeyAction.Space -> resources.getString(R.string.say_switch_keyboard) to hold
             action == KeyAction.Type(leftOfSpace) && page == Page.LETTERS -> resources.getString(R.string.say_settings) to hold
@@ -1125,10 +1152,12 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
         }
     }
 
-    private fun deleteWord(backspace: Key) {
-        if (!listener.onSlideStart(backspace, holdsShift = false)) return
+    /** Returns whether the text field allows that. */
+    private fun deleteWord(backspace: Key): Boolean {
+        if (!listener.onSlideStart(backspace, holdsShift = false)) return false
         listener.onSlide(backspace, 1, 1)
         listener.onSlideEnd(backspace, isCancelled = false)
+        return true
     }
 
     // drawing
@@ -1262,11 +1291,11 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
 
     private fun drawSuggestions(canvas: Canvas) {
         val pressed = presses.values.mapNotNull { press -> press.suggestion.takeIf { press.key == null } }
-        val order = stripOrder
+        val (order, edges, scales) = strip.run { Triple(order, edges, scales) }
         for ((slot, index) in order.withIndex()) {
             val word = suggestions.getOrNull(index) ?: continue
-            val left = slotEdge(slot)
-            val slotWidth = slotEdge(slot + 1) - left
+            val left = edges[slot]
+            val slotWidth = edges[slot + 1] - left
             if (slot > 0 && order[slot - 1] in suggestions.indices) drawDivider(canvas, left)
             if (index in pressed) drawPressed(canvas, left, left + slotWidth)
             label.color = when {
@@ -1274,21 +1303,19 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
                 showsCorrection -> palette.accentText
                 else -> palette.text
             }
-            label.typeface = if (index == 0) MEDIUM else Typeface.DEFAULT
-            label.textSize = 17 * textUnit
-            val line = word.replace('\n', ' ') // a shortcut can stand for more than one
-            val shown = if (showsCorrection && index == 1) resources.getString(R.string.typed_word, line) else line
-            val space = slotWidth - 12 * density
+            styleSuggestion(index)
+            label.textSize *= scales[slot]
+            val space = slotWidth - SUGGESTION_MARGIN * density
             // what a shortcut stands for is known by its beginning
-            val cut = if (' ' in line) TextUtils.TruncateAt.END else TextUtils.TruncateAt.MIDDLE
-            canvas.drawCentered(fit(shown, space, cut), left + slotWidth / 2, stripHeight / 2, label)
+            val cut = if (' ' in word || '\n' in word) TextUtils.TruncateAt.END else TextUtils.TruncateAt.MIDDLE
+            canvas.drawCentered(fit(textOfSuggestion(index), space, cut, WordPlaces.SMALLEST / scales[slot]), left + slotWidth / 2, stripHeight / 2, label)
         }
     }
 
     /** Makes the [label] a little smaller if [text] is wider than [space], and returns what of it is to be drawn. */
-    private fun fit(text: String, space: Float, cut: TextUtils.TruncateAt): String {
+    private fun fit(text: String, space: Float, cut: TextUtils.TruncateAt, smallest: Float = WordPlaces.SMALLEST): String {
         // A little smaller is easier to read than a gap in the word. Letters are not exactly as wide as computed.
-        label.textSize *= (0.97f * space / label.measureText(text)).coerceIn(smallestSuggestion, 1f)
+        label.textSize *= (SAFE_WIDTH * space / label.measureText(text)).coerceIn(smallest, 1f)
         return TextUtils.ellipsize(text, label, space, cut).toString()
     }
 
@@ -1506,7 +1533,13 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
 
         /** The least that a suggestion needs, which is as much as most words take. */
         const val LEAST_SLOT = 60
-        const val GOOD_SLOT = 85
+
+        /** The least width of a suggestion that fingers hit, and what each has around its word. */
+        const val LEAST_TAP = 40
+        const val SUGGESTION_MARGIN = 12
+
+        /** Letters are not exactly as wide as computed. */
+        const val SAFE_WIDTH = 0.97f
         const val BOTTOM_PADDING = 4
 
         /** The width of the buttons above keys that are not [LEAST_WIDE], to leave more to the suggestions. */
@@ -1527,12 +1560,14 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
         const val POPUP_CORNER = 12f
         const val SLIDE_SLACK = 8
 
-        const val SMALLEST_SUGGESTION = 0.8f
-        const val SMALLEST_NARROW_SUGGESTION = 0.7f
         const val LANDSCAPE_SCALE = 40f / 54
 
         const val REPEAT_DELAY_MS = 400L
         const val REPEAT_MS = 50L
+
+        /** How many letters a held backspace deletes before it goes on by words, and how often then. */
+        const val LETTERS_BEFORE_WORDS = 30
+        const val WORD_REPEAT_MS = 200L
 
         /** Slow enough to stop in time, because a step can be a whole word. */
         const val UNDO_REPEAT_MS = 250L
@@ -1565,10 +1600,8 @@ class KeyboardView(context: Context, private val listener: Listener, isPicture: 
         val SHORT_STRIP_ORDER = listOf(1, 0)
         val SPLIT_STRIP_ORDER = listOf(0, 2, 1)
 
-        /** Where the places of the suggestions begin and end. Narrow keys leave little room, and the best one needs it most. */
-        val SLOT_EDGES = listOf(0f, 1 / 3f, 2 / 3f, 1f)
+        /** Where the places of two suggestions begin and end that are too long for any size. */
         val SHORT_SLOT_EDGES = listOf(0f, 0.43f, 1f)
-        val NARROW_SLOT_EDGES = listOf(0f, 0.28f, 0.72f, 1f)
 
         /** How much of the room for suggestions the button takes that hides one. The rest is for keeping it. */
         const val YES_SHARE = 2 / 3f

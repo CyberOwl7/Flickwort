@@ -10,6 +10,14 @@
     <string name="setup_done">Flickwort ist deine Tastatur</string>
     <string name="setup_step_done">Erledigt</string>
     <string name="try_label">Hier ausprobieren</string>
+    <string name="search_settings">Einstellungen durchsuchen</string>
+    <string name="search_clear">Suche leeren</string>
+    <string name="search_nothing">Keine Einstellung zu „%s“ gefunden.</string>
+    <string name="languages_for_fun">Nur zum Spaß</string>
+    <string name="welcome_languages">Wähle deine Sprachen</string>
+    <string name="welcome_languages_detail">Flickwort korrigiert jede, in der du schreibst.</string>
+    <string name="welcome_tips">Sieh dir die Tipps an</string>
+    <string name="welcome_tips_detail">Wischen und andere Wege, schneller zu schreiben.</string>
 
     <!-- settings -->
     <string name="languages">Sprachen</string>

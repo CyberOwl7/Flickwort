@@ -10,6 +10,14 @@
     <string name="setup_done">Flickwort is jou sleutelbord</string>
     <string name="setup_step_done">Klaar</string>
     <string name="try_label">Probeer dit hier</string>
+    <string name="search_settings">Soek in instellings</string>
+    <string name="search_clear">Maak soektog skoon</string>
+    <string name="search_nothing">Geen instelling vir “%s” gevind nie.</string>
+    <string name="languages_for_fun">Net vir die pret</string>
+    <string name="welcome_languages">Kies jou tale</string>
+    <string name="welcome_languages_detail">Flickwort korrigeer elkeen waarin jy skryf.</string>
+    <string name="welcome_tips">Kyk na die wenke</string>
+    <string name="welcome_tips_detail">Vee en ander maniere om vinniger te tik.</string>
 
     <!-- settings -->
     <string name="languages">Tale</string>

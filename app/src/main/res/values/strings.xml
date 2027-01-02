@@ -11,6 +11,14 @@
     <string name="setup_done">Flickwort is your keyboard</string>
     <string name="setup_step_done">Done</string>
     <string name="try_label">Try it here</string>
+    <string name="search_settings">Search settings</string>
+    <string name="search_clear">Clear the search</string>
+    <string name="search_nothing">No setting found for “%s”.</string>
+    <string name="languages_for_fun">Just for fun</string>
+    <string name="welcome_languages">Choose your languages</string>
+    <string name="welcome_languages_detail">Flickwort corrects each one you write in.</string>
+    <string name="welcome_tips">See the tips</string>
+    <string name="welcome_tips_detail">Gliding, flicks and other ways to be faster.</string>
 
     <!-- settings -->
     <string name="languages">Languages</string>

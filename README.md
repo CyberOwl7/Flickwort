@@ -97,7 +97,7 @@ Tap a heading for all the details. They describe the newest preview, so a few th
 
 - **Tap or glide.** Draw a line through the letters of a word without lifting your finger. Words that are made of two, like "changelog", work even if no list has them. The sentence helps to pick the right word, and spaces come by themselves. To replace a word, tap inside it and glide the new one.
 - **Keep gliding (experimental).** Turn on "Glide without lifting" under Gestures to write a whole sentence in one stroke. Just glide on from word to word: Flickwort finds out by itself where each one ends. What it reads shows live above the keys, with the grammar put right, and is written when you lift your finger.
-- **Gestures instead of extra buttons.** Slide along the space bar to move the cursor, slide left from backspace to delete whole words, flick down on a letter for the symbol in its corner, flick up on the ?123 key for a number pad, and tap an earlier word to see what else it could be. With shift on, a slide along the space bar selects text. Each can be turned off.
+- **Gestures instead of extra buttons.** Slide along the space bar to move the cursor, slide left from backspace to delete whole words (or keep holding it, which goes on by words after a moment), flick down on a letter for the symbol in its corner, flick up on the ?123 key for a number pad, and tap an earlier word to see what else it could be. With shift on, a slide along the space bar selects text. Each can be turned off.
 
 </details>
 
@@ -126,6 +126,7 @@ Tap a heading for all the details. They describe the newest preview, so a few th
 <details>
 <summary><b>Look, size and accessibility</b></summary>
 
+- **Settings you can find.** Type what you are looking for on the first page, such as "vibrate" or "number", and go right to that setting. The small keyboard at the top of each page opens a place to type, so you feel every change right away.
 - **Looks the way you like.** 13 themes, one of them made from your wallpaper and one with high contrast, and 6 key designs. Each has a light and a dark side, following the system or fixed. The dark side is pure black, which suits OLED screens, or a dark shade of the theme if you prefer. The two themes with a gradient keep it. With gesture navigation on Android 15 or later, you can also hide the bar that Android puts below the keys.
 - **For every pair of eyes and hands.** The letters on the keys and the words above them follow the font size of your phone, or a size that you choose under Appearance, next to the height of the keys. If your fingers need longer to leave a key, make the hold time longer under Sound and touch. With a screen reader such as TalkBack, every key, suggestion and button is read aloud, and accents and what a key does when you hold it are in the list of actions. On low screens, the keyboard leaves about a third to the app.
 - **Within reach of one thumb.** Hold the enter key, and the keyboard shrinks to one side of the screen. The buttons next to it move it to the other side or make it wide again.

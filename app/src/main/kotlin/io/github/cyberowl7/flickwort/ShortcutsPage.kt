@@ -39,7 +39,7 @@ fun shortcutsOf(memory: ShortcutMemory) = latest(memory) { it.all }
 
 /** Shows the user's shortcuts, to add more, change them or delete them. */
 @Composable
-fun ShortcutsPage(memory: ShortcutMemory, onBack: () -> Unit) = SettingsPage(stringResource(R.string.shortcuts), onBack) {
+fun ShortcutsPage(memory: ShortcutMemory, onBack: () -> Unit) = SettingsPage(stringResource(R.string.shortcuts), onBack, canTry = true) {
     val shortcuts = shortcutsOf(memory)
 
     /** The name of the one that is being changed, an empty text for a new one, or null. */
@@ -51,7 +51,6 @@ fun ShortcutsPage(memory: ShortcutMemory, onBack: () -> Unit) = SettingsPage(str
         Group {
             for (shortcut in shortcuts) key(shortcut.name) { ShortcutRow(shortcut) { edited = shortcut.name } }
         }
-        TryIt()
     }
     Note(stringResource(R.string.shortcuts_privacy))
 
