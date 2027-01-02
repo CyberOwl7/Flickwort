@@ -108,7 +108,7 @@ pub(crate) struct Edit {
     pub likelihood: f32,
 }
 
-/// What the network sees of a word or a mark.
+/// What the network sees of a word, a mark or the end of a sentence.
 #[derive(PartialEq)]
 struct Seen {
     /// The number of its row.
@@ -179,8 +179,9 @@ pub struct Grammar {
     missing: Vec<String>,
     /// All words that have a row.
     lines: Lines,
-    /// What the network made of the latest sentences. The same one is often read for several reasons.
-    recent: Recent<Vec<Seen>, Arc<[f32]>, 16>,
+    /// All edits of the latest sentences. The same ones are read again with other limits, and each time that the text around
+    /// them changes.
+    recent: Recent<Vec<Seen>, Arc<[Edit]>, 64>,
 }
 
 impl Grammar {
@@ -351,38 +352,43 @@ impl Grammar {
         if pieces.is_empty() || pieces.len() > LONGEST {
             return Vec::new();
         }
-        let mut numbers: Vec<usize> = pieces.iter().map(|piece| self.number(piece)).collect();
+        let seen = |piece: &Piece| Seen {
+            number: self.number(piece),
+            key: piece.key.clone(),
+            case: case_of(piece, &text[piece.range.clone()]),
+        };
+        let mut sentence: Vec<Seen> = pieces.iter().map(seen).collect();
         let words = pieces.iter().filter(|piece| piece.kind == Kind::Word).count();
-        let unknown = numbers.iter().filter(|&&number| number == Kind::Unknown as usize).count();
+        let unknown = sentence.iter().filter(|piece| piece.number == Kind::Unknown as usize).count();
         if words < 2 || unknown as f32 > MOST_UNKNOWN * words as f32 {
             return Vec::new();
         }
+        let end = if finished { Kind::End } else { Kind::More };
+        sentence.push(Seen { number: end as usize, key: String::new(), case: 0 });
+        let edits = self.recent.answer(sentence, |sentence| self.all_edits(sentence).into());
+        edits.iter().filter(|edit| edit.likelihood >= least).cloned().collect()
+    }
+
+    /// The same with all changes that are likelier than what is there, however unlikely they are.
+    fn all_edits(&self, sentence: &[Seen]) -> Vec<Edit> {
+        let end = sentence.len() - 1;
+        let numbers: Vec<usize> = sentence[..end].iter().map(|piece| piece.number).collect();
         let language = self.language_of(&numbers);
-        numbers.push(if finished { Kind::End } else { Kind::More } as usize);
-        let seen = |(at, &number): (usize, &usize)| match pieces.get(at) {
-            Some(piece) => Seen { number, key: piece.key.clone(), case: case_of(piece, &text[piece.range.clone()]) },
-            None => Seen { number, key: String::new(), case: 0 },
-        };
-        let sentence: Vec<Seen> = numbers.iter().enumerate().map(seen).collect();
-        let places = self.recent.answer(sentence, |sentence| self.read_sentence(sentence).into());
+        let places = self.read_sentence(sentence);
         let mut edits = Vec::new();
-        for (at, (place, &number)) in places.chunks_exact(self.sizes.width).zip(&numbers).enumerate() {
-            let mut add = |change, likelihood| {
-                if likelihood >= least {
-                    edits.push(Edit { at, change, likelihood });
-                }
-            };
+        for (at, (place, Seen { number, key, .. })) in places.chunks_exact(self.sizes.width).zip(sentence).enumerate() {
+            let mut add = |change, likelihood| edits.push(Edit { at, change, likelihood });
             if let Some((choice, share)) = best(&self.result(&self.insert, &self.insert_bias, place), 0) {
                 add(Change::Insert(self.missing[choice].clone()), share);
             }
-            if at == pieces.len() {
-                break; // the end
+            if at == end {
+                break;
             }
             if let Some((choice, share)) = best(&self.result(&self.shift, &self.shift_bias, place), FARTHEST) {
                 add(Change::Move(choice as isize - FARTHEST as isize), share);
             }
-            if number != Kind::Unknown as usize {
-                self.choose(language, place, number, &pieces[at].key, &mut add);
+            if *number != Kind::Unknown as usize {
+                self.choose(language, place, *number, key, &mut add);
             }
         }
         edits
