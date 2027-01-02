@@ -7,13 +7,15 @@
 //! same point of the path, so the unlikely ones can be given up early. What is left is compared once more with the whole
 //! path, as an ideal line through all the letters.
 //!
-//! If no word is close to the path, it may mean two that are written as one, see [`crate::joined`].
+//! If no word is close to the path, it may mean two that are written as one, see [`crate::joined`], or one that no list has,
+//! see [`crate::spell`].
 
 use crate::decode::{Match, plain};
 use crate::glide_net::Meant;
 use crate::joined::{self, End, Pair};
 use crate::map::{Map, Step};
 use crate::recent::Recent;
+use crate::spell::{self, Spelled};
 use crate::words::Words;
 use crate::{Keyboard, Point};
 
@@ -30,7 +32,7 @@ const OFF_SHAPE: f32 = 0.45;
 /// People are more precise up and down than across.
 const ROW: f32 = 1.15;
 
-/// A path that costs less than this for a word is not taken for two of them.
+/// A path that costs less than this for a word is not taken for two of them, or for one that no list has.
 const CLOSE: f32 = 5.0;
 
 /// How many partial words to keep at each point.
@@ -66,8 +68,19 @@ pub(crate) fn decode_pairs<'a>(words: &'a Words, keyboard: &Keyboard, path: &[Po
     found.into_iter().map(|(numbers, has_joint, taps)| Pair::new(words, entries(numbers), has_joint, taps)).collect()
 }
 
-/// Whether a path that costs this much for the closest word may mean two of them.
-pub(crate) fn may_be_pair(closest: f32) -> bool {
+/// Returns what `path` spells if no list has the word, best first.
+pub(crate) fn spell(words: &Words, keyboard: &Keyboard, path: &[Point]) -> Vec<Spelled> {
+    let Some(meant) = Meant::new(keyboard, path) else { return Vec::new() };
+    let (letters, shape) = (LETTER * meant.count(), Shape::new(keyboard, path));
+    let mut spelled = spell::spell(&words.spelling, &meant);
+    for word in &mut spelled {
+        word.taps += letters + shape.cost_of(&word.key);
+    }
+    spelled
+}
+
+/// Whether a path that costs this much for the closest word may mean something else than a listed word.
+pub(crate) fn may_be_unlisted(closest: f32) -> bool {
     closest > CLOSE
 }
 

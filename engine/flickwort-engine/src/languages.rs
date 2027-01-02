@@ -6,7 +6,7 @@
 //! the other language only has to be a little clearer, and all meanings in all languages compete with each other.
 
 use crate::context::Before;
-use crate::correct::{GLIDE_SENTENCE, Judge, Known, Meaning, offer_glided};
+use crate::correct::{GLIDE_SENTENCE, Glided, Judge, Known, Meaning, offer_glided};
 use crate::text::{self, Token};
 use crate::words::Offered;
 use crate::{Capitals, Engine, Finished, Habits, Input, Point};
@@ -62,9 +62,15 @@ impl<'a> Languages<'a> {
         let befores: Vec<Before> = self.judges.iter().map(|judge| judge.before(before_text)).collect();
         // the same for all languages, or their words could not be compared
         let closest = self.judges.iter().map(|judge| judge.closest(path)).fold(f32::INFINITY, f32::min);
+        // what one language has to spell can be a word of another one
+        let is_new = |word: &Glided| match word {
+            Glided::Spelled(key) => self.judges.iter().all(|judge| judge.find(key).is_none()),
+            _ => true,
+        };
         let mut found = Vec::new();
         for (index, judge) in self.judges.iter().enumerate() {
             let words = judge.glided_words(path, closest, &befores[index], before_text).into_iter();
+            let words = words.filter(|(_, word)| is_new(word));
             found.extend(words.map(|(cost, word)| (cost + GLIDE_SENTENCE * leans[index], index, word)));
         }
         found.sort_by(|a, b| a.0.total_cmp(&b.0));
