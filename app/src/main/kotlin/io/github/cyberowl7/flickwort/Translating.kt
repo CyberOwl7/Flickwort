@@ -102,7 +102,7 @@ class PhoneTranslator(private val context: Context, private val spoken: () -> La
             throw error
         } catch (error: Exception) {
             throw TranslationException(TranslationProblem.OTHER, error)
-        } catch (error: UnsatisfiedLinkError) {
+        } catch (error: LinkageError) {
             throw TranslationException(TranslationProblem.OTHER, error)
         }
     }

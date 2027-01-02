@@ -135,21 +135,23 @@ class NativeEngine(
 
     override fun suggest(touches: List<Touch>, before: String, limit: Int): Suggestions {
         val points = Points(placesOf(touches))
-        val found = withHabits { handles, habits ->
-            suggest(handles, habits, typed(touches), points.xs, points.ys, points.times, before, limit)
+        val found = rescued(arrayOf<String?>(null)) {
+            withHabits { handles, habits ->
+                suggest(handles, habits, typed(touches), points.xs, points.ys, points.times, before, limit)
+            }
         }
         val (words, correction) = found.drop(1).filterNotNull() to found[0]
         val sorted = if (correction == null && words.size > 1) NativeGrammar.prefer(speakers, before, words) else null
         return Suggestions(sorted ?: words, correction)
     }
 
-    override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? = withSpeakers { handles ->
+    override fun rejoin(first: List<Touch>, space: Touch, second: List<Touch>, before: String): String? = withSpeakers(null) { handles ->
         val all = first + space + second
         val points = Points(placesOf(all))
         rejoin(handles, first.size, typed(all), points.xs, points.ys, points.times, before)
     }
 
-    override fun revise(words: List<FinishedWord>, before: String, ends: Boolean): List<String?> = withSpeakers { handles ->
+    override fun revise(words: List<FinishedWord>, before: String, ends: Boolean): List<String?> = withSpeakers(words.map { null }) { handles ->
         val touches = words.flatMap { it.touches }
         val points = Points(words.flatMap { word -> placesOf(word.touches) + word.path })
         revise(
@@ -173,23 +175,23 @@ class NativeEngine(
     fun missingCommas(text: String) = readSentence(text) { networks -> networks.commas?.missing(text)?.ifEmpty { null } }.orEmpty()
 
     /** Asks the networks of the language that the last sentence of [text] is in. They answer null for nothing. */
-    private fun <T : Any> readSentence(text: String, ask: (SentenceNetworks) -> T?): T? {
+    private fun <T : Any> readSentence(text: String, ask: (SentenceNetworks) -> T?): T? = rescued(null) {
         val speakers = speakers
         val answers = speakers.mapNotNull { it.networks }.distinct().associateWith(ask)
         // which language it is takes longer to find out, and most of the time there is no answer in any
-        if (answers.values.all { it == null || it == false }) return null
+        if (answers.values.all { it == null || it == false }) return@rescued null
         val language = reading(speakers) { handles, open -> open.getOrNull(languageOf(handles, text.wellFormed())) }
-        return answers[language?.networks]
+        answers[language?.networks]
     }
 
     override fun mend(text: String, ends: Boolean) = NativeGrammar.mend(speakers, text, ends)
 
-    override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> = withSpeakers { handles ->
+    override fun glide(path: List<PathPoint>, capitals: Capitals, before: String, limit: Int): List<String> = withSpeakers(emptyList()) { handles ->
         val points = Points(path)
         glide(handles, points.xs, points.ys, points.times, capitals.ordinal, before, limit).toList()
     }
 
-    override fun glideSentence(path: List<PathPoint>, capitals: Capitals, before: String): StrokeSentence = withSpeakers { handles ->
+    override fun glideSentence(path: List<PathPoint>, capitals: Capitals, before: String): StrokeSentence = withSpeakers(StrokeSentence(emptyList(), 0)) { handles ->
         val points = Points(path)
         val (texts, numbers) = glideSentence(handles, points.xs, points.ys, points.times, capitals.ordinal, before)
         val places = numbers as IntArray
@@ -197,22 +199,26 @@ class NativeEngine(
         StrokeSentence(words, settled = places[0])
     }
 
-    override fun next(before: String, capitals: Capitals, limit: Int): List<String> = withHabits { handles, habits ->
-        next(handles, habits, before, capitals.ordinal, limit).toList()
+    override fun next(before: String, capitals: Capitals, limit: Int): List<String> = rescued(emptyList()) {
+        withHabits { handles, habits -> next(handles, habits, before, capitals.ordinal, limit).toList() }
     }
 
-    override fun knows(word: String): Boolean = withSpeakers { handles -> knows(handles, word) }
+    // if the engine fails at a word, it is better not learned
+    override fun knows(word: String): Boolean = withSpeakers(true) { handles -> knows(handles, word) }
 
     override fun isSlip(word: String, before: String): Boolean =
-        withSpeakers { handles -> isSlip(handles, word, before) } ||
-            reading(resting) { handles -> handles.isNotEmpty() && knows(handles, word) }
+        withSpeakers(true) { handles -> isSlip(handles, word, before) } ||
+            rescued(true) { reading(resting) { handles -> handles.isNotEmpty() && knows(handles, word) } }
 
     private fun <T> withHabits(ask: (LongArray, Long) -> T): T {
-        val askAll = { habits: Long -> withSpeakers { handles -> ask(handles, habits) } }
+        val askAll = { habits: Long -> speaking { handles -> ask(handles, habits) } }
         return habits.let { if (it == null) askAll(0) else it.reading(askAll) }
     }
 
-    private inline fun <T> withSpeakers(ask: (LongArray) -> T): T = reading(speakers) { handles ->
+    /** Answers [instead] if the engine fails. */
+    private inline fun <T> withSpeakers(instead: T, ask: (LongArray) -> T): T = rescued(instead) { speaking(ask) }
+
+    private inline fun <T> speaking(ask: (LongArray) -> T): T = reading(speakers) { handles ->
         check(handles.isNotEmpty())
         ask(handles)
     }
@@ -241,12 +247,12 @@ class NativeEngine(
          * Checks the spelling of all words of [text], each sentence in the language of [engines] that it is in. The first
          * one is the likeliest. Engines that were closed are left out.
          */
-        fun check(engines: List<NativeEngine>, text: String, limit: Int): List<CheckedWord> {
+        fun check(engines: List<NativeEngine>, text: String, limit: Int): List<CheckedWord> = rescued(emptyList()) {
             val result = reading(engines) { handles ->
                 if (handles.isEmpty()) return emptyList()
                 check(handles, text.wellFormed(), limit)
             }
-            return read(result) { start, end, verdict, isCertain, suggestions ->
+            read(result) { start, end, verdict, isCertain, suggestions ->
                 CheckedWord(start, end, Verdict.entries[verdict], isCertain, suggestions)
             }
         }
@@ -268,14 +274,18 @@ class NativeEngine(
         }
 
         /** Which of [engines] has the language that [text] is certainly in, or null if that can't be said yet. */
-        fun settled(engines: List<NativeEngine>, text: String): NativeEngine? = reading(engines) { handles ->
-            // without one of them, nobody knows whose place is whose
-            if (handles.size == engines.size) engines.getOrNull(settled(handles, text.wellFormed())) else null
+        fun settled(engines: List<NativeEngine>, text: String): NativeEngine? = rescued(null) {
+            reading(engines) { handles ->
+                // without one of them, nobody knows whose place is whose
+                if (handles.size == engines.size) engines.getOrNull(settled(handles, text.wellFormed())) else null
+            }
         }
 
         /** Which of [engines], which can't be empty, has the language that [text] is most likely in. */
-        fun guessed(engines: List<NativeEngine>, text: String): NativeEngine = reading(engines) { handles ->
-            if (handles.size == engines.size) engines[guessed(handles, text.wellFormed())] else engines.first()
+        fun guessed(engines: List<NativeEngine>, text: String): NativeEngine = rescued(engines.first()) {
+            reading(engines) { handles ->
+                if (handles.size == engines.size) engines[guessed(handles, text.wellFormed())] else engines.first()
+            }
         }
 
         /** Asks several engines at once, while nobody can change them. Those that were closed are left out. */

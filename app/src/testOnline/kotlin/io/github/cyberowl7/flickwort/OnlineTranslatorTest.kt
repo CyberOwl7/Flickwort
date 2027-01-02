@@ -97,6 +97,15 @@ class OnlineTranslatorTest {
     }
 
     @Test
+    fun `never sends a key that can't be one`() {
+        for (key in listOf("k\u00e9y", "key\u200b", "key\nHost: example.org")) {
+            val error = assertFailsWith<TranslationException> { translate(OnlineService.DEEPL, Access(key)) }
+            assertEquals(TranslationProblem.KEY, error.problem)
+        }
+        assertEquals(emptyList(), sent)
+    }
+
+    @Test
     fun `only takes addresses with encryption`() {
         assertEquals("https://example.org", OnlineService.addressOf(" example.org/ "))
         assertEquals("https://example.org:5000/a", OnlineService.addressOf("https://example.org:5000/a/translate"))

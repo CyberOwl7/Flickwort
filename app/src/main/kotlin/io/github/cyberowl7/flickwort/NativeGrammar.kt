@@ -56,13 +56,15 @@ class NativeGrammar(data: AssetFileDescriptor) : AutoCloseable {
          * fits the sentence.
          */
         fun prefer(engines: List<NativeEngine>, before: String, words: List<String>): List<String> =
-            reading(engines) { grammars, handles ->
-                if (handles.isEmpty()) words else prefer(grammars, handles, before.wellFormed(), words.toTypedArray()).asList()
+            rescued(words) {
+                reading(engines) { grammars, handles ->
+                    if (handles.isEmpty()) words else prefer(grammars, handles, before.wellFormed(), words.toTypedArray()).asList()
+                }
             }
 
-        private inline fun ask(engines: List<NativeEngine>, find: (LongArray, LongArray) -> Array<Any>): List<Fix> {
+        private inline fun ask(engines: List<NativeEngine>, find: (LongArray, LongArray) -> Array<Any>): List<Fix> = rescued(emptyList()) {
             val result = reading(engines) { grammars, handles -> if (handles.isEmpty()) return emptyList() else find(grammars, handles) }
-            return NativeEngine.read(result) { start, end, kind, isCertain, choices ->
+            NativeEngine.read(result) { start, end, kind, isCertain, choices ->
                 Fix(start, end, choices, FixKind.entries[kind], isCertain)
             }
         }

@@ -114,7 +114,7 @@ class EngineStore private constructor(private val context: Context) {
     } catch (error: Exception) {
         Log.e(TAG, "no suggestions for ${language.code}", error)
         null
-    } catch (error: UnsatisfiedLinkError) {
+    } catch (error: LinkageError) {
         Log.e(TAG, "no suggestions for ${language.code}", error)
         null
     }
