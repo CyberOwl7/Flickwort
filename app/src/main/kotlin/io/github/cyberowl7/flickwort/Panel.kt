@@ -4,6 +4,7 @@ package io.github.cyberowl7.flickwort
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
@@ -37,6 +38,13 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
     protected val label = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     protected val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    /** What a text size of 1 is in pixels. More than [density] if the user wants larger text. */
+    protected var textUnit = density
+        private set
+
+    /** How much larger than usual text is. */
+    protected val textScale get() = textUnit / density
+
     protected var width = 0f
         private set
     protected var stripHeight = 0f
@@ -68,12 +76,19 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
     private var last = 0f
     private var isScrolling = false
 
-    /** Whether something was held and the finger is still down. */
-    private var isHeld = false
+    /** What was held, as long as the finger is still down. */
+    protected var held: T? = null
+        private set
+
+    /** What [repeat] does again and again. */
+    private var repeated: Runnable? = null
 
     /** How long the whole list is on the way that it scrolls. */
     protected abstract val listLength: Float
     private val furthest get() = (listLength - if (scrollsSideways) width else bottom - stripHeight).coerceAtLeast(0f)
+
+    /** Whether a finger can move the list. If not, one that slips a little still taps. */
+    protected open val scrolls get() = true
 
     /** What is at [x], [y]. The strip ends at [stripHeight]. */
     protected abstract fun targetAt(x: Float, y: Float): T?
@@ -82,6 +97,17 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
 
     /** Returns whether holding [target] did something, so that letting go must not count as a tap. */
     protected open fun onHold(target: T) = false
+
+    /** Does [step] now and every [intervalMs] while the finger stays down, until that returns false. For use in [onHold]. */
+    protected fun repeat(intervalMs: Long, step: () -> Boolean) {
+        val next = object : Runnable {
+            override fun run() {
+                if (step() && repeated === this) handler.postDelayed(this, intervalMs)
+            }
+        }
+        repeated = next
+        next.run()
+    }
 
     /** The finger that holds something has moved to [x], [y]. */
     protected open fun onDrag(x: Float, y: Float) = Unit
@@ -94,13 +120,65 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
 
     abstract fun draw(canvas: Canvas, painter: KeyPainter, palette: Palette)
 
-    fun place(width: Float, stripHeight: Float, bottom: Float) {
+    fun place(width: Float, stripHeight: Float, bottom: Float, textScale: Float = 1f) {
+        textUnit = density * textScale
+        icons.scale = iconScale(textScale)
         this.width = width
         this.stripHeight = stripHeight
         this.bottom = bottom
         onPlaced()
         scrollTo(scroll)
     }
+
+    // for people who don't see it
+
+    /** What screen readers find here, made with [say]. Only what is on the screen. */
+    open fun spoken(): List<Spoken> = emptyList()
+
+    /**
+     * Describes what is at a place, or returns null if that is scrolled away.
+     *
+     * @param isInList whether the place is in the list and not on the screen
+     * @param holds whether [target] can be held
+     */
+    protected fun say(
+        target: T, text: String, left: Float, top: Float, right: Float, bottom: Float,
+        isInList: Boolean = true, isKey: Boolean = false, isEnabled: Boolean = true, isSelected: Boolean = false, holds: Boolean = false,
+    ): Spoken? {
+        val place = RectF(left, top, right, bottom)
+        if (isInList) {
+            if (scrollsSideways) place.offset(-scroll, 0f) else place.offset(0f, stripHeight - scroll)
+            if (!place.intersect(0f, stripHeight, width, this.bottom)) return null
+        }
+        return Spoken(target, place, text, isKey, isEnabled, isSelected, onHold = if (holds) ({ hold(target) }) else null) {
+            host.onTouched(isHold = false)
+            onTap(target)
+            host.redraw()
+        }
+    }
+
+    private fun hold(target: T) {
+        if (!onHold(target)) return
+        cancel() // there is no finger that could go on
+        host.onTouched(isHold = true)
+    }
+
+    /** Describes the right end of the strip, see [drawStrip]. */
+    protected fun sayAction(target: T, action: String) = say(target, action, width - actionWidth(action), 0f, width, stripHeight, isInList = false)
+
+    /** Describes what [drawMessage] says. */
+    protected fun sayMessage(message: Int) = Spoken("message", RectF(0f, stripHeight, width, bottom), context.getString(message)) {}
+
+    fun canScroll(forward: Boolean) = if (forward) scroll < furthest else scroll > 0
+
+    /** Scrolls as far as is on the screen, but for a little that stays. */
+    fun scrollPage(forward: Boolean) {
+        scroller.forceFinished(true)
+        val page = (if (scrollsSideways) width else bottom - stripHeight) * 0.8f
+        scrollTo(scroll + if (forward) page else -page)
+    }
+
+    protected fun redraw() = host.redraw()
 
     protected fun scrollTo(position: Float) {
         scroll = position.coerceIn(0f, furthest)
@@ -137,19 +215,19 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
         val target = pressed ?: return
         if (!onHold(target)) return
         pressed = null
-        isHeld = true
+        if (tracker != null) held = target // it can have closed the panel
         host.onTouched(isHold = true)
         host.redraw()
     }
 
     fun move(event: MotionEvent, x: Float, y: Float) {
         tracker?.addMovement(event) ?: return
-        if (isHeld) {
+        if (held != null) {
             if (hypot(x - startX, y - startY) > slop) onDrag(x, y)
             return
         }
         val now = if (scrollsSideways) x else y
-        if (!isScrolling && startY > stripHeight && abs(now - if (scrollsSideways) startX else startY) > slop) {
+        if (scrolls && !isScrolling && startY > stripHeight && abs(now - if (scrollsSideways) startX else startY) > slop) {
             isScrolling = true
             release()
             last = now
@@ -168,7 +246,7 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
         val tracker = tracker ?: return
         val target = pressed
         release()
-        if (isHeld) {
+        if (held != null) {
             onRelease()
         } else if (isScrolling) {
             tracker.computeCurrentVelocity(1000, mostFling)
@@ -190,7 +268,9 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
     open fun cancel() {
         release()
         isScrolling = false
-        isHeld = false
+        held = null
+        repeated?.let(handler::removeCallbacks)
+        repeated = null
         tracker?.recycle()
         tracker = null
         host.redraw()
@@ -208,14 +288,14 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
 
     /** How much of the right end of the strip belongs to what can be done there, see [drawStrip]. */
     protected fun actionWidth(action: String): Float {
-        label.textSize = 15 * density
+        label.textSize = 15 * textUnit
         label.typeface = MEDIUM
         return label.measureText(action) + 32 * density
     }
 
     /** @param action what a tap at the right end does, or null */
     protected fun drawStrip(canvas: Canvas, palette: Palette, title: String, action: String?, isPressed: Boolean) {
-        label.textSize = 15 * density
+        label.textSize = 15 * textUnit
         label.typeface = MEDIUM
         label.color = palette.text
         canvas.drawCentered(title, width / 2, stripHeight / 2, label)
@@ -229,7 +309,7 @@ abstract class Panel<T : Any>(private val context: Context, private val host: Ho
     /** Says why the list is empty, with a text of the app or 0 for nothing. */
     protected fun drawMessage(canvas: Canvas, palette: Palette, message: Int) {
         if (message == 0) return
-        label.textSize = 15 * density
+        label.textSize = 15 * textUnit
         label.typeface = null
         label.color = palette.faint
         label.textAlign = Paint.Align.LEFT // the layout does the rest

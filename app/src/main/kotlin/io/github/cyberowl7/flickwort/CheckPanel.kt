@@ -100,6 +100,30 @@ class CheckPanel(private val context: Context, host: Host, private val listener:
         Target.All -> listener.onFixAll()
     }
 
+    override fun spoken(): List<Spoken> {
+        val all = if (canFixAll) sayAction(Target.All, fixAll) else null
+        val message = if (fixes.isEmpty() && message != 0) sayMessage(message) else null
+        val items = laidOut().flatMapIndexed { index, row ->
+            val right = width - margin - keepWidth
+            val chipTop = row.bottom - margin / 2 - CHIP_ROW * density
+            val chips = row.others.mapIndexed { number, chip -> say(Target.Choice(index, number + 1), describe(row.fix, number + 1), chip.left, chipTop, chip.right, row.bottom) }
+            listOf(say(Target.Choice(index, 0), describe(row.fix, 0), 0f, row.top, right, if (chips.isEmpty()) row.bottom else chipTop)) + chips +
+                say(Target.Keep(index), context.getString(R.string.say_keep), right, row.top, width, row.bottom)
+        }
+        return (listOf(all, message) + items).filterNotNull()
+    }
+
+    /** Says what the number [choice] of the choices of [fix] changes, and why. */
+    private fun describe(fix: Fix, choice: Int): String {
+        val (old, new) = text.substring(fix.start, fix.end).trim() to fix.choices[choice].trim()
+        val kind = context.getString(fix.kind.label).let { if (fix.isCertain) it else context.getString(R.string.check_unsure, it) }
+        return when {
+            old.isEmpty() -> context.getString(R.string.say_add, new, kind)
+            new.isEmpty() -> context.getString(R.string.say_delete, old, kind)
+            else -> context.getString(R.string.say_fix, new, old, kind)
+        }
+    }
+
     override fun draw(canvas: Canvas, painter: KeyPainter, palette: Palette) {
         if (palette != colors) rows = null
         colors = palette
@@ -121,15 +145,15 @@ class CheckPanel(private val context: Context, host: Host, private val listener:
         var y = row.top + margin / 2 + 10 * density + down
         val x = margin + inset
         label.textAlign = Paint.Align.LEFT
-        label.textSize = TEXT_SIZE * density
+        label.textSize = TEXT_SIZE * textUnit
         label.typeface = null
         label.color = palette.faint
         canvas.save()
         canvas.translate(x, y)
         row.line.draw(canvas)
         canvas.restore()
-        y += row.line.height + 9 * density
-        label.textSize = SMALL_SIZE * density
+        y += row.line.height + 3 * density + 6 * textUnit
+        label.textSize = SMALL_SIZE * textUnit
         label.color = palette.faint
         canvas.drawCentered(context.getString(row.fix.kind.label).let { if (row.fix.isCertain) it else context.getString(R.string.check_unsure, it) }, x, y, label)
         label.textAlign = Paint.Align.CENTER
@@ -148,7 +172,7 @@ class CheckPanel(private val context: Context, host: Host, private val listener:
         val half = CHIP_HEIGHT * density / 2
         canvas.drawRoundRect(chip.left, y - half, chip.right, y + half, half, half, fillPaint)
         label.typeface = MEDIUM
-        label.textSize = CHIP_TEXT * density
+        label.textSize = CHIP_TEXT * textUnit
         label.color = if (isPressed) palette.onAccent else palette.text
         canvas.drawCentered(chip.text, (chip.left + chip.right) / 2, y, label)
     }
@@ -159,7 +183,7 @@ class CheckPanel(private val context: Context, host: Host, private val listener:
         val made = fixes.map { fix ->
             val line = layOut(fix)
             val others = chipsOf(fix)
-            val height = margin + 10 * density + line.height + 26 * density + if (others.isEmpty()) 0f else CHIP_ROW * density
+            val height = margin + 10 * density + line.height + 14 * density + 12 * textUnit + if (others.isEmpty()) 0f else CHIP_ROW * density
             Row(fix, line, top, top + height, others).also { top += height }
         }
         rows = made
@@ -184,7 +208,7 @@ class CheckPanel(private val context: Context, host: Host, private val listener:
         val color = palette?.accentText?.let { listOf(ForegroundColorSpan(it)) }.orEmpty()
         if (new.isNotEmpty()) mark(new, color + StyleSpan(Typeface.BOLD))
         shown.append(after)
-        label.textSize = TEXT_SIZE * density
+        label.textSize = TEXT_SIZE * textUnit
         label.typeface = null
         return StaticLayout.Builder.obtain(shown, 0, shown.length, label, lineWidth.toInt().coerceAtLeast(1))
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
@@ -198,7 +222,7 @@ class CheckPanel(private val context: Context, host: Host, private val listener:
 
     private fun chipsOf(fix: Fix): List<Chip> {
         label.typeface = MEDIUM
-        label.textSize = CHIP_TEXT * density
+        label.textSize = CHIP_TEXT * textUnit
         var left = margin + inset
         val end = left + lineWidth
         val chips = ArrayList<Chip>()

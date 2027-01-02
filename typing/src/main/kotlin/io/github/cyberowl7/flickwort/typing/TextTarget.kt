@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package io.github.cyberowl7.flickwort.typing
 
+import kotlin.math.abs
+
+/** A key that moves the cursor. What the last two do depends on the app: most go to an end of the line. */
+enum class Arrow { LEFT, RIGHT, UP, DOWN, HOME, END }
+
 /** The text field being typed in. */
 interface TextTarget {
     /** Inserts [text] at the cursor, replacing the composing text or the selection if there is one. */
@@ -40,7 +45,10 @@ interface TextTarget {
     fun select(start: Int, end: Int)
 
     /** Moves the cursor with arrow keys, to the left if [characters] is negative. For apps that don't say where it is. */
-    fun pressArrows(characters: Int)
+    fun pressArrows(characters: Int) = repeat(abs(characters)) { pressArrow(if (characters < 0) Arrow.LEFT else Arrow.RIGHT) }
+
+    /** Sends one press of an arrow key. The app may only get to it later. */
+    fun pressArrow(arrow: Arrow)
 
     /** Deletes [length] characters before the cursor. */
     fun deleteBefore(length: Int)

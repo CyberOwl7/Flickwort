@@ -45,7 +45,7 @@ private class FakeField(var text: String = "", private val sharesText: Boolean =
     override fun cursorPosition(): Int? = null
     override fun expectedPosition(): Int? = null
     override fun select(start: Int, end: Int) = error("there is no position to start from")
-    override fun pressArrows(characters: Int) = Unit
+    override fun pressArrow(arrow: Arrow) = Unit
     override fun deleteAfter(length: Int) = check(length == 0)
     override fun deleteBefore(length: Int) {
         check(composing.isEmpty())
@@ -167,6 +167,17 @@ class TypingSessionTest {
         repeat(4) { session.backspace() }
         session.enter("x ")
         assertEquals("thx ", field.all)
+    }
+
+    @Test fun `later words do not change what is behind an apostrophe`() {
+        val engine = FakeEngine("man", hindsight = mapOf("n man" to "'n"))
+        fun typed(text: String): String {
+            val field = FakeField()
+            TypingSession(field, engine, suggests = true, corrects = { true }).enter(text)
+            return field.all
+        }
+        assertEquals("dis 'n man ", typed("dis n man "))
+        assertEquals("dis 'n man ", typed("dis 'n man "))
     }
 
     @Test fun `does not take a part of an address for a word`() {

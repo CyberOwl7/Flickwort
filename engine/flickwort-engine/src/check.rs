@@ -75,12 +75,13 @@ pub fn check(engines: &[&Engine], text: &str, limit: usize) -> Vec<Checked> {
     };
     let costs: Vec<Vec<f32>> =
         sentences.iter().map(|runs| judges.iter().map(|judge| cost_of(judge, runs)).collect()).collect();
+    let everywhere: Vec<f32> =
+        (0..judges.len()).map(|language| costs.iter().map(|costs| costs[language]).sum()).collect();
     let mut checked = Vec::new();
     for (runs, costs_here) in sentences.iter().zip(&costs) {
         let cost = |language: usize| {
-            let everywhere: f32 = costs.iter().map(|costs| costs[language]).sum();
             let other = if language == 0 { 0.0 } else { OTHER_LANGUAGE };
-            costs_here[language] + REST_OF_TEXT * (everywhere - costs_here[language]) + other
+            costs_here[language] + REST_OF_TEXT * (everywhere[language] - costs_here[language]) + other
         };
         let Some(language) = (0..judges.len()).min_by(|&a, &b| cost(a).total_cmp(&cost(b))) else { break };
         for run in runs {
@@ -92,13 +93,10 @@ pub fn check(engines: &[&Engine], text: &str, limit: usize) -> Vec<Checked> {
 
 pub(crate) fn sentences(text: &str) -> Vec<Vec<Run<'_>>> {
     let mut sentences = vec![vec![Vec::new()]];
-    for token in text::tokens(text) {
+    for (range, token) in text::spans(text) {
         let runs = sentences.last_mut().expect("there is always a sentence");
         match token {
-            Token::Word(word) => {
-                let start = word.as_ptr() as usize - text.as_ptr() as usize;
-                runs.last_mut().expect("there is always a run").push((start, word));
-            }
+            Token::Word(word) => runs.last_mut().expect("there is always a run").push((range.start, word)),
             Token::Other => runs.push(Vec::new()),
             Token::Break => sentences.push(vec![Vec::new()]),
         }
@@ -173,8 +171,9 @@ fn check_run(
             .clone()
             .filter(|correction| text::key(correction) == *key || !is_in_other_language())
             .or_else(with_apostrophe)
+            .map(|correction| text::written_after(&text[..start], correction))
             .map(as_in_text)
-            .filter(|_| !is_in_other_letters)
+            .filter(|_| !is_in_other_letters && !word.starts_with(text::AS_ONE))
             .filter(|correction| correction != word);
         let before = &text[..start];
         let verdict = match &correction {
@@ -240,7 +239,7 @@ impl Judge<'_> {
                     Some(entry) => self.cost(&before, entry),
                     None => self.cost_of_unlisted(&key),
                 };
-                before = self.context.map(|context| context.after(&before, &key)).unwrap_or_default();
+                before = self.after(&before, &key);
             }
         }
         cost

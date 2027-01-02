@@ -79,6 +79,7 @@
     <string name="theme_sapling">Setzling</string>
     <string name="theme_phone">Hintergrund</string>
     <string name="theme_ink">Tinte</string>
+    <string name="theme_contrast">Hoher Kontrast</string>
     <string name="theme_slate">Schiefer</string>
     <string name="theme_sea">Meer</string>
     <string name="theme_plum">Pflaume</string>
@@ -100,6 +101,12 @@
     <string name="keys">Tasten</string>
     <string name="row_height">Höhe</string>
     <string name="percent">%d\u00a0%%</string>
+    <string name="text_size">Größe von Buchstaben und Wörtern</string>
+    <string name="text_size_phone">Wie das Handy</string>
+    <string name="text_size_normal">Normal</string>
+    <string name="text_size_large">Groß</string>
+    <string name="text_size_largest">Sehr groß</string>
+    <string name="text_size_detail">Auf den Tasten und darüber. „Wie das Handy“ richtet sich nach der Schriftgröße in den Android-Einstellungen.</string>
     <string name="shows_number_row">Zahlenreihe immer anzeigen</string>
     <string name="shows_number_row_detail">Auf der ersten Buchstabenreihe liegen dann stattdessen weitere Zeichen.</string>
     <string name="shows_held">Zahlen und Zeichen auf Buchstaben anzeigen</string>
@@ -108,6 +115,8 @@
     <string name="shows_popups_detail">Nie bei Passwörtern.</string>
     <string name="hides_bar">Leiste unter den Tasten ausblenden</string>
     <string name="hides_bar_detail">Das sind Androids Pfeil und Tastatursymbol. Mit der Zurück-Geste schließt du die Tastatur, mit langem Druck auf die Leertaste wechselst du sie. Nur bei Gestensteuerung.</string>
+    <string name="split">Geteilte Tasten</string>
+    <string name="split_detail">Teilt die Tasten in zwei Hälften, sodass beide Daumen alle erreichen. Buchstaben in der Mitte gibt es auf beiden. Der Knopf über den Tasten macht beim Schreiben dasselbe. Hoch- und Querformat haben je eine eigene Einstellung.</string>
     <string name="side">Einhandmodus</string>
     <string name="side_left">Links</string>
     <string name="side_both">Aus</string>
@@ -274,6 +283,10 @@
     <string name="tool_copy_detail">Gedrückt halten fügt es zu dem hinzu, was du zuletzt kopiert hast.</string>
     <string name="tool_paste">Einfügen</string>
     <string name="tool_paste_detail">Gedrückt halten zeigt alles, was du in letzter Zeit kopiert hast.</string>
+    <string name="edit">Text bearbeiten</string>
+    <string name="edit_detail">Öffnet große Tasten, um den Cursor zu bewegen, zu markieren, zu kopieren und einzufügen. Mit dem Pfeil oben geht es zurück.</string>
+    <string name="edit_select_word">Wort markieren</string>
+    <string name="edit_select_more">Mehr markieren</string>
     <string name="tool_previous_word">Ein Wort zurück</string>
     <string name="tool_previous_word_detail">Bewegt den Cursor oder macht die Markierung größer oder kleiner. Gedrückt halten geht weiter.</string>
     <string name="tool_next_word">Ein Wort vor</string>
@@ -339,6 +352,7 @@
     <string name="hold_time_short">Kurz</string>
     <string name="hold_time_normal">Normal</string>
     <string name="hold_time_long">Lang</string>
+    <string name="hold_time_longest">Sehr lang</string>
     <string name="hold_time_detail">Wie lange du eine Taste gedrückt hältst, bis ihre Zahl, Buchstaben mit Akzent oder andere Extras kommen.</string>
 
     <!-- tips and about -->
@@ -380,8 +394,12 @@
         <item>Damit kannst du ihn für immer ausblenden.</item>
     </string-array>
     <string-array name="tips_more">
+        <item>Tippe über den Tasten auf die zwei Hälften</item>
+        <item>Teilt die Tasten für beide Daumen, auf einem Tablet, einem aufgeklappten Handy oder im Querformat. Tippe noch einmal, um sie zusammenzusetzen.</item>
         <item>Auf den kleinen Pfeil über den Tasten tippen oder Text markieren</item>
         <item>Zeigt Werkzeuge zum Markieren, Ausschneiden, Kopieren und Einfügen.</item>
+        <item>Bei diesen Werkzeugen auf den Textcursor tippen</item>
+        <item>Öffnet große Tasten, um den Cursor zu bewegen und Text zu markieren. Einen Pfeil gedrückt halten geht weiter.</item>
         <item>Einen Text kopieren und dann ein Textfeld öffnen</item>
         <item>Zeigt ihn über den Tasten. Tippe darauf, um ihn einzufügen.</item>
         <item>Auf den Smiley über den Tasten tippen</item>
@@ -401,7 +419,6 @@
     </string-array>
     <string name="about">Über Flickwort</string>
     <string name="about_version">Version %s, freie Software unter der GNU GPL 3.0</string>
-    <string name="about_privacy">Flickwort hat keinen Internetzugriff. Was du schreibst, bleibt also auf diesem Handy.</string>
     <string name="allow_backup">In Backups aufnehmen</string>
     <string name="allow_backup_detail">Android darf dann deine gelernten und ausgeblendeten Wörter, deine Kürzel und deine Einstellungen auf ein neues Handy kopieren und in sein Cloud-Backup, wenn das mit deiner Displaysperre verschlüsselt ist.</string>
     <string name="source_code">Quellcode</string>
@@ -412,6 +429,53 @@
     <!-- read aloud by screen readers -->
     <string name="keyboard">Flickwort-Tastatur</string>
     <string name="keyboard_preview">Vorschau der Tastatur</string>
+    <string name="say_letters">Buchstaben</string>
+    <string name="say_symbols">Zahlen und Zeichen</string>
+    <string name="say_more_symbols">Weitere Zeichen</string>
+    <string name="say_number_pad">Ziffernblock</string>
+    <string name="say_emojis">Emojis</string>
+    <string name="say_leave_panel">Zurück zu den Tasten</string>
+    <string name="say_shift">Umschalttaste</string>
+    <string name="say_shift_on">Umschalttaste, an</string>
+    <string name="say_shift_locked">Umschalttaste, nur Großbuchstaben</string>
+    <string name="say_shift_lock">Nur Großbuchstaben</string>
+    <string name="say_backspace">Löschtaste</string>
+    <string name="say_delete_word">Ein Wort löschen</string>
+    <string name="say_enter">Eingabetaste</string>
+    <string name="say_go">Los</string>
+    <string name="say_search">Suchen</string>
+    <string name="say_send">Senden</string>
+    <string name="say_next">Nächstes Feld</string>
+    <string name="say_previous">Vorheriges Feld</string>
+    <string name="say_done">Fertig</string>
+    <string name="say_language">Nächste Sprache</string>
+    <string name="say_space">Leerzeichen</string>
+    <string name="say_switch_keyboard">Tastatur wechseln</string>
+    <string name="say_settings">Flickwort öffnen</string>
+    <string name="say_one_hand">Einhandmodus an oder aus</string>
+    <string name="say_wide">Volle Breite</string>
+    <string name="say_to_left">Tasten nach links</string>
+    <string name="say_to_right">Tasten nach rechts</string>
+    <string name="say_undo">Rückgängig</string>
+    <string name="say_left">Nach links</string>
+    <string name="say_right">Nach rechts</string>
+    <string name="say_up">Nach oben</string>
+    <string name="say_down">Nach unten</string>
+    <string name="say_tools">Textwerkzeuge zeigen</string>
+    <string name="say_no_tools">Vorschläge zeigen</string>
+    <string name="say_join">Tasten zusammenfügen</string>
+    <string name="say_correction">%s, Korrektur</string>
+    <string name="say_typed">%s, wie getippt</string>
+    <string name="say_hide">Vorschlag ausblenden</string>
+    <string name="say_paste">Einfügen: %s</string>
+    <string name="say_close">Schließen</string>
+    <string name="say_pin">Anheften</string>
+    <string name="say_unpin">Lösen</string>
+    <string name="say_remove">Entfernen</string>
+    <string name="say_fix">%1$s statt %2$s. %3$s</string>
+    <string name="say_add">%1$s einfügen. %2$s</string>
+    <string name="say_delete">%1$s löschen. %2$s</string>
+    <string name="say_keep">So lassen</string>
 
     <string name="subtype_all_languages">Alle Sprachen</string>
 </resources>

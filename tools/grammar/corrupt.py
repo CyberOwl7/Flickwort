@@ -24,6 +24,8 @@ WORDS = {
     "mi tu si como más muy pero cuando ya",
     "ru": "в на с к и а что не я ты он она мы вы они это бы же ли по за у о из от для до как так но то есть был была было "
     "были если чтобы уже его мне меня тебя тебе все",
+    "af": "die n het is was nie te om dat en in op van vir met na by aan as wat ek jy hy sy ons julle hulle dit my jou sal kan "
+    "moet wil word se so ook maar daar toe want al geen",
 }
 # more words that can be too much, whatever was counted
 REMOVABLE = {"en": "more most than too very about with from no not into me him you it the"}
@@ -36,9 +38,9 @@ SHORTENED, BARE, WRONG_SHORT, WRONG_OWNER, WRONG_PLURAL = 0.3, 0.5, 0.6, 0.03, 0
 # labels for words that stay, and for those that are too much
 KEEP, REMOVE = -1, -2
 # how often a word is one of its others, whatever was counted
-LEAST_WRONG = {"en": 0.0012, "de": 0.0025, "es": 0.002, "ru": 0.002}
+LEAST_WRONG = {"en": 0.0012, "de": 0.0025, "es": 0.002, "ru": 0.002, "af": 0.0025}
 # the pairs of the others come from learners, who make more mistakes
-COUNTED = {"en": 1.0, "de": 0.5, "es": 0.25, "ru": 0.5}
+COUNTED = {"en": 1.0, "de": 0.5, "es": 0.25, "ru": 0.5, "af": 0.25}
 # how often an accent is missing in Spanish. Many people write none in chats.
 NO_ACCENT = 0.03
 # how often the marks at the start are missing in a Spanish sentence
@@ -48,7 +50,7 @@ WRONG_MARKS = {".?": 0.25, ".!": 0.03, "?.": 0.004, "!.": 0.004, ",.": 0.004, ".
 # "or" becomes "and/or" in some sentences, because people rarely write that. It is often written as one of the last two.
 SLASHES = {"en": ("or", "and", "/or", "or", "our"), "de": ("oder", "und", "/oder", "oder", "oder")}
 NO_SLASHES = ("",) * 5
-SLASHED, WRONG_SLASHES = {"en": 0.08, "de": 0.02, "es": 0.02, "ru": 0.02}, 0.85
+SLASHED, WRONG_SLASHES = {"en": 0.08, "de": 0.02, "es": 0.02, "ru": 0.02, "af": 0.02}, 0.85
 # Words that are right with and without them. Teachers take them out, but that is style.
 OPTIONAL = {"es": {"yo", "tú", "él", "ella", "ellos", "ellas", "nosotros", "nosotras", "usted", "ustedes"}}
 # how often each of these is in a wrong sentence: another word, a missing word, a word too much, a comma too much. The
@@ -56,12 +58,14 @@ OPTIONAL = {"es": {"yo", "tú", "él", "ella", "ellos", "ellas", "nosotros", "no
 OTHER, MISSING, EXTRA, EXTRA_COMMA = 0.66, 0.81, 0.89, 0.91
 # how often two sentences have nothing between them, and how often the second one starts with a small letter then. "I" is
 # less often written small.
-JOINED = {"en": 0.09, "de": 0.05, "es": 0.05, "ru": 0.05}
-LOWER_AFTER, KEPT_LOWER = {"en": 0.85, "de": 0.5, "es": 0.5, "ru": 0.5}, 0.3
+JOINED = {"en": 0.09, "de": 0.05, "es": 0.05, "ru": 0.05, "af": 0.05}
+LOWER_AFTER, KEPT_LOWER = {"en": 0.85, "de": 0.5, "es": 0.5, "ru": 0.5, "af": 0.5}, 0.3
 # what people leave out at the start of messages, and how often
 LEFT_UNSAID = {"i am", "are you", "do you", "it is", "that is", "did you", "i will", "i have", "that was", "it was", "i'm", "i",
                "it's", "i'll", "that's", "you", "i've", "we", "we're", "they're"}
 UNSAID = 0.12
+# how often a sentence gets a word that is a slip of a finger away, where these are known
+SLIPPED = 0.1
 # how often a sentence gets a mistake from typical.py, and how often a second one
 TYPICAL, SECOND_TYPICAL = 0.5, 0.12
 DISTANCES = [1, 1, 1, 1, 2, 2, 3, 3, 4, 5, 6, -2, -2, -3, -4]
@@ -127,7 +131,7 @@ class Vocabulary:
 class Corruptor:
     """Makes mistakes in the sentences of one language."""
 
-    def __init__(self, code, text, vocabulary, choices, groups, changes, counted_words):
+    def __init__(self, code, text, vocabulary, choices, groups, changes, counted_words, slips=()):
         self.code, self.vocabulary = code, vocabulary
         number = vocabulary.number
         self.numbers = np.array([number[word] for word in text.words], np.int32)[text.numbers]
@@ -144,6 +148,9 @@ class Corruptor:
 
         others = {number[word]: [number[other] for other in found if is_known(other)][: CHOICES - 2]
                   for word, found in choices.items() if is_known(word)}
+        for word, found in dict(slips).items():
+            if is_known(word):
+                others.setdefault(number[word], []).extend(number[other] for other in found if is_known(other))
         short_is, plural = number[SHORT_IS], number[PLURAL]
         # what each plural is with an apostrophe, and the other way round, and the plural of each word
         self.shorts, self.plurals, self.plural_of = {}, {}, {}
@@ -194,6 +201,13 @@ class Corruptor:
         for slash in (number["/or"], number["/oder"]):
             if slash in written:
                 written[slash] = [(wrong, 5 * rate) for wrong, rate in written[slash]]
+        # what is written for each word by a slip
+        self.slips = defaultdict(list)
+        for wrong, meant in dict(slips).items():
+            for right in meant:
+                if is_known(wrong) and is_known(right) and number[right] in self.choices[number[wrong], 1:]:
+                    self.slips[number[right]].append(number[wrong])
+        self.slips = dict(self.slips)
         self.wrong = {right: ([wrong for wrong, _ in found], np.cumsum([rate for _, rate in found]).tolist())
                       for right, found in written.items()}
         self.other_rate = np.zeros(size)
@@ -249,6 +263,8 @@ class Corruptor:
                 if len(items) < 3:
                     break
                 self.change_word(items, rng)
+        if self.slips and kind is None and chance() < SLIPPED:
+            self.slip(items, rng)
         if len(items) > 4 and chance() < 0.16:  # the user still writes
             del items[rng.randrange(3, len(items)) :]
             items.append([self.more, 0, KEEP, 0, 0])
@@ -365,6 +381,13 @@ class Corruptor:
                 items[-2][0], items[-2][2] = self.period, mark
             elif few < 0.225:
                 items[-2][0], items[-2][2] = self.exclamation if mark == self.question else self.question, mark
+
+    def slip(self, items, rng):
+        """Writes "gears" for "years"."""
+        places = [item for item in items if item[2] == KEEP and item[4] == 0 and item[0] in self.slips]
+        if places:
+            item = rng.choice(places)
+            item[0], item[2] = rng.choice(self.slips[item[0]]), item[0]
 
     def change_word(self, items, rng):
         """Makes one mistake, or none if it does not fit here."""

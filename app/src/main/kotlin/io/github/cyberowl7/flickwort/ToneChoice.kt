@@ -18,6 +18,11 @@ class ToneChoice private constructor(val emoji: Emoji, private val bounds: RectF
 
     private fun toneAt(x: Float) = ((x - bounds.left) / bounds.width() * (Emoji.TONES + 1)).toInt().coerceIn(0, Emoji.TONES)
 
+    fun placeOf(tone: Int): RectF {
+        val size = bounds.width() / (Emoji.TONES + 1)
+        return RectF(bounds.left + tone * size, bounds.top, bounds.left + (tone + 1) * size, bounds.bottom)
+    }
+
     /** The finger that holds the emoji is at [x], [y]. It is below what it points at. */
     fun onDrag(x: Float, y: Float) {
         val isClose = y > bounds.top - REACH_ABOVE * density && y < bounds.bottom + REACH_BELOW * density

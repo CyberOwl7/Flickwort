@@ -1,0 +1,20 @@
+# Woorde van Afrikaanse ontwikkelaars en knutselaars. Die woorde vir alle tale staan in tech.txt.
+kode kodes kodeer gekodeer kodering programmeer geprogrammeer programmeerder programmeerders programmering programmeertaal
+programmeertale ontwikkelaar ontwikkelaars ontwikkel sagteware hardeware ontfout ontfouting ontfouter debug gedebug deploy
+gedeploy ontplooi ontplooiing ontplooiings commit commits gecommit push gepush pull gepull merge gemerge mergekonflik
+mergekonflikte samesmelting rebase gerebase branch branches tak takke repo repo's repos bewaarplek bewaarplekke fork forks gefork
+kloon gekloon refaktor refaktoreer gerefaktoreer implementeer geïmplementeer implementering kompileer gekompileer kompileerder
+samesteller patch patches gepatch regstelling regstellings gasheer bediener bedieners server servers tuisbediener tuisnetwerk opdateer
+opdatering opdaterings opgedateer opgradeer opgegradeer opgradering opgraderings afgradeer herbegin herlaai herstart flits geflits
+root geroot selflaaiprogram firmware fermware houer houers container containers cluster koppelvlak koppelvlakke gebruikerskoppelvlak
+databasis databasisse navraag navrae skrip skripte script scripts terminaal opdragreël opdragreëls opdraglyn gids gidse vouer
+vouers omgewingsveranderlike omgewingsveranderlikes veranderlike veranderlikes funksie funksies afhanklikheid afhanklikhede
+pakketbestuurder biblioteek biblioteke raamwerk raamwerke frontend backend voorkant agterkant kenmerk kenmerke bug bugs fout foute
+foutboodskap foutboodskappe foutkode foutkodes bugfix hotfix vrystelling vrystellings weergawe weergawes ticket tickets pyplyn
+pyplyne endpoint endpoints eindpunt eindpunte webhook webhooks soldeer gesoldeer soldeerbout stroombaanbord stroombaanborde skermkaart
+grafiekkaart kragbron kragbronne moederbord moederborde geheue werkgeheue hardeskyf hardeskywe skyf skywe veselinternet vesel
+homelab verkoeler verkoelers verwerker verwerkers vasgeval vashaak omval omgeval log logs gelog aanmeld aangemeld afmeld afgemeld
+wagwoord wagwoorde tweefaktor enkripsie geënkripteer rugsteun rugsteunkopie rugsteunkopieë gerugsteun kas kasgeheue toets toetse
+getoets eenheidstoets eenheidstoetse oopbron oopbronsagteware selfoon slimfoon slimfone toep toeps toepassing toepassings
+webwerf webwerwe webblad blaaier blaaiers roeteerder roeteerders brandmuur brandmure wolk kunsmatige intelligensie kletsbot
+kletsbotte algoritme algoritmes masjienleer dataverbruik gigagreep megagreep teragreep greep grepe

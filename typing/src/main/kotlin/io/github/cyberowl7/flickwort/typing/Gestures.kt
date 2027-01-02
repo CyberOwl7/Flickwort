@@ -43,6 +43,20 @@ class Stroke(private val layout: KeyboardLayout, private val key: Key, private v
     /** Everywhere the finger has been. */
     val path: List<PathPoint> get() = points
 
+    private val joinedPoints = if (layout.isSplit) arrayListOf(start.copy(x = layout.join(start.x, start.y))) else points
+
+    /** When the finger left one half of split keys, until it reaches one again. */
+    private var leftMs: Long? = null
+
+    private var wasOnRight = layout.isOnRight(start.x, start.y)
+    private var isCrossing = false
+
+    /** How long it was between them. */
+    private var gapMs = 0L
+
+    /** The same on [KeyboardLayout.joined] keys: without the way between the two halves, and without the time that took. */
+    val joinedPath: List<PathPoint> get() = joinedPoints
+
     /** What the stroke is if the finger lifts at [timeMs]. */
     fun kindAt(timeMs: Long) = when {
         isFlick(timeMs) -> Kind.FLICK
@@ -54,9 +68,34 @@ class Stroke(private val layout: KeyboardLayout, private val key: Key, private v
         val last = points.last()
         if (point.x == last.x && point.y == last.y) return
         points += point
+        if (layout.isSplit) join(point)
         length += hypot(point.x - last.x, point.y - last.y)
         val start = points.first()
         reach = maxOf(reach, hypot((point.x - start.x) / layout.columnWidth, (point.y - start.y) / layout.rowHeight))
+    }
+
+    private fun join(point: PathPoint) {
+        val x = layout.join(point.x, point.y)
+        if (layout.isInGap(point.x, point.y) || isRepeated(point, x)) {
+            if (leftMs == null) leftMs = point.timeMs
+            return
+        }
+        leftMs?.let { gapMs += point.timeMs - it }
+        leftMs = null
+        joinedPoints += PathPoint(x, point.y, point.timeMs - gapMs)
+    }
+
+    /**
+     * Whether the finger has just reached the other half and is still where it already was on the joined keys, because both
+     * halves have the letters in the middle. The path would jump back otherwise.
+     */
+    private fun isRepeated(point: PathPoint, x: Float): Boolean {
+        val isOnRight = layout.isOnRight(point.x, point.y)
+        if (isOnRight != wasOnRight) isCrossing = true
+        wasOnRight = isOnRight
+        val last = joinedPoints.last().x
+        isCrossing = isCrossing && if (isOnRight) x < last else x > last
+        return isCrossing
     }
 
     private fun isFlick(timeMs: Long): Boolean {

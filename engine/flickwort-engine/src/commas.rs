@@ -112,7 +112,7 @@ impl Commas {
         add(&mut scores, &self.out, self.memory_of(&words).into_iter());
         let pairs = ranges.windows(2).rev().take(self.looks).enumerate();
         pairs
-            .filter(|(_, pair)| &text[pair[0].end..pair[1].start] == " ")
+            .filter(|(_, pair)| matches!(&text[pair[0].end..pair[1].start], " " | " '" | " ’"))
             .map(|(look, pair)| Place { at: pair[0].end, look, likelihood: sigmoid(scores[look]) })
             .collect()
     }
@@ -163,6 +163,7 @@ mod tests {
         assert_eq!(places("one two, three"), [(3, 1)]);
         assert_eq!(places("one two. three"), []);
         assert_eq!(places("zwölf 12"), [(6, 0)]);
+        assert_eq!(places("one 'n two"), [(6, 0), (3, 1)]);
         assert_eq!(places(""), []);
         assert!(commas.places("a b").iter().all(|place| (0.0..=1.0).contains(&place.likelihood)));
     }

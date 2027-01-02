@@ -16,7 +16,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use crate::data::Data;
-use crate::net::{Reader, Table};
+use crate::net::{Lines, Reader, Table, search};
 use crate::recent::Recent;
 use crate::text;
 
@@ -67,7 +67,9 @@ const OPENING: [char; 2] = ['¿', '¡'];
 
 /// Short words that end with a period inside a sentence.
 const ABBREVIATIONS: &str = " z.b d.h u.a o.ä bzw usw ca dr mr mrs ms nr vs st prof inkl evtl ggf vgl etc e.g i.e sog mio \
-     mrd tel str bspw jr approx sr sra srta dra ud uds av avda núm pág aprox p.ej ee.uu т.е т.к т.д т.п т.н н.э др пр гг вв г в \
+     mrd tel str bspw jr approx sr sra srta dra ud uds av avda núm pág aprox p.ej ee.uu asb bv mnr mev mej ds \
+     ens nl nm vm sg skr jl ll mv ev bl afd adv sers n.m v.m m.a.w d.w.s o.a a.g.v i.p.v d.m.v i.v.m t.o.v n.a.v o.l.v \
+     m.b.t t.w v.c n.c s.g s.k m.i т.е т.к т.д т.п т.н н.э др пр гг вв г в \
      ул руб тыс млн млрд стр см напр проф ";
 
 /// A word, a mark or a number of a text.
@@ -169,8 +171,8 @@ pub struct Grammar {
     leanings: usize,
     /// What can be missing. The first one is nothing.
     missing: Vec<String>,
-    /// Where each word starts in the file, and one end.
-    word_starts: Vec<u32>,
+    /// All words that have a row.
+    lines: Lines,
     /// All edits of the latest sentences. The same ones are read again with other limits, and each time that the text around
     /// them changes.
     recent: Recent<Sentence, Arc<[Edit]>, 64>,
@@ -256,10 +258,8 @@ impl Grammar {
         // first what can be missing, and then the words
         let missing: Vec<String> = lines.split('\n').take(missing).map(str::to_owned).collect();
         let start = start + missing.iter().map(|word| word.len() + 1).sum::<usize>();
-        let mut word_starts = vec![start as u32];
-        word_starts.extend((start..data.len()).filter(|&at| data[at] == b'\n').map(|at| at as u32 + 1));
-        word_starts.push(data.len() as u32 + 1);
-        (word_starts.len() == known - FIRST_WORD + 1).then_some(Grammar {
+        let lines = Lines::read(&data, start, known - FIRST_WORD)?;
+        Some(Grammar {
             data,
             sizes,
             words,
@@ -280,24 +280,18 @@ impl Grammar {
             choices: all_choices,
             leanings,
             missing,
-            word_starts,
+            lines,
             recent: Recent::default(),
         })
     }
 
     fn word(&self, number: usize) -> &str {
-        let index = number - FIRST_WORD;
-        let range = self.word_starts[index] as usize..self.word_starts[index + 1] as usize - 1;
-        str::from_utf8(&self.data[range]).unwrap_or_default()
+        str::from_utf8(self.lines.get(&self.data, number - FIRST_WORD)).unwrap_or_default()
     }
 
     fn find(&self, key: &str) -> Option<usize> {
-        let (mut low, mut high) = (FIRST_WORD, self.sizes.known);
-        while low < high {
-            let middle = low + (high - low) / 2;
-            if self.word(middle) < key { low = middle + 1 } else { high = middle }
-        }
-        (low < self.sizes.known && self.word(low) == key).then_some(low)
+        let number = search(FIRST_WORD, self.sizes.known, |number| self.word(number) < key);
+        (number < self.sizes.known && self.word(number) == key).then_some(number)
     }
 
     /// The number of the row of a piece. Zero for unknown words.
@@ -322,11 +316,13 @@ impl Grammar {
         let end = key.char_indices().rev().take(PART).last().map_or(0, |(index, _)| index);
         let start = key.char_indices().nth(PART).map_or(key.len(), |(index, _)| index);
         let count = self.sizes.parts;
-        add(&self.parts, if is_word { 1 + hash(&format!("-{}", &key[end..])) % (count - 1) } else { 0 });
-        add(
-            &self.parts,
-            count * usize::from(is_word) + if is_word { hash(&format!("{}-", &key[..start])) % count } else { 0 },
-        );
+        let (end, start) = if is_word {
+            (1 + hash(&format!("-{}", &key[end..])) % (count - 1), count + hash(&format!("{}-", &key[..start])) % count)
+        } else {
+            (0, 0)
+        };
+        add(&self.parts, end);
+        add(&self.parts, start);
     }
 
     /// Whether it is the one for English and German. In the others, no word of one of the two places has choices.
@@ -489,12 +485,12 @@ impl Grammar {
     }
 }
 
-/// How a missing quote is named, whatever it looks like in the text.
 /// Stands for all words like "phone's" that have no row of their own, and for what "phones" can become.
 const SHORT_IS: &str = "'s";
 /// Stands for "phones" where "phone's" was written.
 const PLURAL: &str = "-'s";
 
+/// How a missing quote is named, whatever it looks like in the text.
 pub(crate) const OPEN_QUOTE: &str = "<open>";
 pub(crate) const CLOSE_QUOTE: &str = "<close>";
 
@@ -519,7 +515,8 @@ fn normalize(values: &mut [f32], scales: &[f32]) {
     values.iter_mut().zip(scales).for_each(|(value, scale)| *value *= factor * scale);
 }
 
-fn hash(text: &str) -> usize {
+/// Stands for a text in the tables of the networks. The scripts that make them count in the same way.
+pub(crate) fn hash(text: &str) -> usize {
     let hash = text.bytes().fold(0x811C_9DC5_u32, |hash, byte| (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193));
     (hash ^ (hash >> 15)) as usize
 }
@@ -629,9 +626,9 @@ fn piece_at(text: &str, at: usize) -> Option<Piece> {
 
 /// Where "/or" ends if `text` starts with it. It is a word of its own, so that "and our" can become "and/or".
 fn choice_after_slash(text: &str) -> Option<usize> {
-    ["/oder", "/or"].into_iter().map(str::len).zip(["/oder", "/or"]).find_map(|(length, word)| {
+    ["/oder", "/or"].into_iter().find_map(|word| {
         let rest = text.strip_prefix(word)?;
-        rest.chars().next().is_none_or(|next| !next.is_alphanumeric() && next != '_').then_some(length)
+        rest.chars().next().is_none_or(|next| !next.is_alphanumeric() && next != '_').then_some(word.len())
     })
 }
 

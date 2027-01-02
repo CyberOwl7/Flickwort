@@ -113,6 +113,9 @@ enum class OnlineService(val title: String, val page: String) {
         return Translation(text, from ?: found?.ifEmpty { null }?.let(::plainCode).orEmpty())
     }
 
+    /** What it can translate into. LibreTranslate has no Afrikaans. */
+    val languages get() = if (this == LIBRE_TRANSLATE) LANGUAGES else listOf("af") + LANGUAGES
+
     /** Whether there is enough in [access] to try it. */
     fun accepts(access: Access) = if (this == LIBRE_TRANSLATE) access.address.isNotEmpty() else access.key.isNotEmpty()
 
@@ -168,7 +171,7 @@ class OnlineTranslator(
     private val post: (TranslationRequest) -> Answer = { Network.post(it.address, it.headers, it.body) },
 ) : TranslationService {
     override val title get() = service.title
-    override val languages get() = OnlineService.LANGUAGES
+    override val languages get() = service.languages
 
     override fun translate(text: String, from: String?, to: String, cancelled: AtomicBoolean): Translation? {
         try {

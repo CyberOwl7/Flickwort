@@ -20,6 +20,7 @@ fn commas_for(language: &str) -> Commas {
     let data: &[u8] = match language {
         "Spanish" => include_bytes!("../../../app/src/main/assets/commas_es.bin"),
         "Russian" => include_bytes!("../../../app/src/main/assets/commas_ru.bin"),
+        "Afrikaans" => include_bytes!("../../../app/src/main/assets/commas_af.bin"),
         _ => include_bytes!("../../../app/src/main/assets/commas.bin"),
     };
     Commas::read(data.to_vec()).expect("the file fits this version")
@@ -81,6 +82,7 @@ fn finds_the_missing_commas_in_messages() {
         ("mixed", include_str!("data/messages_mixed.txt")),
         ("Spanish", include_str!("data/messages_es.txt")),
         ("Russian", include_str!("data/messages_ru.txt")),
+        ("Afrikaans", include_str!("data/messages_af.txt")),
     ] {
         let right = messages.lines().filter(|line| !known.contains(*line));
         let all = right.chain(with_commas.lines().filter(|line| messages.lines().any(|m| m == line.replace(',', ""))));
@@ -100,7 +102,8 @@ fn finds_the_missing_commas_in_messages() {
 fn finds_the_missing_commas_in_other_texts() {
     let Ok(files) = std::env::var("FLICKWORT_COMMAS") else { return };
     for file in files.split(':') {
-        let language = [("_es", "Spanish"), ("_ru", "Russian")].into_iter().find(|(end, _)| file.contains(end));
+        let languages = [("_es", "Spanish"), ("_ru", "Russian"), ("_af", "Afrikaans")];
+        let language = languages.into_iter().find(|(end, _)| file.contains(end));
         let commas = commas_for(language.map_or("English", |language| language.1));
         let text = std::fs::read_to_string(file).expect("the file is readable");
         measure(&commas, file, text.lines(), text.lines().count() < 1000);

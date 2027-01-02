@@ -18,6 +18,8 @@ The files in the app are made from:
 - Spanish, with --gain 12: spa_sentences.tsv.bz2, es/ytc.tsv from FBK-MT/mosel, and what open_texts.py makes of the
   captions from espnet/yodas (both files) and of Wikipedia
 - Russian, with --gain 6: rus_sentences.tsv.bz2, and the same from espnet/yodas and Wikipedia
+- Afrikaans, with --gain 12: afr_sentences.tsv.bz2, and what open_texts.py takes from FineWeb-2 (all that is told, and 25
+  million words of news) and from Wikipedia
 
 net_<code>.bin, which sees more of the sentence, does most of the work now, so the files are kept small with --gain.
 
@@ -120,13 +122,15 @@ def start_worker(words, meant):
 def number_texts(texts):
     """Returns two rows of numbers: the words, and the same words with the capital they have."""
     row, written = [START], [UNKNOWN]
+    article = numbers.get("n", UNKNOWN)
     for text in texts:
         last_sentence, begin = None, len(row)
         for token in (*sentences.tokens(text), ""):
             if token != "":
                 key = token and sentences.key(token)
-                # the first word of a sentence always has a capital
-                has_choice = key and token != key and row[-1] != START
+                # the first word of a sentence always has a capital, or the one after the Afrikaans "'n"
+                is_first = row[-1] == START or row[-2:] == [START, article]
+                has_choice = key and token != key and not is_first
                 written.append(numbers.get(token, UNKNOWN) if has_choice else UNKNOWN)
                 row.append(numbers.get(key, UNKNOWN))
             elif row[-1] != START:

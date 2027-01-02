@@ -182,7 +182,7 @@ impl Lines {
         self.starts.len() - 1
     }
 
-    fn get<'a>(&self, data: &'a [u8], index: usize) -> &'a [u8] {
+    pub fn get<'a>(&self, data: &'a [u8], index: usize) -> &'a [u8] {
         &data[self.starts[index] as usize..self.starts[index + 1] as usize - 1]
     }
 

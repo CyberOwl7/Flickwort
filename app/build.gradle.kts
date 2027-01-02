@@ -97,11 +97,11 @@ android {
     // someone who chose the app without it.
     flavorDimensions += "edition"
     productFlavors {
-        create("offline") { // has all languages and no network permission, which CheckOffline makes sure of
+        create("offline") { // Flickwort (AIO): has all languages and no network permission, which CheckOffline makes sure of
             dimension = "edition"
             isDefault = true
         }
-        create("online") { // only has English, downloads the other languages, and updates itself
+        create("online") { // the regular Flickwort: only has English, downloads the other languages, and updates itself
             dimension = "edition"
             applicationIdSuffix = ".online"
         }
@@ -121,7 +121,7 @@ android {
         // the engine reads these right from the APK, so that they take no memory of their own
         noCompress += "bin"
         // the libraries come in many more, and Android would pick one of those over a language that Flickwort has
-        localeFilters += listOf("en", "de", "nl", "es", "ru")
+        localeFilters += listOf("en", "de", "nl", "es", "ru", "af")
     }
 
     lint {
@@ -343,10 +343,10 @@ abstract class CheckOffline : DefaultTask() {
 }
 
 /** The languages that the online edition downloads. English is always there, so that it works right away. */
-val downloadedLanguages = listOf("de", "nl", "es", "ru")
+val downloadedLanguages = listOf("de", "nl", "es", "ru", "af")
 
 /** The languages that can be translated on the phone, besides English. The networks of each add 46 MB to the offline edition. */
-val translatedLanguages = listOf("de", "nl", "es", "ru")
+val translatedLanguages = listOf("de", "nl", "es", "ru", "af")
 
 val packWords = tasks.register<PackWords>("packWords") {
     workspace = rootProject.layout.projectDirectory.dir("engine")
@@ -403,6 +403,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
     implementation(libs.autofill) // describes what logins from a password manager look like
+    implementation(libs.customview) // tells screen readers what is on the keys
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.json) // Android's own does nothing in tests
 }

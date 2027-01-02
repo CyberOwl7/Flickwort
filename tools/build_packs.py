@@ -7,7 +7,7 @@ usage: build_packs.py <train-00000-of-00001.parquet> <folder for the results>
 The words are in tools/packs, chosen by hand: <pack>.txt for all languages and <pack>_<code>.txt for one. The first
 argument has messages from Twitch's chat, from https://huggingface.co/datasets/lparkourer10/twitch_chat. It is only used
 to count how many messages have a word, and none of the messages end up in the result. For everything else, wordfreq says
-how common a word is. Needs wordfreq==3.1.1 and pyarrow.
+how common a word is, and for Afrikaans, which it does not know, the language's own list does. Needs wordfreq==3.1.1 and pyarrow.
 
 To see which emotes are worth adding, run it with --emotes instead. That asks 7TV, FrankerFaceZ and BetterTTV for the ones
 that are used most.
@@ -24,7 +24,7 @@ from collections import Counter
 from pathlib import Path
 
 TOOLS = Path(__file__).parent
-LANGUAGES = ["en", "de", "nl", "es", "ru"]
+LANGUAGES = ["en", "de", "nl", "es", "ru", "af"]
 PACKS = ["gaming", "twitch", "internet", "anime", "tech"]
 # Whoever turns on a pack uses its words more than others do, but still far less than "the". A word that is too common here
 # would replace other words.
@@ -75,6 +75,9 @@ def read_listed(code):
 def build(chat, output):
     from wordfreq import zipf_frequency
 
+    def common(word, code):
+        return listed.get(word, 0) if code == "af" else zipf_frequency(word, code)
+
     chat = count_chat(chat)
     for code in LANGUAGES:
         listed = read_listed(code)
@@ -90,7 +93,7 @@ def build(chat, output):
                 # wordfreq only knows lowercase, so it says nothing about "HoT" next to "hot", or about emotes
                 is_other_way = word.lower() in keys and word not in listed
                 is_emote = pack == "twitch" and word != word.lower()
-                zipf = 0 if is_other_way or is_emote else zipf_frequency(word, code)
+                zipf = 0 if is_other_way or is_emote else common(word, code)
                 if any(other.lower() == word for other in words if other != word):
                     zipf = max(zipf, zipf_frequency(word, "en") - 1)  # "based" is not always the emote, in German too
                 zipf = max(zipf, chat.get(word, 0) - OUTSIDE_TWITCH)

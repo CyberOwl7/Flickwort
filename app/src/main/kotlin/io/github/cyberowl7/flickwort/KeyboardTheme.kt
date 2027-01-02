@@ -61,6 +61,31 @@ enum class KeyboardTheme(@param:StringRes val title: Int, val light: Palette, va
             popup = rgb(0x4A4A4A),
         ),
     ),
+    /** For people who see little: what would be faint elsewhere is almost as strong as the letters here. */
+    CONTRAST(
+        R.string.theme_contrast,
+        light = Palette(
+            background = rgb(0xC8C8C8),
+            key = rgb(0xFFFFFF),
+            functionKey = rgb(0xE4E4E4),
+            pressed = rgb(0xFFD84D),
+            text = rgb(0x000000),
+            faint = rgb(0x262626),
+            accent = rgb(0x0000B8),
+            onAccent = rgb(0xFFFFFF),
+        ),
+        dark = Palette(
+            background = rgb(0x000000),
+            key = rgb(0x3A3A3A),
+            functionKey = rgb(0x222222),
+            pressed = rgb(0x665800),
+            text = rgb(0xFFFFFF),
+            faint = rgb(0xE6E6E6),
+            accent = rgb(0xFFE600),
+            onAccent = rgb(0x000000),
+            popup = rgb(0x665800),
+        ),
+    ),
     SLATE(
         R.string.theme_slate,
         light = Palette(

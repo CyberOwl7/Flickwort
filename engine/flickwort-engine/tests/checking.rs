@@ -6,7 +6,7 @@ mod keyboard;
 use std::sync::LazyLock;
 
 use flickwort_engine::{Checked, Engine, Verdict, check, text};
-use keyboard::{DUTCH, ENGLISH, GERMAN, Language, RUSSIAN, SPANISH};
+use keyboard::{AFRIKAANS, DUTCH, ENGLISH, GERMAN, Language, RUSSIAN, SPANISH};
 
 static ENGLISH_ENGINE: LazyLock<Engine> = LazyLock::new(|| ENGLISH.engine());
 static GERMAN_ENGINE: LazyLock<Engine> = LazyLock::new(|| GERMAN.engine());
@@ -141,6 +141,11 @@ fn finds_spanish_misspellings() {
 #[test]
 fn finds_russian_misspellings() {
     finds_misspellings(&RUSSIAN, [&RUSSIAN.engine(), &ENGLISH_ENGINE]);
+}
+
+#[test]
+fn finds_afrikaans_misspellings() {
+    finds_misspellings(&AFRIKAANS, [&AFRIKAANS.engine(), &ENGLISH_ENGINE]);
 }
 
 #[test]

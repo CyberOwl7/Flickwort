@@ -9,7 +9,9 @@ use std::ops::Range;
 use crate::check::{Checked, Verdict, check, sentences as sentences_of_words};
 use crate::correct::{Judge, Typed};
 use crate::grammar::{CLOSE_QUOTE, Change, Edit, Grammar, Kind, OPEN_QUOTE, Piece, sentences};
+use crate::meant::candidates;
 use crate::mistakes::mistakes;
+use crate::rules::{is_in, paired};
 use crate::{Engine, text};
 
 /// Changes that are less likely than this are never looked at.
@@ -111,20 +113,33 @@ const UNSURE_ELSEWHERE: Needed = Needed {
 /// starts if it has an end.
 const LEFT_OUT: f32 = 0.15;
 const NO_START: f32 = 0.35;
-/// How likely another word must be to put it there while the user types.
-const CERTAIN: f32 = 0.92;
-/// The same as long as the sentence may go on.
-const CERTAIN_SO_FAR: f32 = 0.95;
+/// How likely it must be that another word was meant than the one that is there, for the first look at a sentence, for the
+/// last one, and to ask the user.
+const MEANT: f32 = 0.6;
+const MEANT_AT_LAST: f32 = 0.6;
+const MAYBE_MEANT: f32 = 0.4;
+/// The same to put it there at the end of a sentence, while the user types.
+const CERTAINLY_MEANT: f32 = 0.9;
+/// The most words of a text that are not the ones that were meant.
+const MOST_MEANT: usize = 4;
+/// How likely another word must be to put it there while the user types, at the end of a sentence and as long as it may go
+/// on.
+const CERTAIN: [f32; 2] = [0.95, 0.97];
+/// The same for the networks of the other languages.
+const CERTAIN_ELSEWHERE: [f32; 2] = [0.92, 0.95];
 /// The same if only an apostrophe is missing or too much, as in "phones ringing", or the accents that Spanish texts often
 /// leave out. There are few other ways to read those.
 const CERTAIN_APOSTROPHE: f32 = 0.85;
+
+/// Stands for a word that is not typed yet.
+const NEXT_WORD: &str = " x";
 
 /// Words that nobody writes twice in a row on purpose.
 const NEVER_TWICE: &str = " the a an to of in and is for with my your at on it und ist ich zu in mit für ein eine nicht von auf \
      den dem im wir de el los las un una que y con por para en es se mi tu su в на с и что я не к по за из от для это мы он ";
 
 /// Short forms that people choose in chats. They are no mistakes.
-const SHORT: &str = " u ur r n k y cause sooo soo b c plz pls thx tho cuz cos coz bc gonna wanna gotta kinda ya yea yeah nah ne nen \
+const SHORT: &str = " u ur r n k y cause sooo soo b c mon tue wed thu thur thurs fri plz pls thx tho cuz cos coz bc gonna wanna gotta kinda ya yea yeah nah ne nen \
      nem nix isses haste kannste biste vllt evtl bzw lg vg q xq pq tb tmb tqm bn ntp dnd xfa pa щас ща чё че чо шо спс пжл пж плз норм \
      инфа чел ваще мож ток прив ";
 
@@ -206,10 +221,10 @@ pub fn proofread(readers: &[Reader], text: &str) -> Vec<Fix> {
     for word in &mut checked {
         let wrong = Typed::of(text[word.range.clone()].to_owned());
         let right = match word.verdict {
-            Verdict::Misspelled => right_form(TOO_REGULAR, &wrong.key).or_else(|| right_form(NOT_WORDS, &wrong.key)),
+            Verdict::Misspelled => paired(TOO_REGULAR, &wrong.key).or_else(|| paired(NOT_WORDS, &wrong.key)),
             // "Informations-" can be the start of a German word
             _ if text[word.range.end..].starts_with('-') => None,
-            _ => right_form(NOT_WORDS, &wrong.key),
+            _ => paired(NOT_WORDS, &wrong.key),
         };
         if let Some(right) = right {
             *word = Checked {
@@ -224,7 +239,9 @@ pub fn proofread(readers: &[Reader], text: &str) -> Vec<Fix> {
     let mut fixes = Vec::new();
     let mut end = 0;
     for pieces in sentences(text) {
-        let Some(range) = range_of(&pieces) else { continue };
+        let Some(mut range) = range_of(&pieces) else { continue };
+        // the apostrophe of "'n" is not in a piece
+        range.start = text::without_article(&text[..pieces[0].range.end]).len().min(range.start);
         let sentence = &text[range.clone()];
         let reader = reader_of(readers, sentence);
         let words =
@@ -268,11 +285,6 @@ pub fn proofread(readers: &[Reader], text: &str) -> Vec<Fix> {
     fixes
 }
 
-/// What is right instead of `wrong`, if `pairs` has that.
-fn right_form(pairs: &'static str, wrong: &str) -> Option<&'static str> {
-    pairs.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|pair| pair.0 == wrong).map(|pair| pair.1)
-}
-
 /// Finds the words of the last sentence of `text` that are certainly wrong, to change them while the user types. `text`
 /// is all that was written before the cursor and ends with a finished word or a mark. `ends` says whether the sentence
 /// ends there, if there is no mark yet.
@@ -281,8 +293,9 @@ pub fn mend(readers: &[Reader], text: &str, ends: bool) -> Vec<Fix> {
     let Some(range) = range_of(&pieces) else { return Vec::new() };
     let is_finished =
         ends || pieces.last().is_some_and(|piece| ends_sentence(piece.kind)) || text[range.end..].contains('\n');
-    let Some((judge, grammar)) = reader_of(readers, &text[range]) else { return Vec::new() };
-    let needed = if is_finished { CERTAIN } else { CERTAIN_SO_FAR };
+    let Some((judge, grammar)) = reader_of(readers, &text[range.clone()]) else { return Vec::new() };
+    let limits = if grammar.has_two_languages() { CERTAIN } else { CERTAIN_ELSEWHERE };
+    let needed = limits[usize::from(!is_finished)];
     let edits = grammar.edits(text, &pieces, is_finished, CERTAIN_APOSTROPHE);
     let replaced = edits.into_iter().filter_map(|edit| {
         let Change::Replace(new) = &edit.change else { return None };
@@ -312,7 +325,7 @@ pub fn mend(readers: &[Reader], text: &str, ends: bool) -> Vec<Fix> {
     });
     let mut fixes: Vec<Fix> = replaced.collect();
     let last = pieces.iter().rfind(|piece| piece.kind == Kind::Word).map_or(0, |piece| piece.range.start);
-    for (range, right) in known_mistakes(&judge, grammar, text, &pieces) {
+    for (range, right) in known_mistakes(&judge, grammar, text, &pieces, is_finished) {
         // small letters can be a choice
         if text[range.clone()].to_lowercase() == right.to_lowercase() {
             continue;
@@ -322,6 +335,12 @@ pub fn mend(readers: &[Reader], text: &str, ends: bool) -> Vec<Fix> {
         if is_finished || range.end <= last {
             fixes.push(fix(range, &right, FixKind::Grammar));
         }
+    }
+    // one at a time, because each says more about the others
+    if is_finished && fixes.is_empty() {
+        let sentence = &text[range.clone()];
+        let meant = find_meant(&judge, grammar, sentence, &sentences(sentence), CERTAINLY_MEANT);
+        fixes.extend(meant.map(|(at, new)| fix(range.start + at.start..range.start + at.end, &new, FixKind::Grammar)));
     }
     fixes.sort_by_key(|fix| fix.range.start);
     fixes
@@ -454,13 +473,59 @@ fn objection(grammar: &Grammar, text: &str, at: usize, finished: bool) -> f32 {
 }
 
 /// The mistakes in a sentence of `text` that need no network to find them. There are lists for English and German only.
-fn known_mistakes(judge: &Judge, grammar: &Grammar, text: &str, pieces: &[Piece]) -> Vec<(Range<usize>, String)> {
+///
+/// If the sentence is not `finished`, another word may follow, and "she makes my homework" can still get "easier".
+fn known_mistakes(
+    judge: &Judge,
+    grammar: &Grammar,
+    text: &str,
+    pieces: &[Piece],
+    finished: bool,
+) -> Vec<(Range<usize>, String)> {
     let Some(range) = range_of(pieces).filter(|_| grammar.has_two_languages()) else { return Vec::new() };
     let is_german = grammar.language(pieces) == 1;
-    let found = mistakes(&text[range.clone()], is_german, &|word| judge.is_listed(&text::key(word)));
+    let mut line = text[range.clone()].to_owned();
+    if !finished && pieces.last().is_some_and(|piece| piece.kind == Kind::Word) {
+        line.push_str(NEXT_WORD);
+    }
+    let mut found = mistakes(&line, is_german, &|word| judge.is_listed(&text::key(word)));
+    found.retain(|known| known.range.end <= range.len());
     let found =
         found.into_iter().map(|known| (range.start + known.range.start..range.start + known.range.end, known.right));
     found.filter(|(range, _)| !is_own(judge, &text[range.clone()])).collect()
+}
+
+/// Puts the words into an English `text` that were meant instead of others, if they are at least as likely as `least`.
+fn put_meant(judge: &Judge, grammar: &Grammar, text: &str, least: f32) -> String {
+    let mut better = text.to_owned();
+    // each one says more about the others
+    for _ in 0..MOST_MEANT {
+        let Some((range, new)) = find_meant(judge, grammar, &better, &sentences(&better), least) else { break };
+        better.replace_range(range, &new);
+    }
+    better
+}
+
+/// The word in some English `sentences` of `text` that most likely is not the one that was meant, and what was.
+fn find_meant(
+    judge: &Judge,
+    grammar: &Grammar,
+    text: &str,
+    sentences: &[Vec<Piece>],
+    least: f32,
+) -> Option<(Range<usize>, String)> {
+    let is_english = |pieces: &&Vec<Piece>| grammar.has_two_languages() && grammar.language(pieces) == 0;
+    let objection = |text: &str, at: usize| objection(grammar, text, at, true);
+    let found = sentences
+        .iter()
+        .filter(is_english)
+        .flat_map(|pieces| candidates(judge, grammar, text, pieces, &objection, least));
+    let found = found.filter(|meant| !is_own(judge, &text[meant.range.clone()]));
+    let best = found.max_by(|a, b| a.likelihood.total_cmp(&b.likelihood))?;
+    let before = &text[..best.range.start];
+    let is_first = before.chars().all(|character| !character.is_alphanumeric());
+    let new = replacement(judge, &text[best.range.clone()], &best.key, before, is_first)?;
+    Some((best.range, new))
 }
 
 /// What a `sentence` should be, and the same with everything that is only likely. It starts at `start` in the text that
@@ -472,10 +537,11 @@ fn improve(reader: Option<&(Judge, &Grammar)>, sentence: &str, start: usize, wor
     }
     let Some((judge, grammar)) = reader else { return (better.clone(), better) };
     for pieces in sentences(&better).into_iter().rev() {
-        for (range, right) in known_mistakes(judge, grammar, &better, &pieces).into_iter().rev() {
+        for (range, right) in known_mistakes(judge, grammar, &better, &pieces, true).into_iter().rev() {
             better.replace_range(range, &right);
         }
     }
+    better = put_meant(judge, grammar, &better, MEANT);
     let read_again = |text: &str, needed: &Needed| {
         // what was one sentence can be two by now
         let mut next = text.to_owned();
@@ -505,7 +571,9 @@ fn improve(reader: Option<&(Judge, &Grammar)>, sentence: &str, start: usize, wor
         seen.push(next.clone());
         better = next;
     }
-    let maybe = read_again(&better, unsure);
+    // now that the rest is right, it says more
+    better = put_meant(judge, grammar, &better, MEANT_AT_LAST);
+    let maybe = put_meant(judge, grammar, &read_again(&better, unsure), MAYBE_MEANT);
     (better, maybe)
 }
 
@@ -621,13 +689,36 @@ fn choose(
     chosen
 }
 
-/// Whether the word at `at` is right although `new` is more common there: "Good, see you", "at yours" and "we'd been".
+/// Whether the word at `at` is right although `new` is more common there: "Good, see you", "at yours", "we'd been", "you
+/// look good in that" and "does either of you".
 fn is_fine(pieces: &[Piece], text: &str, at: usize, new: &str) -> bool {
     let old = text::key(&text[pieces[at].range.clone()]);
+    let word = |at: usize| pieces.get(at).map_or("", |piece| piece.key.as_str());
     old == "good" && new == "well" && (at == 0 || pieces[at - 1].kind == Kind::Comma)
         || old == "yours" && new == "you"
+        || old == "in" && new == "at" && at > 1 && word(at - 1) == "good" && word(at - 2).starts_with("look")
+        || ["does", "has", "is"].contains(&old.as_str()) && ["either", "neither", "each"].contains(&word(at + 1))
+        || RIGHT_AS_WELL.contains(&(old.as_str(), new))
         || new.strip_suffix("'ve").is_some_and(|start| old.strip_suffix("'d") == Some(start))
 }
+
+/// Afrikaans words that are right about as often as what the network puts in their place.
+const RIGHT_AS_WELL: [(&str, &str); 14] = [
+    ("aantekenings", "aantekeninge"),
+    ("dié", "die"),
+    ("hierdie", "die"),
+    ("hul", "hulle"),
+    ("julle", "jy"),
+    ("na", "vir"),
+    ("ná", "na"),
+    ("nié", "nie"),
+    ("nóg", "nog"),
+    ("ten", "den"),
+    ("voor", "vir"),
+    ("vir", "voor"),
+    ("waarvoor", "wat"),
+    ("word", "is"),
+];
 
 fn is_article(word: &str) -> bool {
     ["a", "an"].contains(&word)
@@ -637,15 +728,12 @@ fn is_article(word: &str) -> bool {
 fn is_name(judge: &Judge, text: &str, pieces: &[Piece], at: usize) -> bool {
     let typed = Typed::of(text[pieces[at].range.clone()].to_owned());
     let is_inside = at > 0 && matches!(pieces[at - 1].kind, Kind::Word | Kind::Comma);
-    judge.words.changes_endings()
-        && typed.starts_upper
-        && !typed.is_upper
-        && (is_inside || NAMES.contains(&format!(" {} ", typed.key)))
+    judge.words.changes_endings() && typed.starts_upper && !typed.is_upper && (is_inside || is_in(&typed.key, NAMES))
 }
 
-/// Whether the user writes `word` like that on purpose.
+/// Whether the user writes `word` like that on purpose, or nothing is known about it, as about "'n".
 fn is_own(judge: &Judge, word: &str) -> bool {
-    is_only_learned(judge, word) || SHORT.contains(&format!(" {} ", text::key(word)))
+    is_only_learned(judge, word) || is_in(&text::key(word), SHORT)
 }
 
 fn is_only_learned(judge: &Judge, word: &str) -> bool {
@@ -739,14 +827,24 @@ fn rewrite(judge: &Judge, text: &str, pieces: &[Piece], edits: &[Edit]) -> Strin
     if edits.is_empty() {
         for at in (1..pieces.len()).rev() {
             let key = text::key(&parts[at].text);
-            if key == text::key(&parts[at - 1].text) && NEVER_TWICE.contains(&format!(" {key} ")) {
+            if key == text::key(&parts[at - 1].text) && is_in(&key, NEVER_TWICE) {
                 parts.remove(at);
             }
         }
     }
     let starts_with_word = first_word
         .is_some_and(|first| pieces[..first].iter().all(|piece| piece.kind == Kind::OpenQuote || piece.is_opening()));
-    if let Some(first) = parts.iter_mut().find(|part| part.text.chars().any(char::is_alphanumeric))
+    let mut words = parts.iter_mut().filter(|part| part.text.chars().any(char::is_alphanumeric));
+    let mut first = words.next();
+    // "'n Man"
+    let is_article = |part: &Part| {
+        text::without_article(&format!("{}{}", &text[..pieces[0].range.start], part.text)).len()
+            <= pieces[0].range.start
+    };
+    if first.as_deref().is_some_and(is_article) {
+        first = words.next();
+    }
+    if let Some(first) = first
         && starts_with_word
         && !is_only_learned(judge, &first.text)
     {
@@ -768,9 +866,17 @@ fn remove(judge: &Judge, parts: &mut Vec<Part>, at: usize, is_first: bool) {
 }
 
 fn insert(judge: &Judge, parts: &mut Vec<Part>, at: usize, new: &str, before: &str, is_first: bool) {
-    let has_curly = parts.iter().any(|part| part.text.contains(['“', '”']));
-    let has_angles = parts.iter().any(|part| part.text.contains(['«', '»']));
-    let has_low = parts.iter().any(|part| part.text.contains('„'));
+    let has = |quotes: &[char]| parts.iter().any(|part| part.text.contains(quotes));
+    // the kind that the sentence already has
+    let [open, close] = if has(&['«', '»']) {
+        ["«", "»"]
+    } else if has(&['„']) {
+        ["„", "“"]
+    } else if has(&['“', '”']) {
+        ["“", "”"]
+    } else {
+        ["\"", "\""]
+    };
     let is_word = new.starts_with(char::is_alphanumeric);
     if is_word || new.starts_with('/') {
         let Some(mut word) = (if is_word { listed(judge, new, before) } else { Some(new.to_owned()) }) else { return };
@@ -785,42 +891,21 @@ fn insert(judge: &Judge, parts: &mut Vec<Part>, at: usize, new: &str, before: &s
                 &mut next.space,
                 if next.text.starts_with(char::is_alphanumeric) { " " } else { "" }.to_owned(),
             );
+            // "Ek weet nie waar hy is nie."
+            if space.is_empty() && is_word && at > 0 && parts[at - 1].text.ends_with(char::is_alphanumeric) {
+                space = " ".to_owned();
+            }
         }
         return parts.insert(at, Part { space, text: word });
     }
     match new {
-        "¿" | "¡" => {
+        "¿" | "¡" | OPEN_QUOTE => {
             if let Some(next) = parts.get_mut(at) {
-                next.text.insert_str(0, new);
-            }
-        }
-        OPEN_QUOTE => {
-            let quote = if has_angles {
-                "«"
-            } else if has_low {
-                "„"
-            } else if has_curly {
-                "“"
-            } else {
-                "\""
-            };
-            if let Some(next) = parts.get_mut(at) {
-                next.text.insert_str(0, quote);
+                next.text.insert_str(0, if new == OPEN_QUOTE { open } else { new });
             }
         }
         _ if at == 0 => {}
-        CLOSE_QUOTE => {
-            let quote = if has_angles {
-                "»"
-            } else if has_low {
-                "“"
-            } else if has_curly {
-                "”"
-            } else {
-                "\""
-            };
-            parts[at - 1].text.push_str(quote);
-        }
+        CLOSE_QUOTE => parts[at - 1].text.push_str(close),
         "-" => {
             if let Some(next) = parts.get_mut(at) {
                 next.space = "-".to_owned();
@@ -869,11 +954,12 @@ fn differences(old: &str, new: &str, base: usize, words: &[&Checked]) -> Vec<Fix
     }
     let (old_units, new_units) = (units(old), units(new));
     let same = |a: usize, b: usize| old[old_units[a].clone()] == new[new_units[b].clone()];
+    let worth = |a: usize| if old[old_units[a].clone()].trim().is_empty() { 1 } else { 4 };
     // how much the rest of both has in common, where words count more than spaces
     let width = new_units.len() + 1;
     let mut common = vec![0u32; (old_units.len() + 1) * width];
     for a in (0..old_units.len()).rev() {
-        let worth = if old[old_units[a].clone()].trim().is_empty() { 1 } else { 4 };
+        let worth = worth(a);
         for b in (0..new_units.len()).rev() {
             let skipped = common[(a + 1) * width + b].max(common[a * width + b + 1]);
             common[a * width + b] =
@@ -885,10 +971,11 @@ fn differences(old: &str, new: &str, base: usize, words: &[&Checked]) -> Vec<Fix
     let (mut a, mut b) = (0, 0);
     while a < old_units.len() || b < new_units.len() {
         let here = common[a * width + b];
-        if a < old_units.len() && b < new_units.len() && same(a, b) && {
-            let worth = if old[old_units[a].clone()].trim().is_empty() { 1 } else { 4 };
-            here == common[(a + 1) * width + b + 1] + worth
-        } {
+        let is_same = a < old_units.len()
+            && b < new_units.len()
+            && same(a, b)
+            && here == common[(a + 1) * width + b + 1] + worth(a);
+        if is_same {
             (a, b) = (a + 1, b + 1);
             continue;
         }

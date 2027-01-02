@@ -1697,3 +1697,144 @@ i'm [boring] in	bored	"Boring" is what bores you. You are "bored".
 ^ [ive]	I've	The apostrophe is missing.
 and|but|because|so|that|if|when|since|what|where|think|know [ive]	I've	The apostrophe is missing.
 [ive] been|got|never|had|already|seen|just|done|ever|always|not|only|lost|found|made|heard	I've	The apostrophe is missing.
+[ofcourse]	of course	These are two words.
+[everytime]	every time	These are two words.
+[thankyou]	thank you	These are two words.
+[aswell]	as well	These are two words.
+[infact]	in fact	These are two words.
+[atleast]	at least	These are two words.
+[eachother]	each other	These are two words.
+[noone]	no one	These are two words.
+[incase]	in case	These are two words.
+[infront]	in front	These are two words.
+[alittle]	a little	These are two words.
+[abit]	a bit	These are two words.
+[goodmorning]	good morning	These are two words.
+[highschool]	high school	These are two words.
+[inspite]	in spite	These are two words.
+[nomatter]	no matter	These are two words.
+[evenif]	even if	These are two words.
+[aslong]	as long	These are two words.
+[rightnow]	right now	These are two words.
+[lastnight]	last night	These are two words.
+[upto]	up to	These are two words.
+[our selves]	ourselves	This is one word.
+[to morrow]	tomorrow	This is one word.
+[some one] is|was|has|told|said|who|else|knows|knew|called|came|wants|should|could|can|will|would|at|in|here|there	someone	This is one word.
+[any one] is|was|has|told|said|who|else|knows|knew|called|came|wants|should|could|at|in|here|there	anyone	This is one word.
+[every one] is|was|has|told|said|who|else|knows|knew|called|came|wants|should|could|can|will|would|at|in|here|there	everyone	This is one word.
+is|was [any one] home|here|there|there|hurt	anyone	This is one word.
+[some thing] is|was|has|else|happened|wrong|new|good|about|like|to|i|you|we|that	something	This is one word.
+[any thing] is|was|has|else|happened|wrong|new|good|about|like|to|i|you|we|that	anything	This is one word.
+[every thing] is|was|has|else|happened|wrong|new|good|about|like|to|i|you|we|that	everything	This is one word.
+be [apart of]	a part of	"Apart" means the opposite, so this needs two words.
+[how] do you call this|that|it|these|those|a|an|the	what	The question is "what", because the answer is a name or a thing.
+[how] does he call this|that|it|these|those|a|an|the	what	The question is "what", because the answer is a name or a thing.
+[how] does she call this|that|it|these|those|a|an|the	what	The question is "what", because the answer is a name or a thing.
+[how] do they call this|that|it|these|those|a|an|the	what	The question is "what", because the answer is a name or a thing.
+[how] do we call this|that|it|these|those|a|an|the	what	The question is "what", because the answer is a name or a thing.
+[how] do people call this|that|it|these|those|a|an|the	what	The question is "what", because the answer is a name or a thing.
+[how] does it look|looks|looked|sound|taste|smell like	what	With "like", the question starts with "what".
+[how] does he look|looks|looked|sound|taste|smell like	what	With "like", the question starts with "what".
+[how] does she look|looks|looked|sound|taste|smell like	what	With "like", the question starts with "what".
+[how] do they look|looks|looked|sound|taste|smell like	what	With "like", the question starts with "what".
+[how] did it look|looks|looked|sound|taste|smell like	what	With "like", the question starts with "what".
+[how] did he look|looks|looked|sound|taste|smell like	what	With "like", the question starts with "what".
+[how] did she look|looks|looked|sound|taste|smell like	what	With "like", the question starts with "what".
+[how] did they look|looks|looked|sound|taste|smell like	what	With "like", the question starts with "what".
+[how] would it look|looks|looked|sound|taste|smell like	what	With "like", the question starts with "what".
+[how] does this look|looks|looked|sound|taste|smell like	what	With "like", the question starts with "what".
+[how] does that look|looks|looked|sound|taste|smell like	what	With "like", the question starts with "what".
+[how] it|he|she|this|that looks|looked|sounds|tastes|smells like	what	With "like", the question starts with "what".
+[do] a|another mistake|decision|suggestion|promise|noise	make	You "make" it.
+[do] a big|huge|small|terrible|bad|good|great|stupid|important mistake|decision|effort	make	You "make" it.
+[do] an effort	make	You "make" it.
+[did] a|another mistake|decision|suggestion|promise|noise	made	You "make" it.
+[did] a big|huge|small|terrible|bad|good|great|stupid|important mistake|decision|effort	made	You "make" it.
+[did] an effort	made	You "make" it.
+[doing] a|another mistake|decision|suggestion|promise|noise	making	You "make" it.
+[doing] a big|huge|small|terrible|bad|good|great|stupid|important mistake|decision|effort	making	You "make" it.
+[doing] an effort	making	You "make" it.
+[does] a|another mistake|decision|suggestion|promise|noise	makes	You "make" it.
+[does] a big|huge|small|terrible|bad|good|great|stupid|important mistake|decision|effort	makes	You "make" it.
+[does] an effort	makes	You "make" it.
+[done] a|another mistake|decision|suggestion|promise|noise	made	You "make" it.
+[done] a big|huge|small|terrible|bad|good|great|stupid|important mistake|decision|effort	made	You "make" it.
+[done] an effort	made	You "make" it.
+[do] a party	have	You "have" a party.
+[did] a party	had	You "have" a party.
+[doing] a party	having	You "have" a party.
+[make] a party	have	You "have" a party.
+[made] a party	had	You "have" a party.
+[making] a party	having	You "have" a party.
+[make] a|another photo	take	You "take" a photo.
+[make] some|more|many photos	take	You "take" photos.
+[made] a|another photo	took	You "take" a photo.
+[made] some|more|many photos	took	You "take" photos.
+[making] a|another photo	taking	You "take" a photo.
+[making] some|more|many photos	taking	You "take" photos.
+[makes] a|another photo	takes	You "take" a photo.
+[makes] some|more|many photos	takes	You "take" photos.
+[say] me|us|him|them the|a|your|about|how|why|what|where|when|that|if	tell	You "tell" somebody something.
+[say] a lie|joke|story|secret	tell	You "tell" it.
+[say] lies|jokes	tell	You "tell" it.
+[said] me|us|him|them the|a|your|about|how|why|what|where|when|that|if	told	You "tell" somebody something.
+[said] a lie|joke|story|secret	told	You "tell" it.
+[said] lies|jokes	told	You "tell" it.
+[says] me|us|him|them the|a|your|about|how|why|what|where|when|that|if	tells	You "tell" somebody something.
+[says] a lie|joke|story|secret	tells	You "tell" it.
+[says] lies|jokes	tells	You "tell" it.
+[saying] me|us|him|them the|a|your|about|how|why|what|where|when|that|if	telling	You "tell" somebody something.
+[saying] a lie|joke|story|secret	telling	You "tell" it.
+[saying] lies|jokes	telling	You "tell" it.
+[on accident]	by accident	It happens "by accident", but "on purpose".
+[most of] people|men|women|children|kids|students	most	"Most of" needs "the" or "my" behind it.
+[amount] of people|friends|cars|times|children|kids|students|users|books|questions|messages|mistakes|errors|items|men|women|players	number	"Amount" is for what you can't count.
+bigger|smaller|better|worse|older|younger|taller|shorter|longer|faster|slower|cheaper|easier|harder|stronger|weaker|higher|lower|nicer|later|earlier|richer|smarter|heavier|larger [as] me|you|him|her|us|them|my|your|his|our|their|expected|ever|before|mine|yours	than	It is different, so it goes with "than".
+the same [like]	as	"The same" goes with "as".
+between you and [i]	me	After "between" comes "me".
+didn't [used] to	use	After "did" comes the basic form.
+did you|he|she|they|we|it [used] to	use	After "did" comes the basic form.
+i|we|you|they feel|felt [boring]	bored	Who has nothing to do is "bored". What makes it so is "boring".
+i'm|we're|you're|he's|she's|they're|am [interesting] in	interested	Who likes something is "interested" in it.
+she|he is|was [interesting] in	interested	Who likes something is "interested" in it.
+to [learn] for my|the|an|your|our exam|exams|test|tests	study	You "study" for a test.
+good|best|bad [look] with|for|on	luck	What you wish somebody is "luck".
+wish me|us|him|her|them [look]	luck	What you wish somebody is "luck".
+good|bad|better [look] next	luck	What you wish somebody is "luck".
+[can't] hardly	can	"Hardly" already means "almost not".
+[cannot] hardly	can	"Hardly" already means "almost not".
+[couldn't] hardly	could	"Hardly" already means "almost not".
+[in the near of]	near	
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [drive]	driving	Who is "used to" something is used to "doing" it.
+he|she is|was used to [drive]	driving	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [drink]	drinking	Who is "used to" something is used to "doing" it.
+he|she is|was used to [drink]	drinking	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [eat]	eating	Who is "used to" something is used to "doing" it.
+he|she is|was used to [eat]	eating	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [sleep]	sleeping	Who is "used to" something is used to "doing" it.
+he|she is|was used to [sleep]	sleeping	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [work]	working	Who is "used to" something is used to "doing" it.
+he|she is|was used to [work]	working	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [live]	living	Who is "used to" something is used to "doing" it.
+he|she is|was used to [live]	living	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [speak]	speaking	Who is "used to" something is used to "doing" it.
+he|she is|was used to [speak]	speaking	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [be]	being	Who is "used to" something is used to "doing" it.
+he|she is|was used to [be]	being	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [have]	having	Who is "used to" something is used to "doing" it.
+he|she is|was used to [have]	having	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [get]	getting	Who is "used to" something is used to "doing" it.
+he|she is|was used to [get]	getting	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [do]	doing	Who is "used to" something is used to "doing" it.
+he|she is|was used to [do]	doing	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [go]	going	Who is "used to" something is used to "doing" it.
+he|she is|was used to [go]	going	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [see]	seeing	Who is "used to" something is used to "doing" it.
+he|she is|was used to [see]	seeing	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [hear]	hearing	Who is "used to" something is used to "doing" it.
+he|she is|was used to [hear]	hearing	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [walk]	walking	Who is "used to" something is used to "doing" it.
+he|she is|was used to [walk]	walking	Who is "used to" something is used to "doing" it.
+i'm|he's|she's|we're|they're|you're|am|get|got|getting|not used to [wait]	waiting	Who is "used to" something is used to "doing" it.
+he|she is|was used to [wait]	waiting	Who is "used to" something is used to "doing" it.

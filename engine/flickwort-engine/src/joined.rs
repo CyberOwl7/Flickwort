@@ -16,6 +16,8 @@ use crate::words::{Entry, ROOT, Words};
 /// with real glides of such words.
 const JOINED: f32 = 11.0;
 const PARTS: f32 = 0.55;
+/// What an "s" between them adds in a word that was typed, because it could be a slip.
+const WITH_JOINT: f32 = 2.0;
 /// What it costs in addition if the first word has an ending, because it is "bookshelf" and not "booksshelf".
 const FIRST_WITH_ENDING: f32 = 4.0;
 /// The letter that joins two words in German, as in "Synchronisationsfehler".
@@ -82,7 +84,11 @@ pub(crate) fn cost_of(words: &Words, key: &str) -> Option<f32> {
     let part = |part: &str| words.find(part).filter(|entry| words.can_be_joined(entry));
     let costs = key.char_indices().skip(1).filter_map(|(middle, _)| {
         let (first, second) = key.split_at(middle);
-        Some(Pair::new(words, [part(first)?, part(second)?], false, 0.0).cost)
+        let first = part(first)?;
+        let joined = second.strip_prefix(JOINT).filter(|_| words.joins_words()).and_then(part);
+        let cost = |second| Pair::new(words, [first, second], false, 0.0).cost;
+        let joined = joined.map_or(f32::INFINITY, |second| cost(second) + WITH_JOINT);
+        part(second).map(cost).into_iter().chain([joined]).filter(|cost| cost.is_finite()).min_by(f32::total_cmp)
     });
     costs.min_by(f32::total_cmp)
 }

@@ -1142,7 +1142,7 @@ class TypingSession(
     }
 
     /**
-     * Moves the cursor to the next or the previous word, or to an end of the text.
+     * Moves the cursor by a character, a word or a line, or to an end of the text.
      *
      * If something is selected, that grows or shrinks instead. The end that lies in the direction of the first move is the
      * one that moves from then on.
@@ -1155,6 +1155,14 @@ class TypingSession(
         val movesStart = !around.selected.isEmpty && (selection?.takeIf { it.start == start && it.end == end }?.backwards ?: move.isBack)
         val from = if (movesStart) around.selected.start else around.selected.end
         val to = around.offset + when (move) {
+            Move.PREVIOUS_CHARACTER -> from - lengthOfLast(1, around.text.substring(0, from).takeLast(LONGEST_CHARACTER))
+            Move.NEXT_CHARACTER -> from + lengthOfFirst(1, around.text.drop(from).take(LONGEST_CHARACTER))
+            Move.LINE_UP, Move.LINE_DOWN -> {
+                // at an end of the text, an arrow key could lead out of the text field
+                if (from == if (move.isBack) 0 else around.text.length) return
+                if (around.selected.isEmpty && !selects) return target.pressArrow(move.arrow)
+                otherLine(from + around.offset, move.arrow) - around.offset
+            }
             Move.PREVIOUS_WORD -> Selecting.wordBefore(around.text, from)
             Move.NEXT_WORD -> Selecting.wordAfter(around.text, from)
             Move.START -> 0
@@ -1166,13 +1174,34 @@ class TypingSession(
         if (anchor != to) selection = Selection(minOf(anchor, to), maxOf(anchor, to), backwards = to < anchor)
     }
 
+    /**
+     * Returns where [arrow] leads from the place [from]. Only the app knows where its lines end, so this puts the cursor
+     * there and presses the key.
+     */
+    private fun otherLine(from: Int, arrow: Arrow): Int {
+        target.select(from, from)
+        target.pressArrow(arrow)
+        // the app can get to the first question before it gets to the key
+        return target.cursorPosition()?.takeIf { it != from } ?: target.cursorPosition() ?: from
+    }
+
+    private val Move.arrow
+        get() = when (this) {
+            Move.PREVIOUS_CHARACTER, Move.PREVIOUS_WORD -> Arrow.LEFT
+            Move.NEXT_CHARACTER, Move.NEXT_WORD -> Arrow.RIGHT
+            Move.LINE_UP -> Arrow.UP
+            Move.LINE_DOWN -> Arrow.DOWN
+            Move.START -> Arrow.HOME
+            Move.END -> Arrow.END
+        }
+
     /** For apps that don't say where the cursor is. Those also don't say how far it is to the ends of the text. */
     private fun moveWithArrows(move: Move) {
         if (target.hasSelection()) return
         when (move) {
             Move.PREVIOUS_WORD -> target.pressArrows(-lengthOfLastWords(1, target.textBefore(SLIDE_LENGTH)))
             Move.NEXT_WORD -> target.pressArrows(target.textAfter(SLIDE_LENGTH).let { Selecting.wordAfter(it, 0) })
-            Move.START, Move.END -> Unit
+            else -> target.pressArrow(move.arrow)
         }
     }
 
@@ -1305,7 +1334,7 @@ class TypingSession(
     }
 
     private fun finished(typed: String, shown: String, separator: String, touches: List<Touch>, before: String) =
-        RecentWord(typed, shown, separator, if (isAttached(before)) emptyList() else touches)
+        RecentWord(typed, shown, separator, if (isAttached(before) || isShortened(typed, before)) emptyList() else touches)
 
     /** The [recent] words if they are still at the end of the text [before]. If not, something else has changed it. */
     private fun recentIn(before: String): List<RecentWord> = if (before.endsWith(textOf(recent))) recent.toList() else emptyList()
@@ -1746,6 +1775,9 @@ class TypingSession(
         private fun isAttached(before: String) =
             before.isNotEmpty() && !before.last().isWhitespace() && before.last() !in BEFORE_WORD && !endsWithEmoji(before)
 
+        /** Whether [typed] is all that is left of a word behind an apostrophe, as in "'n" or "'t". The engine knows nothing of that. */
+        private fun isShortened(typed: String, before: String) = typed.length == 1 && startsWithApostrophe(before)
+
         /** Whether the last character of [text] is an emoji, or another one that is not for writing words. */
         private fun endsWithEmoji(text: String): Boolean {
             if (text.isEmpty()) return false
@@ -1755,7 +1787,7 @@ class TypingSession(
 
         /** Returns how [typed] is to be remembered: without capitals that say nothing about the word itself. */
         private fun plainForm(typed: String, before: String): String {
-            val sentence = before.trimEnd(' ', '"', '“', '„', '«', '(', '\'', '¿', '¡')
+            val sentence = (beforeArticle(before) ?: before).trimEnd(' ', '"', '“', '„', '«', '(', '\'', '¿', '¡')
             return when {
                 typed.length > 1 && typed.none { it.isLowerCase() } -> typed.lowercase()
                 sentence.isEmpty() || sentence.last() in ENDS_SENTENCE -> typed.replaceFirstChar { it.lowercase() }

@@ -19,26 +19,27 @@ mod keyboard;
 use std::sync::LazyLock;
 
 use flickwort_engine::{Engine, Fix, FixKind, Grammar, Languages, Reader, mend, prefer, proofread};
-use keyboard::{DUTCH, ENGLISH, GERMAN, RUSSIAN, SPANISH};
+use keyboard::{AFRIKAANS, DUTCH, ENGLISH, GERMAN, RUSSIAN, SPANISH};
 
 static ENGLISH_ENGINE: LazyLock<Engine> = LazyLock::new(|| ENGLISH.engine());
 static GERMAN_ENGINE: LazyLock<Engine> = LazyLock::new(|| GERMAN.engine());
 static DUTCH_ENGINE: LazyLock<Engine> = LazyLock::new(|| DUTCH.engine());
-static GRAMMAR: LazyLock<Grammar> = LazyLock::new(|| {
-    let data = include_bytes!("../../../app/src/main/assets/grammar.bin");
-    Grammar::read(data.to_vec()).expect("grammar.bin fits this version")
-});
+static GRAMMAR: LazyLock<Grammar> = LazyLock::new(|| read(include_bytes!("../../../app/src/main/assets/grammar.bin")));
 
 static SPANISH_ENGINE: LazyLock<Engine> = LazyLock::new(|| SPANISH.engine());
 static RUSSIAN_ENGINE: LazyLock<Engine> = LazyLock::new(|| RUSSIAN.engine());
-static SPANISH_GRAMMAR: LazyLock<Grammar> = LazyLock::new(|| {
-    let data = include_bytes!("../../../app/src/main/assets/grammar_es.bin");
-    Grammar::read(data.to_vec()).expect("grammar_es.bin fits this version")
-});
-static RUSSIAN_GRAMMAR: LazyLock<Grammar> = LazyLock::new(|| {
-    let data = include_bytes!("../../../app/src/main/assets/grammar_ru.bin");
-    Grammar::read(data.to_vec()).expect("grammar_ru.bin fits this version")
-});
+static AFRIKAANS_ENGINE: LazyLock<Engine> = LazyLock::new(|| AFRIKAANS.engine());
+static SPANISH_GRAMMAR: LazyLock<Grammar> =
+    LazyLock::new(|| read(include_bytes!("../../../app/src/main/assets/grammar_es.bin")));
+static RUSSIAN_GRAMMAR: LazyLock<Grammar> =
+    LazyLock::new(|| read(include_bytes!("../../../app/src/main/assets/grammar_ru.bin")));
+
+static AFRIKAANS_GRAMMAR: LazyLock<Grammar> =
+    LazyLock::new(|| read(include_bytes!("../../../app/src/main/assets/grammar_af.bin")));
+
+fn read(data: &[u8]) -> Grammar {
+    Grammar::read(data.to_vec()).expect("the file fits this version")
+}
 
 fn engines() -> [&'static Engine; 2] {
     [&ENGLISH_ENGINE, &GERMAN_ENGINE]
@@ -56,6 +57,11 @@ fn spanish() -> [Reader<'static>; 2] {
 fn russian() -> [Reader<'static>; 2] {
     let [english, _] = readers();
     [Reader { engine: &RUSSIAN_ENGINE, grammar: Some(&RUSSIAN_GRAMMAR) }, english]
+}
+
+fn afrikaans() -> [Reader<'static>; 2] {
+    let [english, _] = readers();
+    [Reader { engine: &AFRIKAANS_ENGINE, grammar: Some(&AFRIKAANS_GRAMMAR) }, english]
 }
 
 fn fixes(text: &str) -> Vec<Fix> {
@@ -118,6 +124,8 @@ fn typical_english_mistakes_are_fixed() {
         ("I decided going home early.", "I decided to go home early."),
         ("The window was broke by the kids.", "The window was broken by the kids."),
         ("I have been here since three days.", "I have been here for three days."),
+        ("They have been married since six years.", "They have been married for six years."),
+        ("I have this car since two years.", "I have had this car for two years."),
         ("We arrived to the airport late.", "We arrived at the airport late."),
         ("She is more tall than me.", "She is taller than me."),
         ("That's the worse day of my life.", "That's the worst day of my life."),
@@ -175,6 +183,40 @@ fn right_russian_sentences_stay_as_they_are() {
 }
 
 #[test]
+fn right_afrikaans_sentences_stay_as_they_are() {
+    for text in [
+        "Ek dink ons moet môre gaan fliek.",
+        "Weet jy waar sy die sleutels neergesit het?",
+        "Hy het gesê dat hy sou bel, maar hy het nooit gebel nie.",
+        "’n Man het vandag na jou gevra.",
+        "Dit is 'n mooi huis met 'n groot tuin.",
+        "Ons het nog nooit so lekker geëet nie.",
+        "As jy honger is, kan jy solank begin eet.",
+        "Dis nie myne nie, dis Anna se boek.",
+        "Hoe gaan dit met jou?",
+        "😀 www.example.com",
+    ] {
+        assert_eq!(fixed_by(&afrikaans(), text), text);
+        assert_eq!(typed_by(&afrikaans(), text), text);
+    }
+}
+
+#[test]
+fn finds_mistakes_in_afrikaans() {
+    for (wrong, right) in [
+        ("Ek weet nie waar hy is.", "Ek weet nie waar hy is nie."),
+        ("Ek het gister nie gewerk.", "Ek het gister nie gewerk nie."),
+        ("Ons het gister baie lekker eet.", "Ons het gister baie lekker geëet."),
+        ("Dit is n baie mooi huis.", "Dit is 'n baie mooi huis."),
+        ("Dit is 'n goed idee.", "Dit is 'n goeie idee."),
+        ("Die vrou wat ek het gesien, was my tante.", "Die vrou wat ek gesien het, was my tante."),
+        ("Hy is siek maar hy werk nog.", "Hy is siek, maar hy werk nog."),
+    ] {
+        assert_eq!(fixed_by(&afrikaans(), wrong), right);
+    }
+}
+
+#[test]
 fn finds_mistakes_in_spanish() {
     for (wrong, right) in [
         ("Que hora es?", "¿Qué hora es?"),
@@ -214,6 +256,81 @@ fn finds_mistakes_in_russian() {
 fn forms_that_follow_the_rule_become_the_right_ones() {
     assert_eq!(fixed("She buyed a car."), "She bought a car.");
     assert_eq!(fixed("Er ist nach Hause gegeht."), "Er ist nach Hause gegangen.");
+}
+
+#[test]
+fn finds_words_that_were_not_meant() {
+    for (wrong, right) in [
+        ("I drank a class of water.", "I drank a glass of water."),
+        ("It was four gears ago.", "It was four years ago."),
+        ("Maybe you should consider taking your far.", "Maybe you should consider taking your car."),
+        ("Have a nice weakend.", "Have a nice weekend."),
+        ("I'm on my why home.", "I'm on my way home."),
+    ] {
+        assert_eq!(fixed(wrong), right);
+        assert_eq!(fixed(right), right);
+    }
+    // while typing too
+    assert_eq!(typed("It was four gears ago"), "It was four years ago");
+    // offered, but not certain
+    assert_eq!(choices("He is sick and has to stay in bet.", "bet"), ["bed"]);
+    for right in [
+        "You don't realise how lucky you are.",
+        "I remember that she graduated with honours.",
+        "I bet you can't do it.",
+        "My son is coming home.",
+        "The cat is in the car.",
+        "Are you free on tue or wed?",
+    ] {
+        assert!(fixes_words(right).is_empty(), "{right}: {:?}", fixes_words(right));
+    }
+}
+
+/// What is certainly changed in `text` besides marks and capitals.
+fn fixes_words(text: &str) -> Vec<Fix> {
+    let is_word = |fix: &Fix| fix.is_certain && fix.text.to_lowercase() != text[fix.range.clone()].to_lowercase();
+    fixes(text).into_iter().filter(|fix| is_word(fix) && fix.kind != FixKind::Marks).collect()
+}
+
+#[test]
+fn knows_what_other_languages_do_to_english() {
+    for (wrong, right) in [
+        ("How does it look like?", "What does it look like?"),
+        ("Can you explain me this?", "Can you explain this to me?"),
+        ("I am working here since 2019.", "I have been working here since 2019."),
+        ("We have been there last summer.", "We were there last summer."),
+        ("I like very much this song.", "I like this song very much."),
+        ("What means this word?", "What does this word mean?"),
+        ("If I would have time, I would come.", "If I had time, I would come."),
+        ("She is taller as me.", "She is taller than me."),
+        ("I have a good news.", "I have good news."),
+        ("I made my homework.", "I did my homework."),
+        ("I drink coffee everyday.", "I drink coffee every day."),
+        ("Some times I can't sleep.", "Sometimes I can't sleep."),
+        ("He maybe right.", "He may be right."),
+        ("I want to workout later.", "I want to work out later."),
+        ("There's two people waiting outside.", "There are two people waiting outside."),
+        ("I didn't see nobody.", "I didn't see anybody."),
+        ("See you son.", "See you soon."),
+    ] {
+        assert_eq!(fixed(wrong), right);
+        assert_eq!(fixed(right), right);
+    }
+    for right in [
+        "Everyday life is boring sometimes.",
+        "She makes my homework easier.",
+        "I need a new workout plan.",
+        "It was time to go to.",
+        "I know nobody there.",
+        "We are all ready to go.",
+        "There's a lot of people here.",
+        "You look good in that.",
+        "Does either of you have a pen?",
+    ] {
+        assert!(fixes_words(right).is_empty(), "{right}: {:?}", fixes_words(right));
+    }
+    // it can go on in another way
+    assert_eq!(typed("she makes my homework easier "), "she makes my homework easier ");
 }
 
 #[test]
@@ -391,6 +508,7 @@ fn measures_pairs() {
         let readers = match path {
             path if path.contains("_es") => spanish(),
             path if path.contains("_ru") => russian(),
+            path if path.contains("_af") => afrikaans(),
             _ => readers(),
         };
         let parts: Vec<Counts> = std::thread::scope(|scope| {
@@ -451,6 +569,7 @@ fn measures_misspelled_words() {
                 .map(|engine: &LazyLock<Engine>| Reader { engine, grammar: Some(&GRAMMAR) }),
             path if path.contains("_es") => spanish(),
             path if path.contains("_ru") => russian(),
+            path if path.contains("_af") => afrikaans(),
             _ => readers(),
         };
         let offers: Vec<_> = std::thread::scope(|scope| {

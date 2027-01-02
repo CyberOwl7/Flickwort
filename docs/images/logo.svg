@@ -1,0 +1,10 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The same picture as app/src/main/res/drawable/ic_launcher_foreground.xml on its black background -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="144" height="144" role="img" aria-label="Flickwort">
+  <rect x="18" y="18" width="72" height="72" rx="17" fill="#000000"/>
+  <path fill="#1F6B4A" d="M39,35 H69 A10,10 0 0 1 79,45 V71 A10,10 0 0 1 69,81 H39 A10,10 0 0 1 29,71 V45 A10,10 0 0 1 39,35 Z"/>
+  <path fill="#10241B" d="M39,29 H69 A10,10 0 0 1 79,39 V67 A10,10 0 0 1 69,77 H39 A10,10 0 0 1 29,67 V39 A10,10 0 0 1 39,29 Z"/>
+  <path fill="#46B27F" d="M40,66 V50.5 C40,41 45.5,36.5 54.5,36.5 C62.5,36.5 68.5,36 74,32 C72.5,41.5 66,45.5 56,45.5 C51,45.5 48.5,47.5 48.5,52 V66 Z"/>
+  <path fill="#2F9466" d="M48.5,58.5 C50.5,50.5 58,47.5 67.5,49.5 C64,58 56.5,61 48.5,58.5 Z"/>
+  <path fill="#E0922E" d="M37.75,66 A6.5,6.5 0 0 1 50.75,66 A6.5,6.5 0 0 1 37.75,66 Z"/>
+</svg>

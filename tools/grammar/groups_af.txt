@@ -1,0 +1,46 @@
+# Afrikaans words that people mix up, one group in each line, as the tools in this folder read them.
+is was het wees word
+het had gehad hê
+ek my myself
+jy jou jouself julle
+u jy
+hy hom homself sy
+sy haar haarself
+ons onsself
+hulle hul hom
+dit dis dat hy
+hierdie daardie dié die
+kan kon
+sal sou
+wil wou
+moet moes
+mag mog
+word wort geword
+as dan soos toe wanneer
+wat wie waar
+wat waarvan waarop waarmee waarin waarvoor
+vir aan na met
+na by in op
+in op aan by
+van uit
+of af
+om vir
+se van sy
+een n
+nie nee niks
+geen nie
+baie veel
+mense mens
+al alle alles almal
+ander andere anders
+elke elk elkeen
+lank lang
+so soos
+toe dan
+hier hierdie
+daar daardie
+waarheen waar
+hoe hoekom
+omdat want
+maar mar
+hoeveel baie

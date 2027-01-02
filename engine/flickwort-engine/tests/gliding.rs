@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 
 use flickwort_engine::{Capitals, Finished, Input, Languages, Point, text};
 use keyboard::{
-    DUTCH, ENGLISH, GERMAN, HEIGHT, Language, RECORDED_GERMAN, RECORDED_QWERTY, RECORDED_QWERTZ, RUSSIAN, SPANISH,
-    read_recording,
+    AFRIKAANS, DUTCH, ENGLISH, GERMAN, HEIGHT, Language, RECORDED_GERMAN, RECORDED_QWERTY, RECORDED_QWERTZ, RUSSIAN,
+    SPANISH, read_recording,
 };
 use random::Random;
 
@@ -156,6 +156,11 @@ fn finds_most_spanish_words() {
 #[test]
 fn finds_most_russian_words() {
     finds_most_words(&RUSSIAN);
+}
+
+#[test]
+fn finds_most_afrikaans_words() {
+    finds_most_words(&AFRIKAANS);
 }
 
 /// Glides that people made, as written by `tools/swipes.py`. Returns the share that is right, of words in the list.

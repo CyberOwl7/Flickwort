@@ -49,7 +49,7 @@ jobs:
           $send = Start-Process cmd -ArgumentList '/c "scripts\Send APK to phone.cmd"' -NoNewWindow -PassThru
           curl.exe -fsSL --retry 30 --retry-delay 2 --retry-connrefused -o sent.apk http://localhost:8080/
           if ($LASTEXITCODE -ne 0) { throw "couldn't download the APK" }
-          if ((Get-FileHash sent.apk).Hash -ne (Get-FileHash (Get-Item apk\*-offline-*.apk)).Hash) { throw "got a different file" }
+          if ((Get-FileHash sent.apk).Hash -ne (Get-FileHash (Get-Item apk\*-AIO-*.apk)).Hash) { throw "got a different file" }
           if (-not $send.WaitForExit(30000)) { throw "the script went on after the download" }
       - run: call "scripts\Rebuild Flickwort (all).cmd"
 

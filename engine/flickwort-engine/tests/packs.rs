@@ -12,7 +12,7 @@ mod random;
 mod typist;
 
 use flickwort_engine::{Capitals, Engine, Languages, Point, text};
-use keyboard::{DUTCH, ENGLISH, GERMAN, Language, PACKS, RUSSIAN, SPANISH};
+use keyboard::{AFRIKAANS, DUTCH, ENGLISH, GERMAN, Language, PACKS, RUSSIAN, SPANISH};
 use random::Random;
 use typist::{NORMAL, type_word};
 
@@ -64,6 +64,11 @@ fn keeps_and_finds_spanish_words() {
 #[test]
 fn keeps_and_finds_russian_words() {
     replay(&RUSSIAN);
+}
+
+#[test]
+fn keeps_and_finds_afrikaans_words() {
+    replay(&AFRIKAANS);
 }
 
 fn replay(language: &Language) {
@@ -128,7 +133,7 @@ fn replay(language: &Language) {
 
 #[test]
 fn writes_emotes_the_way_they_work() {
-    for language in [&ENGLISH, &GERMAN, &DUTCH, &SPANISH] {
+    for language in [&ENGLISH, &GERMAN, &DUTCH, &SPANISH, &AFRIKAANS] {
         let engine = language.engine_with(&["twitch"]);
         for (small, emote) in [
             ("kekw", "KEKW"),

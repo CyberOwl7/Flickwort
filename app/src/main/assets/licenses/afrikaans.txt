@@ -1,0 +1,45 @@
+The Afrikaans word list words_af.txt was made for Flickwort by tools/build_words_af.py, from these sources:
+
+
+Afrikaans spelling dictionary of LibreOffice, from Translate.org.za
+Copyright (C) 1993, 2003 Bernard A Nieuwoudt
+Copyright (C) 1998 Danie Viljoen
+Copyright (C) 2003 Dwayne Bailey, based on a list by Renier de Vos
+Copyright (C) 2024 Kris van der Merwe
+https://github.com/LibreOffice/dictionaries/tree/master/af_ZA
+
+Decides which words are in the list and how they are spelled. It is available under the GNU Lesser General Public License version
+2.1 or later. As that one allows, Flickwort uses it under the GNU General Public License version 3, which is its own license. For
+Flickwort it was changed: words from other sources and how common each word is were added.
+
+
+FineWeb-2, pages from the web in Afrikaans
+https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+
+Says how common each word is, and which ones are written with a capital. It is available under the Open Data Commons
+Attribution License 1.0 (https://opendatacommons.org/licenses/by/1-0/), and comes from Common Crawl, whose terms of use are at
+https://commoncrawl.org/terms-of-use.
+
+
+FrequencyWords by Hermit Dave
+https://github.com/hermitdave/FrequencyWords
+
+Says how common each word is in subtitles. Its content is available under the Creative Commons Attribution-ShareAlike 4.0
+license (https://creativecommons.org/licenses/by-sa/4.0/). It counted the words of OpenSubtitles 2018
+(http://www.opensubtitles.org) from OPUS (https://opus.nlpl.eu).
+
+
+Tatoeba, Afrikaans sentences
+Copyright (C) the contributors of Tatoeba
+https://tatoeba.org
+
+Wikipedia in Afrikaans
+Copyright (C) the authors of its articles
+https://af.wikipedia.org
+
+They say the same. The sentences of Tatoeba are available under the Creative Commons Attribution 2.0 France license
+(https://creativecommons.org/licenses/by/2.0/fr/), and Wikipedia under the Creative Commons Attribution-ShareAlike 4.0 license
+(https://creativecommons.org/licenses/by-sa/4.0/).
+
+For Flickwort the words in all of these were counted, and rare words that the dictionary does not know were left out. None of
+the texts is in the app. Which words follow each other was counted in them too.

@@ -15,7 +15,7 @@ pub fn find(line: &str, is_german: bool, knows: Knows) -> Vec<Mistake> {
         let hit = if is_german {
             GERMAN.iter().find_map(|rule| rule(&sentence, at, knows))
         } else {
-            ENGLISH.iter().find_map(|rule| rule(&sentence, at))
+            ENGLISH.iter().chain(crate::phrasing::RULES).find_map(|rule| rule(&sentence, at))
         };
         let Some(Hit { from, to, right, reason }) = hit else { continue };
         let range = sentence.words[from].range.start..sentence.words[to].range.end;
@@ -28,44 +28,54 @@ pub fn find(line: &str, is_german: bool, knows: Knows) -> Vec<Mistake> {
 }
 
 /// What to put in place of the words `from..=to`.
-struct Hit {
+pub(crate) struct Hit {
     from: usize,
     to: usize,
     right: String,
     reason: &'static str,
 }
 
-fn hit(from: usize, to: usize, right: impl Into<String>, reason: &'static str) -> Option<Hit> {
+pub(crate) fn hit(from: usize, to: usize, right: impl Into<String>, reason: &'static str) -> Option<Hit> {
     Some(Hit { from, to, right: right.into(), reason })
 }
 
-struct Sentence<'a> {
+pub(crate) struct Sentence<'a> {
     line: &'a str,
-    words: Vec<Word>,
+    pub words: Vec<Word>,
 }
 
 impl Sentence<'_> {
     /// The word at `at` in small letters, or nothing if there is none.
-    fn key(&self, at: usize) -> &str {
+    pub fn key(&self, at: usize) -> &str {
         self.words.get(at).map_or("", |word| &word.key)
     }
 
     /// The word `ahead` words behind `at`, or nothing if there is a mark on the way.
-    fn next(&self, at: usize, ahead: usize) -> &str {
+    pub fn next(&self, at: usize, ahead: usize) -> &str {
         let is_joined = (at + 1..=at + ahead).all(|index| self.words.get(index).is_some_and(|word| word.follows_space));
         if is_joined { self.key(at + ahead) } else { "" }
     }
 
     /// The word before `at`, or nothing if there is a mark between them.
-    fn before(&self, at: usize) -> &str {
+    pub fn before(&self, at: usize) -> &str {
         if at > 0 && self.words[at].follows_space { self.key(at - 1) } else { "" }
     }
 
-    fn written(&self, at: usize) -> &str {
+    pub fn written(&self, at: usize) -> &str {
         self.words.get(at).map_or("", |word| &self.line[word.range.clone()])
     }
 
-    fn starts_sentence(&self, at: usize) -> bool {
+    /// The words `from..=to` as they are written.
+    pub fn between(&self, from: usize, to: usize) -> &str {
+        &self.line[self.words[from].range.start..self.words[to].range.end]
+    }
+
+    /// How to write a pronoun that was in small letters.
+    pub fn pronoun<'b>(&self, key: &'b str) -> &'b str {
+        if key == "i" { "I" } else { key }
+    }
+
+    pub fn starts_sentence(&self, at: usize) -> bool {
         at == 0 || {
             let gap = &self.line[self.words[at - 1].range.end..self.words[at].range.start];
             gap.contains(['.', '!', '?', ':', '…'])
@@ -73,16 +83,21 @@ impl Sentence<'_> {
     }
 
     /// Whether nothing but a mark follows.
-    fn ends_clause(&self, at: usize) -> bool {
+    pub fn ends_clause(&self, at: usize) -> bool {
         self.next(at, 1).is_empty()
     }
 }
 
-fn is_in(word: &str, list: &str) -> bool {
+pub(crate) fn is_in(word: &str, list: &str) -> bool {
     !word.is_empty() && list.split_whitespace().any(|entry| entry == word)
 }
 
-type English = fn(&Sentence, usize) -> Option<Hit>;
+/// What `pairs` such as "went=gone" have for `word`.
+pub(crate) fn paired(pairs: &'static str, word: &str) -> Option<&'static str> {
+    pairs.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|pair| pair.0 == word).map(|pair| pair.1)
+}
+
+pub(crate) type English = fn(&Sentence, usize) -> Option<Hit>;
 type German = fn(&Sentence, usize, Knows) -> Option<Hit>;
 
 const ENGLISH: &[English] = &[
@@ -117,7 +132,7 @@ const ENGLISH: &[English] = &[
 
 const GERMAN: &[German] = &[genitive, small_day, small_adjective, sorry, perfect_with_be, feminine_dative];
 
-const SUBJECTS: &str = "i you he she it we they";
+pub(crate) const SUBJECTS: &str = "i you he she it we they";
 const OBJECTS: &str = "me you him her it us them";
 const NUMBERS: &str = "a an one two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty fifty \
      few several many some";
@@ -139,7 +154,7 @@ fn object_of(subject: &str) -> Option<&'static str> {
     OBJECTS.split(' ').nth(at)
 }
 
-fn is_number(word: &str) -> bool {
+pub(crate) fn is_number(word: &str) -> bool {
     is_in(word, NUMBERS) || (word.len() <= 3 && word.parse::<u16>().is_ok_and(|number| number > 0))
 }
 
@@ -194,7 +209,7 @@ fn fewer(s: &Sentence, at: usize) -> Option<Hit> {
 }
 
 /// Where "since" names a point or a length of time, rather than a reason.
-fn is_since_time(s: &Sentence, at: usize) -> bool {
+pub(crate) fn is_since_time(s: &Sentence, at: usize) -> bool {
     const POINTS: &str = "yesterday monday tuesday wednesday thursday friday saturday sunday january february march april \
          june july august september october november december childhood";
     s.key(at) == "since"
@@ -220,6 +235,11 @@ fn since_for(s: &Sentence, at: usize) -> Option<Hit> {
     hit(at, at, "for", "\"For\" goes with how long, \"since\" with when it started.")
 }
 
+/// Verbs after "have" that don't end with "ed".
+const DONE: &str = "known gone seen done been had made come told said thought got gotten taken given found left kept \
+     bought brought caught felt heard held lost met paid read run sent slept spent stood taught understood won written \
+     eaten driven spoken chosen broken forgotten put set let";
+
 /// "I live here since Monday"
 fn perfect_since(s: &Sentence, at: usize) -> Option<Hit> {
     const VERBS: &str = "live=lived work=worked know=known study=studied learn=learned wait=waited play=played \
@@ -242,8 +262,9 @@ fn perfect_since(s: &Sentence, at: usize) -> Option<Hit> {
     let since = (1..=3).find(|ahead| s.next(at, *ahead) == "since")?;
     // "I am happy since Monday" could be many things, but "I am here since Monday" only one
     let is_plain = participle != "been" || (since == 2 && is_in(s.next(at, 1), "here there"));
-    // "I have worked since Monday" is right
-    let is_perfect = participle == "had" && s.next(at, 1).ends_with("ed");
+    // "I have worked since Monday" and "I have not been here since Monday" are right
+    let is_done = |ahead: usize| s.next(at, ahead).ends_with("ed") || is_in(s.next(at, ahead), DONE);
+    let is_perfect = participle == "had" && (is_done(1) || is_done(2));
     if !is_plain || is_perfect || since == 1 && participle == "had" || !is_since_time(s, at + since) {
         return None;
     }
@@ -310,9 +331,6 @@ fn suggest_to(s: &Sentence, at: usize) -> Option<Hit> {
 
 /// "If I would have known"
 fn if_would_have(s: &Sentence, at: usize) -> Option<Hit> {
-    const DONE: &str = "known gone seen done been had made come told said thought got gotten taken given found left kept \
-         bought brought caught felt heard held lost met paid read run sent slept spent stood taught understood won written \
-         eaten driven spoken chosen broken forgotten put set let";
     let done = s.next(at, 4);
     let is_wrong = s.key(at) == "if"
         && is_in(s.next(at, 1), SUBJECTS)
@@ -388,7 +406,7 @@ fn adverb(s: &Sentence, at: usize) -> Option<Hit> {
     }
     let ahead = 1 + usize::from(is_in(s.next(at, 1), "very so really too pretty extremely"));
     let word = s.next(at, ahead);
-    let (_, right) = PAIRS.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|p| p.0 == word)?;
+    let right = paired(PAIRS, word)?;
     if !s.ends_clause(at + ahead) {
         return None;
     }
@@ -463,7 +481,7 @@ fn participle_after_have(s: &Sentence, at: usize) -> Option<Hit> {
     }
     let ahead = 1 + usize::from(is_in(s.next(at, 1), "never already just also not always"));
     let word = s.next(at, ahead);
-    let (_, right) = PAIRS.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|p| p.0 == word)?;
+    let right = paired(PAIRS, word)?;
     hit(at + ahead, at + ahead, right, "After \"have\" comes the past participle.")
 }
 
@@ -490,7 +508,7 @@ fn forward_to(s: &Sentence, at: usize) -> Option<Hit> {
         return None;
     }
     let verb = s.next(at, 3);
-    let (_, right) = VERBS.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|p| p.0 == verb)?;
+    let right = paired(VERBS, verb)?;
     // "I look forward to work" may mean the job
     if verb == "work" && s.ends_clause(at + 3) {
         return None;
@@ -517,7 +535,7 @@ fn past_day(s: &Sentence, at: usize) -> Option<Hit> {
         return None;
     }
     let verb = s.next(subject, 1);
-    let (_, right) = PAIRS.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|p| p.0 == verb)?;
+    let right = paired(PAIRS, verb)?;
     hit(subject + 1, subject + 1, right, "It is over, so it needs the past tense.")
 }
 
@@ -649,7 +667,7 @@ fn perfect_with_be(s: &Sentence, at: usize, _: Knows) -> Option<Hit> {
          gereist umgezogen spazierengegangen mitgekommen zurückgekommen";
     const OTHERS: &str = "und oder ist sind bin war waren aber";
     let have = s.key(at);
-    let (_, right) = PAIRS.split_whitespace().filter_map(|pair| pair.split_once('=')).find(|p| p.0 == have)?;
+    let right = paired(PAIRS, have)?;
     let last = (1..=9).find(|ahead| !s.next(at, *ahead).is_empty() && s.ends_clause(at + ahead))?;
     let done = s.key(at + last);
     let between = |word: &str| (1..last).any(|ahead| is_in(s.next(at, ahead), word));
