@@ -13,7 +13,7 @@ class NativeMarks(data: AssetFileDescriptor) : AutoCloseable {
     private var handle = create(data.parcelFileDescriptor.fd, data.startOffset, data.length)
 
     /** Whether the last sentence of [text] is certainly a question. [text] ends before the mark. */
-    fun isQuestion(text: String) = handle != 0L && isQuestion(handle, text)
+    fun isQuestion(text: String) = handle != 0L && isQuestion(handle, text.wellFormed())
 
     override fun close() {
         if (handle != 0L) destroy(handle)

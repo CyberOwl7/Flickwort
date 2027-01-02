@@ -63,7 +63,7 @@ class WordMemory private constructor(private val context: Context) : Memory(), L
         try {
             habits = NativeHabits(stored)
             hasHabits = stored.isNotEmpty()
-        } catch (error: UnsatisfiedLinkError) {
+        } catch (error: LinkageError) {
             Log.e(TAG, "no habits without the engine", error)
         }
     }

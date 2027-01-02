@@ -10,6 +10,7 @@ import androidx.annotation.StringRes
 import androidx.core.content.edit
 import io.github.cyberowl7.flickwort.typing.Gestures
 import io.github.cyberowl7.flickwort.typing.Language
+import io.github.cyberowl7.flickwort.typing.TakesBack
 import java.util.Locale
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
@@ -85,6 +86,14 @@ data class Look(
     val isBlack: Boolean = true,
     /** The height of a row of keys in dp, while the phone is upright. One of [ROW_HEIGHTS]. */
     val rowHeight: Int = 58,
+    /** The space between two keys next to each other, in dp. One of [KEY_GAPS]. Only what is drawn: a tap there is for the closest key. */
+    val keyGap: Int = 5,
+    /** The same between two rows. One of [ROW_GAPS]. */
+    val rowGap: Int = 8,
+    /** The space that the keys leave at the sides of the screen, in dp. One of [EDGES]. */
+    val edge: Int = 0,
+    /** How much further up the keys are, in dp. One of [LIFTS]. */
+    val lift: Int = 0,
     val textSize: TextSize = TextSize.PHONE,
     /** Whether the keys show what they type when they are held. */
     val showsHeld: Boolean = true,
@@ -104,6 +113,10 @@ data class Look(
         val CAN_HIDE_BAR = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
 
         val ROW_HEIGHTS = 46..82 step 4
+        val KEY_GAPS = 1..11 step 2
+        val ROW_GAPS = 2..16 step 2
+        val EDGES = 0..32 step 4
+        val LIFTS = 0..64 step 8
 
         /** The most of the height of the screen that the keyboard takes, so that people see what they write. */
         private const val MOST_OF_SCREEN = 0.65f
@@ -144,6 +157,10 @@ class Preferences(private val context: Context) {
                 shape = choice("shape", default.shape),
                 isBlack = stored.getBoolean("black_background", default.isBlack),
                 rowHeight = rowHeight() ?: default.rowHeight,
+                keyGap = number("key_gap", Look.KEY_GAPS, default.keyGap),
+                rowGap = number("row_gap", Look.ROW_GAPS, default.rowGap),
+                edge = number("edge", Look.EDGES, default.edge),
+                lift = number("lift", Look.LIFTS, default.lift),
                 textSize = choice("text_size", default.textSize),
                 showsHeld = stored.getBoolean("shows_held", default.showsHeld),
                 showsPopups = stored.getBoolean("shows_popups", default.showsPopups),
@@ -160,6 +177,10 @@ class Preferences(private val context: Context) {
             // the default is not stored, so that it can change
             remove(OLD_ROW_HEIGHT)
             if (value.rowHeight == Look().rowHeight) remove(ROW_HEIGHT) else putInt(ROW_HEIGHT, value.rowHeight)
+            putInt("key_gap", value.keyGap)
+            putInt("row_gap", value.rowGap)
+            putInt("edge", value.edge)
+            putInt("lift", value.lift)
             putString("text_size", value.textSize.name)
             putBoolean("shows_held", value.showsHeld)
             putBoolean("shows_popups", value.showsPopups)
@@ -232,6 +253,11 @@ class Preferences(private val context: Context) {
 
     /** Whether a finished word is replaced when Flickwort is certain that another one was meant. */
     var corrects by Switch("corrects", true)
+
+    /** When backspace brings back what was typed, after Flickwort has changed a word. */
+    var takesBack: TakesBack
+        get() = choice("takes_back", TakesBack.SECOND_PRESS)
+        set(value) = stored.edit { putString("takes_back", value.name) }
 
     /** Whether swear words and other rude ones are treated like all others. If not, they are only left alone when typed. */
     var allowsRudeWords by Switch("allows_rude_words", true)
@@ -369,6 +395,8 @@ class Preferences(private val context: Context) {
         override fun getValue(thisRef: Preferences, property: KProperty<*>) = stored.getBoolean(name, default)
         override fun setValue(thisRef: Preferences, property: KProperty<*>, value: Boolean) = stored.edit { putBoolean(name, value) }
     }
+
+    private fun number(name: String, range: IntProgression, default: Int) = stored.getInt(name, default).takeIf { it in range } ?: default
 
     private inline fun <reified T : Enum<T>> choice(name: String, default: T) =
         enumValues<T>().find { it.name == stored.getString(name, null) } ?: default

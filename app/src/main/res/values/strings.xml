@@ -11,13 +11,21 @@
     <string name="setup_done">Flickwort is your keyboard</string>
     <string name="setup_step_done">Done</string>
     <string name="try_label">Try it here</string>
+    <string name="search_settings">Search settings</string>
+    <string name="search_clear">Clear the search</string>
+    <string name="search_nothing">No setting found for “%s”.</string>
+    <string name="languages_for_fun">Just for fun</string>
+    <string name="welcome_languages">Choose your languages</string>
+    <string name="welcome_languages_detail">Flickwort corrects each one you write in.</string>
+    <string name="welcome_tips">See the tips</string>
+    <string name="welcome_tips_detail">Gliding, flicks and other ways to be faster.</string>
 
     <!-- settings -->
     <string name="languages">Languages</string>
     <string name="languages_one">Turn on all the languages you type in.</string>
     <string name="speech_detail">Pirate and UwU are English for fun, and Pirate UwU is both at once. Only the globe key switches to them, and text in your other languages is translated first if this phone can do that.</string>
     <string name="speech_preview">Show it before it goes in</string>
-    <string name="speech_preview_detail">You type normally, and what becomes of it shows above the keys until you tap “Use”. If this is off, every word is changed right away, and backspace right after it brings back what you typed.</string>
+    <string name="speech_preview_detail">You type normally, and what becomes of it shows above the keys until you tap “Use”. If this is off, every word is changed right away, and backspace after it brings back what you typed.</string>
     <string name="word_packs">Word packs</string>
     <string name="word_packs_none">Gaming slang, Twitch emotes and more</string>
     <string name="word_packs_detail">Turn on the words that you and your people use. Flickwort then suggests them, fixes typos in them and no longer changes them into other words.</string>
@@ -46,7 +54,14 @@
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">English</string>
     <string name="correct">Correct words as I type</string>
-    <string name="correct_detail">Only when Flickwort is certain what you meant. Backspace right after brings your word back.</string>
+    <string name="correct_detail">Only when Flickwort is certain what you meant.</string>
+    <string name="takes_back">Bring your word back with backspace</string>
+    <string name="takes_back_second">2nd press</string>
+    <string name="takes_back_second_detail">The first press only deletes the space or mark, so you can add a period. The second one brings back what you typed.</string>
+    <string name="takes_back_first">1st press</string>
+    <string name="takes_back_first_detail">The first press brings back what you typed, also if an earlier word or a comma was changed.</string>
+    <string name="takes_back_never">Never</string>
+    <string name="takes_back_never_detail">Backspace only deletes. The undo arrow above the keys brings back what you typed.</string>
     <string name="rude_words">Allow swear words</string>
     <string name="rude_words_detail">When this is off, they are never offered, but still left alone when you type them.</string>
     <string name="learned_words">Learned words</string>
@@ -104,6 +119,23 @@
     <string name="keys">Keys</string>
     <string name="row_height">Height</string>
     <string name="percent">%d%%</string>
+    <string name="spacing">Size and spacing</string>
+    <string name="spacing_detail">Height of the keys, gaps, and the space around them</string>
+    <string name="fits">Quick choices</string>
+    <string name="fit_original">Original</string>
+    <string name="fit_compact">Compact</string>
+    <string name="fit_roomy">Roomy</string>
+    <string name="fit_large">Large keys</string>
+    <string name="fit_inward">Off the edges</string>
+    <string name="key_gap">Space between keys</string>
+    <string name="row_gap">Space between rows</string>
+    <string name="gap_note">More space makes the keys look smaller, but not harder to hit: a tap between two keys counts for the closest one.</string>
+    <string name="around_keys">Around the keys</string>
+    <string name="edge">Space at the sides</string>
+    <string name="edge_detail">Keeps the keys away from the edges of the screen, for example if it is curved or your palm touches it.</string>
+    <string name="lift">Space below</string>
+    <string name="lift_detail">Moves the keys up, so that your thumbs have to bend less. Not while the phone is sideways.</string>
+    <string name="millimeters">%.1f mm</string>
     <string name="text_size">Size of letters and words</string>
     <string name="text_size_phone">Like the phone</string>
     <string name="text_size_normal">Normal</string>
@@ -142,7 +174,7 @@
     <string name="mend">Fix grammar while typing</string>
     <string name="mend_detail">Goes back to earlier words when the rest of the sentence shows that they are wrong, such as “an” before “house”.</string>
     <string name="add_commas">Missing commas</string>
-    <string name="add_commas_detail">Adds a comma where one is certainly missing, as before “dass” in German. Press backspace right after to remove it.</string>
+    <string name="add_commas_detail">Adds a comma where one is certainly missing, as before “dass” in German. The undo arrow above the keys takes it back.</string>
     <string name="double_space">Double space for a period</string>
     <string name="double_space_detail">Tap space twice after a word.</string>
     <string name="learned_words_zero">None yet</string>
@@ -159,7 +191,7 @@
         <item quantity="one">%d shortcut</item>
         <item quantity="other">%d shortcuts</item>
     </plurals>
-    <string name="shortcuts_detail">Type a few letters and a space, and Flickwort writes the whole text. For example, “mfg” can become “Mit freundlichen Grüßen”. Press backspace right after to get the letters back. In fields for web and email addresses, tap the text above the keys instead.</string>
+    <string name="shortcuts_detail">Type a few letters and a space, and Flickwort writes the whole text. For example, “mfg” can become “Mit freundlichen Grüßen”. Backspace brings the letters back. In fields for web and email addresses, tap the text above the keys instead.</string>
     <string name="shortcuts_privacy">Your shortcuts stay on this phone unless you allow backups under About. They don\'t work in passwords or while the phone is locked.</string>
     <string name="shortcut_add">Add a shortcut</string>
     <string name="shortcut_new">New shortcut</string>
@@ -397,8 +429,8 @@
         <item>Checks the whole text and lists what to fix. Tap a line to fix it.</item>
         <item>Hold the lines with the check mark</item>
         <item>Translates the text, or what is selected.</item>
-        <item>Press backspace right after a correction</item>
-        <item>Brings your word back.</item>
+        <item>Press backspace twice after a correction</item>
+        <item>Brings your word back. Once only deletes the space. You can change that under Typing.</item>
         <item>Tap the arrow above the keys</item>
         <item>Takes back the last word, correction or deletion. Hold it to go further back.</item>
         <item>Slide left from backspace</item>

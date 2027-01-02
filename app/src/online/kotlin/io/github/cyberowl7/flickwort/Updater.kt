@@ -75,8 +75,11 @@ class Updater private constructor(private val context: Context) {
      * Calls [then] when it is done.
      */
     fun updateAlone(mayInstall: () -> Boolean, then: () -> Unit) = worker.execute {
-        if (prepare() && CAN_INSTALL_ALONE && packages.canRequestPackageInstalls() && mayInstall()) install(isUserThere = false)
-        then()
+        try {
+            if (prepare() && CAN_INSTALL_ALONE && packages.canRequestPackageInstalls() && mayInstall()) install(isUserThere = false)
+        } finally {
+            then()
+        }
     }
 
     /** Downloads the newest version unless it is here. Returns whether there is one to install. */
@@ -113,6 +116,8 @@ class Updater private constructor(private val context: Context) {
             Log.e(LOG, "no update", error)
         } catch (error: JSONException) {
             Log.e(LOG, "no update", error)
+        } catch (error: RuntimeException) { // such as a file that can't be read as an app
+            Log.e(LOG, "no update", error)
         }
         show(UpdateState.Failed)
         return false
@@ -123,11 +128,13 @@ class Updater private constructor(private val context: Context) {
     /** The downloaded app, if it is newer than this one and by the same people. Android checks that again when it installs it. */
     private fun findReady(): PackageInfo? {
         if (!apk.exists()) return null
-        val flags = PackageManager.GET_SIGNING_CERTIFICATES
+        // Android 10 and 13 only read who has signed a file if they are asked in the old way too
+        @Suppress("DEPRECATION")
+        val flags = PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
         val found = packages.getPackageArchiveInfo(apk.path, flags) ?: return null
         val own = packages.getPackageInfo(context.packageName, flags)
         return found.takeIf {
-            it.packageName == own.packageName && signers(it) == signers(own) &&
+            it.packageName == own.packageName && signers(it).isNotEmpty() && signers(it) == signers(own) &&
                 PackageInfoCompat.getLongVersionCode(it) > PackageInfoCompat.getLongVersionCode(own)
         }
     }
@@ -156,12 +163,16 @@ class Updater private constructor(private val context: Context) {
                     val answer = Intent(context, Answer::class.java).putExtra(IS_USER_THERE, isUserThere)
                     session.commit(PendingIntent.getBroadcast(context, id, answer, mutable or PendingIntent.FLAG_UPDATE_CURRENT).intentSender)
                 }
-            } catch (error: IOException) {
-                installer.abandonSession(id)
+            } catch (error: Exception) {
+                runCatching { installer.abandonSession(id) }
                 throw error
             }
         } catch (error: IOException) {
             Log.e(LOG, "can't install the update", error)
+            show(UpdateState.Failed)
+        } catch (error: RuntimeException) {
+            // the phone's owner can forbid installing, and some phones have their own rules. Typing has to go on
+            Log.e(LOG, "the phone doesn't let the update in", error)
             show(UpdateState.Failed)
         }
     }
@@ -178,7 +189,7 @@ class Updater private constructor(private val context: Context) {
             if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 if (intent.getBooleanExtra(IS_USER_THERE, false)) {
                     val question = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java) ?: return
-                    context.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    runCatching { context.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 } else {
                     // it stays ready, and the first page of the settings offers it
                     val id = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, 0)

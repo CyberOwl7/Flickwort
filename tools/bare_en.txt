@@ -1,0 +1,3 @@
+# Words that are nearly always others without their apostrophe, although they exist: "hes" is "he's". They are only
+# left alone if the sentence hardly allows the other one. Used by build_words.py.
+hes shes whats wheres hows cant im

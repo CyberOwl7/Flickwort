@@ -15,6 +15,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,6 +24,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,25 +40,28 @@ import androidx.compose.ui.platform.LocalConfiguration
 enum class Setup { ENABLE, CHOOSE, DONE }
 
 /** The screens of Flickwort, and [parent], the one that leads there. */
-enum class Screen(val parent: Screen?) {
-    HOME(null),
-    APPEARANCE(HOME),
-    LANGUAGES(HOME),
-    WORD_PACKS(LANGUAGES),
-    TYPING(HOME),
-    LEARNED_WORDS(TYPING),
-    SHORTCUTS(TYPING),
-    REPORT(TYPING),
-    TOOLS(HOME),
-    TRANSLATION(HOME),
-    GESTURES(HOME),
-    TOUCH(HOME),
-    TIPS(HOME),
-    ABOUT(HOME),
-    GPL(ABOUT),
-    LIBRARY_LICENSES(ABOUT),
-    WORD_LICENSES(ABOUT);
+enum class Screen(val parent: Screen?, @param:StringRes val title: Int, @param:DrawableRes private val icon: Int = 0) {
+    HOME(null, R.string.app_name),
+    APPEARANCE(HOME, R.string.appearance, R.drawable.ic_look),
+    SPACING(APPEARANCE, R.string.spacing),
+    LANGUAGES(HOME, R.string.languages, R.drawable.ic_language),
+    WORD_PACKS(LANGUAGES, R.string.word_packs),
+    TYPING(HOME, R.string.typing, R.drawable.ic_typing),
+    LEARNED_WORDS(TYPING, R.string.learned_words),
+    SHORTCUTS(TYPING, R.string.shortcuts),
+    REPORT(TYPING, R.string.report),
+    TOOLS(HOME, R.string.tools, R.drawable.ic_clipboard),
+    TRANSLATION(HOME, R.string.translation, R.drawable.ic_translate),
+    GESTURES(HOME, R.string.gestures, R.drawable.ic_gestures),
+    TOUCH(HOME, R.string.touch, R.drawable.ic_touch),
+    TIPS(HOME, R.string.tips, R.drawable.ic_tips),
+    ABOUT(HOME, R.string.about, R.drawable.ic_about),
+    GPL(ABOUT, R.string.license),
+    LIBRARY_LICENSES(ABOUT, R.string.library_licenses),
+    WORD_LICENSES(ABOUT, R.string.word_list_licenses);
 
+    /** Its own icon or that of the screen that leads there. */
+    val shownIcon: Int get() = if (icon != 0 || parent == null) icon else parent.shownIcon
     val depth: Int get() = if (parent == null) 0 else parent.depth + 1
 }
 
@@ -87,8 +93,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             var look by remember { mutableStateOf(preferences.look) }
             var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+            var sought by remember { mutableStateOf<String?>(null) }
+            val open = { to: Screen ->
+                screen = to
+                sought = null
+            }
             LaunchedEffect(asked) {
-                asked?.let { screen = it }
+                asked?.let(open)
                 asked = null
             }
             val isDark = look.brightness.isDark(LocalConfiguration.current)
@@ -98,7 +109,11 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(style, style)
                 onDispose {}
             }
-            val back = { screen = screen.parent ?: Screen.HOME }
+            val change = { to: Look ->
+                look = to
+                preferences.look = to
+            }
+            val back = { open(screen.parent ?: Screen.HOME) }
             BackHandler(screen != Screen.HOME, back)
             val states = rememberSaveableStateHolder() // keeps how far a screen was scrolled
             FlickwortTheme(remember(look, isDark) { look.palette(this, isDark) }, isDark) {
@@ -110,42 +125,35 @@ class MainActivity : ComponentActivity() {
                             (fadeIn() + slideInHorizontally { direction * it / 8 }) togetherWith fadeOut()
                         },
                     ) { shown ->
-                        states.SaveableStateProvider(shown) {
-                            when (shown) {
-                                Screen.HOME -> HomePage(setup, preferences, look, ::enable, inputMethods::showInputMethodPicker) {
-                                    screen = it
+                        CompositionLocalProvider(LocalSought provides sought) {
+                            states.SaveableStateProvider(shown) {
+                                when (shown) {
+                                    Screen.HOME -> HomePage(setup, preferences, look, ::enable, inputMethods::showInputMethodPicker, open) {
+                                        screen = it.screen
+                                        sought = it.title
+                                    }
+                                    Screen.APPEARANCE -> AppearancePage(preferences, look, isDark, change, back, open)
+                                    Screen.SPACING -> SpacingPage(preferences, look, isDark, change, back)
+                                    Screen.LANGUAGES -> LanguagesPage(preferences, back, open)
+                                    Screen.WORD_PACKS -> WordPacksPage(preferences, back)
+                                    Screen.TYPING -> TypingPage(preferences, memory, shortcuts, report, checksSpelling, back, open)
+                                    Screen.LEARNED_WORDS -> LearnedWordsPage(memory, back)
+                                    Screen.SHORTCUTS -> ShortcutsPage(shortcuts, back)
+                                    Screen.REPORT -> ReportPage(preferences, report, back)
+                                    Screen.TOOLS -> ToolsPage(preferences, back)
+                                    Screen.TRANSLATION -> TranslationPage(preferences, back)
+                                    Screen.GESTURES -> GesturesPage(preferences, back)
+                                    Screen.TOUCH -> TouchPage(preferences, back)
+                                    Screen.TIPS -> TipsPage(back)
+                                    Screen.ABOUT -> AboutPage(preferences, back, open)
+                                    Screen.GPL -> LicensesPage(R.string.license, listOf("gpl"), back)
+                                    Screen.LIBRARY_LICENSES -> LicensesPage(R.string.library_licenses, listOf("libraries", "apache"), back)
+                                    Screen.WORD_LICENSES -> LicensesPage(
+                                        R.string.word_list_licenses,
+                                        listOf("scowl", "frequencies", "packs", "context", "mistakes", "german", "dutch", "spanish", "russian", "afrikaans", "glides", "emojis", "translation"),
+                                        back,
+                                    )
                                 }
-                                Screen.APPEARANCE -> AppearancePage(
-                                    preferences,
-                                    look,
-                                    isDark,
-                                    onChange = {
-                                        look = it
-                                        preferences.look = it
-                                    },
-                                    back,
-                                )
-                                Screen.LANGUAGES -> LanguagesPage(preferences, back) { screen = it }
-                                Screen.WORD_PACKS -> WordPacksPage(preferences, back)
-                                Screen.TYPING -> TypingPage(preferences, memory, shortcuts, report, checksSpelling, back) {
-                                    screen = it
-                                }
-                                Screen.LEARNED_WORDS -> LearnedWordsPage(memory, back)
-                                Screen.SHORTCUTS -> ShortcutsPage(shortcuts, back)
-                                Screen.REPORT -> ReportPage(preferences, report, back)
-                                Screen.TOOLS -> ToolsPage(preferences, back)
-                                Screen.TRANSLATION -> TranslationPage(preferences, back)
-                                Screen.GESTURES -> GesturesPage(preferences, back)
-                                Screen.TOUCH -> TouchPage(preferences, back)
-                                Screen.TIPS -> TipsPage(back)
-                                Screen.ABOUT -> AboutPage(preferences, back) { screen = it }
-                                Screen.GPL -> LicensesPage(R.string.license, listOf("gpl"), back)
-                                Screen.LIBRARY_LICENSES -> LicensesPage(R.string.library_licenses, listOf("libraries", "apache"), back)
-                                Screen.WORD_LICENSES -> LicensesPage(
-                                    R.string.word_list_licenses,
-                                    listOf("scowl", "frequencies", "packs", "context", "mistakes", "german", "dutch", "spanish", "russian", "afrikaans", "glides", "emojis", "translation"),
-                                    back,
-                                )
                             }
                         }
                     }
@@ -159,7 +167,11 @@ class MainActivity : ComponentActivity() {
         asked = askedScreen(intent)
     }
 
-    private fun askedScreen(intent: Intent) = Screen.entries.find { it.name == intent.getStringExtra(SCREEN) }
+    private fun askedScreen(intent: Intent): Screen? {
+        // any app can start this, also with something that can't be read
+        val name = runCatching { intent.getStringExtra(SCREEN) }.getOrNull()
+        return Screen.entries.find { it.name == name }
+    }
 
     override fun onStart() {
         super.onStart()
@@ -182,7 +194,10 @@ class MainActivity : ComponentActivity() {
         checksSpelling = SpellChecker.isChosen(this)
     }
 
-    private fun enable() = startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+    private fun enable() {
+        runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+            .recoverCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    }
 
     private fun findSetup(): Setup {
         val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)

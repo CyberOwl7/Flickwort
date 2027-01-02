@@ -13,9 +13,11 @@
 //! results. At last there is what a word can become, for each language, and the words themselves.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use crate::data::Data;
 use crate::net::{Lines, Reader, Table, search};
+use crate::recent::Recent;
 use crate::text;
 
 const MAGIC: &[u8; 8] = b"FlkGra01";
@@ -106,6 +108,16 @@ pub(crate) struct Edit {
     pub likelihood: f32,
 }
 
+/// What the network sees of a word or a mark.
+#[derive(PartialEq)]
+struct Seen {
+    /// The number of its row.
+    number: usize,
+    key: String,
+    /// See [`case_of`].
+    case: usize,
+}
+
 struct Sizes {
     /// How many rows the table of words has.
     known: usize,
@@ -167,6 +179,8 @@ pub struct Grammar {
     missing: Vec<String>,
     /// All words that have a row.
     lines: Lines,
+    /// What the network made of the latest sentences. The same one is often read for several reasons.
+    recent: Recent<Vec<Seen>, Arc<[f32]>, 16>,
 }
 
 impl Grammar {
@@ -272,6 +286,7 @@ impl Grammar {
             leanings,
             missing,
             lines,
+            recent: Recent::default(),
         })
     }
 
@@ -344,7 +359,12 @@ impl Grammar {
         }
         let language = self.language_of(&numbers);
         numbers.push(if finished { Kind::End } else { Kind::More } as usize);
-        let places = self.read_sentence(text, pieces, &numbers);
+        let seen = |(at, &number): (usize, &usize)| match pieces.get(at) {
+            Some(piece) => Seen { number, key: piece.key.clone(), case: case_of(piece, &text[piece.range.clone()]) },
+            None => Seen { number, key: String::new(), case: 0 },
+        };
+        let sentence: Vec<Seen> = numbers.iter().enumerate().map(seen).collect();
+        let places = self.recent.answer(sentence, |sentence| self.read_sentence(sentence).into());
         let mut edits = Vec::new();
         for (at, (place, &number)) in places.chunks_exact(self.sizes.width).zip(&numbers).enumerate() {
             let mut add = |change, likelihood| {
@@ -415,34 +435,30 @@ impl Grammar {
         result
     }
 
-    /// Runs the network. Returns what it makes of each piece and of the end, one after the other.
-    fn read_sentence(&self, text: &str, pieces: &[Piece], numbers: &[usize]) -> Vec<f32> {
+    /// Runs the network. Returns what it makes of each word, one after the other.
+    fn read_sentence(&self, sentence: &[Seen]) -> Vec<f32> {
         let Sizes { word, width, heads, inner, .. } = self.sizes;
-        let count = numbers.len();
-        let mut places = vec![0.0; count * width];
-        for (at, place) in places.chunks_exact_mut(width).enumerate() {
-            let mut row = vec![0.0; word];
-            let piece = pieces.get(at);
-            self.add_word(numbers[at], piece.map_or("", |piece| &piece.key), &mut row);
-            let case = piece.map_or(0, |piece| case_of(piece, &text[piece.range.clone()]));
-            row.iter_mut().zip(self.cases.row(&self.data, case)).for_each(|(row, value)| *row += value);
-            self.input.add(&self.data, 0, place, row.into_iter());
-            normalize(place, &self.input_scale);
+        let count = sentence.len();
+        let mut rows = vec![0.0; count * word];
+        for (row, seen) in rows.chunks_exact_mut(word).zip(sentence) {
+            self.add_word(seen.number, &seen.key, row);
+            row.iter_mut().zip(self.cases.row(&self.data, seen.case)).for_each(|(row, value)| *row += value);
         }
+        let mut places = vec![0.0; count * width];
+        self.input.add_all(&self.data, &mut places, &rows);
+        normalize_all(&mut places, &self.input_scale);
         let head_width = width / heads;
         for layer in &self.layers {
             let mut looks = vec![0.0; count * 3 * width];
-            for (place, look) in places.chunks_exact(width).zip(looks.chunks_exact_mut(3 * width)) {
-                let mut place = place.to_vec();
-                normalize(&mut place, &layer.scales[0]);
-                layer.look.add(&self.data, 0, look, place.into_iter());
-            }
+            let mut input = places.clone();
+            normalize_all(&mut input, &layer.scales[0]);
+            layer.look.add_all(&self.data, &mut looks, &input);
             let part = |at: usize, kind: usize, head: usize| {
                 let start = (at * 3 + kind) * width + head * head_width;
                 &looks[start..start + head_width]
             };
-            for at in 0..count {
-                let mut taken = vec![0.0; width];
+            let mut all_taken = vec![0.0; count * width];
+            for (at, taken) in all_taken.chunks_exact_mut(width).enumerate() {
                 for (head, taken) in taken.chunks_exact_mut(head_width).enumerate() {
                     let query = part(at, 0, head);
                     let distances = &layer.distances[head * (2 * REACH + 1)..];
@@ -457,17 +473,17 @@ impl Grammar {
                         taken.iter_mut().zip(part(other, 2, head)).for_each(|(taken, value)| *taken += share * value);
                     }
                 }
-                let place = &mut places[at * width..(at + 1) * width];
-                layer.out.add(&self.data, 0, place, taken.into_iter());
-                let mut input = place.to_vec();
-                normalize(&mut input, &layer.scales[1]);
-                let mut between = layer.inner_bias.clone();
-                debug_assert_eq!(between.len(), inner);
-                layer.inner.add(&self.data, 0, &mut between, input.into_iter());
-                layer.result.add(&self.data, 0, place, between.into_iter().map(|value| value.max(0.0)));
             }
+            layer.out.add_all(&self.data, &mut places, &all_taken);
+            input.copy_from_slice(&places);
+            normalize_all(&mut input, &layer.scales[1]);
+            let mut between = layer.inner_bias.repeat(count);
+            debug_assert_eq!(between.len(), count * inner);
+            layer.inner.add_all(&self.data, &mut between, &input);
+            between.iter_mut().for_each(|value| *value = value.max(0.0));
+            layer.result.add_all(&self.data, &mut places, &between);
         }
-        places.chunks_exact_mut(width).for_each(|place| normalize(place, &self.output_scale));
+        normalize_all(&mut places, &self.output_scale);
         places
     }
 }
@@ -496,10 +512,13 @@ pub(crate) fn shares(scores: &[f32]) -> Vec<f32> {
     shares
 }
 
-fn normalize(values: &mut [f32], scales: &[f32]) {
-    let square = values.iter().map(|value| value * value).sum::<f32>() / values.len() as f32;
-    let factor = 1.0 / (square + 1e-6).sqrt();
-    values.iter_mut().zip(scales).for_each(|(value, scale)| *value *= factor * scale);
+/// Brings the numbers of each place into a small range.
+fn normalize_all(places: &mut [f32], scales: &[f32]) {
+    for values in places.chunks_exact_mut(scales.len()) {
+        let square = values.iter().map(|value| value * value).sum::<f32>() / values.len() as f32;
+        let factor = 1.0 / (square + 1e-6).sqrt();
+        values.iter_mut().zip(scales).for_each(|(value, scale)| *value *= factor * scale);
+    }
 }
 
 /// Stands for a text in the tables of the networks. The scripts that make them count in the same way.

@@ -10,13 +10,21 @@
     <string name="setup_done">Flickwort — ваша клавиатура</string>
     <string name="setup_step_done">Готово</string>
     <string name="try_label">Попробуйте здесь</string>
+    <string name="search_settings">Поиск в настройках</string>
+    <string name="search_clear">Очистить поиск</string>
+    <string name="search_nothing">По запросу «%s» ничего не найдено.</string>
+    <string name="languages_for_fun">Просто для забавы</string>
+    <string name="welcome_languages">Выберите свои языки</string>
+    <string name="welcome_languages_detail">Flickwort исправляет каждый, на котором вы пишете.</string>
+    <string name="welcome_tips">Посмотрите советы</string>
+    <string name="welcome_tips_detail">Скольжение и другие способы писать быстрее.</string>
 
     <!-- settings -->
     <string name="languages">Языки</string>
     <string name="languages_one">Включите все языки, на которых вы пишете.</string>
     <string name="speech_detail">Pirate и UwU — это английский для забавы, а Pirate UwU — то и другое сразу. На них переключает только клавиша с глобусом. Текст на других ваших языках сначала переводится, если этот телефон это умеет.</string>
     <string name="speech_preview">Сначала показать</string>
-    <string name="speech_preview_detail">Вы пишете как обычно, а над клавишами видно, что получится, пока вы не нажмёте «Вставить». Если выключено, каждое слово меняется сразу, а «Удалить» сразу после него возвращает то, что вы набрали.</string>
+    <string name="speech_preview_detail">Вы пишете как обычно, а над клавишами видно, что получится, пока вы не нажмёте «Вставить». Если выключено, каждое слово меняется сразу, а «Удалить» после него возвращает то, что вы набрали.</string>
     <string name="word_packs">Наборы слов</string>
     <string name="word_packs_none">Игровой сленг, эмоуты Twitch и другое</string>
     <string name="word_packs_detail">Включите слова, которыми пользуетесь вы и ваши друзья. Flickwort будет их предлагать, исправлять в них опечатки и больше не будет менять их на другие.</string>
@@ -45,7 +53,14 @@
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">Русский</string>
     <string name="correct">Исправлять слова при вводе</string>
-    <string name="correct_detail">Только если Flickwort уверен, что вы имели в виду. Сотрите символ сразу после этого, и ваше слово вернётся.</string>
+    <string name="correct_detail">Только если Flickwort уверен, что вы имели в виду.</string>
+    <string name="takes_back">Вернуть своё слово клавишей удаления</string>
+    <string name="takes_back_second">2-й раз</string>
+    <string name="takes_back_second_detail">Первое нажатие стирает только пробел или знак, чтобы вы могли поставить, например, точку. Второе возвращает то, что вы набрали.</string>
+    <string name="takes_back_first">1-й раз</string>
+    <string name="takes_back_first_detail">Первое нажатие возвращает то, что вы набрали, даже если изменилось предыдущее слово или запятая.</string>
+    <string name="takes_back_never">Никогда</string>
+    <string name="takes_back_never_detail">Клавиша удаления только стирает. Стрелка отмены над клавишами возвращает то, что вы набрали.</string>
     <string name="rude_words">Разрешить ругательства</string>
     <string name="rude_words_detail">Если выключено, они не предлагаются, но и не меняются, когда вы их пишете.</string>
     <string name="learned_words">Выученные слова</string>
@@ -103,6 +118,23 @@
     <string name="keys">Клавиши</string>
     <string name="row_height">Высота</string>
     <string name="percent">%d %%</string>
+    <string name="spacing">Размер и отступы</string>
+    <string name="spacing_detail">Высота клавиш, промежутки и место вокруг них</string>
+    <string name="fits">Быстрый выбор</string>
+    <string name="fit_original">Исходный</string>
+    <string name="fit_compact">Компактно</string>
+    <string name="fit_roomy">Просторно</string>
+    <string name="fit_large">Крупные клавиши</string>
+    <string name="fit_inward">Дальше от края</string>
+    <string name="key_gap">Промежуток между клавишами</string>
+    <string name="row_gap">Промежуток между рядами</string>
+    <string name="gap_note">Чем больше промежутки, тем меньше выглядят клавиши, но попадать по ним не труднее: касание между двумя клавишами засчитывается ближайшей.</string>
+    <string name="around_keys">Вокруг клавиш</string>
+    <string name="edge">Отступ по бокам</string>
+    <string name="edge_detail">Отодвигает клавиши от краёв экрана, например если он изогнут или его касается ладонь.</string>
+    <string name="lift">Отступ снизу</string>
+    <string name="lift_detail">Сдвигает клавиши вверх, чтобы меньше сгибать большие пальцы. Не действует, когда телефон расположен горизонтально.</string>
+    <string name="millimeters">%.1f мм</string>
     <string name="text_size">Размер букв и слов</string>
     <string name="text_size_phone">Как в телефоне</string>
     <string name="text_size_normal">Обычный</string>
@@ -141,7 +173,7 @@
     <string name="mend">Исправлять грамматику при вводе</string>
     <string name="mend_detail">Возвращается к предыдущим словам, если остальная часть предложения показывает, что в них ошибка, например «нравиться» вместо «нравится».</string>
     <string name="add_commas">Пропущенные запятые</string>
-    <string name="add_commas_detail">Ставит запятую там, где её точно не хватает, например перед «что». Чтобы убрать её, сотрите символ сразу после этого.</string>
+    <string name="add_commas_detail">Ставит запятую там, где её точно не хватает, например перед «что». Стрелка отмены над клавишами убирает её.</string>
     <string name="double_space">Точка двойным пробелом</string>
     <string name="double_space_detail">Дважды нажмите пробел после слова.</string>
     <string name="learned_words_zero">Пока ни одного</string>
@@ -162,7 +194,7 @@
         <item quantity="many">%d сокращений</item>
         <item quantity="other">%d сокращения</item>
     </plurals>
-    <string name="shortcuts_detail">Введите несколько букв и пробел, и Flickwort напишет весь текст. Например, «снп» может превратиться в «С наилучшими пожеланиями». Сотрите символ сразу после этого, и буквы вернутся. В полях для адресов сайтов и почты нажмите на текст над клавишами.</string>
+    <string name="shortcuts_detail">Введите несколько букв и пробел, и Flickwort напишет весь текст. Например, «снп» может превратиться в «С наилучшими пожеланиями». Клавиша удаления вернёт буквы. В полях для адресов сайтов и почты нажмите на текст над клавишами.</string>
     <string name="shortcuts_privacy">Ваши сокращения остаются на этом телефоне, если вы не разрешите резервное копирование в разделе «О приложении». Они не работают в паролях и пока телефон заблокирован.</string>
     <string name="shortcut_add">Добавить сокращение</string>
     <string name="shortcut_new">Новое сокращение</string>
@@ -410,8 +442,8 @@
         <item>Проверяет весь текст и показывает, что исправить. Нажмите на строку, чтобы исправить её.</item>
         <item>Удерживайте строчки с галочкой</item>
         <item>Переводит текст или выделенное.</item>
-        <item>Сотрите символ сразу после исправления</item>
-        <item>Возвращает ваше слово.</item>
+        <item>После исправления дважды нажмите клавишу удаления</item>
+        <item>Возвращает ваше слово. Одно нажатие стирает только пробел. Это можно изменить в разделе «Ввод текста».</item>
         <item>Нажмите на стрелку над клавишами</item>
         <item>Отменяет последнее слово, исправление или удаление. Удерживайте, чтобы вернуться дальше.</item>
         <item>Сдвиньте палец влево от клавиши удаления</item>

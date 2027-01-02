@@ -10,13 +10,21 @@
     <string name="setup_done">Flickwort ist deine Tastatur</string>
     <string name="setup_step_done">Erledigt</string>
     <string name="try_label">Hier ausprobieren</string>
+    <string name="search_settings">Einstellungen durchsuchen</string>
+    <string name="search_clear">Suche leeren</string>
+    <string name="search_nothing">Keine Einstellung zu „%s“ gefunden.</string>
+    <string name="languages_for_fun">Nur zum Spaß</string>
+    <string name="welcome_languages">Wähle deine Sprachen</string>
+    <string name="welcome_languages_detail">Flickwort korrigiert jede, in der du schreibst.</string>
+    <string name="welcome_tips">Sieh dir die Tipps an</string>
+    <string name="welcome_tips_detail">Wischen und andere Wege, schneller zu schreiben.</string>
 
     <!-- settings -->
     <string name="languages">Sprachen</string>
     <string name="languages_one">Schalte alle Sprachen ein, in denen du schreibst.</string>
     <string name="speech_detail">Pirate und UwU sind Englisch zum Spaß, und Pirate UwU ist beides zugleich. Nur die Weltkugel wechselt zu ihnen. Text in deinen anderen Sprachen wird vorher übersetzt, wenn dieses Handy das kann.</string>
     <string name="speech_preview">Erst zeigen, dann einsetzen</string>
-    <string name="speech_preview_detail">Du tippst ganz normal, und über den Tasten steht, was daraus wird, bis du auf „Nehmen“ tippst. Ist das aus, wird jedes Wort sofort verwandelt, und die Löschtaste direkt danach bringt zurück, was du getippt hast.</string>
+    <string name="speech_preview_detail">Du tippst ganz normal, und über den Tasten steht, was daraus wird, bis du auf „Nehmen“ tippst. Ist das aus, wird jedes Wort sofort verwandelt, und die Löschtaste danach bringt zurück, was du getippt hast.</string>
     <string name="word_packs">Wortpakete</string>
     <string name="word_packs_none">Gaming-Slang, Twitch-Emotes und mehr</string>
     <string name="word_packs_detail">Schalte die Wörter ein, die du und deine Leute benutzen. Flickwort schlägt sie dann vor, korrigiert Tippfehler darin und macht keine anderen Wörter mehr daraus.</string>
@@ -45,7 +53,14 @@
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">Deutsch</string>
     <string name="correct">Wörter beim Schreiben korrigieren</string>
-    <string name="correct_detail">Nur wenn Flickwort sicher ist, was du meinst. Mit der Löschtaste direkt danach kommt dein Wort zurück.</string>
+    <string name="correct_detail">Nur wenn Flickwort sicher ist, was du meinst.</string>
+    <string name="takes_back">Dein Wort mit der Löschtaste zurückholen</string>
+    <string name="takes_back_second">2. Tippen</string>
+    <string name="takes_back_second_detail">Das erste Tippen löscht nur das Leerzeichen oder Satzzeichen, damit du zum Beispiel einen Punkt setzen kannst. Das zweite bringt zurück, was du getippt hast.</string>
+    <string name="takes_back_first">1. Tippen</string>
+    <string name="takes_back_first_detail">Das erste Tippen bringt zurück, was du getippt hast, auch wenn ein früheres Wort oder ein Komma geändert wurde.</string>
+    <string name="takes_back_never">Nie</string>
+    <string name="takes_back_never_detail">Die Löschtaste löscht nur. Der Rückgängig-Pfeil über den Tasten bringt zurück, was du getippt hast.</string>
     <string name="rude_words">Schimpfwörter erlauben</string>
     <string name="rude_words_detail">Ist das aus, werden sie nie vorgeschlagen. Selbst getippte bleiben trotzdem stehen.</string>
     <string name="learned_words">Gelernte Wörter</string>
@@ -103,6 +118,23 @@
     <string name="keys">Tasten</string>
     <string name="row_height">Höhe</string>
     <string name="percent">%d\u00a0%%</string>
+    <string name="spacing">Größe und Abstände</string>
+    <string name="spacing_detail">Höhe der Tasten, Lücken und der Platz um sie herum</string>
+    <string name="fits">Schnellauswahl</string>
+    <string name="fit_original">Original</string>
+    <string name="fit_compact">Kompakt</string>
+    <string name="fit_roomy">Luftig</string>
+    <string name="fit_large">Große Tasten</string>
+    <string name="fit_inward">Weg vom Rand</string>
+    <string name="key_gap">Abstand zwischen Tasten</string>
+    <string name="row_gap">Abstand zwischen Reihen</string>
+    <string name="gap_note">Mit mehr Abstand sehen die Tasten kleiner aus, sind aber nicht schwerer zu treffen: Wer zwischen zwei Tasten tippt, trifft die nähere.</string>
+    <string name="around_keys">Um die Tasten herum</string>
+    <string name="edge">Platz an den Seiten</string>
+    <string name="edge_detail">Hält die Tasten vom Bildschirmrand fern, zum Beispiel wenn er gebogen ist oder dein Handballen ihn berührt.</string>
+    <string name="lift">Platz darunter</string>
+    <string name="lift_detail">Rückt die Tasten nach oben, damit du die Daumen weniger beugen musst. Nicht im Querformat.</string>
+    <string name="millimeters">%.1f\u00a0mm</string>
     <string name="text_size">Größe von Buchstaben und Wörtern</string>
     <string name="text_size_phone">Wie das Handy</string>
     <string name="text_size_normal">Normal</string>
@@ -141,7 +173,7 @@
     <string name="mend">Grammatik beim Tippen verbessern</string>
     <string name="mend_detail">Ändert auch frühere Wörter, wenn der Rest des Satzes zeigt, dass sie falsch sind, zum Beispiel „das“ in „ich weiß, das er kommt“.</string>
     <string name="add_commas">Fehlende Kommas</string>
-    <string name="add_commas_detail">Setzt ein Komma, wo sicher eins fehlt, zum Beispiel vor „dass“. Mit der Löschtaste direkt danach verschwindet es wieder.</string>
+    <string name="add_commas_detail">Setzt ein Komma, wo sicher eins fehlt, zum Beispiel vor „dass“. Der Rückgängig-Pfeil über den Tasten nimmt es zurück.</string>
     <string name="double_space">Punkt durch zwei Leerzeichen</string>
     <string name="double_space_detail">Tippe nach einem Wort zweimal auf die Leertaste.</string>
     <string name="learned_words_zero">Noch keine</string>
@@ -197,7 +229,7 @@
         <item quantity="one">%d Kürzel</item>
         <item quantity="other">%d Kürzel</item>
     </plurals>
-    <string name="shortcuts_detail">Tippe ein paar Buchstaben und ein Leerzeichen, und Flickwort schreibt den ganzen Text. So kann aus „mfg“ zum Beispiel „Mit freundlichen Grüßen“ werden. Mit der Löschtaste direkt danach kommen die Buchstaben zurück. In Feldern für Web- und E-Mail-Adressen tippst du stattdessen auf den Text über den Tasten.</string>
+    <string name="shortcuts_detail">Tippe ein paar Buchstaben und ein Leerzeichen, und Flickwort schreibt den ganzen Text. So kann aus „mfg“ zum Beispiel „Mit freundlichen Grüßen“ werden. Mit der Löschtaste kommen die Buchstaben zurück. In Feldern für Web- und E-Mail-Adressen tippst du stattdessen auf den Text über den Tasten.</string>
     <string name="shortcuts_privacy">Deine Kürzel bleiben auf diesem Handy, solange du unter „Über Flickwort“ keine Backups erlaubst. Bei Passwörtern und bei gesperrtem Handy funktionieren sie nicht.</string>
     <string name="shortcut_add">Kürzel hinzufügen</string>
     <string name="shortcut_new">Neues Kürzel</string>
@@ -392,8 +424,8 @@
         <item>Prüft den ganzen Text und zeigt, was zu verbessern ist. Tippe auf eine Zeile, um sie zu übernehmen.</item>
         <item>Die Zeilen mit dem Haken gedrückt halten</item>
         <item>Übersetzt den Text oder was markiert ist.</item>
-        <item>Direkt nach einer Korrektur die Löschtaste drücken</item>
-        <item>Bringt dein Wort zurück.</item>
+        <item>Nach einer Korrektur zweimal auf die Löschtaste tippen</item>
+        <item>Bringt dein Wort zurück. Einmal löscht nur das Leerzeichen. Unter „Schreiben“ kannst du das ändern.</item>
         <item>Auf den Pfeil über den Tasten tippen</item>
         <item>Macht das letzte Wort, die letzte Korrektur oder das letzte Löschen rückgängig. Gedrückt halten geht weiter zurück.</item>
         <item>Von der Löschtaste nach links wischen</item>

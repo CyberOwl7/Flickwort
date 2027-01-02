@@ -6,14 +6,14 @@
 //! sentences are compared once more by the network that sees more of each of them, see [`crate::net`].
 
 use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hasher};
 
 use crate::context::Before;
 use crate::correct::{Judge, upper};
-use crate::glide::{LETTER, Trail, best_after, children, cost_of, ends, ways};
+use crate::glide::{LETTER, Trail, best_after, best_of, cost_of};
 use crate::glide_net::Meant;
 use crate::languages::Languages;
-use crate::words::{Entry, ROOT, Words};
+use crate::map::{Map, NumberMap, Step, ways};
+use crate::words::{Entry, Words};
 use crate::{Capitals, Point, text};
 
 /// How many partial sentences to keep at each point.
@@ -112,25 +112,7 @@ struct Histories<'a> {
     lists: Vec<List<'a>>,
     all: Vec<History>,
     /// What comes out if a word of one of the lists is added to one of them, by its node. `None` if it is not offered.
-    next: HashMap<(u32, u32, u32), Option<u32>, BuildHasherDefault<Mixer>>,
-}
-
-/// Mixes a few small numbers. Much faster than what protects from attackers.
-#[derive(Default)]
-struct Mixer(u64);
-
-impl Hasher for Mixer {
-    fn finish(&self) -> u64 {
-        self.0 ^ self.0 >> 32
-    }
-
-    fn write(&mut self, bytes: &[u8]) {
-        bytes.iter().for_each(|&byte| self.write_u32(byte.into()));
-    }
-
-    fn write_u32(&mut self, number: u32) {
-        self.0 = (self.0.rotate_left(5) ^ u64::from(number)).wrapping_mul(0x517c_c1b7_2722_0a95);
-    }
+    next: NumberMap<(u32, u32, u32), Option<u32>>,
 }
 
 impl<'a> Histories<'a> {
@@ -207,22 +189,14 @@ struct State {
     node: u32,
     /// With the least that this word and all before it cost.
     trail: Trail,
+    /// The total of the trail, while that is compared with others.
+    total: f32,
 }
 
 impl State {
     fn key(&self) -> (u32, u32, u32) {
         (self.history, self.list, self.node)
     }
-}
-
-/// A way to begin a word.
-#[derive(Clone, Copy)]
-struct Beginning {
-    list: u32,
-    node: usize,
-    place: usize,
-    extra: f32,
-    word: f32,
 }
 
 /// Where a sentence can go on with another word.
@@ -239,10 +213,12 @@ struct Search<'a> {
     /// Partial sentences that cost this much more than the best one are given up.
     worst: f32,
     histories: Histories<'a>,
-    beginnings: Vec<Beginning>,
+    /// Each list with the ways to begin a word, and where the words in it go on.
+    beginnings: Vec<(u32, Step)>,
+    maps: Vec<Map<'a>>,
     states: Vec<State>,
     /// Where each partial word is in `states`.
-    slots: HashMap<(u32, u32, u32), usize, BuildHasherDefault<Mixer>>,
+    slots: NumberMap<(u32, u32, u32), usize>,
     reached: Vec<State>,
     endings: Vec<Ending>,
     /// How likely it is that no letter was meant so far.
@@ -257,12 +233,12 @@ impl<'a> Search<'a> {
             let own = [judge.learned, judge.words].into_iter().filter(|words| !words.is_empty());
             lists.extend(own.map(|words| List { judge: *judge, language, words }));
         }
-        let mut beginnings = Vec::new();
-        for (list, words) in lists.iter().map(|list| list.words).enumerate() {
-            children(words, meant, ROOT, None, 0.0, &mut |node, place, extra| {
-                beginnings.push(Beginning { list: list as u32, node, place, extra, word: words.best(node) });
-            });
-        }
+        let maps: Vec<Map> = lists.iter().map(|list| Map::new(list.words, meant)).collect();
+        let beginnings = maps.iter().enumerate().flat_map(|(list, map)| {
+            let beginnings = map.beginnings().into_iter();
+            beginnings.map(move |step| (list as u32, step))
+        });
+        let beginnings = beginnings.collect();
         // the language that the text before is in, which the first word can still leave
         let likeliest = (0..leans.len()).min_by(|&a, &b| leans[a].total_cmp(&leans[b])).unwrap_or(0);
         let list = lists.iter().position(|list| list.language == likeliest).unwrap_or(0);
@@ -271,10 +247,11 @@ impl<'a> Search<'a> {
         Search {
             meant,
             worst,
-            histories: Histories { lists, all: vec![start], next: HashMap::default() },
+            histories: Histories { lists, all: vec![start], next: NumberMap::default() },
             beginnings,
+            maps,
             states: Vec::new(),
-            slots: HashMap::default(),
+            slots: NumberMap::default(),
             reached: Vec::new(),
             endings: Vec::new(),
             nothing: 1.0,
@@ -283,28 +260,28 @@ impl<'a> Search<'a> {
 
     /// Goes on to the next point of the path.
     fn step(&mut self, chances: &[f32]) {
-        let Search { meant, histories, states, reached, endings, .. } = self;
+        let Search { histories, beginnings, maps, states, reached, endings, .. } = self;
         reached.clear();
         endings.clear();
         // most ways lead to something that is too unlikely to look at any closer
         let limit = best_after(states.iter().map(|state| state.trail), chances) + self.worst;
         endings.push(Ending { history: NO_WORDS, extra: 0.0, chance: self.nothing, here: None });
         for state in states.iter() {
-            let words = histories.lists[state.list as usize].words;
-            let (node, trail) = (state.node as usize, state.trail);
-            let (chance, sentence) = (trail.chance(), trail.least - words.best(node));
-            children(words, meant, node, Some(trail.place), trail.extra, &mut |node, place, extra| {
-                let (least, now) = (sentence + words.best(node), chance * chances[place + 1]);
-                let trail = Trail { place, extra, least, now, before: 0.0 };
-                if trail.total() <= limit {
+            let trail = state.trail;
+            let onward = maps[state.list as usize].onward(state.node as usize, trail.place);
+            let (chance, sentence) = (trail.chance(), trail.least - onward.best);
+            for &Step { node, place, extra, best } in &onward.steps {
+                let now = chance * chances[place + 1];
+                let trail = Trail { place, extra: trail.extra + extra, least: sentence + best, now, before: 0.0 };
+                if trail.is_within(limit) {
                     reached.push(State { node: node as u32, trail, ..*state });
                 }
-            });
-            ends(words, meant, node, trail.place, trail.extra, &mut |node, extra| {
+            }
+            for &(node, extra) in &onward.ends {
                 if let Some(history) = histories.after(state.history, state.list, node) {
-                    endings.push(Ending { history, extra, chance, here: Some(trail.place) });
+                    endings.push(Ending { history, extra: trail.extra + extra, chance, here: Some(trail.place) });
                 }
-            });
+            }
         }
         for ending in endings.iter() {
             let sentence = histories.get(ending.history).cost;
@@ -312,21 +289,20 @@ impl<'a> Search<'a> {
             if least > limit || ending.chance <= 0.0 {
                 continue;
             }
-            for &Beginning { list, node, place, extra, word } in &self.beginnings {
-                let mut reach = |node: usize, place: usize, extra: f32, word: f32| {
+            for &(list, step) in beginnings.iter() {
+                let mut reach = |Step { node, place, extra, best }: Step| {
                     let now = ending.chance * chances[place + 1];
-                    let trail = Trail { place, extra: ending.extra + extra, least: sentence + word, now, before: 0.0 };
-                    if trail.total() <= limit {
-                        reached.push(State { history: ending.history, list, node: node as u32, trail });
+                    let trail = Trail { place, extra: ending.extra + extra, least: sentence + best, now, before: 0.0 };
+                    if trail.is_within(limit) {
+                        reached.push(State { history: ending.history, list, node: node as u32, trail, total: 0.0 });
                     }
                 };
-                reach(node, place, extra, word);
-                if Some(place) == ending.here {
+                reach(step);
+                if Some(step.place) == ending.here {
                     // the word begins with the last letter of the one before, and the finger has stayed there
-                    let words = histories.lists[list as usize].words;
-                    children(words, meant, node, ending.here, extra + LETTER, &mut |node, place, extra| {
-                        reach(node, place, extra, words.best(node));
-                    });
+                    for next in &maps[list as usize].onward(step.node, step.place).steps {
+                        reach(Step { extra: step.extra + LETTER + next.extra, ..*next });
+                    }
                 }
             }
         }
@@ -362,11 +338,11 @@ impl<'a> Search<'a> {
         let most = states.iter().map(|state| state.trail.chance()).fold(self.nothing, f32::max).max(f32::MIN_POSITIVE);
         self.nothing /= most;
         states.iter_mut().for_each(|state| state.trail.divide(most));
-        let total = |state: &State| state.trail.total();
-        let best = states.iter().map(total).fold(f32::INFINITY, f32::min);
-        states.retain(|state| total(state) <= best + worst);
+        let limit = best_of(states.iter().map(|state| state.trail)) + worst;
+        states.retain(|state| state.trail.is_within(limit));
         if states.len() > BEAM {
-            states.select_nth_unstable_by(BEAM, |a, b| total(a).total_cmp(&total(b)).then(a.key().cmp(&b.key())));
+            states.iter_mut().for_each(|state| state.total = state.trail.total());
+            states.select_nth_unstable_by(BEAM, |a, b| a.total.total_cmp(&b.total).then(a.key().cmp(&b.key())));
             states.truncate(BEAM);
         }
     }
@@ -375,11 +351,11 @@ impl<'a> Search<'a> {
     fn best(&mut self, before: &str) -> Option<u32> {
         let mut found: Vec<(f32, u32)> = Vec::new();
         for state in &self.states {
-            let words = self.histories.lists[state.list as usize].words;
-            ends(words, self.meant, state.node as usize, state.trail.place, state.trail.cost(), &mut |node, cost| {
+            let onward = self.maps[state.list as usize].onward(state.node as usize, state.trail.place);
+            for &(node, extra) in &onward.ends {
                 let history = self.histories.after(state.history, state.list, node);
-                found.extend(history.map(|history| (cost, history)));
-            });
+                found.extend(history.map(|history| (state.trail.cost() + extra, history)));
+            }
         }
         if found.is_empty() {
             // the finger was lifted too early, or slipped at the end: better a guess than to lose the whole sentence
@@ -413,7 +389,7 @@ impl<'a> Search<'a> {
             let (list, entry) = self.histories.word(step);
             cost += *read.entry(step).or_insert_with(|| {
                 let Some(net) = list.judge.net else { return 0.0 };
-                net.find(entry.key).map_or(entry.cost, |word| -net.expect(&text).logs[word])
+                net.find(entry.key).map_or(entry.cost, |word| -net.likelihood(&text, word))
             });
             text += entry.key;
             text.push(' ');
@@ -426,7 +402,7 @@ impl<'a> Search<'a> {
         let best = self.histories.steps(best);
         // how likely the partial sentences are that share this many words with it, and no more
         let mut shares = vec![0.0; best.len() + 1];
-        let least = self.states.iter().map(|state| state.trail.total()).fold(f32::INFINITY, f32::min);
+        let least = best_of(self.states.iter().map(|state| state.trail));
         for state in &self.states {
             let mut history = state.history;
             while history != NO_WORDS && best.get(self.histories.get(history).count - 1) != Some(&history) {

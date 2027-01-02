@@ -147,3 +147,26 @@ fn offers_the_next_word_of_messages_in_other_languages() {
         assert!(score.share() > least, "{:.1}%", score.share());
     }
 }
+
+/// What was found out for one list of words must not be used for the next one.
+#[test]
+fn forgets_what_it_knew_when_the_words_change() {
+    let changes: [fn(&mut Engine); 3] = [
+        |engine| engine.set_learned(["skibidi"]),
+        |engine| engine.set_hidden(["the", "a", "my", "your", "this", "it", "and", "i", "you"]),
+        |engine| engine.allow_rude(true),
+    ];
+    let ask = |english: &Engine, german: &Engine| {
+        let languages = Languages::new(&[english, german]);
+        ["", "we can go to ", "ich gehe in "].map(|before| languages.next(before, Capitals::None, 60))
+    };
+    let german = GERMAN.engine_on(&ENGLISH);
+    let mut used = ENGLISH.engine();
+    for count in 1..=changes.len() {
+        ask(&used, &german);
+        changes[count - 1](&mut used);
+        let mut fresh = ENGLISH.engine();
+        changes[..count].iter().for_each(|change| change(&mut fresh));
+        assert_eq!(ask(&used, &german), ask(&fresh, &german));
+    }
+}

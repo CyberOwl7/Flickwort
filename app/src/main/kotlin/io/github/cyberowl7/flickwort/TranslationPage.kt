@@ -13,7 +13,7 @@ import androidx.compose.ui.res.stringResource
 
 /** The settings for translating the text field. */
 @Composable
-fun TranslationPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.translation), onBack) {
+fun TranslationPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.translation), onBack, canTry = true) {
     val context = LocalContext.current
     var targets by remember { mutableStateOf(preferences.translationTargets) }
     var changes by remember { mutableIntStateOf(0) }
@@ -27,7 +27,6 @@ fun TranslationPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage
         (phone + Edition.translationService(context, preferences)?.languages.orEmpty()).distinct().sortedBy { languageName(context, it) }
     }
     Note(stringResource(R.string.translation_detail))
-    TryIt()
     Edition.TranslatorSettings(preferences)
     Edition.translationService(context, preferences)?.let { service ->
         Group(stringResource(R.string.preview)) {

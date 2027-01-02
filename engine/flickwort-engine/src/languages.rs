@@ -92,7 +92,21 @@ impl<'a> Languages<'a> {
             let is_foreign = self.judges.iter().any(|other| {
                 !judge.is_listed(&key) && other.is_listed(&key) || !judge.offers(&key) && other.offers(&key)
             });
-            is_foreign || read(index).is_some_and(|other| other != language)
+            // "im" is German, but in the middle of English words it is "I'm". At the start it takes more of them, because
+            // of "im home office ist ...", and nouns have capitals in German.
+            let is_ours = |index: usize| read(index) == Some(language);
+            let behind = words.len() - index - 1;
+            let is_bare = judge.words.is_bare(&key)
+                && behind > 0
+                && (index + 1..words.len()).all(is_ours)
+                && if index > 0 {
+                    is_ours(index - 1)
+                } else {
+                    before_text.is_empty()
+                        && behind + usize::from(ends) > 2
+                        && !words[1].shown.starts_with(char::is_uppercase)
+                };
+            !is_bare && (is_foreign || read(index).is_some_and(|other| other != language))
         };
         let words: Vec<Finished> = words
             .iter()

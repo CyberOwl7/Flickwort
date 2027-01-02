@@ -174,6 +174,8 @@ class OnlineTranslator(
     override val languages get() = service.languages
 
     override fun translate(text: String, from: String?, to: String, cancelled: AtomicBoolean): Translation? {
+        // keys only have plain characters, so this one was not copied well, and no other can be sent
+        if (access.key.any { it !in ' '..'~' }) throw TranslationException(TranslationProblem.KEY)
         try {
             val answers = service.requests(access, text, from, to).asSequence().map(post)
             var answer: Answer? = null

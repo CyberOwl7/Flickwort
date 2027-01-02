@@ -4,7 +4,9 @@ package io.github.cyberowl7.flickwort
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.annotation.ArrayRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,15 +26,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.cyberowl7.flickwort.typing.Gestures
 import io.github.cyberowl7.flickwort.typing.Language
+import io.github.cyberowl7.flickwort.typing.TakesBack
 
 // The smaller screens of the settings.
 
@@ -41,7 +46,7 @@ fun LanguagesPage(
     preferences: Preferences,
     onBack: () -> Unit,
     onOpen: (Screen) -> Unit,
-) = SettingsPage(stringResource(R.string.languages), onBack) {
+) = SettingsPage(stringResource(R.string.languages), onBack, canTry = true) {
     var languages by remember { mutableStateOf(preferences.languages) }
     var choice by remember { mutableStateOf(preferences.languageChoice) }
     var ranks by remember { mutableStateOf(preferences.ranksLanguages) }
@@ -51,8 +56,8 @@ fun LanguagesPage(
         preferences.listen(update)
         onDispose { preferences.stopListening(update) }
     }
-    Group {
-        for (language in Language.entries) {
+    val languageRows = @Composable { rows: List<Language> ->
+        for (language in rows) {
             val isOn = language in languages
             // one has to stay
             Edition.LanguageRow(language, isOn, enabled = !isOn || languages.size > 1) { turnOn ->
@@ -61,12 +66,9 @@ fun LanguagesPage(
             }
         }
     }
-    if (languages.any { it.speech != null }) {
-        Group {
-            SettingSwitch(R.string.speech_preview, R.string.speech_preview_detail, preferences::previewsSpeech)
-        }
-        Note(stringResource(R.string.speech_detail))
-    }
+    val (forFun, real) = Language.entries.partition { it.speech != null }
+    Group { languageRows(real) }
+    if (languages.size == 1) Note(stringResource(R.string.languages_one))
     Group {
         val packs = WordPack.entries.filter { pack -> languages.any { pack in preferences.packs(it.base) } }
         LinkRow(
@@ -88,7 +90,7 @@ fun LanguagesPage(
             }
         }
     }
-    Note(stringResource(if (languages.size == 1) R.string.languages_one else choice.detail))
+    if (languages.size > 1) Note(stringResource(choice.detail))
     // whoever picks the language needs no guess
     if (languages.size > 1 && choice != LanguageChoice.PICKED) {
         Group(stringResource(R.string.language_ladder)) {
@@ -109,6 +111,16 @@ fun LanguagesPage(
         }
     }
     KeysGroup(preferences, languages)
+    Group(stringResource(R.string.languages_for_fun)) {
+        languageRows(forFun)
+        if (languages.any { it.speech != null }) SettingSwitch(R.string.speech_preview, R.string.speech_preview_detail, preferences::previewsSpeech)
+        Text(
+            stringResource(R.string.speech_detail),
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val context = LocalContext.current
         Group {
@@ -149,7 +161,7 @@ private fun KeysGroup(preferences: Preferences, languages: List<Language>) {
 
 /** Lets the user turn on words that only some people write, for each of their languages. */
 @Composable
-fun WordPacksPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.word_packs), onBack) {
+fun WordPacksPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.word_packs), onBack, canTry = true) {
     val languages = remember { preferences.languages.map { it.base }.distinct() }
     Note(stringResource(if (languages.size > 1) R.string.word_packs_detail_each else R.string.word_packs_detail))
     for (language in languages) {
@@ -163,7 +175,6 @@ fun WordPacksPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(s
             }
         }
     }
-    TryIt()
 }
 
 /** One of several things in an order that the user can change. */
@@ -185,7 +196,7 @@ fun TypingPage(
     onBack: () -> Unit,
     onOpen: (Screen) -> Unit,
 ) =
-    SettingsPage(stringResource(R.string.typing), onBack) {
+    SettingsPage(stringResource(R.string.typing), onBack, canTry = true) {
         val context = LocalContext.current
         val words = learnedWords(memory)
         val shortcuts = shortcutsOf(shortcutMemory)
@@ -197,6 +208,7 @@ fun TypingPage(
             SettingSwitch(R.string.next_words, R.string.next_words_detail, preferences::offersNext)
             SettingSwitch(R.string.rude_words, R.string.rude_words_detail, preferences::allowsRudeWords)
         }
+        TakesBackGroup(preferences)
         Group(stringResource(R.string.typing_yours)) {
             LinkRow(
                 stringResource(R.string.learned_words),
@@ -232,7 +244,6 @@ fun TypingPage(
             ) { SpellChecker.openSettings(context) }
             SettingSwitch(R.string.checks_everywhere, R.string.checks_everywhere_detail, preferences::checksEverywhere)
         }
-        TryIt()
 
         if (asksToForget) {
             ForgetDialog(stringResource(R.string.forget_habits_question), onDismiss = { asksToForget = false }) {
@@ -242,9 +253,36 @@ fun TypingPage(
         }
     }
 
+/** Lets the user choose when backspace brings back a word that Flickwort has changed. */
+@Composable
+private fun TakesBackGroup(preferences: Preferences) {
+    var chosen by remember { mutableStateOf(preferences.takesBack) }
+    val (titles, details) = TakesBack.entries.map {
+        when (it) {
+            TakesBack.SECOND_PRESS -> R.string.takes_back_second to R.string.takes_back_second_detail
+            TakesBack.FIRST_PRESS -> R.string.takes_back_first to R.string.takes_back_first_detail
+            TakesBack.NEVER -> R.string.takes_back_never to R.string.takes_back_never_detail
+        }
+    }.unzip()
+    Group(stringResource(R.string.takes_back)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Segments(TakesBack.entries, chosen, name = { stringResource(titles[it.ordinal]) }) {
+                chosen = it
+                preferences.takesBack = it
+            }
+            Text(
+                stringResource(details[chosen.ordinal]),
+                Modifier.padding(top = 8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
 /** Where the tools for selecting, copying and pasting are, which ones, and what happens to copied texts. */
 @Composable
-fun ToolsPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.tools), onBack) {
+fun ToolsPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.tools), onBack, canTry = true) {
     var place by remember { mutableStateOf(preferences.toolPlace) }
     var tools by remember { mutableStateOf(preferences.tools) }
     Group(stringResource(R.string.tool_place)) {
@@ -265,7 +303,6 @@ fun ToolsPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(strin
             )
         }
     }
-    TryIt()
     Group(stringResource(R.string.clipboard)) {
         SettingSwitch(R.string.offer_clips, R.string.offer_clips_detail, preferences::offersClips)
         SettingSwitch(R.string.remember_clips, R.string.remember_clips_detail, preferences::remembersClips)
@@ -283,7 +320,7 @@ fun ToolsPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(strin
 }
 
 @Composable
-fun GesturesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.gestures), onBack) {
+fun GesturesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.gestures), onBack, canTry = true) {
     var gestures by remember { mutableStateOf(preferences.gestures) }
     val change = { changed: Gestures ->
         gestures = changed
@@ -311,11 +348,10 @@ fun GesturesPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(st
             change(gestures.copy(opensNumberPad = it))
         }
     }
-    TryIt()
 }
 
 @Composable
-fun TouchPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.touch), onBack) {
+fun TouchPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(stringResource(R.string.touch), onBack, canTry = true) {
     var holdTime by remember { mutableStateOf(preferences.holdTime) }
     Group {
         SettingSwitch(R.string.vibrate, R.string.vibrate_detail, preferences::vibrate)
@@ -340,23 +376,60 @@ fun TouchPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage(strin
             )
         }
     }
-    TryIt()
 }
 
 @Composable
-fun TipsPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.tips), onBack) {
-    val tips = listOf(
-        R.string.tips_write to R.array.tips_write,
-        R.string.tips_fix to R.array.tips_fix,
-        R.string.tips_more to R.array.tips_more,
-    )
-    for ((title, items) in tips) {
-        Group(stringResource(title)) {
+fun TipsPage(onBack: () -> Unit) = SettingsPage(stringResource(R.string.tips), onBack, canTry = true) {
+    for (tips in Tips.entries) {
+        Group(stringResource(tips.title)) {
             // each gesture is followed by what it does
-            for ((gesture, effect) in stringArrayResource(items).toList().chunked(2)) {
-                RowText(gesture, effect, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).semantics(mergeDescendants = true) {})
+            for ((index, tip) in stringArrayResource(tips.texts).toList().chunked(2).withIndex()) {
+                val (gesture, effect) = tip
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).semantics(mergeDescendants = true) {},
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TipPicture(tips.pictures[index])
+                    RowText(gesture, effect, Modifier.weight(1f))
+                }
             }
         }
+    }
+}
+
+/** The tips, and a [picture][pictures] of the key or button that each is about: an icon, or what is written on the key. */
+enum class Tips(@param:StringRes val title: Int, @param:ArrayRes val texts: Int, val pictures: List<Any>) {
+    WRITE(
+        R.string.tips_write,
+        R.array.tips_write,
+        listOf(R.drawable.ic_gestures, R.drawable.ic_to_down, "é", "?123", R.drawable.ic_shift, R.drawable.ic_space),
+    ),
+    FIX(
+        R.string.tips_fix,
+        R.array.tips_fix,
+        listOf(
+            R.drawable.ic_check_text, R.drawable.ic_check_text, R.drawable.ic_backspace, R.drawable.ic_undo, R.drawable.ic_backspace,
+            R.drawable.ic_typing, R.drawable.ic_space, R.drawable.ic_remove,
+        ),
+    ),
+    MORE(
+        R.string.tips_more,
+        R.array.tips_more,
+        listOf(
+            R.drawable.ic_split, R.drawable.ic_tools, R.drawable.ic_edit_text, R.drawable.ic_clipboard, R.drawable.ic_emoji, R.drawable.ic_search,
+            R.drawable.ic_key, "👍", R.drawable.ic_enter, ",", R.drawable.ic_space,
+        ),
+    ),
+}
+
+@Composable
+private fun TipPicture(picture: Any) = when (picture) {
+    is Int -> RowIcon(picture)
+    // it is only a picture, so it has one size and is not read aloud
+    else -> RowPicture {
+        val size = with(LocalDensity.current) { (if (picture.toString().length > 1 && picture != "👍") 12.dp else 20.dp).toSp() }
+        Text(picture.toString(), Modifier.clearAndSetSemantics {}, color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = size)
     }
 }
 
