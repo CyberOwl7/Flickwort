@@ -47,10 +47,52 @@ impl Table {
 
     /// Adds the rows from `first` on to `output`, each as often as `inputs` says.
     pub fn add(&self, data: &[u8], first: usize, output: &mut [f32], inputs: impl Iterator<Item = f32>) {
-        for (index, input) in inputs.enumerate() {
-            if input != 0.0 {
-                let row = self.row(data, first + index);
-                output.iter_mut().zip(row).for_each(|(output, weight)| *output += input * weight);
+        let rows = data[self.start + first * self.width..].chunks_exact(self.width).zip(&self.scales[first..]);
+        let rows = inputs.zip(rows).map(|(input, (row, &scale))| (input, scale, row));
+        add_rows(output, rows, |&byte, scale| f32::from(byte as i8) * scale);
+    }
+
+    /// The same as [`Table::add`] with all rows for several places at once, whose inputs and outputs follow each other.
+    /// Much faster than one after the other, because each weight is only read once.
+    pub fn add_all(&self, data: &[u8], outputs: &mut [f32], inputs: &[f32]) {
+        let mut weights = vec![0.0; GROUP * self.width];
+        for first in (0..self.len()).step_by(GROUP) {
+            let rows = first..(first + GROUP).min(self.len());
+            for (index, weights) in rows.clone().zip(weights.chunks_exact_mut(self.width)) {
+                weights.iter_mut().zip(self.row(data, index)).for_each(|(weight, number)| *weight = number);
+            }
+            for (output, input) in outputs.chunks_exact_mut(self.width).zip(inputs.chunks_exact(self.len())) {
+                add(output, &weights, input[rows.clone()].iter().copied());
+            }
+        }
+    }
+}
+
+/// How many rows to read at once. They fit into the fastest memory.
+const GROUP: usize = 8;
+
+/// Adds rows to `output`. Each one has how often to add it, its scale and its numbers, which `weight` reads.
+fn add_rows<'a, N: 'a>(
+    output: &mut [f32],
+    rows: impl Iterator<Item = (f32, f32, &'a [N])>,
+    weight: impl Fn(&N, f32) -> f32,
+) {
+    let mut rows = rows.filter(|row| row.0 != 0.0).fuse();
+    loop {
+        // four at once are much faster, and add up to the same as one after the other
+        match [(); 4].map(|()| rows.next()) {
+            [Some(a), Some(b), Some(c), Some(d)] => {
+                let numbers = a.2.iter().zip(b.2).zip(c.2.iter().zip(d.2));
+                for (output, ((e, f), (g, h))) in output.iter_mut().zip(numbers) {
+                    let half = *output + a.0 * weight(e, a.1) + b.0 * weight(f, b.1);
+                    *output = half + c.0 * weight(g, c.1) + d.0 * weight(h, d.1);
+                }
+            }
+            last => {
+                for (input, scale, row) in last.into_iter().flatten() {
+                    output.iter_mut().zip(row).for_each(|(output, number)| *output += input * weight(number, scale));
+                }
+                return;
             }
         }
     }
@@ -73,11 +115,24 @@ pub struct Net {
     places: Recent<(String, String, bool), Place, 4>,
     /// The same for what may come next, by the text before it.
     expected: Recent<String, Arc<Expected>, 4>,
+    /// The same for single words that come next. A stroke of several words is read again and again while it goes on, and
+    /// has many possible beginnings each time.
+    views: Recent<String, Arc<View>, 256>,
 }
 
 /// What the words around a place in the text say about it.
 #[derive(Clone)]
 pub(crate) struct Place(Vec<f32>);
+
+/// The same with a place in whole numbers, for comparing it with many words. Those are much faster to add up, and these
+/// are fine enough and never too large for that.
+struct View {
+    values: Vec<i16>,
+    /// What the whole numbers are multiplied with.
+    step: f32,
+    /// What to take away from the score of each word, so that all of them together are certain.
+    total: f32,
+}
 
 /// What may come next after a text.
 pub(crate) struct Expected {
@@ -219,6 +274,7 @@ impl Net {
             lines,
             places: Recent::default(),
             expected: Recent::default(),
+            views: Recent::default(),
             data,
         })
     }
@@ -291,7 +347,7 @@ impl Net {
     /// What may come after the text `before`, when nothing behind it is known.
     pub(crate) fn expect(&self, before: &str) -> Arc<Expected> {
         self.expected.answer(before.to_owned(), |before| {
-            let logs = self.likelihoods(&self.place(before, "", false));
+            let logs = self.likelihoods(&self.place(before, "", false)).1;
             let mut likeliest: Vec<usize> = (1..logs.len()).collect();
             if likeliest.len() > EXPECTED {
                 likeliest.select_nth_unstable_by(EXPECTED, |&a, &b| logs[b].total_cmp(&logs[a]));
@@ -302,33 +358,42 @@ impl Net {
         })
     }
 
-    /// How likely each word is there, see [`Expected::logs`].
-    fn likelihoods(&self, place: &Place) -> Vec<f32> {
-        let Table { scales, start, width } = &self.words_table;
-        let rows = self.data[*start..].chunks_exact(*width);
-        // whole numbers are much faster to add up, and these are fine enough and never too large for that
+    /// How likely the word with the number `index` is after the text `before`, as a logarithm. The same as
+    /// [`Net::expect`] says, for asking about few words after many texts.
+    pub(crate) fn likelihood(&self, before: &str, index: usize) -> f32 {
+        let view =
+            self.views.answer(before.to_owned(), |before| Arc::new(self.likelihoods(&self.place(before, "", false)).0));
+        self.log(&view, index) - view.total
+    }
+
+    /// The place in whole numbers, and how likely each word is there, see [`Expected::logs`].
+    fn likelihoods(&self, place: &Place) -> (View, Vec<f32>) {
         let largest = place.0.iter().fold(f32::MIN_POSITIVE, |largest, value| value.abs().max(largest));
         let step = largest / FINEST;
-        let values: Vec<i16> = place.0.iter().map(|value| (value / step) as i16).collect();
-        let mut logs: Vec<f32> = rows
-            .zip(scales)
-            .zip(&self.bias)
-            .map(|((row, scale), bias)| bias + scale * step * fit(row, &values) as f32)
-            .collect();
+        let values = place.0.iter().map(|value| (value / step) as i16).collect();
+        let mut view = View { values, step, total: 0.0 };
+        let mut logs: Vec<f32> = (0..self.words).map(|word| self.log(&view, word)).collect();
         let most = logs.iter().copied().fold(f32::NEG_INFINITY, f32::max);
         let sum: f32 = logs.iter().map(|log| (log - most).exp()).sum();
-        logs.iter_mut().for_each(|log| *log -= most + sum.ln());
-        logs
+        view.total = most + sum.ln();
+        logs.iter_mut().for_each(|log| *log -= view.total);
+        (view, logs)
+    }
+
+    fn log(&self, view: &View, word: usize) -> f32 {
+        let Table { scales, start, width } = &self.words_table;
+        let row = &self.data[start + word * width..][..*width];
+        self.bias[word] + scales[word] * view.step * fit(row, &view.values) as f32
     }
 }
 
 /// Multiplies the bytes of a row with `values` and adds everything up.
-fn fit(row: &[u8], values: &[i16]) -> i32 {
-    // in parts of a fixed size, which compilers turn into much faster code
-    let ((parts, rest), (value_parts, value_rest)) = (row.as_chunks::<16>(), values.as_chunks::<16>());
+pub(crate) fn fit(row: &[u8], values: &[i16]) -> i32 {
     let add = |row: &[u8], values: &[i16]| -> i32 {
-        row.iter().zip(values).map(|(&a, &b)| i32::from(a as i8) * i32::from(b)).sum()
+        row.iter().zip(values).map(|(&weight, &value)| i32::from(weight as i8) * i32::from(value)).sum()
     };
+    // in parts of a fixed size, which compilers turn into much faster code
+    let ((parts, rest), (value_parts, value_rest)) = (row.as_chunks::<32>(), values.as_chunks::<32>());
     parts.iter().zip(value_parts).map(|(row, values)| add(row, values)).sum::<i32>() + add(rest, value_rest)
 }
 
@@ -376,11 +441,8 @@ impl Net {
 
 /// Adds the rows of `weights`, each as often as `inputs` says.
 pub(crate) fn add(output: &mut [f32], weights: &[f32], inputs: impl Iterator<Item = f32>) {
-    for (row, input) in weights.chunks_exact(output.len()).zip(inputs) {
-        if input != 0.0 {
-            output.iter_mut().zip(row).for_each(|(output, weight)| *output += input * weight);
-        }
-    }
+    let rows = inputs.zip(weights.chunks_exact(output.len())).map(|(input, row)| (input, 1.0, row));
+    add_rows(output, rows, |&weight, _| weight);
 }
 
 #[cfg(test)]
@@ -432,10 +494,12 @@ mod tests {
         assert!(a.is_finite() && b.is_finite());
         assert_eq!(net.score(&place, "c"), None);
         assert_eq!(net.score(&place, ""), None);
-        let logs = net.likelihoods(&place);
+        let logs = net.likelihoods(&place).1;
         assert!((logs.iter().map(|log| log.exp()).sum::<f32>() - 1.0).abs() < 1e-5);
         assert!((logs[2] - logs[1] - (b - a)).abs() < 1e-3);
         let costs = net.mix(&place, &[("a", 1.0, 0.5), ("b", 1.0, 0.5), ("c", 1.0, 0.5)], Mix::FINISHED);
         assert!((costs[2] - (costs[0] + costs[1]) / 2.0).abs() < 1e-5);
+        let logs = &net.expect("x a").logs;
+        assert_eq!([0, 1, 2].map(|word| net.likelihood("x a", word)), logs[..]);
     }
 }

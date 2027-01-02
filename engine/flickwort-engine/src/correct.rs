@@ -8,6 +8,7 @@ use crate::context::{Before, Context};
 use crate::decode::{self, Tap};
 use crate::joined::{self, Pair};
 use crate::net::{Mix, Net};
+use crate::outlook::Levels;
 use crate::text::Token;
 use crate::words::{Entry, Words};
 use crate::{Capitals, Keyboard, Point, Touch, glide, text};
@@ -68,6 +69,8 @@ pub(crate) struct Judge<'a> {
     pub common: &'a HashSet<String>,
     pub context: Option<&'a Context>,
     pub net: Option<&'a Net>,
+    /// See [`Outlook`](crate::outlook::Outlook).
+    pub levels: &'a Levels,
     pub keyboard: &'a Keyboard,
     /// How many languages the user would rather write in.
     pub rank: u8,

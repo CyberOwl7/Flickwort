@@ -17,6 +17,7 @@ mod grammar;
 mod habits;
 mod joined;
 mod languages;
+mod map;
 mod marian;
 mod marks;
 mod meant;
@@ -58,6 +59,7 @@ pub use words::Words;
 use std::collections::HashSet;
 
 use correct::Judge;
+use outlook::Levels;
 use words::{Offered, Word, cost_of};
 
 /// How common a learned word is taken to be, as a Zipf frequency.
@@ -138,6 +140,8 @@ pub struct Engine {
     allows_rude: bool,
     context: Option<Context>,
     net: Option<Net>,
+    /// Only right until the words change.
+    levels: Levels,
     keyboard: Keyboard,
     /// How many languages the user would rather write in.
     rank: u8,
@@ -156,6 +160,7 @@ impl Engine {
             allows_rude: false,
             context,
             net,
+            levels: Levels::default(),
             keyboard: Keyboard::default(),
             rank: 0,
         }
@@ -242,6 +247,7 @@ impl Engine {
         self.common = pack().filter(|word| word.is_common).map(|word| word.key.clone()).collect();
         self.learned.allow_rude(self.allows_rude);
         self.learned.hide(&self.hidden);
+        self.levels = Levels::default();
     }
 
     /// Whether to treat rude words like all others. Until this is called they are neither offered nor changed.
@@ -249,6 +255,7 @@ impl Engine {
         self.allows_rude = allowed;
         self.words.allow_rude(allowed);
         self.learned.allow_rude(allowed);
+        self.levels = Levels::default();
     }
 
     /// Replaces the words that the user does not want to see. They are neither offered nor changed.
@@ -256,6 +263,7 @@ impl Engine {
         self.hidden = words.into_iter().map(text::key).collect();
         self.words.hide(&self.hidden);
         self.learned.hide(&self.hidden);
+        self.levels = Levels::default();
     }
 
     /// Returns up to `limit` words for `touches`, where `before` is the text before the word being typed.
@@ -293,6 +301,7 @@ impl Engine {
             common: &self.common,
             context: self.context.as_ref(),
             net: self.net.as_ref(),
+            levels: &self.levels,
             keyboard: &self.keyboard,
             rank: self.rank,
             expects_plain: true,

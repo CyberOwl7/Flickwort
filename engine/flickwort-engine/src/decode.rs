@@ -71,23 +71,6 @@ const NO_WORD: f32 = 3.5;
 const SPLIT_BEAM: usize = 80;
 const MOST_FIRST: usize = 3;
 
-const SIMILAR: [(char, char); 14] = [
-    ('a', 'e'),
-    ('a', 'o'),
-    ('a', 'u'),
-    ('c', 'k'),
-    ('c', 's'),
-    ('d', 't'),
-    ('e', 'i'),
-    ('e', 'u'),
-    ('f', 'v'),
-    ('i', 'y'),
-    ('m', 'n'),
-    ('o', 'u'),
-    ('s', 'z'),
-    ('e', 'y'),
-];
-
 /// A word that explains the taps or the glide.
 #[derive(Clone, Copy)]
 pub(crate) struct Match<'a> {
@@ -256,8 +239,20 @@ impl Tap {
     }
 }
 
+/// Whether the two letters often sound the same.
 fn are_similar(one: char, other: char) -> bool {
-    SIMILAR.iter().any(|&pair| pair == (one, other) || pair == (other, one))
+    matches!(
+        (one.min(other), one.max(other)),
+        ('a', 'e' | 'o' | 'u')
+            | ('c', 'k' | 's')
+            | ('d', 't')
+            | ('e', 'i' | 'u' | 'y')
+            | ('f', 'v')
+            | ('i', 'y')
+            | ('m', 'n')
+            | ('o', 'u')
+            | ('s', 'z')
+    )
 }
 
 /// The letter without its mark, or what is typed for it on a keyboard that lacks it.

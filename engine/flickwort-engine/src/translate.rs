@@ -11,10 +11,9 @@ use std::ops::Range;
 use crate::data::Data;
 use crate::grammar;
 use crate::marian::{Bytes, Kind, Model, Piece, Vocabulary};
+use crate::net::fit;
 use crate::text;
 
-/// How many numbers are multiplied at once.
-const GROUP: usize = 32;
 /// How many heads the networks have. Their files don't say that in a way that is easy to read.
 const HEADS: usize = 8;
 /// The largest number that goes into a table while it is computed.
@@ -96,7 +95,7 @@ impl Network {
         let model = Model::read(&data)?;
         let &[_, width] = &model.bytes("Wemb")?.shape;
         let inner = model.floats("encoder_l1_ffn_b1")?.len();
-        if width == 0 || width % GROUP != 0 || width % HEADS != 0 || inner % GROUP != 0 {
+        if width == 0 || width % HEADS != 0 || inner == 0 {
             return None;
         }
         // the ones between two layers are stored with a row for each result
@@ -165,15 +164,6 @@ impl Table {
         let (width, scale) = (self.weights.shape[1], self.weights.scale);
         self.rows(data)[index * width..][..width].iter().map(move |&weight| f32::from(weight as i8) * scale)
     }
-}
-
-/// Multiplies the numbers of a row with `values` and adds everything up.
-fn fit(row: &[u8], values: &[i16]) -> i32 {
-    // in parts of a fixed size, which compilers turn into much faster code
-    let parts = row.as_chunks::<GROUP>().0.iter().zip(values.as_chunks::<GROUP>().0);
-    parts
-        .map(|(row, values)| row.iter().zip(values).map(|(&a, &b)| i32::from(a as i8) * i32::from(b)).sum::<i32>())
-        .sum()
 }
 
 impl Norm {
