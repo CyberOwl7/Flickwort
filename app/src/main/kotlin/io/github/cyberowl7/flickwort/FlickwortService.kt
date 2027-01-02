@@ -97,9 +97,12 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         }
     }
     private val background = object : Background {
-        override fun run(work: Runnable, then: () -> Unit) = thinker.execute {
-            work.run()
-            mainThread.post(then)
+        override fun run(work: Runnable, then: () -> Unit) {
+            if (isDestroyed) return
+            thinker.execute {
+                work.run()
+                mainThread.post(then)
+            }
         }
 
         override fun onSuggestions() = showSuggestions()
@@ -375,7 +378,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         } catch (error: Exception) {
             Log.e(TAG, "no marks and grammar", error)
             return
-        } catch (error: UnsatisfiedLinkError) {
+        } catch (error: LinkageError) {
             Log.e(TAG, "no marks and grammar", error)
             return
         }
@@ -388,6 +391,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
 
     override fun onDestroy() {
         isDestroyed = true
+        endSearch()
         session?.leave()
         report.store()
         session = null
@@ -397,6 +401,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         thinker.shutdown()
         proofreader.close()
         if (hasTranslator) translator.close()
+        hasTranslator = false // Android closes the keyboard only after this, which would let it rest again
         clipboard.stop()
         mainThread.removeCallbacks(endOffer)
         engines.values.forEach { it.networks = null } // the spell checker can still use them

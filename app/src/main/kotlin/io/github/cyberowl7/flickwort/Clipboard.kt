@@ -71,22 +71,23 @@ class Clipboard(context: Context, private val remembers: () -> Boolean, private 
     /** Copies [text] for all apps. If it [adds], it goes into a new line below what was copied last. */
     fun copy(text: CharSequence, adds: Boolean) {
         val before = if (adds) current()?.takeIf { !it.isSecret } else null
-        system.setPrimaryClip(ClipData.newPlainText(null, if (before == null) text else "${before.text}\n$text"))
+        // Android has no room for a very long text
+        runCatching { system.setPrimaryClip(ClipData.newPlainText(null, if (before == null) text else "${before.text}\n$text")) }
     }
 
     /** What was copied so lately that the user probably wants to paste it now, or null. */
     fun offered(): PasteChoice? {
         if (!offers()) return null
-        val copied = system.primaryClipDescription?.timestamp ?: return null
+        val copied = described()?.timestamp ?: return null
         return if (offer.isOpen(copied, System.currentTimeMillis())) current() else null
     }
 
     /** How long [offered] can stay. */
-    fun offerTimeLeft() = system.primaryClipDescription?.let { offer.timeLeft(it.timestamp, System.currentTimeMillis()) } ?: 0
+    fun offerTimeLeft() = described()?.let { offer.timeLeft(it.timestamp, System.currentTimeMillis()) } ?: 0
 
     /** Never offers the current text again, because the user has pasted it or doesn't want it. */
     fun closeOffer() {
-        offer.close(system.primaryClipDescription?.timestamp ?: return)
+        offer.close(described()?.timestamp ?: return)
     }
 
     fun setPinned(choice: PasteChoice, isPinned: Boolean) {
@@ -100,26 +101,34 @@ class Clipboard(context: Context, private val remembers: () -> Boolean, private 
         history.remove(choice.text)
         if (choice.isPinned) store()
         // or it would be right back
-        if (current()?.text == choice.text) system.clearPrimaryClip()
+        if (current()?.text == choice.text) clear()
     }
 
     fun forgetUnpinned() {
         history.removeUnpinned()
         val current = current() ?: return
-        if (history.clips.none { it.text == current.text }) system.clearPrimaryClip()
+        if (history.clips.none { it.text == current.text }) clear()
     }
 
     private fun rememberCurrent() {
         if (!remembers()) return
-        val copied = system.primaryClipDescription?.timestamp ?: return
+        val copied = described()?.timestamp ?: return
         val age = (System.currentTimeMillis() - copied).coerceAtLeast(0)
         val current = current()?.takeIf { !it.isSecret } ?: return
         if (age < ClipHistory.LIFETIME_MS) history.add(current.text, SystemClock.elapsedRealtime() - age)
         expire()
     }
 
+    /** What kind of thing was copied and when, without the thing itself. */
+    private fun described() = runCatching { system.primaryClipDescription }.getOrNull()
+
+    private fun clear() {
+        runCatching { system.clearPrimaryClip() }
+    }
+
     private fun current(): PasteChoice? {
-        val clip = system.primaryClip ?: return null
+        // some phones throw an exception if the app that a picture was copied from is gone
+        val clip = runCatching { system.primaryClip }.getOrNull() ?: return null
         val texts = List(clip.itemCount) { clip.getItemAt(it).text }.filterNotNull()
         if (texts.all { it.isBlank() }) return null // a picture, for example
         val isSecret = clip.description.extras?.getBoolean(IS_SECRET) == true

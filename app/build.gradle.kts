@@ -7,19 +7,9 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.xml.parsers.DocumentBuilderFactory
 
-buildscript {
-    dependencies {
-        // the Android plugin compiles Kotlin with the version it finds here
-        classpath(kotlin("gradle-plugin", libs.versions.kotlin.get()))
-    }
-    repositories {
-        mavenCentral()
-    }
-}
-
 plugins {
-    id("com.android.application") version libs.versions.agp
-    kotlin("plugin.compose") version libs.versions.kotlin
+    id("com.android.application")
+    kotlin("plugin.compose")
 }
 
 // While it makes a release, scripts/_build.ps1 has the new version in FLICKWORT_VERSION.

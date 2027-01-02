@@ -18,11 +18,11 @@ object Network {
     private const val DOWNLOADS = "https://github.com/CyberOwl7/Flickwort/releases/download"
     private const val TIMEOUT_MS = 30_000
 
-    /** Far more than any translation, in bytes. */
+    /** Far more than any translation or the description of a release, in bytes. */
     private const val MOST_ANSWER = 1 shl 20
 
     /** Describes the newest release, as in https://docs.github.com/rest/releases/releases#get-the-latest-release. */
-    fun latestRelease(): String = fetch(LATEST) { it.reader().readText() }
+    fun latestRelease(): String = fetch(LATEST) { it.readUpTo(MOST_ANSWER) }
 
     /** Fetches a file of the release [tag], and tells [use] how much of it has arrived, in percent. */
     fun <T> download(tag: String, file: String, onProgress: (Int) -> Unit, use: (InputStream) -> T): T =
@@ -32,7 +32,7 @@ object Network {
     class Answer(val code: Int, val text: String)
 
     /** Sends [body], which is JSON, and returns the answer, whatever it is. */
-    fun post(address: String, headers: Map<String, String>, body: String): Answer {
+    fun post(address: String, headers: Map<String, String>, body: String): Answer = asking {
         val connection = open(address)
         try {
             connection.instanceFollowRedirects = false // the key is only for this address
@@ -43,7 +43,7 @@ object Network {
             connection.outputStream.use { it.write(body.encodeToByteArray()) }
             val code = connection.responseCode
             val stream = if (code < HttpURLConnection.HTTP_BAD_REQUEST) connection.inputStream else connection.errorStream
-            return Answer(code, stream?.use { it.readUpTo(MOST_ANSWER) }.orEmpty())
+            Answer(code, stream?.use { it.readUpTo(MOST_ANSWER) }.orEmpty())
         } finally {
             connection.disconnect()
         }
@@ -70,12 +70,21 @@ object Network {
         return connection
     }
 
-    private fun <T> fetch(address: String, onProgress: (Int) -> Unit = {}, use: (InputStream) -> T): T {
+    /** Some phones let the user take the network away from an app, and Android then says so with other exceptions. */
+    private inline fun <T> asking(ask: () -> T): T = try {
+        ask()
+    } catch (error: SecurityException) {
+        throw IOException("the network is not allowed", error)
+    } catch (error: IllegalArgumentException) {
+        throw IOException("this can't be sent", error)
+    }
+
+    private fun <T> fetch(address: String, onProgress: (Int) -> Unit = {}, use: (InputStream) -> T): T = asking {
         val connection = open(address)
         try {
             connection.setRequestProperty("Accept-Encoding", "identity") // or the length would be unknown
             if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("$address answers ${connection.responseCode}")
-            return connection.inputStream.use { use(Counted(it, connection.contentLengthLong, onProgress)) }
+            connection.inputStream.use { use(Counted(it, connection.contentLengthLong, onProgress)) }
         } finally {
             connection.disconnect()
         }

@@ -159,7 +159,11 @@ class MainActivity : ComponentActivity() {
         asked = askedScreen(intent)
     }
 
-    private fun askedScreen(intent: Intent) = Screen.entries.find { it.name == intent.getStringExtra(SCREEN) }
+    private fun askedScreen(intent: Intent): Screen? {
+        // any app can start this, also with something that can't be read
+        val name = runCatching { intent.getStringExtra(SCREEN) }.getOrNull()
+        return Screen.entries.find { it.name == name }
+    }
 
     override fun onStart() {
         super.onStart()
@@ -182,7 +186,10 @@ class MainActivity : ComponentActivity() {
         checksSpelling = SpellChecker.isChosen(this)
     }
 
-    private fun enable() = startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+    private fun enable() {
+        runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+            .recoverCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    }
 
     private fun findSetup(): Setup {
         val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
