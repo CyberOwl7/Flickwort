@@ -16,6 +16,11 @@ CHANGING = {"SUB": "SUB", "VER": "VER", "ADJ": "ADJ", "PRO": "PRO", "ART": "ART"
 CHANGING_RUSSIAN = {"NOUN": "N", "ADJF": "A", "ADJS": "A", "COMP": "A", "VERB": "V", "INFN": "V", "GRND": "V", "PRTF": "P",
                     "PRTS": "P", "NPRO": "R", "NUMR": "U"}
 ACCENTS = str.maketrans("áéíóú", "aeiou")
+# where the letters are on the keyboard, for the slips that make another word, and letters that sound alike
+ROWS = {"en": ("qwertyuiop", "asdfghjkl", "zxcvbnm"), "de": ("qwertzuiopü", "asdfghjklöä", "yxcvbnm")}
+SOUNDS = {"en": ("td", "bp", "fv", "szc", "gkc", "mn"), "de": ("td", "bp", "fvw", "sz", "gk", "mn", "eä")}
+# how common the word that was meant must be, and the other one, how many a word gets, and how long its list can be then
+SLIP_MEANT, SLIP_WRITTEN, MOST_SLIPS, FULL = 3.9, 3.0, 5, 12
 
 
 def read_words(code):
@@ -97,6 +102,37 @@ def accent_pairs(common):
         plain = word.translate(ACCENTS)
         if plain != word and min(common[word], common.get(plain, 0)) >= LEAST_COMMON["es"]:
             yield word, plain
+
+
+def slips(code, common, found):
+    """Returns for each word the common ones that are one slip of a finger or one letter with the same sound away, like
+    "gears" for "years", without those that are in `found` already."""
+    place = {letter: (column + 0.5 * row, row) for row, letters in enumerate(ROWS[code]) for column, letter in enumerate(letters)}
+    near = {one: [other for other, (x, y) in place.items() if other != one and abs(x - at) <= 1 and abs(y - row) <= 1]
+            for one, (at, row) in place.items()}
+    for letters in SOUNDS[code]:
+        for one in letters:
+            near[one] = sorted({*near[one], *letters} - {one})
+    written = defaultdict(list)
+    for meant, frequency in common.items():
+        if frequency < SLIP_MEANT or len(meant) < 3 or not set(meant) <= place.keys():
+            continue
+        wrong = set()
+        for at, letter in enumerate(meant):
+            start, end = meant[:at], meant[at + 1 :]
+            wrong |= {start + end, start + letter + letter + end, start + end[:1] + letter + end[1:]}
+            wrong |= {start + other + end for other in near[letter]}
+            wrong |= {start + letter + other + end for other in near[letter]}
+        for word in wrong - {meant}:
+            if len(word) > 1 and common.get(word, 0) >= SLIP_WRITTEN:
+                written[word].append(meant)
+    result = {}
+    for word, others in written.items():
+        own = found.get(word, [])
+        others = sorted(set(others) - set(own), key=lambda other: -common[other])
+        if others := others[: max(0, min(MOST_SLIPS, FULL - len(own)))]:
+            result[word] = others
+    return result
 
 
 def choices(code, common, groups, changes, path):

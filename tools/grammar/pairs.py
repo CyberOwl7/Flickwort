@@ -10,6 +10,7 @@ import numpy as np
 from corrupt import FARTHEST, KEEP, REMOVE
 from mistakes import read_pairs
 from pieces import FIRST_WORD, sentences
+from workers import in_order
 
 NO_SENTENCE = re.compile(r"[{}<>=\\$#|]|https?:|_\w")
 # how many words and marks a pair can have
@@ -142,22 +143,22 @@ def learn_batch(pairs):
         is_kept = changes > 0 or number % 100 < 100 * UNCHANGED
         if is_kept and changes <= MOST_CHANGES and done <= max(2, len(right) // 4):
             found.append(np.array(items, np.int32))
-    return found
+    return np.concatenate(found or [np.zeros((0, 5), np.int32)]), [len(items) for items in found]
 
 
 class Pairs:
     """The items of many sentences. Those of number n are from starts[n] to starts[n + 1]."""
 
     def __init__(self, path, most, vocabulary, corruptor):
-        found = []
+        found, lengths = [], []
         with Pool(initializer=start_worker, initargs=(vocabulary, corruptor)) as pool:
-            for batch in pool.imap(learn_batch, batched(enumerate(read_pairs(path)), 2000)):
-                found += batch
-                if len(found) >= most:
+            for items, counts in in_order(pool, learn_batch, batched(enumerate(read_pairs(path)), 2000)):
+                found.append(items)
+                lengths += counts
+                if len(lengths) >= most:
                     break
-            pool.terminate()
         self.items = np.concatenate(found)
-        self.starts = np.append(0, np.cumsum([len(items) for items in found]))
+        self.starts = np.append(0, np.cumsum(lengths))
 
     def pick(self, rng):
         sentence = rng.randrange(len(self.starts) - 1)

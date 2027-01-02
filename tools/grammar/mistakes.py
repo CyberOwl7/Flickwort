@@ -9,6 +9,8 @@ from difflib import SequenceMatcher
 from itertools import batched, islice
 from multiprocessing import Pool
 
+from workers import in_order
+
 TOKEN = re.compile(r"[^\W_]+(?:['’ʼ./@&-][^\W_]+)*|[^\w\s]")
 # what is longer was written in another way, not wrong
 LONGEST = 2
@@ -57,7 +59,7 @@ def count(path, most):
     there are."""
     changes, words = Counter(), 0
     with Pool() as pool:
-        for found, count in pool.imap_unordered(count_batch, batched(islice(read_pairs(path), most), 5000)):
+        for found, count in in_order(pool, count_batch, batched(islice(read_pairs(path), most), 5000)):
             changes.update(found)
             words += count
     return changes, words

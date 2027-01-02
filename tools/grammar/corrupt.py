@@ -62,6 +62,8 @@ LOWER_AFTER, KEPT_LOWER = {"en": 0.85, "de": 0.5, "es": 0.5, "ru": 0.5}, 0.3
 LEFT_UNSAID = {"i am", "are you", "do you", "it is", "that is", "did you", "i will", "i have", "that was", "it was", "i'm", "i",
                "it's", "i'll", "that's", "you", "i've", "we", "we're", "they're"}
 UNSAID = 0.12
+# how often a sentence gets a word that is a slip of a finger away, where these are known
+SLIPPED = 0.1
 # how often a sentence gets a mistake from typical.py, and how often a second one
 TYPICAL, SECOND_TYPICAL = 0.5, 0.12
 DISTANCES = [1, 1, 1, 1, 2, 2, 3, 3, 4, 5, 6, -2, -2, -3, -4]
@@ -127,7 +129,7 @@ class Vocabulary:
 class Corruptor:
     """Makes mistakes in the sentences of one language."""
 
-    def __init__(self, code, text, vocabulary, choices, groups, changes, counted_words):
+    def __init__(self, code, text, vocabulary, choices, groups, changes, counted_words, slips=()):
         self.code, self.vocabulary = code, vocabulary
         number = vocabulary.number
         self.numbers = np.array([number[word] for word in text.words], np.int32)[text.numbers]
@@ -144,6 +146,9 @@ class Corruptor:
 
         others = {number[word]: [number[other] for other in found if is_known(other)][: CHOICES - 2]
                   for word, found in choices.items() if is_known(word)}
+        for word, found in dict(slips).items():
+            if is_known(word):
+                others.setdefault(number[word], []).extend(number[other] for other in found if is_known(other))
         short_is, plural = number[SHORT_IS], number[PLURAL]
         # what each plural is with an apostrophe, and the other way round, and the plural of each word
         self.shorts, self.plurals, self.plural_of = {}, {}, {}
@@ -194,6 +199,13 @@ class Corruptor:
         for slash in (number["/or"], number["/oder"]):
             if slash in written:
                 written[slash] = [(wrong, 5 * rate) for wrong, rate in written[slash]]
+        # what is written for each word by a slip
+        self.slips = defaultdict(list)
+        for wrong, meant in dict(slips).items():
+            for right in meant:
+                if is_known(wrong) and is_known(right) and number[right] in self.choices[number[wrong], 1:]:
+                    self.slips[number[right]].append(number[wrong])
+        self.slips = dict(self.slips)
         self.wrong = {right: ([wrong for wrong, _ in found], np.cumsum([rate for _, rate in found]).tolist())
                       for right, found in written.items()}
         self.other_rate = np.zeros(size)
@@ -249,6 +261,8 @@ class Corruptor:
                 if len(items) < 3:
                     break
                 self.change_word(items, rng)
+        if self.slips and kind is None and chance() < SLIPPED:
+            self.slip(items, rng)
         if len(items) > 4 and chance() < 0.16:  # the user still writes
             del items[rng.randrange(3, len(items)) :]
             items.append([self.more, 0, KEEP, 0, 0])
@@ -365,6 +379,13 @@ class Corruptor:
                 items[-2][0], items[-2][2] = self.period, mark
             elif few < 0.225:
                 items[-2][0], items[-2][2] = self.exclamation if mark == self.question else self.question, mark
+
+    def slip(self, items, rng):
+        """Writes "gears" for "years"."""
+        places = [item for item in items if item[2] == KEEP and item[4] == 0 and item[0] in self.slips]
+        if places:
+            item = rng.choice(places)
+            item[0], item[2] = rng.choice(self.slips[item[0]]), item[0]
 
     def change_word(self, items, rng):
         """Makes one mistake, or none if it does not fit here."""
