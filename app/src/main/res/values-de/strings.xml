@@ -22,7 +22,9 @@
     <!-- settings -->
     <string name="languages">Sprachen</string>
     <string name="languages_one">Schalte alle Sprachen ein, in denen du schreibst.</string>
-    <string name="speech_detail">Pirate und UwU sind Englisch zum Spaß: Alles, was du tippst, wird in diese Redeweise verwandelt. Nur die Weltkugel wechselt zu ihnen. Die Löschtaste nach einem Wort bringt zurück, was du getippt hast.</string>
+    <string name="speech_detail">Pirate und UwU sind Englisch zum Spaß, und Pirate UwU ist beides zugleich. Nur die Weltkugel wechselt zu ihnen. Text in deinen anderen Sprachen wird vorher übersetzt, wenn dieses Handy das kann.</string>
+    <string name="speech_preview">Erst zeigen, dann einsetzen</string>
+    <string name="speech_preview_detail">Du tippst ganz normal, und über den Tasten steht, was daraus wird, bis du auf „Nehmen“ tippst. Ist das aus, wird jedes Wort sofort verwandelt, und die Löschtaste danach bringt zurück, was du getippt hast.</string>
     <string name="word_packs">Wortpakete</string>
     <string name="word_packs_none">Gaming-Slang, Twitch-Emotes und mehr</string>
     <string name="word_packs_detail">Schalte die Wörter ein, die du und deine Leute benutzen. Flickwort schlägt sie dann vor, korrigiert Tippfehler darin und macht keine anderen Wörter mehr daraus.</string>
@@ -352,6 +354,16 @@
     <string name="translate_no_connection">Keine Verbindung zu %s. Tippe, um es noch einmal zu versuchen.</string>
     <string name="translate_too_long">Das ist zu viel auf einmal. Markiere einen Teil davon und tippe hier.</string>
     <string name="translate_failed">Das hat nicht geklappt. Tippe, um es noch einmal zu versuchen.</string>
+    <string name="preview">Beim Tippen zeigen</string>
+    <string name="preview_detail">Zeigt deinen Text über den Tasten in einer anderen Sprache, als Pirat oder in UwU, während du normal tippst.</string>
+    <string name="preview_use">Nehmen</string>
+    <string name="preview_close">Vorschau schließen</string>
+    <string name="preview_empty">Schreib ganz normal. Hier steht dann, was daraus wird.</string>
+    <string name="preview_ask">Tippe hier, um mit %s zu übersetzen</string>
+    <string name="preview_online">Beim Tippen mit %s übersetzen</string>
+    <string name="preview_online_detail">Sendet deinen Text bei jeder Pause an %s. Ist das aus, wird er nur gesendet, wenn du auf die Vorschau tippst.</string>
+    <string name="transform">Text sofort verwandeln</string>
+    <string name="transform_detail">Macht aus dem, was markiert ist, oder dem ganzen Text das, was du zuletzt in der Vorschau gewählt hast.</string>
 
     <!-- gestures -->
     <string name="gestures">Gesten</string>

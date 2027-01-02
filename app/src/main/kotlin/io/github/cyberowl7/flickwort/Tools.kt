@@ -26,6 +26,8 @@ enum class Tool(@param:DrawableRes val icon: Int, @param:StringRes val title: In
     COPY(R.drawable.ic_copy, R.string.tool_copy, R.string.tool_copy_detail),
     PASTE(R.drawable.ic_paste, R.string.tool_paste, R.string.tool_paste_detail),
     TRANSLATE(R.drawable.ic_translate, R.string.translate, R.string.translate_tool_detail),
+    PREVIEW(R.drawable.ic_preview, R.string.preview, R.string.preview_detail),
+    TRANSFORM(R.drawable.ic_transform, R.string.transform, R.string.transform_detail),
     PREVIOUS_WORD(R.drawable.ic_word_left, R.string.tool_previous_word, R.string.tool_previous_word_detail, repeats = true),
     NEXT_WORD(R.drawable.ic_word_right, R.string.tool_next_word, R.string.tool_next_word_detail, repeats = true),
     START(R.drawable.ic_text_start, R.string.tool_start, R.string.tool_start_detail),

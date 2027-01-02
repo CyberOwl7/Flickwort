@@ -78,7 +78,10 @@ private fun allSettings(preferences: Preferences): List<Setting> {
             WordPack.entries.map { Setting(Screen.WORD_PACKS, resources.getString(it.title)) } +
             Tool.entries.filter { preferences.toolPlace != ToolPlace.OFF }.map { Setting(Screen.TOOLS, resources.getString(it.title), resources.getString(it.detail)) } +
             switches(preferences, configuration).map { it.read(resources) } +
-            Edition.searched.map { it.read(resources) }
+            Edition.searched.map { it.read(resources) } +
+            listOfNotNull(Edition.translationService(context, preferences)?.title).map { service ->
+                Setting(Screen.TRANSLATION, resources.getString(R.string.preview_online, service), resources.getString(R.string.preview_online_detail, service))
+            }
     }
 }
 
@@ -116,6 +119,7 @@ private fun switches(preferences: Preferences, configuration: Configuration) = b
         if (preferences.languageChoice != LanguageChoice.PICKED) add(Screen.LANGUAGES, R.string.rank_languages to R.string.language_ladder)
     }
     if (Language.withOwnKeys.count { keys -> preferences.languages.any { it.fitsOn(keys) } } > 1) add(Screen.LANGUAGES, R.string.keep_keys to R.string.keep_keys_detail)
+    if (preferences.languages.any { it.speech != null }) add(Screen.LANGUAGES, R.string.speech_preview to R.string.speech_preview_detail)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Screen.LANGUAGES, R.string.app_language to R.string.app_language_name)
     add(
         Screen.TYPING,

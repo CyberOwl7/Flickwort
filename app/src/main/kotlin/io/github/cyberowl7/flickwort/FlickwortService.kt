@@ -54,7 +54,7 @@ import io.github.cyberowl7.flickwort.typing.toCapital
 import java.util.concurrent.Executors
 
 /** The keyboard, as Android sees it. */
-class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.Listener {
+class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.Listener, PreviewStrip.Listener {
     private val preferences by lazy { Preferences(this) }
     private val store by lazy { EngineStore.of(this) }
     private val memory by lazy { WordMemory.of(this) }
@@ -83,11 +83,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
     private val loader = Executors.newSingleThreadExecutor()
     private val engine get() = engines[language]
 
+    /** What to turn every word into right away. Null if the user types normally and [preview] shows what becomes of it. */
+    private val typedSpeech get() = language.speech.takeUnless { preferences.previewsSpeech }
+
     /** Those that turn what is typed into something else, for the languages that have a [Language.speech]. */
     private val speakingEngines = HashMap<Language, SpeakingEngine>()
 
     /** The engine that types in text fields. */
-    private val typingEngine: SuggestionEngine? get() = speakingEngines[language] ?: engine
+    private val typingEngine: SuggestionEngine? get() = speakingEngines[language]?.takeIf { typedSpeech != null } ?: engine
 
     /** Where the engine works while the keys go on. */
     private val thinker = Executors.newSingleThreadExecutor { work ->
@@ -159,11 +162,30 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
             languages.filter { it.speech == null }.sortedByDescending { it == (spoken ?: language) }.mapNotNull(engines::get)
         }
         // where people don't write sentences, only the words count
-        Proofreader(this, engines, readsSentences = { rules.isProse }, speech = { language.speech })
+        Proofreader(this, engines, readsSentences = { rules.isProse }, speech = { typedSpeech })
     }
 
-    private val translator by lazy { TextTranslator(this, preferences, { (spoken ?: language).base }, ::showTranslation) }
+    private val translator by lazy { TextTranslator(this, preferences, { (spoken ?: language).base }, onChange = ::showTranslation) }
     private var hasTranslator = false
+
+    /** What the text becomes, above the keys while the user types. */
+    private val preview by lazy {
+        hasPreview = true
+        LivePreview(
+            this, preferences, { (spoken ?: language).base }, { languages.map { it.base }.distinct() },
+            read = { target?.wholeText() }, ::onPreview,
+        )
+    }
+    private var hasPreview = false
+
+    /** Whether the user has opened the preview. */
+    private var wantsPreview = false
+
+    /** Whether they have closed the one that a language for fun opens by itself. */
+    private var hasClosedPreview = false
+
+    /** Whether the preview is only open until it has changed the text once. */
+    private var isQuick = false
 
     /** The text that is being translated, while that is on the screen. */
     private var translated: TranslatedText? = null
@@ -178,6 +200,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
     private var draftPopup: DraftPopup? = null
     private var logins: LoginStrip? = null
     private var tools: ToolStrip? = null
+    private var previewStrip: PreviewStrip? = null
 
     /** Whether the user has opened the tools or closed them. Null while they only follow the selection. */
     private var wantsTools: Boolean? = null
@@ -219,6 +242,10 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         val oldKeys = letters?.language
         keyboard?.let(::applyPreferences)
         useLock()
+        if (typesSpeech != (typedSpeech != null)) {
+            typesSpeech = typedSpeech != null
+            switchSessions()
+        }
         letters?.takeIf { it.language != oldKeys }?.let { keys ->
             session?.moveKeys(keys)
             search?.session?.moveKeys(keys)
@@ -228,7 +255,11 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         if (!preferences.offersClips) dropOffer()
         showTools()
         if (keyboard?.page == Page.TRANSLATE) showTranslation()
+        followPreview()
     }
+
+    /** Whether the words were changed right away until now. */
+    private var typesSpeech = false
 
     private val useLearnedWords = {
         engines.values.forEach(::teach)
@@ -343,9 +374,16 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         val next = languages[(languages.indexOf(spoken ?: language) + 1) % languages.size]
         lock.pick(next)
         useLock() // the keys may be the right ones already
-        preferences.language = next
+        hasClosedPreview = false
+        if (language.speech != null) wantsPreview = false // or it would stay after the one that was only for fun
+        useLanguage(next)
         keyboard?.show(Page.LETTERS)
+    }
+
+    private fun useLanguage(language: Language) {
+        preferences.language = language
         applyLanguages()
+        typesSpeech = typedSpeech != null
     }
 
     private fun load(language: Language) = loader.execute {
@@ -402,6 +440,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         proofreader.close()
         if (hasTranslator) translator.close()
         hasTranslator = false // Android closes the keyboard only after this, which would let it rest again
+        if (hasPreview) preview.close()
+        hasPreview = false
         clipboard.stop()
         mainThread.removeCallbacks(endOffer)
         engines.values.forEach { it.networks = null } // the spell checker can still use them
@@ -431,11 +471,13 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         }
         keyboard = view
         tools = null // those of the old view
+        previewStrip = null
         applyPreferences(view)
         showLanguage(view)
-        val frame = KeyboardFrame(view, this)
+        val frame = KeyboardFrame(view, this, this)
         logins = frame.logins
         tools = frame.tools
+        previewStrip = frame.preview
         applyToolPreferences(view)
         return frame
     }
@@ -493,6 +535,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         target = if (rules.wantsKeyPresses) null else ConnectionTarget(info, { currentInputConnection }, ::sendDownUpKeyEvents)
         keyTarget = if (rules.wantsKeyPresses) keyTarget() else null
         proofreader.startField()
+        if (hasPreview) preview.startField()
         keyboard?.mistakes = 0
         session?.leave()
         // some apps ask not to learn from what is typed, for example in private tabs
@@ -526,11 +569,11 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
 
     /** Whether a period behind [text] becomes a question mark. On the number pad it belongs to a number. */
     private fun isQuestion(text: String) = rules.corrects && preferences.choosesMarks &&
-        keyboard?.page != Page.NUMBER_PAD && engine?.isQuestion(speakingEngines[language]?.meaningOf(text) ?: text) == true
+        keyboard?.page != Page.NUMBER_PAD && engine?.isQuestion(speakingEngines[language]?.takeIf { typedSpeech != null }?.meaningOf(text) ?: text) == true
 
     /** Where commas belong in [text], if the user wants them and words may be changed here. */
     private fun missingCommas(text: String): List<Int> {
-        if (!rules.corrects || !preferences.addsCommas || language.speech != null) return emptyList()
+        if (!rules.corrects || !preferences.addsCommas || typedSpeech != null) return emptyList()
         return engine?.missingCommas(text).orEmpty()
     }
 
@@ -589,6 +632,9 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         report.store()
         proofreader.cancel()
         endTranslation()
+        if (hasPreview) preview.stop()
+        isQuick = false
+        showPreview() // the next text field must not begin with this text
     }
 
     /** The next text can be in another language. */
@@ -644,6 +690,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         showEditing()
         findLanguage()
         countMistakes()
+        followPreview()
     }
 
     private fun showSuggestions() {
@@ -881,6 +928,132 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         }
     }
 
+    override fun onTranslateWhileTyping() {
+        val to = (translator.state as? TranslationState.Done)?.to
+        keyboard?.show(rules.page)
+        endTranslation()
+        if (to != null) onPreviewInto(PreviewChoice(to))
+        openPreview()
+    }
+
+    // the preview
+
+    private val isPreviewing
+        get() = !isDestroyed && canCheck && search == null && keyboard?.page != Page.TRANSLATE &&
+            (wantsPreview || isQuick || language.speech != null && preferences.previewsSpeech && !hasClosedPreview)
+
+    private fun openPreview() {
+        if (!canCheck) return
+        wantsPreview = true
+        refresh()
+    }
+
+    /** The text may have changed, or whether there is a preview at all. */
+    private fun followPreview() {
+        val strip = previewStrip ?: return
+        val isOpen = isPreviewing
+        // the language comes first
+        val speech = language.speech?.takeIf { preferences.previewsSpeech }
+        if (isOpen && speech != null) preview.choice = PreviewChoice(null, speech.basics)
+        if (isOpen != (strip.visibility == View.VISIBLE)) {
+            strip.visibility = if (isOpen) View.VISIBLE else View.GONE
+            if (isOpen) {
+                strip.isLow = WideScreen.of(resources.configuration) == WideScreen.PHONE_SIDEWAYS
+                showPreview()
+            } else {
+                strip.clear()
+                if (hasPreview) preview.stop()
+            }
+        }
+        if (isOpen) preview.follow()
+    }
+
+    private fun onPreview() {
+        if (preview.isWanted && preview.isCurrent) return usePreview()
+        showPreview()
+    }
+
+    private fun showPreview() {
+        val strip = previewStrip?.takeIf { it.visibility == View.VISIBLE } ?: return
+        val problem = preview.problem
+        val message = when {
+            problem != null -> getString(problem.message, preview.serviceTitle)
+            preview.waits -> getString(R.string.preview_ask, preview.serviceTitle)
+            preview.part == null || preview.isEmpty -> getString(R.string.preview_empty)
+            else -> getString(R.string.translate_running)
+        }
+        val isFun = preview.choice.speech != null
+        strip.show(
+            PreviewStrip.Content(
+                preview.choice, preview.targets, preview.result?.translation?.text, message,
+                // what is only for fun takes no time, so it would only flicker
+                isOld = !isFun && !preview.isCurrent, preview.online,
+            ),
+        )
+    }
+
+    override fun onPreviewInto(choice: PreviewChoice) {
+        // the language has to fit to what is shown
+        if (language.speech != null && language.speech != choice.speech) {
+            val fitting = languages.find { it.speech != null && it.speech == choice.speech }
+            wantsPreview = true
+            switchFrom(fitting)
+        }
+        preview.choice = choice
+        showPreview()
+    }
+
+    /** Leaves a language that is only for fun for [next], or for a normal one if that is null. */
+    private fun switchFrom(next: Language?) {
+        val other = next ?: languages.filter { it.speech == null }.let { normal -> normal.find { it == Language.ENGLISH } ?: normal.firstOrNull() } ?: return
+        lock.pick(other)
+        useLanguage(other)
+        useLock()
+    }
+
+    override fun onUsePreview() {
+        preview.want()
+        showPreview()
+    }
+
+    /** Puts the preview into the text field. */
+    private fun usePreview() {
+        val part = preview.part ?: return
+        val text = preview.result?.translation?.text ?: return
+        session?.finish()
+        if (target?.wholeText()?.text != part.whole.text) return preview.want() // what was finished just now has changed it
+        val start = part.start + part.whole.offset
+        if (text != part.text) session?.fix(listOf(TextChange(start, start + part.text.length, text)), areFixes = false)
+        preview.onUsed(part, text)
+        isQuick = false
+        refresh()
+    }
+
+    override fun onPreviewMessage() {
+        if (preview.problem?.isForSettings == true) openSettings(Screen.TRANSLATION) else preview.ask()
+    }
+
+    override fun onPreviewSettings() {
+        openSettings(Screen.TRANSLATION)
+    }
+
+    override fun onClosePreview() {
+        wantsPreview = false
+        isQuick = false
+        hasClosedPreview = true
+        if (language.speech != null) switchFrom(null)
+        refresh()
+    }
+
+    /** Changes what is there at once, in the way that was chosen last. Takes a moment if that is a translation. */
+    private fun transform() {
+        isQuick = !isPreviewing
+        followPreview()
+        preview.want()
+        if (preview.isEmpty) openPreview() // there is nothing to change yet
+        showPreview()
+    }
+
     private fun wantsCapital(): Boolean {
         val inputType = capitalizedType() ?: return false
         val connection = currentInputConnection ?: return false
@@ -987,6 +1160,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         val customAction = currentInputEditorInfo?.takeIf { it.actionLabel != null }?.actionId
         val action = customAction ?: enterAction.editorAction
         if (enterAction == EnterAction.NEW_LINE && customAction == null) return session.newLine()
+        if (isWaitingForPreview()) return preview.want()
         session.finish()
         keyTarget?.forget()
         if (action != null) {
@@ -994,6 +1168,14 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         } else {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
         }
+    }
+
+    /** Whether the preview has to go into the text field before the text is sent, so that nobody sends the other one by mistake. */
+    private fun isWaitingForPreview(): Boolean {
+        if (!isPreviewing) return false
+        preview.update()
+        return preview.problem == null && !preview.waits && !preview.isEmpty &&
+            preview.part != null && !(preview.isCurrent && preview.result?.translation?.text == preview.part?.text)
     }
 
     override fun onHold(key: Key): Boolean {
@@ -1119,7 +1301,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
         Tool.CUT, Tool.COPY -> target?.hasSelection() == true && !rules.isPassword
         Tool.SELECT_ALL, Tool.START, Tool.END -> target != null
         Tool.PASTE -> session != null && !isLocked && clipboard.hasAny
-        Tool.TRANSLATE -> canCheck
+        Tool.TRANSLATE, Tool.PREVIEW, Tool.TRANSFORM -> canCheck
         Tool.EDIT -> session != null
     } && search == null
 
@@ -1137,6 +1319,8 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
             Tool.COPY -> copy(adds = false)
             Tool.PASTE -> paste()
             Tool.TRANSLATE -> openTranslation()
+            Tool.PREVIEW -> if (isPreviewing) onClosePreview() else openPreview()
+            Tool.TRANSFORM -> transform()
             Tool.EDIT -> openEditing()
             Tool.PREVIOUS_WORD -> move(Move.PREVIOUS_WORD)
             Tool.NEXT_WORD -> move(Move.NEXT_WORD)

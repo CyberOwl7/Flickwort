@@ -113,6 +113,7 @@ fun LanguagesPage(
     KeysGroup(preferences, languages)
     Group(stringResource(R.string.languages_for_fun)) {
         languageRows(forFun)
+        if (languages.any { it.speech != null }) SettingSwitch(R.string.speech_preview, R.string.speech_preview_detail, preferences::previewsSpeech)
         Text(
             stringResource(R.string.speech_detail),
             Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),

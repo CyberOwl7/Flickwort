@@ -52,8 +52,16 @@ interface TranslationService {
     fun translate(text: String, from: String?, to: String, cancelled: AtomicBoolean): Translation?
 }
 
-/** Translates without any network, by way of English if it has to. The networks are only in memory until [rest]. */
-class PhoneTranslator(private val context: Context, private val spoken: () -> Language?) : TranslationService {
+/**
+ * Translates without any network, by way of English if it has to. The networks are only in memory until [rest].
+ *
+ * @param typed the only languages that a text can be in, or null if it can be in all that the phone has
+ */
+class PhoneTranslator(
+    private val context: Context,
+    private val typed: (() -> List<Language>)? = null,
+    private val spoken: () -> Language?,
+) : TranslationService {
     private val loaded = LinkedHashMap<String, NativeTranslator>()
     private val store by lazy { EngineStore.of(context) }
 
@@ -64,14 +72,16 @@ class PhoneTranslator(private val context: Context, private val spoken: () -> La
     override fun languageOf(text: String): String {
         val here = languages
         val spoken = spoken()
-        val known = Language.entries.filter { it.code in here && Edition.has(context, it) }.sortedByDescending { it == spoken }
+        val possible = typed?.invoke() ?: Language.entries.filter { it.code in here }
+        if (typed != null && possible.size < 2) return possible.firstOrNull()?.code ?: ENGLISH
+        val known = possible.filter { Edition.has(context, it) }.sortedByDescending { it == spoken }
         val engines = known.mapNotNull { language -> store.borrow(language)?.let { language to it } }
         try {
             val sample = text.take(SAMPLE)
             if (engines.isEmpty()) return ENGLISH
             val guess = NativeEngine.guessed(engines.map { it.second }, sample)
             // in the online edition, a language can be translated without its words being here to recognize it
-            val unknown = here.find { code -> known.none { it.code == code } }
+            val unknown = if (typed == null) here.find { code -> known.none { it.code == code } } else null
             if (unknown != null) {
                 val words = NativeEngine.check(listOf(guess), sample, limit = 0)
                 if (words.count { it.verdict == Verdict.MISSPELLED } * 2 > words.size) return unknown
@@ -147,8 +157,14 @@ sealed interface TranslationState {
 }
 
 /** Translates in the background for the keyboard. Only for the main thread. */
-class TextTranslator(private val context: Context, private val preferences: Preferences, spoken: () -> Language?, private val onChange: () -> Unit) {
-    private val phone = PhoneTranslator(context, spoken)
+class TextTranslator(
+    private val context: Context,
+    private val preferences: Preferences,
+    spoken: () -> Language?,
+    typed: (() -> List<Language>)? = null,
+    private val onChange: () -> Unit,
+) {
+    private val phone = PhoneTranslator(context, typed, spoken)
 
     /** More than one thread, because an answer from the network that nobody waits for any more can still take a while. */
     private val workers = Executors.newCachedThreadPool()
@@ -168,6 +184,9 @@ class TextTranslator(private val context: Context, private val preferences: Pref
 
     var state: TranslationState = TranslationState.Running
         private set
+
+    /** Whether there will be another [state] in a moment. */
+    val isRunning get() = state == TranslationState.Running && !cancelled.get()
 
     /** The user's service in the online edition, if there is one. */
     private val online get() = Edition.translationService(context, preferences)
@@ -193,16 +212,26 @@ class TextTranslator(private val context: Context, private val preferences: Pref
 
     /** Translates [text] into the first one of [targets] that it is not in already. */
     fun translate(text: String) {
+        val (service, from, targets) = Triple(service, from, targets)
+        run(isTooLong = text.length > LONGEST) { own -> translateInto(targets, service, text, from, own) }
+    }
+
+    /** Turns [text] into what the user has chosen for the preview. What is only for fun never leaves the phone. */
+    fun turn(text: String, choice: PreviewChoice) {
+        val service = if (choice.speech == null) service else phone
+        run(isTooLong = text.length > LivePreview.LONGEST) { own -> turnInto(choice, service, text, own) }
+    }
+
+    private fun run(isTooLong: Boolean, work: (AtomicBoolean) -> TranslationState.Done?) {
         cancel()
         val own = AtomicBoolean()
         cancelled = own
-        val (service, from, targets) = Triple(service, from, targets)
-        state = if (text.length > LONGEST) TranslationState.Failed(TranslationProblem.TOO_LONG) else TranslationState.Running
+        state = if (isTooLong) TranslationState.Failed(TranslationProblem.TOO_LONG) else TranslationState.Running
         onChange()
         if (state != TranslationState.Running) return
         workers.execute {
             val result = try {
-                translateInto(targets, service, text, from, own)
+                work(own)
             } catch (error: TranslationException) {
                 // the whole error could have a part of the text in it
                 Log.e("Flickwort", "no translation: ${error.problem}, ${error.cause?.javaClass?.simpleName}")

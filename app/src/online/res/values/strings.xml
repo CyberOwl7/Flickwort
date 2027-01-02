@@ -23,7 +23,7 @@
     <string name="update_looking">Looking…</string>
     <string name="update_newest">You have the newest version</string>
 
-    <string name="translation_privacy">On this phone, your text goes nowhere. A service gets the text that you translate, together with your key and your IP address, and its own terms say what it does with it. Nothing is sent before you open the translation. Your key stays on this phone and is never in backups.</string>
+    <string name="translation_privacy">On this phone, your text goes nowhere. A service gets the text that you translate, together with your key and your IP address, and its own terms say what it does with it. Nothing is sent before you open the translation or tap the preview of it, unless you allow that while you type. Your key stays on this phone and is never in backups.</string>
     <string name="translator">Translator</string>
     <string name="translator_detail">With a service there are more languages, and often better translations. You need a key of your own for it.</string>
     <string name="translate_on_phone_detail">Private, works without internet</string>

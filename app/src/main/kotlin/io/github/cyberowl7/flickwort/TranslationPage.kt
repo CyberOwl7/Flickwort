@@ -28,6 +28,15 @@ fun TranslationPage(preferences: Preferences, onBack: () -> Unit) = SettingsPage
     }
     Note(stringResource(R.string.translation_detail))
     Edition.TranslatorSettings(preferences)
+    Edition.translationService(context, preferences)?.let { service ->
+        Group(stringResource(R.string.preview)) {
+            var isOn by remember(changes) { mutableStateOf(preferences.previewsOnline) }
+            SwitchRow(stringResource(R.string.preview_online, service.title), isOn, stringResource(R.string.preview_online_detail, service.title)) {
+                isOn = it
+                preferences.previewsOnline = it
+            }
+        }
+    }
     if (languages.isNotEmpty()) {
         Group(stringResource(R.string.translation_targets)) {
             for (code in languages) {
