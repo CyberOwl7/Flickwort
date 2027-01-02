@@ -14,7 +14,7 @@
     <!-- settings -->
     <string name="languages">Idiomas</string>
     <string name="languages_one">Activa todos los idiomas en los que escribes.</string>
-    <string name="speech_detail">Pirate y UwU son inglés por diversión: todo lo que escribes se convierte en esa forma de hablar. Solo la tecla del globo cambia a ellos. Si borras justo después de una palabra, vuelve lo que escribiste.</string>
+    <string name="speech_detail">Pirate y UwU son inglés por diversión: todo lo que escribes se convierte en esa forma de hablar. Solo la tecla del globo cambia a ellos. Si borras después de una palabra, vuelve lo que escribiste.</string>
     <string name="word_packs">Paquetes de palabras</string>
     <string name="word_packs_none">Jerga de videojuegos, emotes de Twitch y más</string>
     <string name="word_packs_detail">Activa las palabras que usáis tú y tu gente. Flickwort las sugiere, corrige sus erratas y ya no las cambia por otras.</string>
@@ -43,7 +43,14 @@
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">Español</string>
     <string name="correct">Corregir palabras al escribir</string>
-    <string name="correct_detail">Solo cuando Flickwort está seguro de lo que querías decir. Si borras justo después, vuelve tu palabra.</string>
+    <string name="correct_detail">Solo cuando Flickwort está seguro de lo que querías decir.</string>
+    <string name="takes_back">Recuperar tu palabra con la tecla de borrar</string>
+    <string name="takes_back_second">2.º toque</string>
+    <string name="takes_back_second_detail">El primer toque solo borra el espacio o el signo, para que puedas poner un punto, por ejemplo. El segundo recupera lo que escribiste.</string>
+    <string name="takes_back_first">1.er toque</string>
+    <string name="takes_back_first_detail">El primer toque recupera lo que escribiste, también si cambió una palabra anterior o una coma.</string>
+    <string name="takes_back_never">Nunca</string>
+    <string name="takes_back_never_detail">La tecla de borrar solo borra. La flecha de deshacer encima de las teclas recupera lo que escribiste.</string>
     <string name="rude_words">Permitir palabrotas</string>
     <string name="rude_words_detail">Si está desactivado, nunca se sugieren, pero tampoco se cambian cuando las escribes.</string>
     <string name="learned_words">Palabras aprendidas</string>
@@ -139,7 +146,7 @@
     <string name="mend">Corregir la gramática al escribir</string>
     <string name="mend_detail">Vuelve a palabras anteriores cuando el resto de la frase muestra que están mal, como «un» delante de «casa».</string>
     <string name="add_commas">Comas que faltan</string>
-    <string name="add_commas_detail">Añade una coma donde falta con seguridad, como delante de «pero». Si borras justo después, desaparece.</string>
+    <string name="add_commas_detail">Añade una coma donde falta con seguridad, como delante de «pero». La flecha de deshacer encima de las teclas la quita.</string>
     <string name="double_space">Punto con doble espacio</string>
     <string name="double_space_detail">Toca dos veces la barra espaciadora después de una palabra.</string>
     <string name="learned_words_zero">Todavía ninguna</string>
@@ -158,7 +165,7 @@
         <item quantity="many">%d de atajos</item>
         <item quantity="other">%d atajos</item>
     </plurals>
-    <string name="shortcuts_detail">Escribe unas letras y un espacio, y Flickwort escribe el texto completo. Por ejemplo, «ntp» puede convertirse en «no te preocupes». Si borras justo después, vuelven las letras. En los campos para direcciones web y de correo, toca el texto que aparece encima de las teclas.</string>
+    <string name="shortcuts_detail">Escribe unas letras y un espacio, y Flickwort escribe el texto completo. Por ejemplo, «ntp» puede convertirse en «no te preocupes». Si borras, vuelven las letras. En los campos para direcciones web y de correo, toca el texto que aparece encima de las teclas.</string>
     <string name="shortcuts_privacy">Tus atajos se quedan en este teléfono, a no ser que permitas las copias de seguridad en «Acerca de». No funcionan en contraseñas ni con el teléfono bloqueado.</string>
     <string name="shortcut_add">Añadir un atajo</string>
     <string name="shortcut_new">Atajo nuevo</string>
@@ -391,8 +398,8 @@
         <item>Revisa todo el texto y muestra qué corregir. Toca una línea para corregirla.</item>
         <item>Mantén pulsadas las líneas con la marca de verificación</item>
         <item>Traduce el texto, o lo seleccionado.</item>
-        <item>Borra justo después de una corrección</item>
-        <item>Recupera tu palabra.</item>
+        <item>Borra dos veces después de una corrección</item>
+        <item>Recupera tu palabra. Una vez solo borra el espacio. Puedes cambiarlo en «Escritura».</item>
         <item>Toca la flecha encima de las teclas</item>
         <item>Deshace la última palabra, corrección o eliminación. Mantenla pulsada para volver más atrás.</item>
         <item>Desliza a la izquierda desde la tecla de borrar</item>

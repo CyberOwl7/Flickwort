@@ -10,6 +10,7 @@ import androidx.annotation.StringRes
 import androidx.core.content.edit
 import io.github.cyberowl7.flickwort.typing.Gestures
 import io.github.cyberowl7.flickwort.typing.Language
+import io.github.cyberowl7.flickwort.typing.TakesBack
 import java.util.Locale
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
@@ -232,6 +233,11 @@ class Preferences(private val context: Context) {
 
     /** Whether a finished word is replaced when Flickwort is certain that another one was meant. */
     var corrects by Switch("corrects", true)
+
+    /** When backspace brings back what was typed, after Flickwort has changed a word. */
+    var takesBack: TakesBack
+        get() = choice("takes_back", TakesBack.SECOND_PRESS)
+        set(value) = stored.edit { putString("takes_back", value.name) }
 
     /** Whether swear words and other rude ones are treated like all others. If not, they are only left alone when typed. */
     var allowsRudeWords by Switch("allows_rude_words", true)

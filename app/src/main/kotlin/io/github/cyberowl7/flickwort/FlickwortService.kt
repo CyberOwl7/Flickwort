@@ -513,6 +513,7 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
             // like the clipboard, they are nobody's business while the phone is locked
             shortcuts = { if (isLocked) null else shortcuts.expand(it) },
             expands = { rules.isProse },
+            takesBack = { preferences.takesBack },
             reporter = report.takeIf { maySeeWords && preferences.keepsReport },
             language = lock.takeIf { rules.isProse },
         )
@@ -948,6 +949,11 @@ class FlickwortService : InputMethodService(), KeyboardView.Listener, ToolStrip.
             }
             KeyAction.Enter -> if (search != null) pickFirst() else enter(session)
         }
+        refresh()
+    }
+
+    override fun onRepeat(key: Key) {
+        typing?.backspace(isHeld = true)
         refresh()
     }
 

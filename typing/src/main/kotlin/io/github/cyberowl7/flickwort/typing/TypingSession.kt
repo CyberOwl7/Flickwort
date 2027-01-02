@@ -31,6 +31,18 @@ enum class Spacing {
     NONE,
 }
 
+/** When backspace brings back what was typed, after Flickwort has changed the word before the cursor. */
+enum class TakesBack {
+    /** The first press deletes what is behind the word, so that something else can go there. The second one brings it back. */
+    SECOND_PRESS,
+
+    /** Right away. This is also how earlier words come back, and how commas go again. */
+    FIRST_PRESS,
+
+    /** Backspace only deletes. */
+    NEVER,
+}
+
 /**
  * Typing in one text field, from the moment it gets the keyboard until it loses it.
  *
@@ -51,6 +63,7 @@ enum class Spacing {
  * @param background where the engine works, or null to wait for it
  * @param shortcuts returns the text that the user has set for what was typed, or null if there is none
  * @param expands whether a finished word is replaced with that text. Otherwise the text is only offered.
+ * @param takesBack when [backspace] takes back a change instead of deleting
  * @param language learns what is written, or null if this is no text field for prose
  * @param reporter null if nobody wants to know how well this works, or if nothing may be remembered about what is typed
  */
@@ -73,6 +86,7 @@ class TypingSession(
     private val background: Background? = null,
     private val shortcuts: (String) -> String? = { null },
     private val expands: () -> Boolean = { false },
+    private val takesBack: () -> TakesBack = { TakesBack.FIRST_PRESS },
     reporter: Reporter? = null,
     private val language: LanguageLock? = null,
 ) {
@@ -114,6 +128,9 @@ class TypingSession(
 
     /** How to take back the changes that were made with the last key, the last one first. */
     private val undos = ArrayDeque<Undo>()
+
+    /** The sentence behind which the user has deleted a question mark that was a period. It gets none again. */
+    private var unasked: String? = null
 
     /** Whether the last thing typed was a space that Flickwort added by itself, after a picked suggestion. */
     private var addedSpace = false
@@ -280,6 +297,8 @@ class TypingSession(
      * @param change the word that was changed there, or null if no word was
      * @param isMark whether it is the mark behind the sentence
      * @param commas the words that got a comma behind them
+     * @param isLast whether the change is right before the separator that was typed, and not further back
+     * @param isBare whether that separator is deleted already, so that the cursor is right behind the change
      */
     private class Undo(
         val written: String,
@@ -287,7 +306,12 @@ class TypingSession(
         val change: Change?,
         val isMark: Boolean = false,
         val commas: List<RecentWord> = emptyList(),
-    )
+        val isLast: Boolean = false,
+        val isBare: Boolean = false,
+    ) {
+        /** The same once the separator is deleted. */
+        fun bare() = Undo(written.dropLast(1), original.dropLast(1), change, isLast = true, isBare = true)
+    }
 
     /**
      * A [correction], and what follows from bringing back what was typed: [recent] and [past].
@@ -368,6 +392,7 @@ class TypingSession(
         startKey()
         if (suggests && belongsToWord) {
             if (word.isEmpty()) {
+                unasked = null
                 before = target.textBefore(CONTEXT_LENGTH) + if (needsSpace) " " else ""
                 if (!needsSpace) startMending(isTyping = true)
                 if (!needsSpace && touch.typed.isLetter()) resumeWord()
@@ -430,7 +455,7 @@ class TypingSession(
         val space = if (text.endsWith(' ')) " " else ""
         val sentence = text.removeSuffix(space).removeSuffix(".")
         val last = sentence.lastOrNull { !it.isWhitespace() } ?: return
-        if (last in ENDS_SENTENCE || !isQuestion(sentence)) return
+        if (last in ENDS_SENTENCE || sentence == unasked || !isQuestion(sentence)) return
         target.mark()
         target.deleteBefore(1 + space.length)
         target.commit("?$space")
@@ -734,15 +759,23 @@ class TypingSession(
         refresh()
     }
 
-    /** Deletes the last character, or takes back the change that was made with the last key. */
-    fun backspace() {
+    /**
+     * Deletes the last character, or takes back a change that was made with the key before, see [TakesBack].
+     *
+     * @param isHeld whether the key is held, which only deletes
+     */
+    fun backspace(isHeld: Boolean = false) {
         settle()
-        target.edit(Kind.DELETED, joins = true) { deleteLast() }
+        var isAtChange = false
+        target.edit(Kind.DELETED, joins = true) { isAtChange = deleteLast(isHeld) }
+        if (isAtChange && !isHeld) revisit() // offers what was typed, or what it was changed into
     }
 
-    private fun deleteLast() {
+    /** Returns whether the cursor is now right behind a word that was changed, or changed back. */
+    private fun deleteLast(isHeld: Boolean): Boolean {
         broughtBack = emptyList() // they may be about to be deleted
-        val undo = undos.removeLastOrNull()
+        val undo = undos.lastOrNull()?.takeIf { it.isTakenBack(isHeld) }
+        if (undo != null) undos.removeLast()
         val undoneBefore = undone.takeIf { undo != null }.orEmpty()
         undone = emptyList()
         if (word.isEmpty()) startMending()
@@ -750,6 +783,7 @@ class TypingSession(
         val hadGlided = glided != null
         startKey(keepsGlided = hadGlided)
         var keepsRecent = word.isNotEmpty()
+        var isAtChange = false
         if (hadGlided) {
             mending?.glided = glided?.words?.first()
             glided = null
@@ -757,7 +791,7 @@ class TypingSession(
             recent.removeLastOrNull()
             keepsRecent = true
             target.commit("")
-        } else if (undo != null && target.textBefore(undo.written.length) == undo.written) {
+        } else if (undo != null) {
             target.mark()
             target.deleteBefore(undo.written.length)
             target.commit(undo.original)
@@ -767,13 +801,16 @@ class TypingSession(
                 remember(change.past)
                 change.recent?.let { it.shown = it.typed }
                 change.recent?.isDecided = true
-                change.correction?.words?.forEach(::learn)
+                val words = change.correction?.words.orEmpty()
+                // right behind the word, the next press may go on to delete it
+                if (undo.isBare) broughtBack = words else words.forEach(::learn)
                 undone = undoneBefore + listOfNotNull(change.correction)
             }
             mending = null // it is not about what Flickwort had written
             undo.commas.forEach { it.separator = it.separator.removePrefix(",") }
             undos += others
             keepsRecent = change == null || change.recent != null
+            isAtChange = undo.isBare
         } else if (word.isNotEmpty()) {
             word.removeAt(word.lastIndex)
             target.compose(typedWord())
@@ -781,10 +818,25 @@ class TypingSession(
             target.commit("")
         } else {
             val length = lastCharacterLength(target.textBefore(LONGEST_CHARACTER))
+            val left = others.lastOrNull { it.isLast && !it.isBare && isBefore(it.written) }?.bare()
+            val mark = others.lastOrNull()?.takeIf { it.isMark && isBefore(it.written) }
+            if (mark != null) unasked = target.textBefore(CONTEXT_LENGTH).dropLast(mark.written.length)
             if (length > 0) target.deleteBefore(length) else target.pressBackspace()
+            if (left != null) undos += left
+            isAtChange = left != null
         }
         if (!keepsRecent) recent.clear()
         refresh()
+        return isAtChange
+    }
+
+    private fun isBefore(text: String) = target.textBefore(text.length) == text
+
+    /** Whether backspace takes this back now. */
+    private fun Undo.isTakenBack(isHeld: Boolean) = !isHeld && isBefore(written) && when (takesBack()) {
+        TakesBack.FIRST_PRESS -> true
+        TakesBack.SECOND_PRESS -> isBare || isMark // the mark is what was typed last, so that is no detour
+        TakesBack.NEVER -> false
     }
 
     /** Replaces the word being typed, or the one that the cursor was put in, with one of [suggestions]. */
@@ -797,6 +849,12 @@ class TypingSession(
     private fun write(suggestion: String) {
         val glided = glided
         val revisited = revisited
+        val taken = undos.lastOrNull()?.takeIf { it.isBare }?.change?.correction
+        val isRestored = undone.any { it.typed == revisited?.word && it.shown == suggestion } // as if nothing had happened
+        if (revisited != null && suggestion != revisited.word) { // what was brought back was not right either
+            broughtBack = emptyList()
+            undone = emptyList()
+        }
         startKey(keepsGlided = true)
         insisted += suggestion.lowercase()
         this.glided = null
@@ -805,7 +863,8 @@ class TypingSession(
         if (word.isEmpty() && glided == null) before = target.textBefore(CONTEXT_LENGTH) // it is one of the next words
         if (revisited == null) startTyped()
         if (revisited != null) {
-            reportReplaced(revisited.word, suggestion)
+            if (!isRestored) reportReplaced(revisited.word, suggestion)
+            if (suggestion == taken?.typed) taken.words.forEach(::learn)
             mending = null
             target.deleteBefore(revisited.left)
             target.deleteAfter(revisited.word.length - revisited.left)
@@ -1282,7 +1341,7 @@ class TypingSession(
             reporter?.onCorrection()
             target.mark(separator, corrected = listOf(correction))
             target.commit(shown + separator)
-            undos += Undo(shown + separator, typed + separator, Change(correction, PastWord(typed, shown, touches), finished))
+            undos += Undo(shown + separator, typed + separator, Change(correction, PastWord(typed, shown, touches), finished), isLast = true)
         } else {
             target.finishComposing()
             target.commit(separator)
@@ -1329,7 +1388,7 @@ class TypingSession(
         remember(PastWord(text, typed))
         target.mark(separator)
         target.commit(text + separator)
-        undos += Undo(text + separator, typed + separator, Change(correction = null, PastWord(typed, text), recent = null))
+        undos += Undo(text + separator, typed + separator, Change(correction = null, PastWord(typed, text), recent = null), isLast = true)
         return before + text + separator
     }
 
@@ -1374,7 +1433,7 @@ class TypingSession(
         target.mark(separator, corrected = listOf(correction))
         target.deleteBefore(old.length)
         target.commit(text + separator)
-        undos += Undo(text + separator, old + separator, Change(correction, PastWord(second, null), recent = null))
+        undos += Undo(text + separator, old + separator, Change(correction, PastWord(second, null), recent = null), isLast = true)
 
         val words = rejoinedWords(text, separator)
         words.dropLast(1).forEach { word ->
@@ -1456,7 +1515,7 @@ class TypingSession(
             // when this one is undone, the ones before it have been, and the ones behind it have not
             val rest = textOf(recent.dropWhile { it !== word }).removePrefix(word.shown)
             val past = PastWord(word.typed, word.shown, word.touches)
-            undos += Undo(word.shown + rest, word.typed + rest, Change(correctionOf(revision), past, word))
+            undos += Undo(word.shown + rest, word.typed + rest, Change(correctionOf(revision), past, word), isLast = word === recent.last())
             if (revision.old == word.typed) reporter?.onCorrection() // otherwise it was one before
         }
         while (recent.size > MOST_RECENT) recent.removeFirst()

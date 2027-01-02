@@ -14,7 +14,7 @@
     <!-- settings -->
     <string name="languages">Talen</string>
     <string name="languages_one">Zet alle talen aan waarin je typt.</string>
-    <string name="speech_detail">Pirate en UwU zijn Engels voor de lol: alles wat je typt, wordt in die manier van praten veranderd. Alleen de wereldbol schakelt ernaar over. Backspace direct na een woord brengt terug wat je typte.</string>
+    <string name="speech_detail">Pirate en UwU zijn Engels voor de lol: alles wat je typt, wordt in die manier van praten veranderd. Alleen de wereldbol schakelt ernaar over. Backspace na een woord brengt terug wat je typte.</string>
     <string name="word_packs">Woordpakketten</string>
     <string name="word_packs_none">Gametaal, Twitch-emotes en meer</string>
     <string name="word_packs_detail">Zet de woorden aan die jij en je vrienden gebruiken. Flickwort stelt ze dan voor, verbetert typfouten erin en maakt er geen andere woorden meer van.</string>
@@ -43,7 +43,14 @@
     <!-- the language that this file is in, by its own name -->
     <string name="app_language_name">Nederlands</string>
     <string name="correct">Woorden verbeteren tijdens het typen</string>
-    <string name="correct_detail">Alleen als Flickwort zeker weet wat je bedoelt. Met backspace direct erna komt je eigen woord terug.</string>
+    <string name="correct_detail">Alleen als Flickwort zeker weet wat je bedoelt.</string>
+    <string name="takes_back">Je eigen woord terughalen met backspace</string>
+    <string name="takes_back_second">2e keer</string>
+    <string name="takes_back_second_detail">De eerste keer wist alleen de spatie of het leesteken, zodat je bijvoorbeeld een punt kunt zetten. De tweede keer komt terug wat je typte.</string>
+    <string name="takes_back_first">1e keer</string>
+    <string name="takes_back_first_detail">De eerste keer komt al terug wat je typte, ook als een eerder woord of een komma is veranderd.</string>
+    <string name="takes_back_never">Nooit</string>
+    <string name="takes_back_never_detail">Backspace wist alleen. De pijl voor ongedaan maken boven de toetsen brengt terug wat je typte.</string>
     <string name="rude_words">Scheldwoorden toestaan</string>
     <string name="rude_words_detail">Als dit uit staat, worden ze nooit voorgesteld. Wat je zelf typt, blijft gewoon staan.</string>
     <string name="learned_words">Geleerde woorden</string>
@@ -139,7 +146,7 @@
     <string name="mend">Grammatica verbeteren tijdens het typen</string>
     <string name="mend_detail">Verandert ook eerdere woorden als de rest van de zin laat zien dat ze fout zijn, zoals ‘an’ voor ‘house’ in het Engels. Nog niet voor Nederlands.</string>
     <string name="add_commas">Ontbrekende komma’s</string>
-    <string name="add_commas_detail">Zet een komma waar er zeker een ontbreekt, zoals voor ‘dass’ in het Duits. Met backspace direct erna verdwijnt hij weer.</string>
+    <string name="add_commas_detail">Zet een komma waar er zeker een ontbreekt, zoals voor ‘dass’ in het Duits. De pijl voor ongedaan maken boven de toetsen haalt hem weer weg.</string>
     <string name="double_space">Punt door twee spaties</string>
     <string name="double_space_detail">Tik na een woord twee keer op de spatiebalk.</string>
     <string name="learned_words_zero">Nog geen</string>
@@ -156,7 +163,7 @@
         <item quantity="one">%d afkorting</item>
         <item quantity="other">%d afkortingen</item>
     </plurals>
-    <string name="shortcuts_detail">Typ een paar letters en een spatie, en Flickwort schrijft de hele tekst. Zo kan ‘mvg’ bijvoorbeeld ‘Met vriendelijke groet’ worden. Met backspace direct erna komen de letters terug. Tik in velden voor web- en e-mailadressen op de tekst boven de toetsen.</string>
+    <string name="shortcuts_detail">Typ een paar letters en een spatie, en Flickwort schrijft de hele tekst. Zo kan ‘mvg’ bijvoorbeeld ‘Met vriendelijke groet’ worden. Met backspace komen de letters terug. Tik in velden voor web- en e-mailadressen op de tekst boven de toetsen.</string>
     <string name="shortcuts_privacy">Je afkortingen blijven op deze telefoon, tenzij je back-ups toestaat onder Over Flickwort. Ze werken niet bij wachtwoorden of als de telefoon vergrendeld is.</string>
     <string name="shortcut_add">Afkorting toevoegen</string>
     <string name="shortcut_new">Nieuwe afkorting</string>
@@ -384,8 +391,8 @@
         <item>Controleert de hele tekst en laat zien wat er beter kan. Tik op een regel om die over te nemen.</item>
         <item>Houd de regels met het vinkje ingedrukt</item>
         <item>Vertaalt de tekst, of wat geselecteerd is.</item>
-        <item>Druk direct na een verbetering op backspace</item>
-        <item>Zet je eigen woord terug.</item>
+        <item>Druk na een verbetering twee keer op backspace</item>
+        <item>Zet je eigen woord terug. Eén keer wist alleen de spatie. Onder Typen kun je dat veranderen.</item>
         <item>Tik op de pijl boven de toetsen</item>
         <item>Draait het laatste woord, de laatste verbetering of het laatste wissen terug. Houd hem ingedrukt om verder terug te gaan.</item>
         <item>Veeg vanaf backspace naar links</item>
