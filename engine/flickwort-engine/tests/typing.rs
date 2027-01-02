@@ -77,6 +77,29 @@ fn corrects_what_is_certain() {
 }
 
 #[test]
+fn adds_apostrophes_to_words_that_exist_without_them() {
+    for (text, right) in [
+        ("Hes", "He's"),
+        ("But hes", "he's"),
+        ("Shes", "She's"),
+        ("I know whats", "what's"),
+        ("I cant", "can't"),
+        ("Cant", "Can't"),
+    ] {
+        assert_eq!(correct(text), right, "{text}");
+    }
+    for (text, right) in [
+        ("Hes stealing our brainpower for himself", "He's stealing our brainpower for himself"),
+        ("Whats going on", "What's going on"),
+        ("Wheres the dog", "Where's the dog"),
+        ("yes hows it going", "yes how's it going"),
+        ("Cant wait for it", "Can't wait for it"),
+    ] {
+        assert_eq!(write(text), right);
+    }
+}
+
+#[test]
 fn leaves_names_codes_and_unusual_capitals_alone() {
     for text in
         ["this is Ngozi", "with Eilidh", "my iPhnoe", "the b2b", "a1b2", "use SQLite", "so x", "qqqqqqq", "brb", "lol"]

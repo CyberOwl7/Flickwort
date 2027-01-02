@@ -35,6 +35,8 @@ const OTHER_FORM: f32 = 6.0;
 pub(crate) const SURE_OF_MARKS: f32 = 0.55;
 /// How likely what was typed must be to change only its capitals, or to take back a correction.
 pub(crate) const SURE_OF_TYPED: f32 = 0.6;
+/// What it costs in addition to mean a word like "hes" itself. Texts are full of them, but as the same mistake.
+const BARE: f32 = 3.5;
 /// The cost of typing a word that is not in the list, on top of its letters: names, slang, other languages.
 const UNLISTED: f32 = 6.0;
 /// Extra evidence it takes to change a word with capitals that the sentence does not explain. It may be a name.
@@ -415,6 +417,12 @@ impl Judge<'_> {
             let cost = literal + cost;
             whole.push(Meaning { text, key: typed.key.clone(), cost, taps: cost, alone: None, entry });
         }
+        if self.words.is_bare(&typed.key) && self.learned.find(&typed.key).is_none() {
+            for meaning in whole.iter_mut().filter(|meaning| meaning.key == typed.key) {
+                meaning.cost += BARE;
+                meaning.taps += BARE;
+            }
+        }
         if self.context.is_some() {
             let slip = |is_common| if is_common { COMMON_SLIP } else { CONFUSED };
             let confused = self.words.confused(&typed.key).map(|(entry, is_common)| (entry, slip(is_common)));
@@ -563,7 +571,7 @@ pub(crate) fn correction(judges: &[Judge], typed: &Typed, whole: &[Meaning], bef
         SURE_OF_LEFT_OUT
     } else if judges.iter().any(|judge| judge.words.is_kept(&typed.key)) {
         SURE_OF_KEPT
-    } else if judges.iter().any(|judge| judge.is_listed(&typed.key)) {
+    } else if judges.iter().any(|judge| judge.is_listed(&typed.key) && !judge.words.is_bare(&typed.key)) {
         SURE_OF_OTHER_WORD
     } else {
         SURE

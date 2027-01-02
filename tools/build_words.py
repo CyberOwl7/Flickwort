@@ -33,6 +33,7 @@ EXTRA = {"I'm": 10, "I'll": 10, "I've": 10, "I'd": 10, "it's": 10, "that's": 10,
 EXTRA_WORDS = Path(__file__).with_name("extra_words_en.txt")
 CONFUSED_WORDS = Path(__file__).with_name("confused_en.txt")
 KEPT_WORDS = Path(__file__).with_name("kept_en.txt")
+BARE_WORDS = Path(__file__).with_name("bare_en.txt")
 APART_WORDS = Path(__file__).with_name("apart_en.txt")
 # other forms of a word have these, or none
 ENDINGS = "s es d ed ing"
@@ -157,7 +158,7 @@ def main(source, output):
     unknown = [word for group in groups for word in group.split() if word not in words and word != ">"]
     assert not unknown, f"not in the word list: {unknown}"
     rules = [f"~\t{ENDINGS}\n", *(f"=\t{group}\n" for group in groups), *(f"!\t{line}\n" for line in read_lines(KEPT_WORDS)),
-             *(f"/\t{line}\n" for line in read_lines(APART_WORDS))]
+             *(f"'\t{line}\n" for line in read_lines(BARE_WORDS)), *(f"/\t{line}\n" for line in read_lines(APART_WORDS))]
     Path(output).write_text("".join(lines + rules), encoding="utf-8")
     print(f"{len(lines)} words")
 
