@@ -122,10 +122,11 @@ const MAYBE_MEANT: f32 = 0.4;
 const CERTAINLY_MEANT: f32 = 0.9;
 /// The most words of a text that are not the ones that were meant.
 const MOST_MEANT: usize = 4;
-/// How likely another word must be to put it there while the user types.
-const CERTAIN: f32 = 0.92;
-/// The same as long as the sentence may go on.
-const CERTAIN_SO_FAR: f32 = 0.95;
+/// How likely another word must be to put it there while the user types, at the end of a sentence and as long as it may go
+/// on.
+const CERTAIN: [f32; 2] = [0.95, 0.97];
+/// The same for the networks of the other languages.
+const CERTAIN_ELSEWHERE: [f32; 2] = [0.92, 0.95];
 /// The same if only an apostrophe is missing or too much, as in "phones ringing", or the accents that Spanish texts often
 /// leave out. There are few other ways to read those.
 const CERTAIN_APOSTROPHE: f32 = 0.85;
@@ -293,7 +294,8 @@ pub fn mend(readers: &[Reader], text: &str, ends: bool) -> Vec<Fix> {
     let is_finished =
         ends || pieces.last().is_some_and(|piece| ends_sentence(piece.kind)) || text[range.end..].contains('\n');
     let Some((judge, grammar)) = reader_of(readers, &text[range.clone()]) else { return Vec::new() };
-    let needed = if is_finished { CERTAIN } else { CERTAIN_SO_FAR };
+    let limits = if grammar.has_two_languages() { CERTAIN } else { CERTAIN_ELSEWHERE };
+    let needed = limits[usize::from(!is_finished)];
     let edits = grammar.edits(text, &pieces, is_finished, CERTAIN_APOSTROPHE);
     let replaced = edits.into_iter().filter_map(|edit| {
         let Change::Replace(new) = &edit.change else { return None };
